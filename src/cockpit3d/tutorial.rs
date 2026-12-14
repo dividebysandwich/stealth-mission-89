@@ -25,7 +25,7 @@
 //! step undone (the bay shut, the lock lost, the store spent) shows again, not one to do once
 //! (a page to look at, the faster time) once passed. The steps follow the
 //! flight: jets or helicopters, a bomb bay or pylons, a runway or a carrier (the catapult, the
-//! deck), the classic or the modern avionics (whose MFD pages are formats); the texts name where
+//! deck), the AV-8B's nozzles (vertical takeoff and landing), the classic or the modern avionics (whose MFD pages are formats); the texts name where
 //! the seat shows the cues (`sight`) and the aircraft's own rotation speed.
 //!
 //! The arrow points at the part while the view shows it; otherwise it sticks to the window's
@@ -54,7 +54,7 @@ use super::CockpitRoot;
 use super::controls::{Control, Highlight, press_target};
 use super::displays::CanvasRole;
 use super::layout::Effect;
-use super::levers::{Stick, ThrottleLever, YokeWheel};
+use super::levers::{NozzleLever, Stick, ThrottleLever, YokeWheel};
 use super::tooltips::{FONT, OnTop, TipScreenMaterial, keys_text, wrap};
 use crate::avionics::Format;
 use crate::camera::{EyeCamera, View, ViewState};
@@ -115,6 +115,8 @@ const READY_KM: f32 = 50.0;
 /// (the autopilot steers there until about 8 km out, then turns to the next waypoint).
 const HANDS_KM: f32 = 15.0;
 const RUN_KM: f32 = 10.0;
+/// A V/STOL jet hovers in to land under this speed (knots): any flat spot counts then.
+const HOVER_KNOTS: f32 = 50.0;
 /// The speed for a run on the ground (knots).
 const SLOW_KNOTS: f32 = 420.0;
 /// The throttle a takeoff run asks for; the one a carrier's catapult fires at
@@ -159,6 +161,8 @@ enum Target {
     Stick,
     /// The throttle (a helicopter's collective).
     Throttle,
+    /// A V/STOL jet's nozzle lever.
+    Nozzle,
 }
 
 /// The point of a mesh (its own frame) at texture coordinates `uv`: in the first triangle
@@ -529,6 +533,9 @@ struct Flight {
     /// wire there).
     catapult: bool,
     carrier: bool,
+    /// A V/STOL jet (the AV-8B): its nozzle lever at the hover stop (`modern::Vtol`). It takes
+    /// off and lands vertically.
+    hover: Option<f32>,
     /// What the leg's objective asks for (None: the departure, the return).
     aim: Option<Aim>,
 }
@@ -547,19 +554,27 @@ fn jets(f: Flight) -> bool {
 fn helicopters(f: Flight) -> bool {
     f.helicopter
 }
-/// A jet's takeoff run (a runway, a deck without a catapult: the AV-8B's); its catapult launch.
+/// A jet borne by its wings to and from the ground (not the AV-8B, on its nozzles).
+fn wings(f: Flight) -> bool {
+    !f.helicopter && f.hover.is_none()
+}
+/// A V/STOL jet's vertical takeoff and landing.
+fn vertical(f: Flight) -> bool {
+    f.hover.is_some()
+}
+/// A jet's takeoff run (a runway, a deck without a catapult); its catapult launch.
 fn takeoff_run(f: Flight) -> bool {
-    !f.helicopter && !f.catapult
+    wings(f) && !f.catapult
 }
 fn catapult(f: Flight) -> bool {
     !f.helicopter && f.catapult
 }
 /// A jet's landing on a runway (the ILS guides it there); on a carrier's deck (the meatball).
 fn runway(f: Flight) -> bool {
-    !f.helicopter && !f.carrier
+    wings(f) && !f.carrier
 }
 fn deck(f: Flight) -> bool {
-    !f.helicopter && f.carrier
+    wings(f) && f.carrier
 }
 /// The gear goes up after the takeoff, down for the landing.
 fn gear(f: Flight) -> bool {
@@ -738,6 +753,11 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     fn knots(&self) -> f32 {
         self.a.velocity / 27.0
+    }
+
+    /// A V/STOL jet's nozzle lever at the hover stop or past it (to the braking stop).
+    fn nozzles_down(&self) -> bool {
+        self.flight.hover.is_some_and(|h| self.a.nozzle_lever >= h - 0.01)
     }
 
     /// The leg's store is selected (or there is none to select).
@@ -946,7 +966,7 @@ static DEPARTURE: &[Step] = {
     use Target as T;
     &[
         Step {
-            only: jets,
+            only: wings,
             seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Flaps down",
@@ -987,6 +1007,28 @@ static DEPARTURE: &[Step] = {
             done: |c| !c.a.on_ground,
         },
         Step {
+            only: vertical,
+            seat: Seats::Pilot,
+            phase: TAKEOFF,
+            title: "Nozzles to the hover stop",
+            detail: "The nozzle lever to the hover stop: the thrust points straight down, for a \
+                     vertical takeoff",
+            keys: &[NozzleHover, NozzleDown],
+            target: |_| T::Nozzle,
+            done: |c| c.nozzles_down() || !c.a.on_ground,
+        },
+        Step {
+            only: vertical,
+            seat: Seats::Pilot,
+            phase: TAKEOFF,
+            title: "Vertical takeoff",
+            detail: "Full power: the aircraft lifts off at about 90 % thrust. Climb straight up, \
+                     clear of what stands around",
+            keys: &[ThrottleMax, ThrottleUp],
+            target: |_| T::Throttle,
+            done: |c| !c.a.on_ground,
+        },
+        Step {
             only: catapult,
             seat: Seats::Pilot,
             phase: TAKEOFF,
@@ -1016,6 +1058,17 @@ static DEPARTURE: &[Step] = {
             keys: &[Gear],
             target: |_| T::Action(Gear),
             done: |c| !c.a.gear_down,
+        },
+        Step {
+            only: vertical,
+            seat: Seats::Pilot,
+            phase: TAKEOFF,
+            title: "Nozzles aft",
+            detail: "Ease the nozzles aft a notch at a time as the speed builds and the wings take \
+                     over, then fully aft: a jet again",
+            keys: &[NozzleAft, NozzleFullAft],
+            target: |_| T::Nozzle,
+            done: |c| c.a.nozzle_lever <= 0.0,
         },
         Step {
             only: jets,
@@ -1727,7 +1780,7 @@ static RETURN_STEPS: &[Step] = {
             done: |c| c.a.autopilot_alt <= 0.0 || c.a.on_ground,
         },
         Step {
-            only: jets,
+            only: wings,
             seat: Seats::Pilot,
             phase: LANDING,
             title: "Reduce the throttle",
@@ -1748,7 +1801,7 @@ static RETURN_STEPS: &[Step] = {
             done: |c| c.a.gear_down,
         },
         Step {
-            only: jets,
+            only: wings,
             seat: Seats::Pilot,
             phase: LANDING,
             title: "Flaps down",
@@ -1781,6 +1834,28 @@ static RETURN_STEPS: &[Step] = {
                      No flare: a wire catches the aircraft as it touches and stops it",
             keys: &[],
             target: |_| T::Display(CanvasRole::Approach),
+            done: |c| c.a.on_ground && c.a.has_flown,
+        },
+        Step {
+            only: vertical,
+            seat: Seats::Pilot,
+            phase: LANDING,
+            title: "Nozzles down",
+            detail: "Slow down with the nozzles at the braking stop (the lever pulled all the way), \
+                     then over {name} below 50 knots, the nozzles at the hover stop",
+            keys: &[NozzleDown, NozzleHover],
+            target: |_| T::Nozzle,
+            done: |c| c.nozzles_down() && c.knots() < HOVER_KNOTS || c.a.on_ground,
+        },
+        Step {
+            only: vertical,
+            seat: Seats::Pilot,
+            phase: LANDING,
+            title: "Vertical landing",
+            detail: "Hovering over a flat spot (the deck, a road, a field: any one counts), lower \
+                     the power gently until the wheels touch",
+            keys: &[ThrottleDown],
+            target: |_| T::Throttle,
             done: |c| c.a.on_ground && c.a.has_flown,
         },
         Step {
@@ -2485,6 +2560,7 @@ pub(super) fn advance(
             ejection: settings.aircraft.ejection_seat(),
             retract_gear,
             catapult: a.catapult.is_some(),
+            hover: spec.flight().aero.vtol.as_ref().map(|v| v.hover_lever()),
             carrier: mission.as_ref().is_some_and(|m| m.0.landing.carrier),
             aim: None,
         };
@@ -2775,6 +2851,7 @@ pub(super) struct Parts<'w, 's> {
     /// The stick, else a yoke's wheel (the C-5M's, the C-130's).
     sticks: Query<'w, 's, Entity, StickOrYoke>,
     throttles: Query<'w, 's, Entity, With<ThrottleLever>>,
+    nozzles: Query<'w, 's, Entity, With<NozzleLever>>,
     root: Query<'w, 's, &'static GlobalTransform, With<CockpitRoot>>,
     children: Query<'w, 's, &'static Children>,
     /// The cockpit's meshes (not the overlays).
@@ -3005,6 +3082,7 @@ impl Parts<'_, '_> {
             }),
             Target::Stick => self.sticks.iter().next(),
             Target::Throttle => self.throttles.iter().next(),
+            Target::Nozzle => self.nozzles.iter().next(),
         }
     }
 
@@ -3368,6 +3446,7 @@ mod tests {
             retract_gear,
             catapult: carrier,
             carrier,
+            hover: None,
             aim: None,
         })
     }
@@ -3589,6 +3668,50 @@ mod tests {
         a.stall_speed = 140.0 * 27.0;
         a.gees = 16.0;
         assert_eq!(rotate_tens(&a), 15);
+    }
+
+    /// A V/STOL jet (the AV-8B) takes off and lands on its nozzles: the nozzles to the hover
+    /// stop and full power, then aft again; home, slowed down on them to a hover and set down.
+    /// No runway's steps (the flaps, the rotation, the ILS, the brakes).
+    #[test]
+    fn a_vertical_jet_flies_on_its_nozzles() {
+        let has = |f: Flight, t: &str| lesson(f, &[]).iter().any(|e| e.step.title == t);
+        let hover = 0.85;
+        let harrier =
+            Flight { ejection: true, retract_gear: true, hover: Some(hover), ..default() };
+        let vertical = [
+            "Nozzles to the hover stop",
+            "Vertical takeoff",
+            "Nozzles aft",
+            "Nozzles down",
+            "Vertical landing",
+        ];
+        let runway = ["Flaps down", "Full throttle", "Rotate at {rotate}", "ILS", "Brakes"];
+        for t in vertical {
+            assert!(has(harrier, t) && !has(Flight { hover: None, ..harrier }, t), "{t}");
+        }
+        for t in runway.into_iter().chain(["Touch down", "Reduce the throttle"]) {
+            assert!(!has(harrier, t), "{t}");
+        }
+        // Back to the carrier: vertically too (the wires are the other jets').
+        let ship = Flight { carrier: true, ..harrier };
+        assert!(has(ship, "Vertical landing") && !has(ship, "Touch down on the deck"));
+
+        let (hud, mfd) = (HudState::default(), MfdState::default());
+        let step = |t: &str| every_step().find(|s| s.title == t).unwrap();
+        let mut a = Aircraft::new_on_runway(0.0);
+        let done =
+            |s: &Step, a: &Aircraft| (s.done)(&Ctx { flight: harrier, ..ctx(a, &hud, &mfd) });
+        assert!(!done(step("Nozzles to the hover stop"), &a));
+        a.nozzle_lever = hover;
+        assert!(done(step("Nozzles to the hover stop"), &a));
+        assert!(!done(step("Nozzles aft"), &a));
+        (a.on_ground, a.velocity) = (false, 100.0 * 27.0);
+        assert!(!done(step("Nozzles down"), &a));
+        a.velocity = 40.0 * 27.0;
+        assert!(done(step("Nozzles down"), &a));
+        a.nozzle_lever = 0.0;
+        assert!(done(step("Nozzles aft"), &a));
     }
 
     /// The steering, the lock and the cues are where the seat shows them: the HUD, else the

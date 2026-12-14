@@ -1987,8 +1987,8 @@ from the takeoff to the stop after landing: a box says what to do next and which
 arrow points at the button, display or lever to use, which blinks blue (on a touchscreen, the
 Rafale's or the F-35C's, the arrow points at the key to touch). When the view does not
 show it, the arrow waits at the edge of the window on its side. The lesson follows the
-mission's story: the takeoff (rotating at the aircraft's own speed, or from a carrier's
-catapult, which fires at full power only); then, the autopilot flying (hands off before eyes down), the
+mission's story: the takeoff (rotating at the aircraft's own speed, from a carrier's catapult,
+which fires at full power only, or the AV-8B's vertical takeoff on its nozzles); then, the autopilot flying (hands off before eyes down), the
 flight plan (the map, the route on it and the waypoint list: distance and time to each
 waypoint; on the DOS era map the route shows with the waypoint page up, so after the list), the tactical
 page and its zoom, the orders, and the store they call for (the one on board that does the most
@@ -2010,7 +2010,8 @@ about 8 km out); about 10 km out, or as soon as the missile reaches the target f
 are (in its launch zone: a Harpoon, a Phoenix, an AMRAAM fire from far out), the run: the bay (when the store waits behind its doors; the
 C-5's ramp), the shot, or the landing the objective asks for; then on to the next objective, and at last the way
 home and the landing (to a runway the ILS, then the autopilot off; on a carrier the meatball,
-and the wire stops the aircraft: no flare, no brakes). Dangers and threats come first while they last: a
+and the wire stops the aircraft: no flare, no brakes; the AV-8B slows down on its nozzles to a
+hover and sets down vertically). Dangers and threats come first while they last: a
 stall (nose down, power up), a missile locked on the aircraft (chaff against a radar-guided one, flares against an infrared one, then
 evading and a decoy, chapter 7.6), a radar tracking the aircraft (a decoy or the ECM, then
 descend, slow down, wings level, bay shut: chapter 7.1); a countermeasure is asked for until one
