@@ -1986,7 +1986,9 @@ stick, the throttle or the glare shield can't be pointed at.
 from the takeoff to the stop after landing: a box says what to do next and which keys do it, an
 arrow points at the button, display or lever to use, which blinks blue (on a touchscreen, the
 Rafale's or the F-35C's, the arrow points at the key to touch). When the view does not
-show it, the arrow waits at the edge of the window on its side. The lesson follows the
+show it, the arrow waits at the edge of the window on its side. In the VR headset the box is a
+screen in the cockpit, ahead and to the right just above the line of sight, and the arrow points at
+the part from where it stands; both show over the cockpit. The lesson follows the
 mission's story: the takeoff (rotating at the aircraft's own speed, from a carrier's catapult,
 which fires at full power only, or the AV-8B's vertical takeoff on its nozzles); then, the autopilot flying (hands off before eyes down), the
 flight plan (the map, the route on it and the waypoint list: distance and time to each

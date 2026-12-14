@@ -32,9 +32,13 @@
 //!
 //! The arrow points at the part while the view shows it; otherwise it sticks to the window's
 //! edge on the part's side. The box stays in the window's top right corner, off the cockpit
-//! parts it names; outside the cockpit views it asks for the cockpit view. The blinking overlay is the part's own meshes drawn again over everything
-//! (`OnTop`), so it hugs their shape (and shows in the GL headset too); the box and the arrow
-//! are desktop only for now.
+//! parts it names; outside the cockpit views it asks for the cockpit view. The blinking overlay
+//! is the part's own meshes drawn again over everything (`OnTop`), so it hugs their shape.
+//!
+//! In the headset, the box is drawn into an image shown on a screen fixed in the cockpit, right
+//! of and above the line of sight (`VR_CORNER`, over the outside view, clear of the HUD and of
+//! the players' panel under it), and the arrow is a picture by the part, facing the eye; both
+//! are drawn over everything too (`OnTop`), so they show in the GL headset as the overlay does.
 //!
 //! The texts are messages (`assets/i18n/<language>/tutorial.ftl`): a step's title and its
 //! `.detail`, the phases, the words they are filled with (`Words`); the aviation terms and the
@@ -43,13 +47,14 @@
 use std::collections::HashMap;
 
 use bevy::asset::RenderAssetUsages;
+use bevy::camera::RenderTarget;
 use bevy::camera::primitives::MeshAabb;
-use bevy::camera::visibility::NoFrustumCulling;
+use bevy::camera::visibility::{NoFrustumCulling, RenderLayers};
 use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::pbr::ExtendedMaterial;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use stealth_i18n::Language;
 use stealth_mission::{Mission, MissionKind};
 use stealth_sim::{SPECIAL_EQUIPMENT, SimData};
@@ -89,6 +94,13 @@ const BOB: f32 = 6.0;
 const BOB_RATE: f32 = 1.2;
 /// The overlay's blinks per second.
 const BLINK_RATE: f32 = 1.5;
+/// VR: the angle a desktop pixel spans in the headset (radians, about 22 per degree), the box's
+/// image (pixels; the box drawn twice as large as on the desktop) and its bottom left corner
+/// (cockpit frame, the eye point at its origin): the box grows up and right from there.
+const VR_PIXEL: f32 = 0.0008;
+const VR_IMAGE: UVec2 = UVec2::new(1280, 960);
+const VR_SCALE: f32 = 2.0;
+const VR_CORNER: Vec3 = Vec3::new(0.10, -0.02, -0.70);
 /// Seconds the last step's box stays up.
 const LAST_STEP_SECONDS: f32 = 15.0;
 /// Seconds a display to look at (the map, the waypoint list, the orders) stays asked for.
@@ -2416,6 +2428,39 @@ pub(super) struct TutorialLine(usize);
 #[derive(Component)]
 pub(super) struct TutorialGlow;
 
+/// VR: the camera drawing the box into its image.
+#[derive(Component)]
+pub(super) struct TutorialCamera;
+
+/// VR: the screen showing the box's image, and the arrow by the part (children of the cockpit
+/// root: made again with a rebuilt cockpit).
+#[derive(Component)]
+pub(super) struct TutorialScreen;
+
+#[derive(Component)]
+pub(super) struct TutorialPointer;
+
+/// VR: the screen's and the arrow's meshes and materials, made with each flight.
+#[derive(Resource)]
+pub(super) struct HeadsetLook {
+    screen: Handle<Mesh>,
+    screen_material: Handle<TipScreenMaterial>,
+    pointer: Handle<Mesh>,
+    pointer_material: Handle<TipScreenMaterial>,
+}
+
+/// VR: what the headset shows: the box (while it shows) and where the arrow points (world).
+#[derive(Resource, Default)]
+pub(super) struct Headset {
+    shown: bool,
+    at: Option<Vec3>,
+}
+
+/// VR: the box's screen (metres), as large as the desktop's box, as seen from the eye.
+fn screen_size() -> Vec2 {
+    VR_IMAGE.as_vec2() / VR_SCALE * VR_PIXEL * VR_CORNER.length()
+}
+
 fn make_look(
     images: &mut Assets<Image>,
     materials: &mut Assets<TipScreenMaterial>,
@@ -2480,12 +2525,16 @@ fn arrow_pixels(n: u32) -> Vec<u8> {
 }
 
 /// The arrow and the box (hidden), the lesson from its start. The first flight makes their
-/// look (a flight started from the command line enters before `Startup`).
+/// look (a flight started from the command line enters before `Startup`). In VR the box is
+/// drawn into an image (only while it shows) for its screen in the cockpit.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_overlay(
     mut commands: Commands,
+    settings: Res<Settings>,
     look: Option<Res<TutorialLook>>,
     mut tutorial: ResMut<Tutorial>,
     mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<TipScreenMaterial>>,
     ui_font: Res<crate::i18n::UiFont>,
 ) {
@@ -2498,28 +2547,31 @@ pub(super) fn spawn_overlay(
             look
         }
     };
-    commands.spawn((
-        TutorialArrow,
-        ImageNode { color: SKY, ..ImageNode::new(look.arrow) },
-        Node {
-            position_type: PositionType::Absolute,
-            width: px(ARROW),
-            height: px(ARROW),
-            ..default()
-        },
-        UiTransform::IDENTITY,
-        // Over the box, when the part is off the window that way.
-        GlobalZIndex(10),
-        Visibility::Hidden,
-        DespawnOnExit(AppState::Flight),
-    ));
+    let arrow = commands
+        .spawn((
+            TutorialArrow,
+            ImageNode { color: SKY, ..ImageNode::new(look.arrow.clone()) },
+            Node {
+                position_type: PositionType::Absolute,
+                width: px(ARROW),
+                height: px(ARROW),
+                ..default()
+            },
+            UiTransform::IDENTITY,
+            // Over the box, when the part is off the window that way.
+            GlobalZIndex(10),
+            Visibility::Hidden,
+            DespawnOnExit(AppState::Flight),
+        ))
+        .id();
+    let k = if settings.vr { VR_SCALE } else { 1.0 };
     let line = |i: usize, size: f32, color: Color| {
         (
             TutorialLine(i),
             Text::new(""),
             TextFont {
                 font: ui_font.handle().into(),
-                font_size: bevy::text::FontSize::Px(size),
+                font_size: bevy::text::FontSize::Px(size * k),
                 ..default()
             },
             TextColor(color),
@@ -2527,29 +2579,81 @@ pub(super) fn spawn_overlay(
             Node::default(),
         )
     };
-    commands.spawn((
-        TutorialBox,
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(BOX_MARGIN),
-            right: px(BOX_MARGIN),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(3.0),
-            padding: UiRect::axes(px(10.0), px(7.0)),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.9)),
-        Outline::new(px(2.0), Val::ZERO, SKY.with_alpha(0.8)),
-        GlobalZIndex(9),
-        Visibility::Hidden,
-        DespawnOnExit(AppState::Flight),
-        children![
-            line(0, 12.0, Color::srgb(0.55, 0.65, 0.75)),
-            line(1, 18.0, SKY),
-            line(2, 14.0, Color::srgb(0.85, 0.87, 0.9)),
-            line(3, 13.0, Color::srgb(1.0, 0.85, 0.3)),
-        ],
-    ));
+    let outline = px(2.0 * k);
+    let tutorial_box = commands
+        .spawn((
+            TutorialBox,
+            Node {
+                position_type: PositionType::Absolute,
+                flex_direction: FlexDirection::Column,
+                row_gap: px(3.0 * k),
+                padding: UiRect::axes(px(10.0 * k), px(7.0 * k)),
+                // VR: in the image's bottom left corner, its outline inside it.
+                ..if settings.vr {
+                    Node { left: outline, bottom: outline, ..default() }
+                } else {
+                    Node { top: px(BOX_MARGIN), right: px(BOX_MARGIN), ..default() }
+                }
+            },
+            BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.9)),
+            Outline::new(outline, Val::ZERO, SKY.with_alpha(0.8)),
+            GlobalZIndex(9),
+            Visibility::Hidden,
+            DespawnOnExit(AppState::Flight),
+            children![
+                line(0, 12.0, Color::srgb(0.55, 0.65, 0.75)),
+                line(1, 18.0, SKY),
+                line(2, 14.0, Color::srgb(0.85, 0.87, 0.9)),
+                line(3, 13.0, Color::srgb(1.0, 0.85, 0.3)),
+            ],
+        ))
+        .id();
+    if !settings.vr {
+        return;
+    }
+    let mut image = Image::new_fill(
+        Extent3d { width: VR_IMAGE.x, height: VR_IMAGE.y, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        &[0, 0, 0, 0],
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.texture_descriptor.usage |= TextureUsages::RENDER_ATTACHMENT;
+    let image = images.add(image);
+    let camera = commands
+        .spawn((
+            TutorialCamera,
+            Camera2d,
+            Camera { order: -3, is_active: false, clear_color: Color::NONE.into(), ..default() },
+            RenderTarget::Image(image.clone().into()),
+            RenderLayers::none(),
+            DespawnOnExit(AppState::Flight),
+        ))
+        .id();
+    // (The arrow stays hidden there: in the headset it is `TutorialPointer`.)
+    for node in [tutorial_box, arrow] {
+        commands.entity(node).insert(UiTargetCamera(camera));
+    }
+    // Unlit, blended, over everything.
+    let mut on_top = |texture: Handle<Image>, color: Color| {
+        materials.add(ExtendedMaterial {
+            base: StandardMaterial {
+                base_color: color,
+                base_color_texture: Some(texture),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                fog_enabled: false,
+                ..default()
+            },
+            extension: OnTop {},
+        })
+    };
+    commands.insert_resource(HeadsetLook {
+        screen: meshes.add(Rectangle::from_size(screen_size())),
+        screen_material: on_top(image, Color::WHITE),
+        pointer: meshes.add(Rectangle::from_size(Vec2::ONE)),
+        pointer_material: on_top(look.arrow, SKY),
+    });
 }
 
 /// Moves to the first step not done (an objective's steps looked at again from its first one; a
@@ -2925,6 +3029,7 @@ pub(super) struct Overlay<'w, 's> {
     /// The font of the player's language (the CJK ones' own), and the language it is for.
     ui_font: Res<'w, crate::i18n::UiFont>,
     font_for: Local<'s, Option<Language>>,
+    headset: ResMut<'w, Headset>,
 }
 
 /// A stick, or a yoke's wheel.
@@ -3322,8 +3427,8 @@ fn arrow_for(seen: Option<Vec2>, towards: Vec2, window: Vec2) -> (Vec2, Vec2) {
     }
 }
 
-/// Shows the step's box and the arrow pointing at its part (desktop). Not with the menu or
-/// the kneeboard over the view.
+/// Shows the step's box and the arrow pointing at its part (in VR: says what `place_vr` shows).
+/// Not with the menu or the kneeboard over the view.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn show(
     time: Res<Time<Real>>,
@@ -3342,7 +3447,6 @@ pub(super) fn show(
 ) {
     let step = tutorial.current().filter(|_| {
         tutorial.on
-            && !settings.vr
             && !menu.open
             && !hide.is_some_and(|h| h.0)
             && !kneeboard.is_some_and(|k| k.overlay_shown())
@@ -3353,10 +3457,12 @@ pub(super) fn show(
     else {
         return;
     };
+    // The window, for the arrow on the desktop (the GL headset has none).
     let window = windows.single().ok().map(|w| w.size());
-    let (Some(step), Some(window)) = (step, window) else {
+    let Some(step) = step.filter(|_| settings.vr || window.is_some()) else {
         arrow_vis.set_if_neq(Visibility::Hidden);
         box_vis.set_if_neq(Visibility::Hidden);
+        *overlay.headset = Headset::default();
         return;
     };
     let cockpit_view =
@@ -3402,7 +3508,12 @@ pub(super) fn show(
             None => Some(point),
         }
     });
-    let Some(((camera, cam_tf), at)) = cams.single().ok().zip(at) else {
+    if settings.vr {
+        arrow_vis.set_if_neq(Visibility::Hidden);
+        *overlay.headset = Headset { shown: true, at };
+        return;
+    }
+    let (Some(window), Some(((camera, cam_tf), at))) = (window, cams.single().ok().zip(at)) else {
         // Nothing to point at: the box alone.
         arrow_vis.set_if_neq(Visibility::Hidden);
         return;
@@ -3428,6 +3539,109 @@ fn place(node: &mut Node, corner: Vec2) {
         node.left = px(corner.x);
         node.top = px(corner.y);
     }
+}
+
+/// VR: the arrow by a part at `p` (cockpit frame, the eye at its origin), facing the eye, as
+/// large and as far from the part as on the desktop, as seen from the eye: from the line of
+/// sight towards the part (from the top left for one just ahead), bobbing; none at the eye.
+fn pointer_place(p: Vec3, t: f32) -> Option<Transform> {
+    let d = p.length();
+    if d < 0.05 {
+        return None;
+    }
+    let to_eye = -p / d;
+    let across = |v: Vec3| v - to_eye * v.dot(to_eye);
+    // Away from the line of sight (-Z), as seen from the eye.
+    let away = across(Vec3::Z);
+    let dir = if away.length() > NEAR_CENTRE * VR_PIXEL {
+        away.normalize()
+    } else {
+        across(Vec3::new(1.0, -1.0, 0.0)).normalize()
+    };
+    let pixel = VR_PIXEL * d;
+    let bob = BOB * (std::f32::consts::TAU * BOB_RATE * t).sin();
+    Some(Transform {
+        translation: p - dir * pixel * (GAP + ARROW / 2.0 - bob),
+        // The picture points along its +X, its front (+Z) faces the eye.
+        rotation: Quat::from_mat3(&Mat3::from_cols(dir, to_eye.cross(dir), to_eye)),
+        scale: Vec3::new(ARROW * pixel, ARROW * pixel, 1.0),
+    })
+}
+
+/// VR: shows a quad of the cockpit there (`place`), else hides it; one made for the cockpit when
+/// it has none (the first time, a rebuilt cockpit).
+fn put_quad<'a>(
+    commands: &mut Commands,
+    root: Entity,
+    mut quads: impl Iterator<Item = (&'a ChildOf, Mut<'a, Transform>, Mut<'a, Visibility>)>,
+    place: Option<Transform>,
+    quad: impl Bundle,
+) {
+    match (quads.find(|(parent, ..)| parent.parent() == root), place) {
+        (Some((_, mut tf, mut vis)), Some(place)) => {
+            tf.set_if_neq(place);
+            vis.set_if_neq(Visibility::Inherited);
+        }
+        (Some((.., mut vis)), None) => {
+            vis.set_if_neq(Visibility::Hidden);
+        }
+        (None, Some(place)) => {
+            commands.spawn((quad, place, NotShadowCaster, ChildOf(root)));
+        }
+        (None, None) => {}
+    }
+}
+
+/// VR: the box's screen, its bottom left corner at `VR_CORNER`, and the arrow by the part, both
+/// facing the eye point (the cockpit's origin); the box's camera draws only while it shows.
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
+pub(super) fn place_vr(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    headset: Res<Headset>,
+    look: Option<Res<HeadsetLook>>,
+    roots: Query<(Entity, &GlobalTransform), With<CockpitRoot>>,
+    mut screens: Query<(&ChildOf, &mut Transform, &mut Visibility), With<TutorialScreen>>,
+    mut pointers: Query<
+        (&ChildOf, &mut Transform, &mut Visibility),
+        (With<TutorialPointer>, Without<TutorialScreen>),
+    >,
+    mut cams: Query<&mut Camera, With<TutorialCamera>>,
+) {
+    let Some(look) = look else { return };
+    if let Ok(mut cam) = cams.single_mut()
+        && cam.is_active != headset.shown
+    {
+        cam.is_active = headset.shown;
+    }
+    let Ok((root, root_tf)) = roots.single() else { return };
+    let screen = headset.shown.then(|| {
+        let turn = Transform::IDENTITY.looking_to(VR_CORNER, Vec3::Y).rotation;
+        let centre = VR_CORNER + turn * (screen_size() / 2.0).extend(0.0);
+        Transform::from_translation(centre).with_rotation(turn)
+    });
+    let pointer = headset.at.filter(|_| headset.shown).and_then(|at| {
+        pointer_place(root_tf.affine().inverse().transform_point3(at), time.elapsed_secs())
+    });
+    put_quad(
+        &mut commands,
+        root,
+        screens.iter_mut(),
+        screen,
+        (TutorialScreen, Mesh3d(look.screen.clone()), MeshMaterial3d(look.screen_material.clone())),
+    );
+    put_quad(
+        &mut commands,
+        root,
+        pointers.iter_mut(),
+        pointer,
+        (
+            TutorialPointer,
+            Mesh3d(look.pointer.clone()),
+            MeshMaterial3d(look.pointer_material.clone()),
+        ),
+    );
 }
 
 #[cfg(test)]
@@ -3491,6 +3705,37 @@ mod tests {
         // Off the window to the left (or behind, to the left): on the left edge.
         let (tip, dir) = arrow_for(None, Vec2::new(-2.0, 0.0), w);
         assert_eq!((tip, dir), (Vec2::new(EDGE, 300.0), -Vec2::X));
+    }
+
+    #[test]
+    fn the_headset_arrow_points_at_its_part_facing_the_eye() {
+        // A switch low ahead (t = 0: not bobbing): the arrow comes from above, its tip just short.
+        let p = Vec3::new(0.0, -0.3, -0.5);
+        let tf = pointer_place(p, 0.0).expect("an arrow");
+        let (dir, front) = (tf.rotation * Vec3::X, tf.rotation * Vec3::Z);
+        assert!(front.dot(-p.normalize()) > 0.999, "faces the eye");
+        assert!(dir.y < -0.8 && dir.dot(front).abs() < 1e-4, "points down at it: {dir}");
+        let pixel = VR_PIXEL * p.length();
+        let tip = tf.translation + dir * tf.scale.x / 2.0;
+        assert!((tf.scale.x - ARROW * pixel).abs() < 1e-6);
+        assert!((tip.distance(p) - GAP * pixel).abs() < 1e-5);
+        // Straight ahead: from the top left, as on the desktop.
+        let dir = pointer_place(Vec3::new(0.0, 0.0, -0.7), 0.0).unwrap().rotation * Vec3::X;
+        assert!(dir.x > 0.6 && dir.y < -0.6);
+        // At the eye: none.
+        assert!(pointer_place(Vec3::ZERO, 0.0).is_none());
+    }
+
+    #[test]
+    fn the_headset_box_grows_from_its_corner() {
+        // The screen upright, facing the eye, right of and above its bottom left corner.
+        let turn = Transform::IDENTITY.looking_to(VR_CORNER, Vec3::Y).rotation;
+        let (right, up) = (turn * Vec3::X, turn * Vec3::Y);
+        assert!(right.x > 0.98 && right.y.abs() < 1e-6 && up.y > 0.98);
+        // The box at twice the desktop's size spans its image's 640 x 480 desktop pixels.
+        let size = screen_size();
+        assert!((size.x / size.y - 4.0 / 3.0).abs() < 1e-5);
+        assert!(size.x > 0.3 && size.x < 0.4, "{size}");
     }
 
     fn ctx<'a>(a: &'a Aircraft, hud: &'a HudState, mfd: &'a MfdState) -> Ctx<'a> {

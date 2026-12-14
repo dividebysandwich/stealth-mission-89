@@ -99,6 +99,7 @@ impl Plugin for Cockpit3dPlugin {
         .init_resource::<pick::Shapes>()
         .init_resource::<tooltips::TipAnchor>()
         .init_resource::<tutorial::Tutorial>()
+        .init_resource::<tutorial::Headset>()
         .add_message::<PressControl>()
         .add_message::<physical::PanelOsb>()
         .add_message::<ConsoleButton>()
@@ -146,6 +147,7 @@ impl Plugin for Cockpit3dPlugin {
                 tutorial::advance,
                 tutorial::glow,
                 tutorial::show,
+                tutorial::place_vr,
                 controls::console_panel,
                 hud_glass::switch_colour,
             )
