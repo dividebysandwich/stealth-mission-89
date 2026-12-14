@@ -46,8 +46,8 @@ use stealth_i18n::t;
 const DELAY: f32 = 0.4;
 /// A tooltip shown this recently: the next one shows at once (moving along the panel).
 const LINGER: f32 = 0.3;
-/// Longest tooltip line (characters): longer texts are wrapped here, not by the text layout
-/// (which would size the box for one line).
+/// Longest tooltip line (characters, a CJK one counting two): longer texts are wrapped here,
+/// not by the text layout (which would size the box for one line).
 const LINE_CHARS: usize = 46;
 
 /// VR: the box's image (pixels; the box is drawn twice as large as on the desktop), the screen's
@@ -930,8 +930,9 @@ fn join_keys(groups: impl IntoIterator<Item = Vec<String>>) -> String {
     }
 }
 
-/// The text broken into lines of at most `LINE_CHARS` (at spaces; a longer word on its own);
-/// each line of the text (a line break in it) starts a new one.
+/// The text broken into lines of at most `LINE_CHARS` (at spaces, and before a Chinese or
+/// Japanese character: those are written without spaces; a longer word on its own); each line
+/// of the text (a line break in it) starts a new one.
 pub(super) fn wrap(text: &str) -> String {
     text.split('\n').map(wrap_line).collect::<Vec<_>>().join("\n")
 }
@@ -940,18 +941,50 @@ fn wrap_line(text: &str) -> String {
     let mut out = String::new();
     let mut len = 0;
     for word in text.split(' ').filter(|w| !w.is_empty()) {
-        let n = word.chars().count();
-        if len > 0 && len + 1 + n > LINE_CHARS {
-            out.push('\n');
-            len = 0;
-        } else if len > 0 {
-            out.push(' ');
-            len += 1;
+        for (k, piece) in pieces(word).enumerate() {
+            let n = piece.chars().map(|c| if wide(c) { 2 } else { 1 }).sum::<usize>();
+            let space = usize::from(k == 0 && len > 0);
+            if len > 0 && len + space + n > LINE_CHARS {
+                out.push('\n');
+                len = 0;
+            } else if space > 0 {
+                out.push(' ');
+                len += 1;
+            }
+            out.push_str(piece);
+            len += n;
         }
-        out.push_str(word);
-        len += n;
     }
     out
+}
+
+/// A character drawn twice as wide: the CJK scripts', the full-width forms.
+fn wide(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{115F}' | '\u{2E80}'..='\u{A4CF}' | '\u{AC00}'..='\u{D7A3}'
+        | '\u{F900}'..='\u{FAFF}' | '\u{FE30}'..='\u{FE4F}' | '\u{FF00}'..='\u{FF60}'
+        | '\u{FFE0}'..='\u{FFE6}')
+}
+
+/// A word cut where a line may break: before each Chinese or Japanese character (not inside a
+/// Korean word, which spaces part, nor before a closing punctuation).
+fn pieces(word: &str) -> impl Iterator<Item = &str> {
+    let breaks = |c: char| {
+        wide(c)
+            && !matches!(c, '\u{1100}'..='\u{115F}' | '\u{AC00}'..='\u{D7A3}')
+            && !"、。，．：；！？）」』】〉》".contains(c)
+    };
+    let mut ends = word
+        .char_indices()
+        .filter(move |&(i, c)| i > 0 && breaks(c))
+        .map(|(i, _)| i)
+        .chain(std::iter::once(word.len()));
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        let end = ends.next()?;
+        let piece = &word[start..end];
+        start = end;
+        Some(piece)
+    })
 }
 
 /// The tooltip box (title, readout, detail and keys lines).
@@ -1444,5 +1477,15 @@ mod tests {
         assert_eq!(wrapped.replace('\n', " "), text);
         assert_eq!(wrap("Flaps"), "Flaps");
         assert_eq!(wrap(""), "");
+        // Chinese and Japanese: between the characters (two columns each), not before a
+        // closing punctuation.
+        let text = "目標の手前約15kmまで自動操縦で飛び、ロックしたら手で操縦して\
+                    攻撃してください。それから帰投します";
+        let wrapped = wrap(text);
+        let columns = |l: &str| l.chars().map(|c| if wide(c) { 2 } else { 1 }).sum::<usize>();
+        assert!(wrapped.lines().count() > 1);
+        assert!(wrapped.lines().all(|l| columns(l) <= LINE_CHARS), "{wrapped}");
+        assert!(wrapped.lines().all(|l| !l.starts_with(['。', '、'])), "{wrapped}");
+        assert_eq!(wrapped.replace('\n', ""), text);
     }
 }

@@ -2034,7 +2034,8 @@ flies there and orbits, and the lesson asks for the pod, then the guns. A submar
 low crossing runs over the datum until a pass marks the submarine) and the torpedo over the
 mark; at the sensor operator's console, the AI flying, a BT buoy for the layer, the DIFARs round
 the datum, the submarine marked on two of them, then the torpedo's program and release. Without
-MFDs (the A-6, the F-14) the pages' steps are left out. Career sorties, the campaign and multiplayer games fly without it
+MFDs (the A-6, the F-14) the pages' steps are left out. The box speaks the game's language (OPTIONS),
+the cockpit's labels and the aviation terms staying English. Career sorties, the campaign and multiplayer games fly without it
 (the in-flight menu's entry is greyed out).
 
 With head or eye tracking (chapter 1.4) the view follows your head; **Home** recentres it. In VR
