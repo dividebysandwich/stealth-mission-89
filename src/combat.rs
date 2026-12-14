@@ -593,6 +593,12 @@ fn start_combat(
 }
 
 impl Combat {
+    /// The selected missile fired now reaches the locked target (its launch zone, as last
+    /// found).
+    pub fn in_launch_zone(&self) -> bool {
+        self.launch_zone.1.is_some_and(|z| z.at_lock && z.in_zone())
+    }
+
     /// The pilot interrogated the aircraft ahead: the side's air picture learns the hostile
     /// ones (`Commands::iff`).
     pub fn interrogate(&mut self) {

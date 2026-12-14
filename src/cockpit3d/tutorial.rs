@@ -115,7 +115,9 @@ const HANDS_KM: f32 = 15.0;
 const RUN_KM: f32 = 10.0;
 /// The speed for a run on the ground (knots).
 const SLOW_KNOTS: f32 = 420.0;
-/// The throttle a carrier's catapult fires at (`Aircraft::catapult_speed`: set all the way).
+/// The throttle a takeoff run asks for; the one a carrier's catapult fires at
+/// (`Aircraft::catapult_speed`: set all the way).
+const TAKEOFF_POWER: f32 = 95.0;
 const FULL_POWER: f32 = 100.0;
 const HOME_KM: f32 = 20.0;
 /// Map units (32 world units) per km.
@@ -624,8 +626,11 @@ struct LegState {
     /// The current waypoint leads there; is past it (a waypoint back leads there).
     on_route: bool,
     past: bool,
-    /// Its target is locked (the aircraft to shoot down; any ground lock).
+    /// Its target is locked (the aircraft to shoot down; any ground lock); the selected
+    /// missile fired now reaches it (its launch zone, in the leg's HUD mode): the shot need not
+    /// wait for the run.
     locked: bool,
+    in_zone: bool,
     /// The store to use there, and the HUD mode it is used in (against an aircraft, at the
     /// ground; the camera and the supplies in any).
     best: Option<Store>,
@@ -939,7 +944,7 @@ static DEPARTURE: &[Step] = {
             detail: "The engine runs: push the throttle to full power for the takeoff run",
             keys: &[ThrottleMax, ThrottleUp],
             target: |_| T::Throttle,
-            done: |c| c.a.set_thrust >= 95.0 || !c.a.on_ground,
+            done: |c| c.a.set_thrust >= TAKEOFF_POWER || !c.a.on_ground,
         },
         Step {
             only: catapult,
@@ -1383,10 +1388,11 @@ static OBJECTIVE_STEPS: &[Step] = {
             seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Close in",
-            detail: "Keep on towards {name}, ready: the run starts about 10 km from it{how}",
+            detail: "Keep on towards {name}, ready: the shot comes once in range (the cue on \
+                     {sight}), at the latest about 10 km from it{how}",
             keys: &[],
             target: |c| c.page_display(Page::Camera),
-            done: |c| c.leg.close || c.leg.over,
+            done: |c| c.leg.close || c.leg.in_zone || c.leg.over,
         },
         Step {
             only: jet_strike,
@@ -1398,7 +1404,7 @@ static OBJECTIVE_STEPS: &[Step] = {
                      store is yours to fire, in range{how}",
             keys: &[DesignateTarget],
             target: |c| c.page_display(Page::Camera),
-            done: |c| c.leg.close || c.leg.over,
+            done: |c| c.leg.close || c.leg.in_zone || c.leg.over,
         },
         Step {
             only: jet_intercept,
@@ -1409,18 +1415,18 @@ static OBJECTIVE_STEPS: &[Step] = {
                      its launch zone; you can fire too{how}",
             keys: &[FireWeapon],
             target: |_| T::None,
-            done: |c| c.leg.close || c.leg.over,
+            done: |c| c.leg.close || c.leg.in_zone || c.leg.over,
         },
         Step {
             only: crew_run,
             seat: Seats::Crew,
             phase: OBJECTIVE,
             title: "Close in",
-            detail: "The AI pilot flies on towards {name}: the run starts about 10 km from it, \
-                     the shot is yours{how}",
+            detail: "The AI pilot flies on towards {name}: the shot is yours, once in range \
+                     (at the latest about 10 km from it){how}",
             keys: &[],
             target: |c| c.page_display(Page::Camera),
-            done: |c| c.leg.close || c.leg.over,
+            done: |c| c.leg.close || c.leg.in_zone || c.leg.over,
         },
         Step {
             only: bay,
@@ -1523,7 +1529,15 @@ static OBJECTIVE_STEPS: &[Step] = {
             title: "Take off again",
             detail: "Flaps down, then full throttle, rotate at {rotate} and climb",
             keys: &[Flaps, ThrottleMax, PitchUp],
-            target: |c| if c.a.flaps { T::Throttle } else { T::Action(Flaps) },
+            target: |c| {
+                if !c.a.flaps {
+                    T::Action(Flaps)
+                } else if c.a.set_thrust < TAKEOFF_POWER {
+                    T::Throttle
+                } else {
+                    T::Stick
+                }
+            },
             done: |c| !c.a.on_ground,
         },
         Step {
@@ -1968,8 +1982,9 @@ static ALERTS: &[Step] = {
             seat: Seats::Pilot,
             phase: WARNING,
             title: "Low fuel",
-            detail: "Under the bingo fuel, the low-fuel light blinking: leave what is left of the mission and head for the landing \
-                     base, the waypoints after the targets lead there",
+            detail: "Under the bingo fuel, the low-fuel light blinking: leave what is left of the \
+                     mission and head for the landing base. Step to the last waypoints, which \
+                     lead there; the autopilot flies them",
             keys: &[NextWaypoint],
             target: |_| T::Waypoint(NextWaypoint),
             done: |c| c.a.fuel >= c.bingo || c.a.on_ground,
@@ -2461,6 +2476,15 @@ pub(super) fn advance(
             let over = done || late || (o.unit.is_some() && obj.target_escaped);
             let near = within(at, ATTACK_KM);
             let best = best_store(o.aim, o.class, &carried, gun, data);
+            let locked = match o.aim {
+                Aim::Air => o.unit.map_or(lock.air.is_some(), |u| lock.air == Some(u)),
+                _ => lock.ground.is_some(),
+            };
+            let mode = match o.aim {
+                Aim::Air => Some(Hud::Air),
+                Aim::Ground => Some(Hud::Gnd),
+                Aim::Photo | Aim::Drop | Aim::Land => None,
+            };
             let busy = !over && !a.on_ground;
             LegState {
                 over,
@@ -2473,16 +2497,10 @@ pub(super) fn advance(
                 hands: within(at, HANDS_KM),
                 on_route: route.is_none_or(|r| r == o.k),
                 past: route.is_some_and(|r| r > o.k),
-                locked: match o.aim {
-                    Aim::Air => o.unit.map_or(lock.air.is_some(), |u| lock.air == Some(u)),
-                    _ => lock.ground.is_some(),
-                },
+                locked,
+                in_zone: locked && mode == Some(hud.mode) && combat.in_launch_zone(),
                 best,
-                mode: match o.aim {
-                    Aim::Air => Some(Hud::Air),
-                    Aim::Ground => Some(Hud::Gnd),
-                    Aim::Photo | Aim::Drop | Aim::Land => None,
-                },
+                mode,
                 doors: matches!(best, Some(Store::Weapon(w)) if sim.behind_doors(w)),
             }
         }
@@ -2498,6 +2516,7 @@ pub(super) fn advance(
             on_route: route.is_none_or(|r| r == 2),
             past: false,
             locked: false,
+            in_zone: false,
             best: None,
             mode: None,
             doors: false,
@@ -3431,6 +3450,45 @@ mod tests {
         let c = Ctx { flight: helicopter, fire: true, ..ctx(&a, &hud, &mfd) };
         let i = pick_alert(&c, &mut Vec::new(), 0.0).unwrap();
         assert!(ALERTS[i].keys.contains(&Action::ThrottleDown));
+    }
+
+    /// A missile reaching the locked target from where the aircraft is (its launch zone) is
+    /// fired there: the run's step (the pilot's, his bomb run or attack, the other seat's) does
+    /// not hold the shot back until 10 km out.
+    #[test]
+    fn the_shot_comes_once_in_range() {
+        let (a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        let runs: Vec<&Step> = OBJECTIVE_STEPS
+            .iter()
+            .filter(|s| {
+                s.title == "Close in"
+                    || s.title == "The pilot's bomb run"
+                    || s.title == "The pilot attacks"
+            })
+            .collect();
+        assert_eq!(runs.len(), 4);
+        for s in runs {
+            let far = Ctx { leg: LegState { locked: true, ..default() }, ..ctx(&a, &hud, &mfd) };
+            assert!(!(s.done)(&far), "{}", s.title);
+            let leg = LegState { locked: true, in_zone: true, ..default() };
+            assert!((s.done)(&Ctx { leg, ..ctx(&a, &hud, &mfd) }), "{}", s.title);
+        }
+    }
+
+    /// Taking off again from an objective points at what is next: the flaps, the throttle, the
+    /// stick.
+    #[test]
+    fn taking_off_again_points_at_what_is_next() {
+        let (hud, mfd) = (HudState::default(), MfdState::default());
+        let again = OBJECTIVE_STEPS.iter().find(|s| s.title == "Take off again").unwrap();
+        let mut a = Aircraft::new_on_runway(0.0);
+        let target = |a: &Aircraft| (again.target)(&ctx(a, &hud, &mfd));
+        assert_eq!(target(&a), Target::Action(Action::Flaps));
+        a.flaps = true;
+        assert_eq!(target(&a), Target::Throttle);
+        a.set_thrust = FULL_POWER;
+        assert_eq!(target(&a), Target::Stick);
     }
 
     /// A carrier's catapult fires at full power only (the throttle is asked for all the way)

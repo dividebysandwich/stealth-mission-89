@@ -2005,7 +2005,8 @@ cruise follows the route on the map (the DOS era map draws it with the waypoint 
 ahead. About 30 km out, getting ready for the attack: slower (about 400 knots,
 for a run on the ground), the HUD's attack mode (with a radar it shows its own display), the
 lock; about 15 km out, the target locked, the autopilot off (it would turn to the next waypoint
-about 8 km out); about 10 km out the run: the bay (when the store waits behind its doors; the
+about 8 km out); about 10 km out, or as soon as the missile reaches the target from where you
+are (in its launch zone: a Harpoon, a Phoenix, an AMRAAM fire from far out), the run: the bay (when the store waits behind its doors; the
 C-5's ramp), the shot, or the landing the objective asks for; then on to the next objective, and at last the way
 home and the landing (to a runway the ILS, then the autopilot off; on a carrier the meatball,
 and the wire stops the aircraft: no flare, no brakes). Dangers and threats come first while they last: a
