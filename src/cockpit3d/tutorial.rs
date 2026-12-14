@@ -41,6 +41,7 @@ use bevy::asset::RenderAssetUsages;
 use bevy::camera::primitives::MeshAabb;
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::NotShadowCaster;
+use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::pbr::ExtendedMaterial;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -51,7 +52,7 @@ use super::CockpitRoot;
 use super::controls::{Control, Highlight, press_target};
 use super::displays::CanvasRole;
 use super::layout::Effect;
-use super::levers::{Stick, ThrottleLever};
+use super::levers::{Stick, ThrottleLever, YokeWheel};
 use super::tooltips::{FONT, OnTop, TipScreenMaterial, keys_text, wrap};
 use crate::avionics::Format;
 use crate::camera::{EyeCamera, View, ViewState};
@@ -61,6 +62,7 @@ use crate::hud::{HudMode as Hud, HudState, Waypoints, map_units};
 use crate::input::Action;
 use crate::mfd::{CamDir, LeftMfd, MfdCmd, MfdSide, MfdState, OsbFn, RightMfd, osb};
 use crate::settings::{AppState, Settings};
+use crate::strike_eagle::ufc::{Key as UfcKey, Page as UfcPage, Ufc};
 use crate::world::{WU, WorldPos};
 
 /// Sky blue: the blinking overlay, the arrow and the box's outline.
@@ -144,9 +146,75 @@ enum Target {
     /// panel has none, its keys zoom.
     CamZoom,
     Display(CanvasRole),
+    /// The camera's display: that MFD, else the cockpit's own one showing the pod's picture
+    /// (the A-6's sensor scope, the F-14's VDI or TID: they have no MFDs).
+    CamDisplay(CanvasRole),
     Stick,
     /// The throttle (a helicopter's collective).
     Throttle,
+}
+
+/// The point of a mesh (its own frame) at texture coordinates `uv`: in the first triangle
+/// holding them, by their barycentric coordinates there.
+fn uv_on_mesh(m: &Mesh, uv: Vec2) -> Option<Vec3> {
+    let Some(VertexAttributeValues::Float32x3(p)) = m.attribute(Mesh::ATTRIBUTE_POSITION) else {
+        return None;
+    };
+    let Some(VertexAttributeValues::Float32x2(t)) = m.attribute(Mesh::ATTRIBUTE_UV_0) else {
+        return None;
+    };
+    let index: Vec<usize> = match m.indices() {
+        Some(Indices::U16(i)) => i.iter().map(|&i| i as usize).collect(),
+        Some(Indices::U32(i)) => i.iter().map(|&i| i as usize).collect(),
+        None => (0..p.len()).collect(),
+    };
+    for &[a, b, c] in index.as_chunks::<3>().0 {
+        let ta = Vec2::from(*t.get(a)?);
+        let (e1, e2, d) = (Vec2::from(*t.get(b)?) - ta, Vec2::from(*t.get(c)?) - ta, uv - ta);
+        let den = e1.perp_dot(e2);
+        if den.abs() < 1e-12 {
+            continue;
+        }
+        let (u, v) = (d.perp_dot(e2) / den, e1.perp_dot(d) / den);
+        if u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4 {
+            let at = |i: usize| p.get(i).map(|&q| Vec3::from(q));
+            return Some(at(a)? * (1.0 - u - v) + at(b)? * u + at(c)? * v);
+        }
+    }
+    None
+}
+
+/// What a touch zone does for a target (the F-35C's and the Rafale's touchscreens).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Want {
+    Action(Action),
+    Cmd(MfdCmd),
+}
+
+/// What a target's touch zone does, the likeliest first.
+fn wants(target: Target, mfd: &MfdState) -> Vec<Want> {
+    match target {
+        Target::Action(a) => vec![Want::Action(a)],
+        // WP+ / WP-, else the button bringing the waypoints' page up.
+        Target::Waypoint(a) => {
+            let mut w = vec![Want::Action(a)];
+            if let Target::Button(c, _) = format_button(mfd, page_side(&mfd.av), Format::Hsi, a) {
+                w.push(Want::Cmd(c));
+            }
+            w
+        }
+        // The Rafale's menu has a key a mode; the F-35C's master mode key steps them.
+        Target::Effect(Effect::HudMode(m)) if mfd.av.rafale() => {
+            let modes = [Action::HudNav, Action::HudAir, Action::HudGnd];
+            modes.get(m as usize).map(|&a| Want::Action(a)).into_iter().collect()
+        }
+        Target::Effect(e) => e.action(mfd).map(Want::Action).into_iter().collect(),
+        Target::Cmd(c) => vec![Want::Cmd(c)],
+        Target::Button(c, key) => vec![Want::Cmd(c), Want::Action(key)],
+        Target::Zoom => vec![Want::Cmd(zoom_cmds(mfd)[0])],
+        Target::CamZoom => vec![Want::Cmd(MfdCmd::CamZoomCycle)],
+        _ => Vec::new(),
+    }
 }
 
 /// The zoom in and zoom out commands: the classic left MFD's, the modern HSD's range (RNG-,
@@ -157,6 +225,23 @@ fn zoom_cmds(mfd: &MfdState) -> [MfdCmd; 2] {
     } else {
         [MfdCmd::ZoomIn, MfdCmd::ZoomOut]
     }
+}
+
+/// The F-15E's UFC key for key action `a`: the line's button on the page shown, else the key
+/// bringing that page up (A/P; MENU, which goes to MENU 1 from any other page and from MENU 1 to
+/// MENU 2). None: no line of the UFC does it.
+fn strike_eagle_key(a: Action, page: UfcPage) -> Option<UfcKey> {
+    use UfcKey::{Ap, Menu, Pb};
+    Some(match (a, page) {
+        (Action::Autopilot, UfcPage::Menu1) => Pb(6),
+        (Action::Autopilot, UfcPage::Autopilot) => Pb(0),
+        (Action::Autopilot, _) => Ap,
+        (Action::NextWaypoint, UfcPage::Menu1 | UfcPage::Data1 | UfcPage::Autopilot) => Pb(5),
+        (Action::NextWaypoint, _) => Menu,
+        (Action::Ils, UfcPage::Menu2) => Pb(2),
+        (Action::Ils, _) => Menu,
+        _ => return None,
+    })
 }
 
 /// The bezel button that brings a format up on an MFD with the modern avionics: its own bottom
@@ -195,6 +280,16 @@ fn page_side(av: &crate::avionics::AvionicsState) -> MfdSide {
     } else {
         MfdSide::Right
     })
+}
+
+/// An MFD's display.
+fn side_role(side: MfdSide) -> CanvasRole {
+    match side {
+        MfdSide::Left => CanvasRole::Left,
+        MfdSide::Right => CanvasRole::Right,
+        MfdSide::Third => CanvasRole::Third,
+        MfdSide::Fourth => CanvasRole::Fourth,
+    }
 }
 
 /// The key that brings a page up.
@@ -401,6 +496,9 @@ enum Leg {
 struct Flight {
     helicopter: bool,
     bomb_bay: bool,
+    /// The gear goes up and down: the jets', the RAH-66's wheels (touching down with them up
+    /// wrecks it).
+    retract_gear: bool,
     /// What the leg's objective asks for (None: the departure, the return).
     aim: Option<Aim>,
 }
@@ -418,6 +516,10 @@ fn jets(f: Flight) -> bool {
 }
 fn helicopters(f: Flight) -> bool {
     f.helicopter
+}
+/// The gear goes up after the takeoff, down for the landing.
+fn gear(f: Flight) -> bool {
+    f.retract_gear
 }
 /// An objective a store is fired at.
 fn stores(f: Flight) -> bool {
@@ -456,6 +558,9 @@ fn land_jets(f: Flight) -> bool {
 fn land_helicopters(f: Flight) -> bool {
     f.aim == Some(Aim::Land) && f.helicopter
 }
+fn land_gear(f: Flight) -> bool {
+    f.aim == Some(Aim::Land) && f.retract_gear
+}
 
 /// How a leg stands this frame.
 #[derive(Debug, Clone, Copy, Default)]
@@ -485,6 +590,40 @@ struct LegState {
     mode: Option<Hud>,
 }
 
+/// The countermeasures used since a threat began (its alert asks for them until then): against
+/// a radar-guided missile chaff, the ECM or a decoy; an infrared one flares, the IR jammer or a
+/// decoy; a radar tracking the aircraft a decoy (no alarm while it flies) or the ECM (the
+/// radars' alert rises half as fast).
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+struct Countered {
+    radar: bool,
+    ir: bool,
+    tracking: bool,
+}
+
+impl Countered {
+    /// This frame's: a countermeasure released shows its lamp, else one fewer is left (no free
+    /// slot to light it; `was`: the flares, chaff and decoys last frame); a threat over forgets.
+    fn update(
+        self,
+        lights: &stealth_sim::Lights,
+        stores: (i32, i32, i32),
+        was: (i32, i32, i32),
+        tracked: bool,
+    ) -> Self {
+        let (flare, chaff, decoy) = (
+            lights.flare || stores.0 < was.0,
+            lights.chaff || stores.1 < was.1,
+            lights.decoy || stores.2 < was.2,
+        );
+        Self {
+            radar: lights.rad_threat && (self.radar || chaff || decoy || lights.ecm),
+            ir: lights.ir_threat && (self.ir || flare || decoy || lights.irj),
+            tracking: tracked && (self.tracking || decoy || lights.ecm),
+        }
+    }
+}
+
 /// What the steps read.
 struct Ctx<'a> {
     a: &'a Aircraft,
@@ -510,6 +649,10 @@ struct Ctx<'a> {
     /// A fire burns on board; the bay doors are jammed open (damage: they no longer close).
     fire: bool,
     jammed: bool,
+    /// The countermeasures used against the threats; the HUD mode the nearest-target key puts
+    /// the HUD in with the modern avionics (`Stores::nearest_mode`).
+    countered: Countered,
+    nearest: Hud,
     /// Time acceleration is on.
     accel: bool,
     /// The fuel (lbs) below which the low-fuel light blinks (the flown aircraft's bingo).
@@ -524,6 +667,13 @@ impl Ctx<'_> {
     /// The leg's store is selected (or there is none to select).
     fn best_selected(&self) -> bool {
         self.leg.best.is_none_or(|b| self.selected == Some(b))
+    }
+
+    /// With the modern avionics the nearest-target key puts the HUD in the selected weapon's
+    /// mode, not the leg's (a turret gun's is GND, against an aircraft): the 'B' key picks the
+    /// target in the HUD's mode as it is.
+    fn nearest_misses(&self) -> bool {
+        self.mfd.modern && self.leg.mode.is_some_and(|m| m != self.nearest)
     }
 
     /// The realistic (modern) avionics select each weapon in its own HUD mode only
@@ -622,13 +772,9 @@ impl Ctx<'_> {
 
     /// The display showing a page.
     fn page_display(&self, page: Page) -> Target {
-        self.page(page).map_or(Target::None, |side| {
-            Target::Display(match side {
-                MfdSide::Left => CanvasRole::Left,
-                MfdSide::Right => CanvasRole::Right,
-                MfdSide::Third => CanvasRole::Third,
-                MfdSide::Fourth => CanvasRole::Fourth,
-            })
+        self.page(page).map_or(Target::None, |side| match page {
+            Page::Camera => Target::CamDisplay(side_role(side)),
+            _ => Target::Display(side_role(side)),
         })
     }
 
@@ -736,7 +882,7 @@ static DEPARTURE: &[Step] = {
             done: |c| !c.a.on_ground,
         },
         Step {
-            only: jets,
+            only: gear,
             phase: TAKEOFF,
             title: "Gear up",
             detail: "Once climbing: the gear out is slow and seen by the radars",
@@ -1059,7 +1205,13 @@ static OBJECTIVE_STEPS: &[Step] = {
             title: "Lock the {target}",
             detail: "Lock {name}, the nearest aircraft first: the HUD's box frames it",
             keys: &[NearestTarget, SelectTarget],
-            target: |_| T::Action(NearestTarget),
+            target: |c| {
+                if c.nearest_misses() {
+                    T::Effect(Effect::Action(SelectTarget))
+                } else {
+                    T::Action(NearestTarget)
+                }
+            },
             done: |c| c.leg.locked || c.leg.over || c.leg.hands && c.a.autopilot_alt > 0.0,
         },
         Step {
@@ -1130,7 +1282,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
-            only: land_jets,
+            only: land_gear,
             phase: OBJECTIVE,
             title: "Gear down",
             detail: "Lower the gear for the landing at {name}",
@@ -1175,7 +1327,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| !c.a.on_ground,
         },
         Step {
-            only: land_jets,
+            only: land_gear,
             phase: OBJECTIVE,
             title: "Gear up",
             detail: "Once climbing: the gear out is slow and seen by the radars",
@@ -1298,7 +1450,7 @@ static RETURN_STEPS: &[Step] = {
             done: |c| c.a.set_thrust <= 60.0,
         },
         Step {
-            only: jets,
+            only: gear,
             phase: LANDING,
             title: "Gear down",
             detail: "Lower the gear: three green lamps show when it is down",
@@ -1387,7 +1539,7 @@ static ALERTS: &[Step] = {
                      far enough, a decoy draws it away",
             keys: &[Chaff, Ecm, Decoy],
             target: |_| T::Action(Chaff),
-            done: |c| !c.lights.rad_threat || c.lights.chaff || c.stores.1 == 0,
+            done: |c| !c.lights.rad_threat || c.countered.radar || c.stores.1 == 0,
         },
         Step {
             only: all,
@@ -1397,7 +1549,7 @@ static ALERTS: &[Step] = {
                      from far enough, a decoy draws it away",
             keys: &[Flare, IrJammer, Decoy],
             target: |_| T::Action(Flare),
-            done: |c| !c.lights.ir_threat || c.lights.flare || c.stores.0 == 0,
+            done: |c| !c.lights.ir_threat || c.countered.ir || c.stores.0 == 0,
         },
         Step {
             only: all,
@@ -1436,14 +1588,12 @@ static ALERTS: &[Step] = {
             only: all,
             phase: THREAT,
             title: "Tracked by a radar",
-            detail: "Descend, slow down, keep the wings level and the bay shut until the radar \
-                     loses you (EMV and signal bars apart); the tactical page shows its circle",
-            keys: &[ThrottleDown],
-            target: |c| match c.page_display(Page::Tactical) {
-                T::None => T::Display(CanvasRole::Rwr),
-                t => t,
-            },
-            done: |c| !c.tracked || c.leg.near,
+            detail: "A decoy stops its alarm while it flies; the ECM slows its alert (but is heard \
+                     farther). Then descend, slow down, keep the wings level and the bay shut \
+                     until the radar loses you (EMV and signal bars apart)",
+            keys: &[Decoy, Ecm, ThrottleDown],
+            target: |c| if c.stores.2 > 0 { T::Action(Decoy) } else { T::Action(Ecm) },
+            done: |c| !c.tracked || c.countered.tracking || c.leg.near,
         },
         Step {
             only: all,
@@ -1588,6 +1738,10 @@ pub(super) struct Tutorial {
     /// (seconds).
     alert: Option<(usize, f32)>,
     alert_since: Vec<Option<f32>>,
+    /// The countermeasures used since each threat began, and the flares, chaff and decoys
+    /// last frame (one released: fewer).
+    countered: Countered,
+    released: (i32, i32, i32),
     /// The step's phase, title and detail with their words, and what they were filled for
     /// (the threat, the step, the store it names).
     texts: [String; 3],
@@ -1597,6 +1751,8 @@ pub(super) struct Tutorial {
     target: Target,
     part: Option<Entity>,
     pair: Option<Entity>,
+    /// The touch zone the arrow points at on `part` (a touchscreen's uv), if it is one.
+    spot: Option<Vec2>,
     /// The parts blinking, and their overlays.
     glowing: [Option<Entity>; 2],
     glows: Vec<Entity>,
@@ -1804,6 +1960,7 @@ pub(super) fn advance(
         Res<Waypoints>,
         Res<crate::combat::TimeAccel>,
     ),
+    stores_mode: Res<crate::hud::Stores>,
     combat: Option<Res<crate::combat::Combat>>,
     (career, campaign): (
         Option<Res<crate::career::CareerFlight>>,
@@ -1831,7 +1988,13 @@ pub(super) fn advance(
             tutorial.home = IVec2::new(p.x, p.y);
         }
         let spec = settings.aircraft.spec();
-        let f = Flight { helicopter: spec.helicopter, bomb_bay: spec.bomb_bay, aim: None };
+        let retract_gear = spec.flight().heli.as_ref().is_none_or(|r| r.retract_gear.is_some());
+        let f = Flight {
+            helicopter: spec.helicopter,
+            bomb_bay: spec.bomb_bay,
+            retract_gear,
+            aim: None,
+        };
         let aims: Vec<Aim> = tutorial.objectives.iter().map(|o| o.aim).collect();
         tutorial.plan = lesson(f, &aims);
         tutorial.discovered = vec![None; DISCOVERY.len()];
@@ -1849,6 +2012,9 @@ pub(super) fn advance(
     let gun = sim.has_gun() && sim.gun_ammo() > 0;
     let lock = sim.targeting();
     let (lights, stores, tracked) = (sim.lights(), sim.stores(), sim.identification().2 > 0);
+    let countered = tutorial.countered.update(&lights, stores, tutorial.released, tracked);
+    (tutorial.countered, tutorial.released) = (countered, stores);
+    let nearest = stores_mode.nearest_mode();
     let damage = sim.damage_effects();
     let (fire, jammed) = (damage.bits & stealth_sim::dmg::FIRE != 0, damage.doors_jammed);
     let accel = time_accel.on();
@@ -1953,6 +2119,8 @@ pub(super) fn advance(
             tracked,
             fire,
             jammed,
+            countered,
+            nearest,
             accel,
             bingo: settings.aircraft.spec().flight().bingo,
         };
@@ -1989,6 +2157,8 @@ pub(super) fn advance(
         tracked,
         fire,
         jammed,
+        countered,
+        nearest,
         accel,
         bingo: settings.aircraft.spec().flight().bingo,
     };
@@ -2050,21 +2220,170 @@ pub(super) struct Overlay<'w, 's> {
     lines: Query<'w, 's, LineView, (Without<TutorialBox>, Without<TutorialArrow>)>,
 }
 
+/// A stick, or a yoke's wheel.
+type StickOrYoke = Or<(With<Stick>, With<YokeWheel>)>;
+
 /// The cockpit parts a step points at.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct Parts<'w, 's> {
     controls: Query<'w, 's, (Entity, &'static Control, &'static Transform)>,
     displays: Query<'w, 's, (Entity, &'static CanvasRole), With<Mesh3d>>,
-    sticks: Query<'w, 's, Entity, With<Stick>>,
+    /// The stick, else a yoke's wheel (the C-5M's, the C-130's).
+    sticks: Query<'w, 's, Entity, StickOrYoke>,
     throttles: Query<'w, 's, Entity, With<ThrottleLever>>,
     root: Query<'w, 's, &'static GlobalTransform, With<CockpitRoot>>,
     children: Query<'w, 's, &'static Children>,
     /// The cockpit's meshes (not the overlays).
     meshes: Query<'w, 's, (&'static Mesh3d, &'static GlobalTransform), Without<TutorialGlow>>,
     mesh_assets: Res<'w, Assets<Mesh>>,
+    /// The F-15E's up-front control (its page: which of its keys a step points at).
+    ufc: Option<Res<'w, Ufc>>,
+    /// The stores on board (which station holds the step's), the A-6's station switches.
+    combat: Option<Res<'w, crate::combat::Combat>>,
+    intruder: Option<Res<'w, crate::intruder::IntruderPanel>>,
+    /// The F-35C's panoramic display: its touch zones (the frame drawn last) and its portals;
+    /// the Rafale's touch menu page shown.
+    pcd_map: Option<Res<'w, crate::f35::pcd::TouchMap>>,
+    pcd: Option<Res<'w, crate::f35::pcd::PcdState>>,
+    rafale_menu: Option<Res<'w, crate::rafale::MenuPage>>,
 }
 
 impl Parts<'_, '_> {
+    /// A touch zone doing what a target does, when no part does it (the modern F-35C's panoramic
+    /// display, the Rafale's touchscreens): the display and the zone's middle (uv: 0..1 across,
+    /// 0..1 down, as the touches are); for a zone on a page not up, the one bringing it.
+    fn spot(&self, target: Target, mfd: &MfdState) -> Option<(Entity, Vec2)> {
+        use crate::f35::pcd::{self, Touch};
+        use crate::rafale::{pages, small};
+        if !mfd.modern {
+            return None;
+        }
+        let display = |role| self.displays.iter().find(|(_, r)| **r == role).map(|(e, _)| e);
+        let wants = wants(target, mfd);
+        if mfd.av.f35() {
+            let e = display(CanvasRole::Pcd)?;
+            let units = Vec2::new(pcd::UNITS.0 as f32, pcd::UNITS.1 as f32);
+            let centre = |a: &pcd::Area| Vec2::new(a[0] + a[2] / 2.0, a[1] + a[3] / 2.0);
+            // An MFD's page: its portal.
+            if let Target::Display(role) | Target::CamDisplay(role) = target {
+                let side = match role {
+                    CanvasRole::Left => MfdSide::Left,
+                    CanvasRole::Right => MfdSide::Right,
+                    CanvasRole::Third => MfdSide::Third,
+                    CanvasRole::Fourth => MfdSide::Fourth,
+                    _ => return None,
+                };
+                return Some((e, centre(&self.pcd.as_deref()?.portal_of(side)?.page) / units));
+            }
+            let map = self.pcd_map.as_deref()?;
+            let does = |t: Touch| match t {
+                Touch::Action(a) => Some(Want::Action(a)),
+                Touch::Osb(side, slot) => match osb(side, slot, mfd)?.1 {
+                    OsbFn::Action(a) => Some(Want::Action(a)),
+                    OsbFn::Cmd(c) => Some(Want::Cmd(c)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            // A zone not hidden by one drawn over it (MENU's).
+            let shown = |a: &pcd::Area, t: Touch| map.at(centre(a)) == Some(t);
+            let zone = wants.iter().find_map(|&w| {
+                let (a, _) =
+                    map.zones.iter().rev().find(|&&(a, t)| does(t) == Some(w) && shown(&a, t))?;
+                Some(centre(a))
+            });
+            // Else a window showing the page with its buttons: a tap puts it up in its portal.
+            let zone = zone.or_else(|| {
+                let page = match wants.first()? {
+                    Want::Action(
+                        Action::Chaff | Action::Flare | Action::Decoy | Action::Ecm | Action::IrJammer,
+                    ) => Format::Tews,
+                    Want::Action(Action::NextWaypoint | Action::LastWaypoint) => Format::Hsi,
+                    _ => return None,
+                };
+                let s = self.pcd.as_deref()?;
+                let (a, _) = map.zones.iter().rev().find(|&&(a, t)| {
+                    matches!(t, Touch::Mini(pos, i) if s.minis.get(pos).is_some_and(|m| m[i] == page))
+                        && shown(&a, t)
+                })?;
+                Some(centre(a))
+            });
+            return Some((e, zone? / units));
+        }
+        if !mfd.av.rafale() {
+            return None;
+        }
+        // The autopilot display's keys are always up.
+        if wants.contains(&Want::Action(Action::Autopilot)) {
+            return Some((display(CanvasRole::Rmpd)?, small::ap_engage_key() / small::ap_units()));
+        }
+        // A format: its tab on the lateral display.
+        if let Target::Button(cmd, _) = target {
+            let (side, format) = match cmd {
+                MfdCmd::Assign(s, f) | MfdCmd::Format(s, f) | MfdCmd::Page(s, f) => (s, Some(f)),
+                MfdCmd::Row(s, k) => (s, mfd.av.formats(s).get(k as usize).copied()),
+                _ => (MfdSide::Right, None),
+            };
+            let role = if side == MfdSide::Left { CanvasRole::Left } else { CanvasRole::Right };
+            if let Some(at) = format.and_then(pages::tab_centre) {
+                return Some((display(role)?, at / pages::LATERAL_UNITS));
+            }
+        }
+        // The touch menu's key, else its page key towards the page that has it.
+        let page = self.rafale_menu.as_deref().map_or(0, |m| m.0);
+        let at = wants.iter().find_map(|&w| {
+            let effect = match w {
+                Want::Action(a) => crate::rafale::Effect::Action(a),
+                Want::Cmd(c) => crate::rafale::Effect::Mfd(c),
+            };
+            small::menu_key_for(effect, page)
+        })?;
+        Some((display(CanvasRole::Lmpd)?, at / small::menu_units()))
+    }
+
+    /// The world point of a uv on a display's mesh (`Picker::uv_at`'s inverse).
+    fn uv_point(&self, e: Entity, uv: Vec2) -> Option<Vec3> {
+        let (mesh, tf) = self.meshes.get(e).ok()?;
+        Some(tf.transform_point(uv_on_mesh(self.mesh_assets.get(mesh.id())?, uv)?))
+    }
+
+    /// The weapon key's part without its cap, for store `want`: the F-14 RIO's WPN SEL (it
+    /// steps the store, `tomcat::crew::rio_buttons`), else the F-4E's station button of a pylon
+    /// holding it (the key pressed until it is selected, `phantom::station_select`), else the
+    /// A-6's switch of a station holding it, turned from OFF (`intruder::computer` selects it).
+    fn weapon_control(&self, want: Option<Store>) -> Option<Entity> {
+        use crate::intruder::{StationSelect, computer::STATION_BAYS};
+        use crate::phantom::{GUN, STATIONS};
+        let find =
+            |e: Effect| self.controls.iter().find(|(_, c, _)| c.effect == e).map(|(e, ..)| e);
+        if let Some(e) = find(Effect::Tomcat(crate::tomcat::Key::WeaponSelect)) {
+            return Some(e);
+        }
+        let want = match want? {
+            Store::Weapon(w) => w,
+            Store::Gun => GUN,
+        };
+        let (bays, _) = self.combat.as_deref()?.sim.bays();
+        // A station's bay holds it (None: the F-4E's gun).
+        let holds = |bay: Option<usize>| match bay {
+            None => want == GUN,
+            Some(b) => bays.get(b).is_some_and(|&(w, n)| w == want && n > 0),
+        };
+        let pylon = STATIONS
+            .into_iter()
+            .filter(|s| holds(s.bay()))
+            .find_map(|s| find(Effect::Phantom(crate::phantom::Key::Station(s))));
+        pylon.or_else(|| {
+            let panel = self.intruder.as_deref()?;
+            STATION_BAYS.iter().zip(1u8..).find_map(|(&bay, n)| {
+                let off = panel.stations.get(n as usize - 1) == Some(&StationSelect::Off);
+                (off && bay.is_some() && holds(bay))
+                    .then(|| find(Effect::Intruder(crate::intruder::Key::Station(n))))
+                    .flatten()
+            })
+        })
+    }
+
     /// The part a target is (None: not in this cockpit).
     fn entity(&self, target: Target, mfd: &MfdState) -> Option<Entity> {
         let by_action =
@@ -2077,42 +2396,61 @@ impl Parts<'_, '_> {
         let find = |f: &dyn Fn(Effect) -> bool| {
             self.controls.iter().find(|(_, c, _)| f(c.effect)).map(|(e, ..)| e)
         };
+        let display = |role| self.displays.iter().find(|(_, r)| **r == role).map(|(e, _)| e);
         // A bezel button or a panel's control sends the command.
         let sends = |e: Effect, cmd: MfdCmd| match e {
             Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)),
             e => e == Effect::Mfd(cmd),
         };
+        // The F-15E's UFC: the line's button for the key, else the key bringing its page up.
+        let ufc_key = |a: Action| {
+            let key = strike_eagle_key(a, self.ufc.as_ref()?.page)?;
+            find(&|e| e == Effect::StrikeEagle(key))
+        };
+        // HUD mode `m` without its cap: the F-14's steering button (`tomcat::avionics::
+        // steer_mode` sets the HUD's mode), the F-4E's sight knob (a mode a press).
+        let panel_mode = |m: u8| {
+            use crate::tomcat::SteerMode::{AirToAir, AirToGround, Cruise};
+            let steer = Effect::Tomcat(crate::tomcat::Key::Steer(
+                *[Cruise, AirToAir, AirToGround].get(m as usize)?,
+            ));
+            find(&|e| e == steer || e == Effect::Phantom(crate::phantom::Key::SightMode))
+        };
         match target {
             Target::None => None,
-            Target::Action(a) => by_action(a),
+            Target::Action(a) => by_action(a).or_else(|| ufc_key(a)),
             // The F-16 has no NAV cap: A-A again goes back to NAV.
             Target::Effect(Effect::HudMode(0)) => find(&|e| e == Effect::HudMode(0))
                 .or_else(|| find(&|e| e == Effect::HudMode(1)))
-                .or_else(|| by_action(Action::HudMode)),
-            Target::Effect(effect) => {
-                find(&|e| e == effect).or_else(|| by_key(effect.action(mfd)?))
-            }
+                .or_else(|| by_action(Action::HudMode))
+                .or_else(|| panel_mode(0)),
+            Target::Effect(effect) => find(&|e| e == effect)
+                .or_else(|| by_key(effect.action(mfd)?))
+                .or_else(|| match effect {
+                    Effect::HudMode(m) => panel_mode(m),
+                    _ => None,
+                }),
             // The classic panel has no bezel buttons: its cap for the command's key.
             Target::Cmd(cmd) => {
                 find(&|e| sends(e, cmd)).or_else(|| by_key(crate::mfd::cmd_action(cmd)))
             }
             Target::Button(cmd, key) => find(&|e| sends(e, cmd)).or_else(|| by_key(key)),
-            Target::Display(role) => {
-                self.displays.iter().find(|(_, r)| **r == role).map(|(e, _)| e)
-            }
+            Target::Display(role) => display(role),
+            Target::CamDisplay(role) => display(role).or_else(|| {
+                [CanvasRole::Sensor, CanvasRole::F14Vdi, CanvasRole::Tid]
+                    .into_iter()
+                    .find_map(display)
+            }),
             Target::Zoom => self.entity(Target::Cmd(zoom_cmds(mfd)[0]), mfd),
             Target::CamZoom => self.entity(Target::Cmd(MfdCmd::CamZoomCycle), mfd).or_else(|| {
                 let side = if mfd.modern { mfd.av.shown(Format::Tgp)? } else { MfdSide::Right };
-                let role = match side {
-                    MfdSide::Left => CanvasRole::Left,
-                    MfdSide::Right => CanvasRole::Right,
-                    MfdSide::Third => CanvasRole::Third,
-                    MfdSide::Fourth => CanvasRole::Fourth,
-                };
-                self.entity(Target::Display(role), mfd)
+                self.entity(Target::CamDisplay(side_role(side)), mfd)
             }),
-            Target::Waypoint(a) => by_action(a).or_else(|| {
+            Target::Waypoint(a) => by_action(a).or_else(|| ufc_key(a)).or_else(|| {
                 let page = if !mfd.modern {
+                    // The classic WAY page is the right MFD's: none in the Tornado's and the
+                    // F-4E's cockpits (their key would bring up a page not there).
+                    display(CanvasRole::Right)?;
                     Target::Effect(Effect::Action(Action::SelectWaypoint))
                 } else if mfd.av.shown(Format::Hsi).is_none() {
                     format_button(mfd, page_side(&mfd.av), Format::Hsi, a)
@@ -2183,9 +2521,18 @@ pub(super) fn glow(
     highlights: Query<(), With<Highlight>>,
 ) {
     let tutorial = &mut *tutorial;
-    tutorial.part = tutorial.on.then(|| parts.entity(tutorial.target, &mfd)).flatten();
-    tutorial.pair = tutorial.on.then(|| parts.pair(tutorial.target, &mfd)).flatten();
-    let blinking = [tutorial.part, tutorial.pair];
+    let (on, target) = (tutorial.on, tutorial.target);
+    let want = tutorial.filled.and_then(|f| f.2);
+    let part = on.then(|| parts.entity(target, &mfd)).flatten().or_else(|| {
+        let weapon = on && target == Target::Action(Action::SelectWeapon);
+        weapon.then(|| parts.weapon_control(want)).flatten()
+    });
+    // Else a touch zone: the arrow at it, the display not blinking all over.
+    let spot = (on && part.is_none()).then(|| parts.spot(target, &mfd)).flatten();
+    tutorial.part = part.or(spot.map(|s| s.0));
+    tutorial.spot = spot.map(|s| s.1);
+    tutorial.pair = on.then(|| parts.pair(target, &mfd)).flatten();
+    let blinking = [part, tutorial.pair];
     // The overlays went with a rebuilt cockpit: made again.
     let gone = tutorial.glows.iter().any(|&g| !glows.contains(g));
     if blinking != tutorial.glowing || gone {
@@ -2330,7 +2677,10 @@ pub(super) fn show(
 
     // Two parts blinking together: the arrow points between them.
     let at = tutorial.part.filter(|_| cockpit_view).and_then(|e| {
-        let point = parts.point(e, &mut cache)?;
+        let point = match tutorial.spot {
+            Some(uv) => parts.uv_point(e, uv)?,
+            None => parts.point(e, &mut cache)?,
+        };
         match tutorial.pair.and_then(|p| parts.point(p, &mut cache)) {
             Some(other) => Some((point + other) / 2.0),
             None => Some(point),
@@ -2367,6 +2717,39 @@ fn place(node: &mut Node, corner: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_strike_eagle_ufc_key_does_it_within_three_presses() {
+        use crate::cockpit3d::{PanelKeys, PanelOut};
+        use UfcPage::*;
+        for a in [Action::Autopilot, Action::NextWaypoint, Action::Ils] {
+            for page in [Menu1, Menu2, Data1, Data2, Autopilot] {
+                let mut ufc = Ufc { page, ..Default::default() };
+                let done = (0..3).any(|_| {
+                    let key = strike_eagle_key(a, ufc.page).expect("a UFC key");
+                    ufc.press(key) == Some(PanelOut::Action(a))
+                });
+                assert!(done, "{a:?} from {page:?}");
+            }
+        }
+        assert_eq!(strike_eagle_key(Action::Gear, Menu1), None);
+    }
+
+    /// A touch zone's point on its display: the uv's place on the mesh (a rectangle 2 by 1,
+    /// its uv from the top left corner).
+    #[test]
+    fn a_touch_zone_is_found_on_its_display() {
+        let m = Mesh::from(Rectangle::new(2.0, 1.0));
+        let near = |uv: Vec2, p: Vec3| {
+            let at = uv_on_mesh(&m, uv).expect("on the mesh");
+            assert!(at.distance(p) < 1e-4, "{uv} at {at}, not {p}");
+        };
+        near(Vec2::ZERO, Vec3::new(-1.0, 0.5, 0.0));
+        near(Vec2::splat(0.5), Vec3::ZERO);
+        near(Vec2::new(0.75, 0.25), Vec3::new(0.5, 0.25, 0.0));
+        near(Vec2::ONE, Vec3::new(1.0, -0.5, 0.0));
+        assert_eq!(uv_on_mesh(&m, Vec2::new(1.5, 0.5)), None);
+    }
 
     #[test]
     fn the_arrow_sticks_to_the_window_edge() {
@@ -2410,6 +2793,8 @@ mod tests {
             tracked: false,
             fire: false,
             jammed: false,
+            countered: Countered::default(),
+            nearest: Hud::Gnd,
             accel: false,
             bingo: 1500.0,
         }
@@ -2418,9 +2803,15 @@ mod tests {
     const AIMS: [Aim; 5] = [Aim::Ground, Aim::Air, Aim::Photo, Aim::Drop, Aim::Land];
 
     fn flights() -> impl Iterator<Item = Flight> {
-        [(false, true), (false, false), (true, false)]
+        // A jet with a bay, one with pylons, a helicopter on skids, one with wheels (the RAH-66).
+        [(false, true, true), (false, false, true), (true, false, false), (true, true, true)]
             .into_iter()
-            .map(|(helicopter, bomb_bay)| Flight { helicopter, bomb_bay, aim: None })
+            .map(|(helicopter, bomb_bay, retract_gear)| Flight {
+                helicopter,
+                bomb_bay,
+                retract_gear,
+                aim: None,
+            })
     }
 
     fn every_step() -> impl Iterator<Item = &'static Step> {
@@ -2653,7 +3044,7 @@ mod tests {
     /// leg it may still come on.
     #[test]
     fn a_display_is_discovered_once() {
-        let f = Flight { helicopter: false, bomb_bay: true, aim: None };
+        let f = Flight { helicopter: false, bomb_bay: true, retract_gear: true, aim: None };
         let mut t = Tutorial { plan: lesson(f, &[Aim::Ground, Aim::Ground]), ..default() };
         t.discovered = vec![None; DISCOVERY.len()];
         let all = t.plan.len();
@@ -2774,17 +3165,24 @@ mod tests {
         c.stores = (4, 4, 2);
         c.lights.rad_threat = true;
         assert_eq!(title(alert(&c, 0.0)), Some("Radar-guided missile: chaff"));
+        // Chaff released (its lamp, then out again): evade, chaff no longer asked for.
         c.lights.chaff = true;
+        c.countered = c.countered.update(&c.lights, c.stores, c.stores, false);
+        c.lights.chaff = false;
         let evade = alert(&c, 0.0).unwrap();
         assert_eq!(evade.title, "Evade the missile");
         assert_eq!((evade.target)(&c), Target::Action(Action::Decoy));
         c.lights = default();
+        c.countered = default();
         c.lights.ir_threat = true;
         c.stores.0 = 0;
         assert_eq!(title(alert(&c, 0.0)), Some("Evade the missile"));
         c.lights = default();
         c.tracked = true;
         assert_eq!(title(alert(&c, 0.0)), Some("Tracked by a radar"));
+        c.countered = c.countered.update(&c.lights, (4, 4, 1), c.stores, true);
+        assert_eq!(title(alert(&c, 0.0)), None, "a decoy released");
+        c.countered = default();
         c.leg.near = true;
         assert_eq!(title(alert(&c, 0.0)), None);
         // A fire is a warning: shown when it starts, then the lesson again until another one.
@@ -2805,6 +3203,35 @@ mod tests {
         flying.velocity = 200.0;
         let c = ctx(&flying, &hud, &mfd);
         assert_eq!(title(alert(&c, 30.0)), Some("Low fuel"));
+    }
+
+    /// A countermeasure counts against the threats it fits, from its release (its lamp, or one
+    /// fewer left without a free slot to light it) until the threat is over.
+    #[test]
+    fn countermeasures_count_until_the_threat_is_over() {
+        let mut lights = stealth_sim::Lights { rad_threat: true, ir_threat: true, ..default() };
+        let none = Countered::default();
+        let both = (4, 4, 2);
+        assert_eq!(none.update(&lights, both, both, true), none);
+        // Flares against the infrared missile only; one fewer without a lamp counts.
+        let c = none.update(&lights, (3, 4, 2), both, true);
+        assert_eq!(c, Countered { ir: true, ..none });
+        // The ECM against the radar-guided missile and the tracking radar, as long as they last.
+        lights.ecm = true;
+        let c = c.update(&lights, (3, 4, 2), (3, 4, 2), true);
+        assert_eq!(c, Countered { radar: true, ir: true, tracking: true });
+        lights = stealth_sim::Lights { rad_threat: true, ..default() };
+        assert_eq!(
+            c.update(&lights, (3, 4, 2), (3, 4, 2), false),
+            Countered { radar: true, ..none }
+        );
+        // A decoy against all three.
+        lights =
+            stealth_sim::Lights { rad_threat: true, ir_threat: true, decoy: true, ..default() };
+        assert_eq!(
+            none.update(&lights, both, both, true),
+            Countered { radar: true, ir: true, tracking: true }
+        );
     }
 
     /// Faster time only for a long cruise, asked for once; getting near with it on (60 km with

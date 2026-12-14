@@ -187,6 +187,17 @@ impl Default for Stores {
     }
 }
 
+impl Stores {
+    /// The HUD mode the nearest-target key puts the HUD in with the modern avionics: the
+    /// selected weapon's (a fixed gun's is AIR, a turret gun is aimed at the ground as much as at
+    /// aircraft: GND).
+    pub fn nearest_mode(&self) -> HudMode {
+        let air = (self.gun_selected && self.gun_slave.is_none())
+            || self.bays.get(self.selected).is_some_and(|b| b.air_to_air);
+        if air { HudMode::Air } else { HudMode::Gnd }
+    }
+}
+
 /// A navigation waypoint in world units.
 #[derive(Debug, Clone, Copy)]
 pub struct Waypoint {
@@ -522,12 +533,7 @@ fn hud_keys(
             Action::HudGnd => hud.mode = HudMode::Gnd,
             // With the modern avionics the key puts the HUD in the selected weapon's mode; with the
             // classic ones it looks for its target in the mode as it is (the simulation).
-            Action::NearestTarget if mfd.modern => {
-                // A turret gun is aimed at the ground as much as at aircraft.
-                let air = (stores.gun_selected && stores.gun_slave.is_none())
-                    || stores.bays.get(stores.selected).is_some_and(|b| b.air_to_air);
-                hud.mode = if air { HudMode::Air } else { HudMode::Gnd };
-            }
+            Action::NearestTarget if mfd.modern => hud.mode = stores.nearest_mode(),
             Action::BombMode => {
                 hud.ccrp = !hud.ccrp;
                 msg.show(if hud.ccrp { "CCRP" } else { "CCIP" });

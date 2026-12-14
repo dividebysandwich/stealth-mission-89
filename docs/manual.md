@@ -1984,7 +1984,8 @@ stick, the throttle or the glare shield can't be pointed at.
 **Interactive tutorial.** With *Interactive tutorial* on (the single mission screen's
 *Simulation* group or the in-flight menu), any single mission in any theater is flown step by step,
 from the takeoff to the stop after landing: a box says what to do next and which keys do it, an
-arrow points at the button, display or lever to use, which blinks blue. When the view does not
+arrow points at the button, display or lever to use, which blinks blue (on a touchscreen, the
+Rafale's or the F-35C's, the arrow points at the key to touch). When the view does not
 show it, the arrow waits at the edge of the window on its side. The lesson follows the
 mission's story: the takeoff; then, the autopilot flying (hands off before eyes down), the
 flight plan (the map, the route on it and the waypoint list: distance and time to each
@@ -2007,8 +2008,10 @@ about 8 km out); about 10 km out the run: the bay, the
 shot, or the landing the objective asks for; then on to the next objective, and at last the way
 home and the landing (the ILS, then the autopilot off). Dangers and threats come first while they last: a
 stall (nose down, power up), a missile locked on the aircraft (chaff against a radar-guided one, flares against an infrared one, then
-evading and a decoy, chapter 7.6), a radar tracking the aircraft (descend, slow down, wings
-level, bay shut: chapter 7.1); a fire on board and low fuel are said for a few seconds when they
+evading and a decoy, chapter 7.6), a radar tracking the aircraft (a decoy or the ECM, then
+descend, slow down, wings level, bay shut: chapter 7.1); a countermeasure is asked for until one
+that works against the threat is used (chaff, ECM or a decoy against a radar, flares, the IR
+jammer or a decoy against an infrared missile); a fire on board and low fuel are said for a few seconds when they
 begin. Evading with the stick takes the autopilot off, so the lesson
 asks for it again afterwards; with the autopilot damaged it says to fly by hand. A step ends however it is done (a click, a key, the
 joystick), and shows again when it is undone (the bay shut, the lock lost, the store spent);
