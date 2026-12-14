@@ -2026,8 +2026,11 @@ pages or F-16 style formats), and name where the seat shows the steering, the lo
 pilot takes off, flies, evades and lands: the lesson leaves out the flying and keeps the
 displays, the lock and the shot, says what the pilot does (his bomb run with free-fall and
 laser-guided bombs, his attack on a locked aircraft) and which radio menu crew orders send him
-home or lower; back in the pilot's seat it goes on with the pilot's steps not yet done. At a
-console (the AC-130 gunner's, the MH-60R sensor operator's) it waits for the cockpit; without
+home or lower; back in the pilot's seat it goes on with the pilot's steps not yet done. The
+AC-130 has its own attack: the pod on the column (CZ, then slewed onto a vehicle), a left-hand
+orbit round it until the guns bear, then the side guns; at its gunner's console the AI pilot
+flies there and orbits, and the lesson asks for the pod, then the guns. At the MH-60R sensor
+operator's console it waits for the cockpit; without
 MFDs (the A-6, the F-14) the pages' steps are left out. Career sorties, the campaign and multiplayer games fly without it
 (the in-flight menu's entry is greyed out).
 

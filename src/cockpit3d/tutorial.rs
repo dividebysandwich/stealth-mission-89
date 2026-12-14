@@ -25,7 +25,8 @@
 //! step undone (the bay shut, the lock lost, the store spent) shows again, not one to do once
 //! (a page to look at, the faster time) once passed. The steps follow the
 //! flight: jets or helicopters, a bomb bay or pylons, a runway or a carrier (the catapult, the
-//! deck), the AV-8B's nozzles (vertical takeoff and landing), the classic or the modern avionics (whose MFD pages are formats); the texts name where
+//! deck), the AV-8B's nozzles (vertical takeoff and landing), the AC-130's side guns (the pod, the
+//! orbit; at its gunner's console the AI pilot orbits), the classic or the modern avionics (whose MFD pages are formats); the texts name where
 //! the seat shows the cues (`sight`) and the aircraft's own rotation speed.
 //!
 //! The arrow points at the part while the view shows it; otherwise it sticks to the window's
@@ -536,6 +537,9 @@ struct Flight {
     /// A V/STOL jet (the AV-8B): its nozzle lever at the hover stop (`modern::Vtol`). It takes
     /// off and lands vertically.
     hover: Option<f32>,
+    /// The AC-130 gunship: its side guns fire off the left wing, in a left-hand orbit round
+    /// the point the pod looks at (`stealth_sim::gunship`).
+    gunship: bool,
     /// What the leg's objective asks for (None: the departure, the return).
     aim: Option<Aim>,
 }
@@ -587,9 +591,18 @@ fn stores(f: Flight) -> bool {
 fn bay(f: Flight) -> bool {
     f.bomb_bay && stores(f)
 }
-/// An objective on the ground to lock: to destroy or to photograph.
+/// An objective on the ground to lock: to destroy or to photograph (not the gunship's: its
+/// guns fire where the pod looks).
 fn ground(f: Flight) -> bool {
-    matches!(f.aim, Some(Aim::Ground | Aim::Photo))
+    matches!(f.aim, Some(Aim::Ground | Aim::Photo)) && !f.gunship
+}
+/// The gunship's attack on the ground: the pod on it, the orbit round it, the side guns.
+fn gunship_attack(f: Flight) -> bool {
+    f.gunship && f.aim == Some(Aim::Ground)
+}
+/// The gunship at its gunner's console, the AI pilot flying the orbit.
+fn gunship(f: Flight) -> bool {
+    f.gunship
 }
 /// An objective needing the HUD's attack mode.
 fn attack(f: Flight) -> bool {
@@ -600,7 +613,7 @@ fn run_slower(f: Flight) -> bool {
     !f.helicopter && matches!(f.aim, Some(Aim::Ground | Aim::Photo | Aim::Drop))
 }
 fn destroy(f: Flight) -> bool {
-    f.aim == Some(Aim::Ground)
+    f.aim == Some(Aim::Ground) && !f.gunship
 }
 fn air(f: Flight) -> bool {
     f.aim == Some(Aim::Air)
@@ -629,15 +642,16 @@ fn jets_no_ejection(f: Flight) -> bool {
 }
 /// A jet's strike on the ground, an interception: from the other seat the AI pilot flies the
 /// bomb run (`bomb_run`: free-fall and laser-guided bombs), the attack on a locked aircraft
-/// (`crew_combat`); else the run is the AI pilot's way on, the store the player's.
+/// (`crew_combat`); else the run is the AI pilot's way on, the store the player's. (The
+/// gunship's other seat is its gunner's console: its own steps.)
 fn jet_strike(f: Flight) -> bool {
-    !f.helicopter && f.aim == Some(Aim::Ground)
+    !f.helicopter && !f.gunship && f.aim == Some(Aim::Ground)
 }
 fn jet_intercept(f: Flight) -> bool {
     !f.helicopter && f.aim == Some(Aim::Air)
 }
 fn crew_run(f: Flight) -> bool {
-    stores(f) && !jet_strike(f) && !jet_intercept(f)
+    stores(f) && !jet_strike(f) && !jet_intercept(f) && !f.gunship
 }
 
 /// How a leg stands this frame.
@@ -743,6 +757,8 @@ struct Ctx<'a> {
     accel: bool,
     /// The fuel (lbs) below which the low-fuel light blinks (the flown aircraft's bingo).
     bingo: f32,
+    /// The gunship's side guns (None: not the gunship).
+    side_guns: Option<stealth_sim::gunship::SideGuns>,
     /// The player is in the other seat (the AI pilot flies), at a console there; the seat has
     /// MFDs (the A-6's and the F-14's have none: their own displays show no pages).
     crew: bool,
@@ -753,6 +769,20 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     fn knots(&self) -> f32 {
         self.a.velocity / 27.0
+    }
+
+    /// The gunship's pod looks at the ground: its guns have a solution there; they bear (the
+    /// solution inside their gimbal); they still have rounds.
+    fn pod_on_ground(&self) -> bool {
+        self.side_guns.is_some_and(|g| g.tof > 0)
+    }
+
+    fn guns_bear(&self) -> bool {
+        self.pod_on_ground() && self.side_guns.is_some_and(|g| !g.out_of_gimbal)
+    }
+
+    fn guns_left(&self) -> bool {
+        self.side_guns.is_some_and(|g| g.rounds.iter().any(|&n| n > 0))
     }
 
     /// A V/STOL jet's nozzle lever at the hover stop or past it (to the braking stop).
@@ -1440,6 +1470,17 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.leg.locked || c.leg.over || c.leg.hands && c.a.autopilot_alt > 0.0,
         },
         Step {
+            only: gunship_attack,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "Pod on the {target}",
+            detail: "On the TGP page, CZ cues the pod to the steerpoint: slew it onto the vehicles \
+                     of {name}, it snaps onto one. The guns fire where it looks",
+            keys: &[],
+            target: |_| T::Cmd(MfdCmd::TgpCz),
+            done: |c| c.pod_on_ground() || c.leg.over,
+        },
+        Step {
             only: air,
             seat: Seats::Any,
             phase: OBJECTIVE,
@@ -1468,7 +1509,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         // 10 km out: the run itself.
         Step {
-            only: all,
+            only: |f| !f.gunship,
             seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Close in",
@@ -1522,6 +1563,32 @@ static OBJECTIVE_STEPS: &[Step] = {
             keys: &[BayDoors],
             target: |_| T::Action(BayDoors),
             done: |c| c.a.bay_open || !c.leg.doors || c.leg.over,
+        },
+        Step {
+            only: gunship_attack,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "Orbit the {target}",
+            detail: "The guns fire off the left wing only: pass {name} on your left and roll into a \
+                     left turn round it, 2 to 4 km out, about 30 degrees of bank, at 6,000 to \
+                     10,000 ft. They bear when the TGP's gimbal scope turns green (IN RNG on \
+                     {sight})",
+            keys: &[RollLeft],
+            target: |_| T::Stick,
+            done: |c| c.guns_bear() || c.leg.over,
+        },
+        Step {
+            only: gunship_attack,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "Fire the side guns",
+            detail: "Hold the trigger: the 40 mm on the lighter vehicles, the 105 mm on the tanks \
+                     (weapon select changes guns). Keep the bank steady, wider if the cross drifts \
+                     below the box, tighter above; then the pod onto the next vehicle, until \
+                     {name} is destroyed",
+            keys: &[FireWeapon, SelectWeapon],
+            target: |_| T::Stick,
+            done: |c| c.leg.over || !c.guns_left(),
         },
         Step {
             only: destroy,
@@ -1919,8 +1986,45 @@ static ALERTS: &[Step] = {
     &[
         // A console (the AC-130 gunner's, the MH-60R sensor operator's) has its own screen: the
         // lesson waits in the cockpit.
+        // The gunship's gunner's console: the AI pilot flies the route, then a left-hand orbit
+        // round where the pod looks (`gunner::Orbit`); the pod and the guns are the player's.
         Step {
-            only: all,
+            only: gunship,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "The gunner's console",
+            detail: "The AI pilot flies the waypoints to {name}. The big screen is the pod's \
+                     picture: the hand controller (the stick, the keypad's slew keys) slews it. \
+                     The in-flight menu's PILOT'S SEAT takes you back to fly",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| !c.console || c.leg.mode.is_some() && c.leg.near && !c.leg.over,
+        },
+        Step {
+            only: gunship,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "Pod on the {target}",
+            detail: "Slew the pod onto the vehicles of {name}: it snaps onto one, and the AI pilot \
+                     flies a left-hand orbit round where it looks",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| !c.console || c.pod_on_ground() || c.leg.over,
+        },
+        Step {
+            only: gunship,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "Fire the side guns",
+            detail: "Once the guns bear (the gimbal scope green), hold the trigger: the 40 mm on the \
+                     lighter vehicles, the 105 mm on the tanks (weapon select changes guns). Then \
+                     the pod onto the next vehicle, until {name} is destroyed",
+            keys: &[FireWeapon, SelectWeapon],
+            target: |_| T::None,
+            done: |c| !c.console || c.leg.over || !c.guns_left(),
+        },
+        Step {
+            only: |f| !f.gunship,
             seat: Seats::Crew,
             phase: CREW,
             title: "At the console",
@@ -2561,6 +2665,7 @@ pub(super) fn advance(
             retract_gear,
             catapult: a.catapult.is_some(),
             hover: spec.flight().aero.vtol.as_ref().map(|v| v.hover_lever()),
+            gunship: settings.aircraft.spectre(),
             carrier: mission.as_ref().is_some_and(|m| m.0.landing.carrier),
             aim: None,
         };
@@ -2587,6 +2692,7 @@ pub(super) fn advance(
     let nearest = stores_mode.nearest_mode();
     let damage = sim.damage_effects();
     let (fire, jammed) = (damage.bits & stealth_sim::dmg::FIRE != 0, damage.doors_jammed);
+    let side_guns = sim.side_guns();
     let accel = time_accel.on();
     let time_back_km = NORMAL_TIME_KM[(time_accel.level as usize).min(NORMAL_TIME_KM.len() - 1)];
     let zoom = zoom(&mfd);
@@ -2721,6 +2827,7 @@ pub(super) fn advance(
             nearest,
             accel,
             bingo: settings.aircraft.spec().flight().bingo,
+            side_guns,
             crew,
             console,
             screens,
@@ -2764,6 +2871,7 @@ pub(super) fn advance(
         nearest,
         accel,
         bingo: settings.aircraft.spec().flight().bingo,
+        side_guns,
         crew,
         console,
         screens,
@@ -3420,6 +3528,7 @@ mod tests {
             nearest: Hud::Gnd,
             accel: false,
             bingo: 1500.0,
+            side_guns: None,
             crew: false,
             console: false,
             screens: true,
@@ -3447,6 +3556,7 @@ mod tests {
             catapult: carrier,
             carrier,
             hover: None,
+            gunship: false,
             aim: None,
         })
     }
@@ -3712,6 +3822,52 @@ mod tests {
         assert!(done(step("Nozzles down"), &a));
         a.nozzle_lever = 0.0;
         assert!(done(step("Nozzles aft"), &a));
+    }
+
+    /// The gunship (the AC-130) puts its pod on the target, orbits it to the left until its side
+    /// guns bear and fires them: no lock, run or store of the jets. At its gunner's console the AI
+    /// pilot flies there and orbits: the pod, then the guns.
+    #[test]
+    fn the_gunship_orbits_and_fires_its_side_guns() {
+        use stealth_sim::gunship::SideGuns;
+        let f = Flight { gunship: true, retract_gear: true, ..default() };
+        let plan = lesson(f, &[Aim::Ground]);
+        let at = |t: &str| plan.iter().position(|e| e.step.title == t && e.step.seat.fits(false));
+        let (pod, orbit, fire) =
+            (at("Pod on the {target}"), at("Orbit the {target}"), at("Fire the side guns"));
+        assert!(pod.is_some() && pod < orbit && orbit < fire, "{pod:?} {orbit:?} {fire:?}");
+        for t in ["Designate the {target}", "Air-to-ground mode", "Close in", "Fire the {weapon}"] {
+            assert!(at(t).is_none(), "{t}");
+        }
+
+        let (a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        let guns = |tof, out_of_gimbal, rounds| {
+            Some(SideGuns { rounds: [rounds, 0], tof, out_of_gimbal, ..default() })
+        };
+        let step = |t: &str| &plan[at(t).unwrap()].step;
+        let done = |t: &str, side_guns| {
+            (step(t).done)(&Ctx { flight: f, side_guns, ..ctx(&a, &hud, &mfd) })
+        };
+        assert!(!done("Pod on the {target}", guns(0, true, 10)));
+        assert!(done("Pod on the {target}", guns(30, true, 10)));
+        assert!(!done("Orbit the {target}", guns(30, true, 10)));
+        assert!(done("Orbit the {target}", guns(30, false, 10)));
+        assert!(!done("Fire the side guns", guns(30, false, 10)));
+        assert!(done("Fire the side guns", guns(30, false, 0)));
+
+        let console = |flight, leg, side_guns| {
+            let c =
+                Ctx { flight, leg, side_guns, crew: true, console: true, ..ctx(&a, &hud, &mfd) };
+            ALERTS[pick_alert(&c, &mut Vec::new(), 0.0).unwrap()].title
+        };
+        let far = LegState { mode: Some(Hud::Gnd), ..default() };
+        let near = LegState { near: true, ..far };
+        assert_eq!(console(f, far, guns(0, true, 10)), "The gunner's console");
+        assert_eq!(console(f, LegState::default(), guns(0, true, 10)), "The gunner's console");
+        assert_eq!(console(f, near, guns(0, true, 10)), "Pod on the {target}");
+        assert_eq!(console(f, near, guns(30, true, 10)), "Fire the side guns");
+        assert_eq!(console(Flight { gunship: false, ..f }, near, None), "At the console");
     }
 
     /// The steering, the lock and the cues are where the seat shows them: the HUD, else the
