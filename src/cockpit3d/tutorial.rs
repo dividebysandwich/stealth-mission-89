@@ -114,6 +114,8 @@ const HANDS_KM: f32 = 15.0;
 const RUN_KM: f32 = 10.0;
 /// The speed for a run on the ground (knots).
 const SLOW_KNOTS: f32 = 420.0;
+/// The throttle a carrier's catapult fires at (`Aircraft::catapult_speed`: set all the way).
+const FULL_POWER: f32 = 100.0;
 const HOME_KM: f32 = 20.0;
 /// Map units (32 world units) per km.
 const MU_PER_KM: f32 = (1000.0 / (32.0 * WU)) as f32;
@@ -492,10 +494,12 @@ enum Leg {
 }
 
 /// The flight the steps are chosen for.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 struct Flight {
     helicopter: bool,
     bomb_bay: bool,
+    /// The crew can eject (not from the helicopters, the C-5, the AC-130).
+    ejection: bool,
     /// The gear goes up and down: the jets', the RAH-66's wheels (touching down with them up
     /// wrecks it).
     retract_gear: bool,
@@ -560,6 +564,13 @@ fn land_helicopters(f: Flight) -> bool {
 }
 fn land_gear(f: Flight) -> bool {
     f.aim == Some(Aim::Land) && f.retract_gear
+}
+fn ejects(f: Flight) -> bool {
+    f.ejection
+}
+/// A jet without ejection seats (the C-5, the AC-130).
+fn jets_no_ejection(f: Flight) -> bool {
+    !f.helicopter && !f.ejection
 }
 /// A jet's strike on the ground, an interception: from the other seat the AI pilot flies the
 /// bomb run (`bomb_run`: free-fall and laser-guided bombs), the attack on a locked aircraft
@@ -638,6 +649,8 @@ impl Countered {
 
 /// What the steps read.
 struct Ctx<'a> {
+    /// The flight (which alerts are for it).
+    flight: Flight,
     a: &'a Aircraft,
     hud: &'a HudState,
     mfd: &'a MfdState,
@@ -902,10 +915,14 @@ static DEPARTURE: &[Step] = {
             seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Full throttle",
-            detail: "The engine runs: push the throttle to full power for the takeoff run",
+            detail: "The engine runs: push the throttle to full power for the takeoff run (on a \
+                     carrier's catapult all the way: it fires at full power only)",
             keys: &[ThrottleMax, ThrottleUp],
             target: |_| T::Throttle,
-            done: |c| c.a.set_thrust >= 95.0 || !c.a.on_ground,
+            done: |c| {
+                let full = if c.a.catapult.is_some() { FULL_POWER } else { 95.0 };
+                c.a.set_thrust >= full || !c.a.on_ground
+            },
         },
         Step {
             only: jets,
@@ -1813,7 +1830,7 @@ static ALERTS: &[Step] = {
             done: |c| c.console || c.a.on_ground,
         },
         Step {
-            only: all,
+            only: ejects,
             seat: Seats::Pilot,
             phase: WARNING,
             title: "Fire on board",
@@ -1824,7 +1841,30 @@ static ALERTS: &[Step] = {
             done: |c| !c.fire,
         },
         Step {
-            only: all,
+            only: jets_no_ejection,
+            seat: Seats::Pilot,
+            phase: WARNING,
+            title: "Fire on board",
+            detail: "It drains fuel while the throttle is above idle: throttle back as far as you \
+                     can and land at the nearest airbase; with realistic damage it may blow up, \
+                     and there is no ejection seat",
+            keys: &[ThrottleIdle],
+            target: |_| T::Throttle,
+            done: |c| !c.fire,
+        },
+        Step {
+            only: helicopters,
+            seat: Seats::Pilot,
+            phase: WARNING,
+            title: "Fire on board",
+            detail: "It drains fuel while the collective is up, and with realistic damage it may \
+                     blow up: land as soon as you can (no ejection seat)",
+            keys: &[ThrottleDown],
+            target: |_| T::Throttle,
+            done: |c| !c.fire,
+        },
+        Step {
+            only: ejects,
             seat: Seats::Crew,
             phase: WARNING,
             title: "Fire on board",
@@ -1832,6 +1872,18 @@ static ALERTS: &[Step] = {
                      orders send the pilot home; with realistic damage it may blow up: be ready \
                      to eject",
             keys: &[RadioMenu, Eject],
+            target: |_| T::None,
+            done: |c| !c.fire,
+        },
+        Step {
+            only: |f| !f.ejection,
+            seat: Seats::Crew,
+            phase: WARNING,
+            title: "Fire on board",
+            detail: "It drains fuel, and with realistic damage it may blow up (no ejection seat): \
+                     the radio menu's crew orders send the pilot home, or take his seat (the \
+                     in-flight menu's PILOT'S SEAT) to land at once",
+            keys: &[RadioMenu, Menu],
             target: |_| T::None,
             done: |c| !c.fire,
         },
@@ -1890,7 +1942,7 @@ fn pick_alert(ctx: &Ctx, since: &mut Vec<Option<f32>>, now: f32) -> Option<usize
     since.resize(ALERTS.len(), None);
     let mut pick = None;
     for (i, (s, since)) in ALERTS.iter().zip(since.iter_mut()).enumerate() {
-        if !s.seat.fits(ctx.crew) || (s.done)(ctx) {
+        if !(s.only)(ctx.flight) || !s.seat.fits(ctx.crew) || (s.done)(ctx) {
             *since = None;
             continue;
         }
@@ -2009,6 +2061,8 @@ pub(super) struct Tutorial {
     from: usize,
     /// The player is in the other seat (the steps counted are that seat's).
     crew: bool,
+    /// The flight the lesson is for (the alerts are chosen for it too).
+    flight: Flight,
     /// Where (index in `plan`) each display to discover was done.
     discovered: Vec<Option<usize>>,
     /// Seconds on the step (not while the menu is open).
@@ -2275,9 +2329,11 @@ pub(super) fn advance(
         let f = Flight {
             helicopter: spec.helicopter,
             bomb_bay: spec.bomb_bay,
+            ejection: settings.aircraft.ejection_seat(),
             retract_gear,
             aim: None,
         };
+        tutorial.flight = f;
         let aims: Vec<Aim> = tutorial.objectives.iter().map(|o| o.aim).collect();
         tutorial.plan = lesson(f, &aims);
         tutorial.discovered = vec![None; DISCOVERY.len()];
@@ -2404,6 +2460,7 @@ pub(super) fn advance(
             continue;
         }
         let ctx = Ctx {
+            flight: tutorial.flight,
             a,
             hud: &hud,
             mfd: &mfd,
@@ -2446,6 +2503,7 @@ pub(super) fn advance(
 
     // An alert first, while it lasts and a moment after.
     let ctx = Ctx {
+        flight: tutorial.flight,
         a,
         hud: &hud,
         mfd: &mfd,
@@ -3085,6 +3143,7 @@ mod tests {
 
     fn ctx<'a>(a: &'a Aircraft, hud: &'a HudState, mfd: &'a MfdState) -> Ctx<'a> {
         Ctx {
+            flight: Flight { ejection: true, retract_gear: true, ..default() },
             a,
             hud,
             mfd,
@@ -3118,6 +3177,7 @@ mod tests {
             .map(|(helicopter, bomb_bay, retract_gear)| Flight {
                 helicopter,
                 bomb_bay,
+                ejection: !helicopter,
                 retract_gear,
                 aim: None,
             })
@@ -3221,6 +3281,42 @@ mod tests {
         let bare = Ctx { screens: false, ..ctx(&a, &hud, &mfd) };
         assert!(bare.no_page(Page::Orders) && bare.no_page(Page::Map) && bare.shows(Page::Weapons));
         assert!(!bare.no_page(Page::Camera));
+    }
+
+    /// A fire on board: ejecting only where the crew can (not from the helicopters, the C-5,
+    /// the AC-130), a helicopter's collective not throttled back but set down. A carrier's
+    /// catapult fires at full power only: the throttle is asked for all the way.
+    #[test]
+    fn a_fire_and_a_catapult_ask_for_what_the_aircraft_does() {
+        use crate::flight::catapult::{CatLaunch, CatPhase};
+        // (On the ground: the other seat's word on taking it waits for the air.)
+        let (a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        let jet = Flight { ejection: true, retract_gear: true, ..default() };
+        let heavy = Flight { ejection: false, ..jet };
+        let helicopter = Flight { helicopter: true, ejection: false, ..jet };
+        for (flight, eject) in [(jet, true), (heavy, false), (helicopter, false)] {
+            for crew in [false, true] {
+                let c = Ctx { flight, fire: true, crew, ..ctx(&a, &hud, &mfd) };
+                let i = pick_alert(&c, &mut Vec::new(), 0.0).expect("an alert");
+                let s = &ALERTS[i];
+                assert_eq!(s.title, "Fire on board");
+                assert_eq!(s.keys.contains(&Action::Eject), eject, "{flight:?} {crew}");
+                assert_eq!(s.detail.contains("be ready to eject"), eject, "{flight:?} {crew}");
+            }
+        }
+        let c = Ctx { flight: helicopter, fire: true, ..ctx(&a, &hud, &mfd) };
+        let i = pick_alert(&c, &mut Vec::new(), 0.0).unwrap();
+        assert!(ALERTS[i].keys.contains(&Action::ThrottleDown));
+
+        let throttle = DEPARTURE.iter().find(|s| s.title == "Full throttle").unwrap();
+        let mut a = Aircraft::new_on_runway(0.0);
+        a.set_thrust = 96.0;
+        assert!((throttle.done)(&ctx(&a, &hud, &mfd)));
+        a.catapult = Some(CatLaunch { cat: 1, carrier: 0, phase: CatPhase::Tension });
+        assert!(!(throttle.done)(&ctx(&a, &hud, &mfd)));
+        a.set_thrust = FULL_POWER;
+        assert!((throttle.done)(&ctx(&a, &hud, &mfd)));
     }
 
     #[test]
@@ -3443,7 +3539,7 @@ mod tests {
     /// leg it may still come on.
     #[test]
     fn a_display_is_discovered_once() {
-        let f = Flight { helicopter: false, bomb_bay: true, retract_gear: true, aim: None };
+        let f = Flight { bomb_bay: true, ejection: true, retract_gear: true, ..default() };
         let mut t = Tutorial { plan: lesson(f, &[Aim::Ground, Aim::Ground]), ..default() };
         t.discovered = vec![None; DISCOVERY.len()];
         // (The pilot's: the other seat's steps count in it only.)

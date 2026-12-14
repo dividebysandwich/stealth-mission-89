@@ -706,10 +706,7 @@ fn collect_commands(
     stores: Res<crate::hud::Stores>,
     mut jettison: MessageReader<JettisonStations>,
 ) {
-    // The helicopters, the C-5 and the AC-130 have no ejection seats.
-    let no_seat = settings.aircraft.spec().helicopter
-        || settings.aircraft == crate::aircraft::AircraftKind::C5
-        || settings.aircraft.spectre();
+    let no_seat = !settings.aircraft.ejection_seat();
     let combat = &mut *combat;
     let c = &mut combat.pending;
     // (The ground map radar's designations see through the weather.)
