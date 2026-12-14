@@ -1030,12 +1030,23 @@ static OBJECTIVE_ROUTE: &[Step] = {
     &[
         Step {
             only: all,
-            seat: Seats::Any,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Waypoint to the {target}",
-            detail: "The autopilot, the AI pilot (in the other seat) and the steering on {sight} \
-                     lead to the current waypoint: step to the one leading to {name}",
+            detail: "The autopilot and the steering on {sight} lead to the current waypoint: step \
+                     to the one leading to {name}",
             keys: &[NextWaypoint, LastWaypoint],
+            target: |c| T::Waypoint(if c.leg.past { LastWaypoint } else { NextWaypoint }),
+            done: |c| c.leg.on_route || c.leg.near || c.leg.over,
+        },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "Waypoint to the {target}",
+            detail: "The AI pilot flies to the current waypoint: step to the one leading to {name} \
+                     (the radio menu's crew orders send him there too)",
+            keys: &[NextWaypoint, LastWaypoint, RadioMenu],
             target: |c| T::Waypoint(if c.leg.past { LastWaypoint } else { NextWaypoint }),
             done: |c| c.leg.on_route || c.leg.near || c.leg.over,
         },
@@ -1590,12 +1601,23 @@ static RETURN_ROUTE: &[Step] = {
     &[
         Step {
             only: all,
-            seat: Seats::Any,
+            seat: Seats::Pilot,
             phase: RETURN,
             title: "Waypoint to the landing base",
-            detail: "The autopilot, the AI pilot (in the other seat) and the steering on {sight} \
-                     lead to the current waypoint: step to the one leading to {name}",
+            detail: "The autopilot and the steering on {sight} lead to the current waypoint: step \
+                     to the one leading to {name}",
             keys: &[NextWaypoint, LastWaypoint],
+            target: |_| T::Waypoint(NextWaypoint),
+            done: |c| c.leg.on_route || c.leg.near,
+        },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: RETURN,
+            title: "Waypoint to the landing base",
+            detail: "The AI pilot flies to the current waypoint: step to the one leading to {name} \
+                     (the radio menu's crew orders send him home too)",
+            keys: &[NextWaypoint, LastWaypoint, RadioMenu],
             target: |_| T::Waypoint(NextWaypoint),
             done: |c| c.leg.on_route || c.leg.near,
         },
