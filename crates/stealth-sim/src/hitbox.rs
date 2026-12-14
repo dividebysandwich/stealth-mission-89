@@ -35,6 +35,12 @@ pub(crate) fn aircraft(model: i32) -> Option<HitBox> {
     Some(HitBox { half: [s[0] as f64, s[1] as f64, s[2] as f64], up: s[3] as f64 })
 }
 
+/// How high (m) the middle of aircraft model `model` stands over its origin as drawn (None: not
+/// in the table): where a helicopter, its model origin on the ground, turns in the air.
+pub fn aircraft_middle_m(model: i32) -> Option<f32> {
+    aircraft(model).map(|b| b.up as f32)
+}
+
 /// A ground unit's hull: half its width, half its length and its height (m).
 pub(crate) fn ground_unit(kind: GroundKind) -> [f64; 3] {
     use GroundKind::*;

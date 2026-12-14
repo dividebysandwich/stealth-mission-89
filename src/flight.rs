@@ -972,6 +972,34 @@ pub fn view_z(alt: f32) -> f32 {
     }
 }
 
+/// The altitude whose compressed altitude (`view_z`) is `z`.
+fn alt_of_view_z(z: f32) -> f32 {
+    if z < 8192.0 {
+        z
+    } else if z < 12288.0 {
+        8192.0 + (z - 8192.0) * 2.0
+    } else {
+        16384.0 + (z - 12288.0) * 4.0
+    }
+}
+
+/// In the air the aircraft turns about its pivot (`AircraftSpec::pivot_height` over its
+/// position, the ground contact point), not about the position under its belly: after a step
+/// that turned it from `before`, the position moves round the pivot so that the pivot stays
+/// where the step put it (the 3D view's, compressed altitude). Never below the ground: rolling
+/// level just over it the wheels touch down on the next step.
+fn turn_about_pivot(a: &mut Aircraft, pos: &mut WorldPos, before: Quat, pivot: f32) {
+    if a.on_ground || a.ended.is_some() || a.orientation == before {
+        return;
+    }
+    let d = (before * Vec3::Y - a.orientation * Vec3::Y) * pivot;
+    let y = view_z(a.altitude) + d.y / WU as f32;
+    a.altitude = alt_of_view_z(y).max(a.altitude.min(a.ground_altitude));
+    pos.0.x += d.x as f64;
+    pos.0.z += d.z as f64;
+    pos.0.y = a.view_z() as f64 * WU;
+}
+
 /// How the AI pilot follows the terrain for the player in the other seat.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TfOrder {
@@ -1248,6 +1276,7 @@ fn step_flight(
     let classic =
         settings.classic_flight && k.heli.is_none() && k.aero.vtol.is_none() && !k.modern_only;
     let max_dt = if classic { 1.0 / 60.0 } else { 1.0 / 120.0 };
+    let pivot = settings.aircraft.spec().pivot_height();
     for (mut a, mut pos, mut tf) in &mut q {
         a.auto_trim = settings.auto_trim;
         let mut remaining = total;
@@ -1257,6 +1286,7 @@ fn step_flight(
             if a.ended.is_none() {
                 a.move_trim(controls.trim.clamp(Vec2::NEG_ONE, Vec2::ONE) * TRIM_RATE * dt);
             }
+            let before = a.orientation;
             if let Some(r) = &k.heli {
                 heli::step(&mut a, &mut pos, &mut tf, dt, controls, &k, r, theater.as_deref());
             } else if classic {
@@ -1264,6 +1294,7 @@ fn step_flight(
             } else {
                 modern::step(&mut a, &mut pos, &mut tf, dt, controls, &k, theater.as_deref());
             }
+            turn_about_pivot(&mut a, &mut pos, before, pivot);
             a.sweep_wing(&k, dt);
         }
     }
@@ -1817,6 +1848,37 @@ mod tests {
         a.set_thrust = thrust;
         a.thrust = thrust;
         a
+    }
+
+    /// Rolling in the air turns the aircraft about its pivot, not about the position under its
+    /// belly; up high too (the compressed altitude), and never through the ground.
+    #[test]
+    fn a_roll_turns_about_the_pivot() {
+        let pivot = 2.3;
+        for alt in [400.0, 10000.0, 20000.0] {
+            let mut a = airborne(alt, 300.0, 0.5);
+            let mut pos = WorldPos(wu_to_bevy(100.0, 200.0, a.view_z() as f64));
+            let centre =
+                |a: &Aircraft, pos: &WorldPos| pos.0 + (a.orientation * Vec3::Y * pivot).as_dvec3();
+            let at = centre(&a, &pos);
+            for step in 1..=18 {
+                let before = a.orientation;
+                a.orientation = Aircraft::from_euler(0.0, 0.0, (step as f32 * 10.0).to_radians());
+                turn_about_pivot(&mut a, &mut pos, before, pivot);
+                assert!((centre(&a, &pos) - at).length() < 0.05, "{alt}: step {step}");
+            }
+            // Inverted, the position is over the pivot.
+            assert!((pos.0.y - at.y - pivot as f64).abs() < 0.05, "{alt}: {}", pos.0.y - at.y);
+        }
+        // Rolling level just over the ground, the position stops on it.
+        let mut a = airborne(200.0, 300.0, 0.5);
+        a.ground_altitude = 199.0;
+        a.orientation = Aircraft::from_euler(0.0, 0.0, 1.5);
+        let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
+        let before = a.orientation;
+        a.orientation = Aircraft::from_euler(0.0, 0.0, 0.0);
+        turn_about_pivot(&mut a, &mut pos, before, pivot);
+        assert_eq!(a.altitude, 199.0);
     }
 
     /// Altitude hold by the autopilot (both models), straight ahead.

@@ -1028,14 +1028,19 @@ fn update_rig(
     // The tracked head on top of the views' own direction (none in VR).
     let tracked = track.pose().unwrap_or_default();
     let Ok((a, pos)) = aircraft.single() else { return };
-    // Lowest camera height relative to the aircraft origin in external views (1 m above the
-    // ground under the aircraft, or under the camera on the rolling hills).
-    let under = 1.0 - (a.altitude - a.ground_altitude) * crate::world::WU as f32;
+    // The external views orbit the aircraft's pivot, what it turns about (aircraft frame, and
+    // its offset in the world from the position under it).
+    let pivot = Vec3::Y * settings.aircraft.spec().pivot_height();
+    let lifted = a.orientation * pivot;
+    // Lowest camera height relative to the pivot in external views (1 m above the ground under
+    // the aircraft, or under the camera on the rolling hills).
+    let under = 1.0 - (a.altitude - a.ground_altitude) * crate::world::WU as f32 - lifted.y;
     let hills = theater.as_ref().map(|t| &t.hills).filter(|h| !h.is_flat());
+    let centre = pos.0 + lifted.as_dvec3();
     let floor = |offset: Vec3| {
         hills.map_or(under, |h| {
-            let p = pos.0 + offset.as_dvec3();
-            under.max(1.0 + h.ground_m(p.x, -p.z) - pos.0.y as f32)
+            let p = centre + offset.as_dvec3();
+            under.max(1.0 + h.ground_m(p.x, -p.z) - centre.y as f32)
         })
     };
     let eye = settings.cockpit_eye();
@@ -1079,12 +1084,13 @@ fn update_rig(
             // the camera is orbited); the orbit turns about the world's vertical.
             let d = 40.0 * 2f32.powf(-state.external_zoom());
             let world_rot = Quat::from_rotation_y(-chase_heading(&mut chase, a, time.delta_secs()));
-            *head = Transform::from_rotation(a.orientation.inverse() * world_rot);
+            *head = Transform::from_translation(pivot)
+                .with_rotation(a.orientation.inverse() * world_rot);
             *cam_tf = orbited(Vec3::new(0.0, d * 0.25, d), Vec3::ZERO, &orbit, world_rot, &floor);
         }
         View::Side => {
             let d = 40.0 * 2f32.powf(-state.external_zoom());
-            *head = Transform::IDENTITY;
+            *head = Transform::from_translation(pivot);
             *cam_tf = orbited(Vec3::new(d, 2.0, 0.0), Vec3::ZERO, &orbit, a.orientation, &floor);
         }
         View::Pilot => {
@@ -1119,7 +1125,7 @@ fn update_rig(
             let (h, _, _) = a.euler();
             let world_rot = Quat::from_rotation_y(-h);
             let local = a.orientation.inverse() * world_rot;
-            *head = Transform::from_rotation(local);
+            *head = Transform::from_translation(pivot).with_rotation(local);
             *cam_tf = orbited(Vec3::new(0.0, d * 0.5, d), Vec3::ZERO, &orbit, world_rot, &floor);
         }
     }
@@ -1157,7 +1163,7 @@ fn chase_heading(last: &mut Option<f32>, a: &Aircraft, dt: f32) -> f32 {
 /// An external camera at `pos` looking at `target` (rig frame), orbited around the aircraft:
 /// the orbit yaw turns both about the vertical axis, the pitch raises or lowers the camera.
 /// `to_world` rotates the rig frame to the world; the camera stays at least `floor` (of its
-/// offset from the aircraft origin in the world) metres above the aircraft origin (world up).
+/// offset from the aircraft's pivot in the world) metres above the pivot (world up).
 fn orbited(
     pos: Vec3,
     target: Vec3,
@@ -1276,6 +1282,7 @@ fn place_fly_by_camera(
     mut eye_cam: Query<&mut Transform, With<EyeCamera>>,
     mut viewpoint: ResMut<crate::palette::Viewpoint>,
     theater: Option<Res<crate::world::Theater>>,
+    settings: Res<crate::settings::Settings>,
     time: Res<Time>,
 ) {
     let Ok((a, pos)) = aircraft.single() else { return };
@@ -1310,7 +1317,10 @@ fn place_fly_by_camera(
     }
     let Some(eye) = fly.eye else { return };
     viewpoint.altitude_wu = (eye.y / crate::world::WU) as f32;
-    let world_rot = Transform::IDENTITY.looking_to((pos.0 - eye).as_vec3(), Vec3::Y).rotation;
+    // Looking at the pivot, what the aircraft turns about.
+    let pivot = a.orientation * Vec3::Y * settings.aircraft.spec().pivot_height();
+    let at = pos.0 + pivot.as_dvec3();
+    let world_rot = Transform::IDENTITY.looking_to((at - eye).as_vec3(), Vec3::Y).rotation;
     let local = a.orientation.inverse();
     *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
         .with_rotation(local * world_rot);

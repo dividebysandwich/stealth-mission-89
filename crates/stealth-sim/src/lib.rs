@@ -29,6 +29,7 @@ pub mod ground;
 pub mod guidance;
 pub mod gunship;
 mod hitbox;
+pub use hitbox::aircraft_middle_m;
 mod hitbox_table;
 pub use stealth_mission::hills;
 pub mod f117;

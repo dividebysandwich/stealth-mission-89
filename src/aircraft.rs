@@ -274,6 +274,17 @@ impl AircraftSpec {
         self.model.trim_start_matches("aircraft_").parse().unwrap_or(-1)
     }
 
+    /// Height (m, aircraft frame) over the aircraft position, the ground contact point, of the
+    /// point it turns about in the air and the external views centre on: a jet's model origin
+    /// on its fuselage, a helicopter's middle (its model origin is on the ground under it).
+    pub fn pivot_height(&self) -> f32 {
+        if self.helicopter {
+            self.model_lift + stealth_sim::aircraft_middle_m(self.model_number()).unwrap_or(1.5)
+        } else {
+            self.model_lift
+        }
+    }
+
     /// Size of the cockpit model against the F-16's (life size): the units of the cockpit
     /// frame (`cockpit3d::CockpitRoot`) per metre.
     pub fn cockpit_model_scale(&self) -> f32 {
