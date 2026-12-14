@@ -561,6 +561,18 @@ fn land_helicopters(f: Flight) -> bool {
 fn land_gear(f: Flight) -> bool {
     f.aim == Some(Aim::Land) && f.retract_gear
 }
+/// A jet's strike on the ground, an interception: from the other seat the AI pilot flies the
+/// bomb run (`bomb_run`: free-fall and laser-guided bombs), the attack on a locked aircraft
+/// (`crew_combat`); else the run is the AI pilot's way on, the store the player's.
+fn jet_strike(f: Flight) -> bool {
+    !f.helicopter && f.aim == Some(Aim::Ground)
+}
+fn jet_intercept(f: Flight) -> bool {
+    !f.helicopter && f.aim == Some(Aim::Air)
+}
+fn crew_run(f: Flight) -> bool {
+    stores(f) && !jet_strike(f) && !jet_intercept(f)
+}
 
 /// How a leg stands this frame.
 #[derive(Debug, Clone, Copy, Default)]
@@ -657,6 +669,11 @@ struct Ctx<'a> {
     accel: bool,
     /// The fuel (lbs) below which the low-fuel light blinks (the flown aircraft's bingo).
     bingo: f32,
+    /// The player is in the other seat (the AI pilot flies), at a console there; the seat has
+    /// MFDs (the A-6's and the F-14's have none: their own displays show no pages).
+    crew: bool,
+    console: bool,
+    screens: bool,
 }
 
 impl Ctx<'_> {
@@ -679,7 +696,8 @@ impl Ctx<'_> {
     /// The realistic (modern) avionics select each weapon in its own HUD mode only
     /// (`mode_weapons`): the store waits for the attack mode, its steps come back with it.
     fn store_waits(&self) -> bool {
-        self.mfd.modern && self.leg.mode.is_some_and(|m| self.hud.mode != m)
+        // (Not in the other seat: `combat`'s `mode_weapons` is the pilot's.)
+        self.mfd.modern && !self.crew && self.leg.mode.is_some_and(|m| self.hud.mode != m)
     }
 
     /// The format a page is on with the modern avionics: the F-117A's orders are a format of
@@ -697,12 +715,14 @@ impl Ctx<'_> {
         }
     }
 
-    /// The aircraft's displays cannot show the page: the F-4E's radar scopes, with the modern
-    /// avionics, show only the radar's and the pod's pictures (its steps are skipped).
+    /// The aircraft's displays cannot show the page (its steps are skipped): the F-4E's radar
+    /// scopes, with the modern avionics, show only the radar's and the pod's pictures; the A-6's
+    /// and the F-14's seats have no MFDs (their own displays show the pod's picture).
     fn no_page(&self, page: Page) -> bool {
-        self.mfd.modern
-            && self.mfd.av.bare
-            && !crate::avionics::AvionicsState::scope_format(self.page_format(page))
+        (!self.screens && page != Page::Camera)
+            || self.mfd.modern
+                && self.mfd.av.bare
+                && !crate::avionics::AvionicsState::scope_format(self.page_format(page))
     }
 
     /// The page is up, or the aircraft cannot show it (its step is done).
@@ -818,8 +838,30 @@ impl Ctx<'_> {
     }
 }
 
+/// Whose step it is: the pilot's, the other seat's (the player at the RIO's, the weapon systems
+/// officer's, the bombardier/navigator's or a gunner's place: the AI pilot flies, takes off and
+/// lands), or either's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Seats {
+    Any,
+    Pilot,
+    Crew,
+}
+
+impl Seats {
+    /// The step is for the seat the player is in (`crew`: the other seat).
+    fn fits(self, crew: bool) -> bool {
+        match self {
+            Seats::Any => true,
+            Seats::Pilot => !crew,
+            Seats::Crew => crew,
+        }
+    }
+}
+
 struct Step {
     only: fn(Flight) -> bool,
+    seat: Seats,
     phase: &'static str,
     /// `{target}` (`{TARGET}`) is the leg's objective, `{name}` what it is ("the next target",
     /// "the landing base": the lesson never names a real target or place), `{weapon}` the store
@@ -846,6 +888,7 @@ static DEPARTURE: &[Step] = {
     &[
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Flaps down",
             detail: "Flaps down: more lift at low speed, so the aircraft takes off sooner and \
@@ -856,6 +899,7 @@ static DEPARTURE: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Full throttle",
             detail: "The engine runs: push the throttle to full power for the takeoff run",
@@ -865,6 +909,7 @@ static DEPARTURE: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Rotate at about 160 knots",
             detail: "Pull the stick back gently until the aircraft leaves the runway, then climb",
@@ -874,6 +919,7 @@ static DEPARTURE: &[Step] = {
         },
         Step {
             only: helicopters,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Lift off",
             detail: "Raise the collective until the helicopter leaves the ground",
@@ -883,6 +929,7 @@ static DEPARTURE: &[Step] = {
         },
         Step {
             only: gear,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Gear up",
             detail: "Once climbing: the gear out is slow and seen by the radars",
@@ -892,12 +939,25 @@ static DEPARTURE: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: TAKEOFF,
             title: "Flaps up",
             detail: "Reduces the drag for the climb and the cruise",
             keys: &[Flaps],
             target: |_| T::Action(Flaps),
             done: |c| !c.a.flaps,
+        },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: TAKEOFF,
+            title: "The pilot takes off",
+            detail: "In the other seat the AI pilot flies: the takeoff, the route, the attack runs \
+                     and the landing. Yours are the displays, the sensor (the stick slews it), the \
+                     lock and the weapons. The in-flight menu's PILOT'S SEAT takes you back",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| !c.a.on_ground,
         },
     ]
 };
@@ -910,16 +970,18 @@ static OBJECTIVE_ROUTE: &[Step] = {
     &[
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Waypoint to the {target}",
-            detail: "The HUD and the autopilot steer to the current waypoint: step to the one \
-                     leading to {name}",
+            detail: "The HUD, the autopilot and the AI pilot (in the other seat) steer to the \
+                     current waypoint: step to the one leading to {name}",
             keys: &[NextWaypoint, LastWaypoint],
             target: |c| T::Waypoint(if c.leg.past { LastWaypoint } else { NextWaypoint }),
             done: |c| c.leg.on_route || c.leg.near || c.leg.over,
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Autopilot to the {target}",
             detail: "Flies the waypoints to {name}, hands off: time to look at the displays. Any \
@@ -932,6 +994,7 @@ static OBJECTIVE_ROUTE: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Autopilot out of order",
             detail: "Avionics damage: fly by hand to {name}, the HUD's \
@@ -959,6 +1022,7 @@ static DISCOVERY: &[Step] = {
     &[
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Map page",
             detail: "Where to go: the map shows the land around, the airbases and the enemy \
@@ -969,6 +1033,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "The route on the map",
             detail: "The lines join the waypoints: from the takeoff to the targets, then back to \
@@ -981,6 +1046,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Waypoint page",
             detail: "The flight plan: the waypoints of the route, one after the other",
@@ -990,6 +1056,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "The waypoint list",
             detail: "Each line is a leg of the route, in order: its distance (from the aircraft, \
@@ -1004,6 +1071,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "The route on the map",
             detail: "With the waypoint page up, the map joins the waypoints with lines: from the \
@@ -1017,6 +1085,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Tactical page",
             detail: "What is around the aircraft: the enemy radars and the circles they see in, \
@@ -1027,6 +1096,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Zoom in and out",
             detail: "The zoom buttons (+ and -, RNG- and RNG+ on a modern MFD) zoom the page in \
@@ -1037,6 +1107,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: objective,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Mission orders page",
             detail: "The orders name the primary and the secondary targets: find out what each \
@@ -1047,6 +1118,7 @@ static DISCOVERY: &[Step] = {
         },
         Step {
             only: objective,
+            seat: Seats::Any,
             phase: CRUISE,
             title: "Read your orders",
             detail: "Familiarize yourself with each of the objectives: \
@@ -1072,6 +1144,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         // longer asked for (the classic camera, later, shares its MFD).
         Step {
             only: stores,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Weapons page",
             detail: "Shows the stores on board and the selected one, to choose the one for {name}",
@@ -1081,6 +1154,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: stores,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Select the {weapon}",
             detail: "{why}",
@@ -1092,6 +1166,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         // target (an alert), the farther out the faster time runs.
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Time acceleration",
             detail: "Press TIME to speed up the cruise to {name}: each press runs time faster \
@@ -1103,6 +1178,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Fly to the {target}",
             detail: "Head for {name}: on the map, the line of the waypoints shows the way. \
@@ -1111,9 +1187,22 @@ static OBJECTIVE_STEPS: &[Step] = {
             target: |c| c.route_way(),
             done: |c| c.leg.ready || c.leg.near || c.leg.over,
         },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "The pilot flies to the {target}",
+            detail: "The AI pilot flies the waypoints to {name}: on the map, the line of the \
+                     waypoints shows the way (the radio menu's crew orders send him straight \
+                     there). About 50 km out, getting ready for it",
+            keys: &[Maps, RadioMenu],
+            target: |c| c.route_way(),
+            done: |c| c.leg.ready || c.leg.near || c.leg.over,
+        },
         // 50 km out, the autopilot still on: the threats around the target and the camera on it.
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Tactical page",
             detail: "Shows the threats around {name} and the way to it, for the run",
@@ -1125,6 +1214,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         // page is then chosen in it, and stays).
         Step {
             only: air,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Air-to-air mode",
             detail: "AIR mode: the HUD shows the aircraft and the missile cues",
@@ -1134,6 +1224,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: ground,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Air-to-ground mode",
             detail: "GND mode: the HUD shows the ground targets and the weapon cues",
@@ -1143,6 +1234,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Target camera",
             detail: "The tracking camera, ahead: the MFD shows {name} as you close in (a photo \
@@ -1156,6 +1248,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Camera zoom",
             detail: "The camera may already be zoomed in: its zoom button steps through AUTO \
@@ -1167,6 +1260,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Approach the {target}",
             detail: "Keep on towards {name}, the camera on it: about 30 km out, getting ready \
@@ -1183,6 +1277,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         // run.
         Step {
             only: run_slower,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Slow down",
             detail: "Throttle back to about 400 knots: more time to aim, and a lower EMV",
@@ -1192,6 +1287,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: ground,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Designate the {target}",
             detail: "Lock {name}: the HUD's box frames it",
@@ -1201,6 +1297,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: air,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Lock the {target}",
             detail: "Lock {name}, the nearest aircraft first: the HUD's box frames it",
@@ -1216,6 +1313,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Autopilot off",
             detail: "About 15 km from {name}: fly by hand for the attack, the autopilot \
@@ -1227,6 +1325,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         // 10 km out: the run itself.
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Close in",
             detail: "Keep on towards {name}, ready: the run starts about 10 km from it (the bay, \
@@ -1236,7 +1335,42 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.leg.close || c.leg.over,
         },
         Step {
+            only: jet_strike,
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "The pilot's bomb run",
+            detail: "With {name} locked, the AI pilot flies over it and releases the bombs \
+                     (free-fall or laser-guided) himself; keep the lock until they hit. Another \
+                     store is yours to fire, in range{how}",
+            keys: &[DesignateTarget],
+            target: |c| c.page_display(Page::Camera),
+            done: |c| c.leg.close || c.leg.over,
+        },
+        Step {
+            only: jet_intercept,
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "The pilot attacks",
+            detail: "With {name} locked, the AI pilot flies at it and fires a missile from inside \
+                     its launch zone; you can fire too{how}",
+            keys: &[FireWeapon],
+            target: |_| T::None,
+            done: |c| c.leg.close || c.leg.over,
+        },
+        Step {
+            only: crew_run,
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "Close in",
+            detail: "The AI pilot flies on towards {name}: the run starts about 10 km from it, \
+                     the shot is yours{how}",
+            keys: &[],
+            target: |c| c.page_display(Page::Camera),
+            done: |c| c.leg.close || c.leg.over,
+        },
+        Step {
             only: bay,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Open the weapon bay",
             detail: "Only now: stores leave through open bays only, and open bays are seen by \
@@ -1247,6 +1381,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: destroy,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Fire the {weapon}",
             detail: "In range (the HUD's cue), release it; again until {name} is destroyed{how}",
@@ -1256,6 +1391,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: air,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Fire the {weapon}",
             detail: "In range (the HUD's cue), launch it; again until {name} goes down{how}",
@@ -1265,6 +1401,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: photo,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Take the photo",
             detail: "Nose on {name}, close enough (the HUD's cue): the trigger takes a frame{how}",
@@ -1274,6 +1411,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: supplies,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Drop the supplies",
             detail: "Press the trigger over the radio beacon, when the HUD says DROP SUPPLIES NOW",
@@ -1283,6 +1421,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: land_gear,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Gear down",
             detail: "Lower the gear for the landing at {name}",
@@ -1292,6 +1431,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: land_jets,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Land at the {target}",
             detail: "Touch down at {name} and stop until the cargo is unloaded",
@@ -1301,6 +1441,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: land_helicopters,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Land at the {target}",
             detail: "Set down within 500 m of {name} and stay until the troops are out",
@@ -1309,7 +1450,19 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.leg.over,
         },
         Step {
+            only: |f| f.aim == Some(Aim::Land),
+            seat: Seats::Crew,
+            phase: OBJECTIVE,
+            title: "Land at the {target}",
+            detail: "The AI pilot does not land there: take his seat (the in-flight menu's \
+                     PILOT'S SEAT) to land at {name}",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| c.leg.over,
+        },
+        Step {
             only: land_jets,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Take off again",
             detail: "Flaps down, then full throttle, rotate at about 160 knots and climb",
@@ -1319,6 +1472,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: land_helicopters,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Lift off",
             detail: "Raise the collective: on to the next leg",
@@ -1328,6 +1482,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: land_gear,
+            seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Gear up",
             detail: "Once climbing: the gear out is slow and seen by the radars",
@@ -1337,6 +1492,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: bay,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Close the weapon bay",
             detail: "Close it to get back to stealth: open bays are seen by the radars",
@@ -1346,6 +1502,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         Step {
             only: attack,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Navigation mode",
             detail: "NAV mode: the HUD steers to the next waypoint",
@@ -1363,16 +1520,18 @@ static RETURN_ROUTE: &[Step] = {
     &[
         Step {
             only: all,
+            seat: Seats::Any,
             phase: RETURN,
             title: "Waypoint to the landing base",
-            detail: "The HUD and the autopilot steer to the current waypoint: step to the one \
-                     leading to {name}",
+            detail: "The HUD, the autopilot and the AI pilot (in the other seat) steer to the \
+                     current waypoint: step to the one leading to {name}",
             keys: &[NextWaypoint, LastWaypoint],
             target: |_| T::Waypoint(NextWaypoint),
             done: |c| c.leg.on_route || c.leg.near,
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: RETURN,
             title: "Autopilot to the landing base",
             detail: "Flies the waypoints to {name}; any stick input takes the controls back",
@@ -1382,6 +1541,7 @@ static RETURN_ROUTE: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: RETURN,
             title: "Autopilot out of order",
             detail: "Avionics damage: fly by hand to {name}, the HUD's \
@@ -1400,6 +1560,7 @@ static RETURN_STEPS: &[Step] = {
     &[
         Step {
             only: all,
+            seat: Seats::Any,
             phase: RETURN,
             title: "Time acceleration",
             detail: "Press TIME to speed up the way home: each press runs time faster, and it \
@@ -1410,6 +1571,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: RETURN,
             title: "Fly to the landing base",
             detail: "The autopilot flies to {name}: on the map, the line of the waypoints shows the \
@@ -1420,6 +1582,18 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: RETURN,
+            title: "The pilot flies home",
+            detail: "The AI pilot flies to {name} and lands there: on the map, the line of the \
+                     waypoints shows the way",
+            keys: &[Maps, SelectWaypoint],
+            target: |c| c.route_way(),
+            done: |c| c.leg.near,
+        },
+        Step {
+            only: all,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "ILS",
             detail: "Press ILS: once the runway is ahead, the HUD shows two steering bars, the \
@@ -1431,6 +1605,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Autopilot off",
             detail: "Fly the approach by hand: the autopilot holds the altitude, the landing is \
@@ -1441,6 +1616,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Reduce the throttle",
             detail: "Slow down for the approach, below 250 knots; the final speed is the one that \
@@ -1451,6 +1627,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: gear,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Gear down",
             detail: "Lower the gear: three green lamps show when it is down",
@@ -1460,6 +1637,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Flaps down",
             detail: "For the landing: more lift and about 20 % lower stall speed, so a lower and \
@@ -1470,6 +1648,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Touch down",
             detail: "Fly the flight path marker (the circle with wings) to where the two ILS bars \
@@ -1481,6 +1660,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: helicopters,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Land",
             detail: "Slow to a hover over {name}, then lower the collective gently",
@@ -1490,6 +1670,7 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: jets,
+            seat: Seats::Pilot,
             phase: LANDING,
             title: "Brakes",
             detail: "Down: throttle to idle and hold BRAKE to stop on the runway (in the air it is \
@@ -1500,6 +1681,18 @@ static RETURN_STEPS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: LANDING,
+            title: "The pilot lands",
+            detail: "The AI pilot flies the approach and lands. To land yourself, take his seat: \
+                     the in-flight menu's PILOT'S SEAT",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| c.a.on_ground && c.a.has_flown && c.knots() < 5.0,
+        },
+        Step {
+            only: all,
+            seat: Seats::Any,
             phase: LANDING,
             title: "Mission complete",
             detail: "The tutorial is over. The in-flight menu switches it off",
@@ -1511,6 +1704,8 @@ static RETURN_STEPS: &[Step] = {
 };
 
 const DANGER: &str = "DANGER";
+/// At a console, not the cockpit.
+const CREW: &str = "CREW";
 const THREAT: &str = "THREAT";
 /// A lasting state: shown for `WARNING_SECONDS` each time it begins, then the lesson again.
 const WARNING: &str = "WARNING";
@@ -1522,8 +1717,22 @@ static ALERTS: &[Step] = {
     use Action::*;
     use Target as T;
     &[
+        // A console (the AC-130 gunner's, the MH-60R sensor operator's) has its own screen: the
+        // lesson waits in the cockpit.
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "At the console",
+            detail: "The AI pilot flies the aircraft while you work the console. The lesson goes \
+                     on in the pilot's seat: the in-flight menu's PILOT'S SEAT takes you back",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| !c.console,
+        },
+        Step {
+            only: all,
+            seat: Seats::Pilot,
             phase: DANGER,
             title: "Stall",
             detail: "Too slow to fly: lower the nose and add power until the STALL light goes out",
@@ -1533,26 +1742,29 @@ static ALERTS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: THREAT,
             title: "Radar-guided missile: chaff",
-            detail: "Release chaff, then turn hard away from the missile; the ECM jams it from \
-                     far enough, a decoy draws it away",
+            detail: "Release chaff and turn hard away from the missile (in the other seat the \
+                     AI pilot breaks); the ECM jams it from far enough, a decoy draws it away",
             keys: &[Chaff, Ecm, Decoy],
             target: |_| T::Action(Chaff),
             done: |c| !c.lights.rad_threat || c.countered.radar || c.stores.1 == 0,
         },
         Step {
             only: all,
+            seat: Seats::Any,
             phase: THREAT,
             title: "Infrared missile: flares",
-            detail: "Release flares, then turn hard away from the missile; the IR jammer jams it \
-                     from far enough, a decoy draws it away",
+            detail: "Release flares and turn hard away from the missile (in the other seat the \
+                     AI pilot breaks); the IR jammer jams it from far enough, a decoy draws it away",
             keys: &[Flare, IrJammer, Decoy],
             target: |_| T::Action(Flare),
             done: |c| !c.lights.ir_threat || c.countered.ir || c.stores.0 == 0,
         },
         Step {
             only: all,
+            seat: Seats::Pilot,
             phase: THREAT,
             title: "Evade the missile",
             detail: "Turn hard away and dive: once its smoke trail ends its motor is out and it \
@@ -1563,10 +1775,23 @@ static ALERTS: &[Step] = {
             },
             done: |c| !c.lights.rad_threat && !c.lights.ir_threat,
         },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: THREAT,
+            title: "Evade the missile",
+            detail: "The AI pilot turns hard away and dives; a decoy draws the missile away",
+            keys: &[Decoy],
+            target: |c| {
+                if c.stores.2 > 0 && !c.lights.decoy { T::Action(Decoy) } else { T::None }
+            },
+            done: |c| !c.lights.rad_threat && !c.lights.ir_threat,
+        },
         // Whatever the step: getting near with time running faster (60 km out with ACCEL, 75 at
         // x2, 90 at x3).
         Step {
             only: all,
+            seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Normal time",
             detail: "Getting near {name}: set the time back to normal, to get ready in time",
@@ -1576,6 +1801,20 @@ static ALERTS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: WARNING,
+            title: "In the other seat",
+            detail: "The AI pilot flies the aircraft: the route, the attack runs, the evasion and \
+                     the landing. Yours are the displays, the sensor (the stick slews it), the \
+                     lock and the weapons; the radio menu's crew orders send the pilot \
+                     elsewhere, the in-flight menu's PILOT'S SEAT takes you back",
+            keys: &[RadioMenu, Menu],
+            target: |_| T::None,
+            done: |c| c.console || c.a.on_ground,
+        },
+        Step {
+            only: all,
+            seat: Seats::Pilot,
             phase: WARNING,
             title: "Fire on board",
             detail: "It drains fuel while the throttle is above idle: throttle back as far as you \
@@ -1586,6 +1825,19 @@ static ALERTS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: WARNING,
+            title: "Fire on board",
+            detail: "It drains fuel while the throttle is above idle: the radio menu's crew \
+                     orders send the pilot home; with realistic damage it may blow up: be ready \
+                     to eject",
+            keys: &[RadioMenu, Eject],
+            target: |_| T::None,
+            done: |c| !c.fire,
+        },
+        Step {
+            only: all,
+            seat: Seats::Pilot,
             phase: THREAT,
             title: "Tracked by a radar",
             detail: "A decoy stops its alarm while it flies; the ECM slows its alert (but is heard \
@@ -1597,12 +1849,36 @@ static ALERTS: &[Step] = {
         },
         Step {
             only: all,
+            seat: Seats::Crew,
+            phase: THREAT,
+            title: "Tracked by a radar",
+            detail: "A decoy stops its alarm while it flies; the ECM slows its alert (but is heard \
+                     farther). The radio menu's crew orders take the pilot lower (NOE, low), \
+                     out of the radar's sight",
+            keys: &[Decoy, Ecm, RadioMenu],
+            target: |c| if c.stores.2 > 0 { T::Action(Decoy) } else { T::Action(Ecm) },
+            done: |c| !c.tracked || c.countered.tracking || c.leg.near,
+        },
+        Step {
+            only: all,
+            seat: Seats::Pilot,
             phase: WARNING,
             title: "Low fuel",
             detail: "Under the bingo fuel, the low-fuel light blinking: leave what is left of the mission and head for the landing \
                      base, the waypoints after the targets lead there",
             keys: &[NextWaypoint],
             target: |_| T::Waypoint(NextWaypoint),
+            done: |c| c.a.fuel >= c.bingo || c.a.on_ground,
+        },
+        Step {
+            only: all,
+            seat: Seats::Crew,
+            phase: WARNING,
+            title: "Low fuel",
+            detail: "Under the bingo fuel, the low-fuel light blinking: the radio menu's crew \
+                     orders send the pilot home to the landing base",
+            keys: &[RadioMenu],
+            target: |_| T::None,
             done: |c| c.a.fuel >= c.bingo || c.a.on_ground,
         },
     ]
@@ -1614,7 +1890,7 @@ fn pick_alert(ctx: &Ctx, since: &mut Vec<Option<f32>>, now: f32) -> Option<usize
     since.resize(ALERTS.len(), None);
     let mut pick = None;
     for (i, (s, since)) in ALERTS.iter().zip(since.iter_mut()).enumerate() {
-        if (s.done)(ctx) {
+        if !s.seat.fits(ctx.crew) || (s.done)(ctx) {
             *since = None;
             continue;
         }
@@ -1725,9 +2001,14 @@ pub(super) struct Tutorial {
     plan: Vec<Entry>,
     objectives: Vec<Objective>,
     home: IVec2,
-    /// Index in `plan`; the farthest step reached (the steps to do once before it are done).
+    /// Index in `plan`; the farthest step reached (the steps to do once before it are done);
+    /// where the next frame looks from (the first of the leg's steps skipped for the other
+    /// seat: back in it, they come again if not done).
     at: usize,
     reached: usize,
+    from: usize,
+    /// The player is in the other seat (the steps counted are that seat's).
+    crew: bool,
     /// Where (index in `plan`) each display to discover was done.
     discovered: Vec<Option<usize>>,
     /// Seconds on the step (not while the menu is open).
@@ -1774,10 +2055,11 @@ impl Tutorial {
             self.plan.iter().enumerate().skip(self.at).find(|(_, e)| e.discovery == Some(k))
         };
         let counts = |(i, e): &(usize, &Entry)| {
-            e.discovery.is_none_or(|k| match self.discovered[k] {
-                Some(at) => at == *i,
-                None => ahead(k).is_some_and(|(at, _)| at == *i),
-            })
+            e.step.seat.fits(self.crew)
+                && e.discovery.is_none_or(|k| match self.discovered[k] {
+                    Some(at) => at == *i,
+                    None => ahead(k).is_some_and(|(at, _)| at == *i),
+                })
         };
         let steps = self.plan.iter().enumerate();
         (steps.clone().take(self.at + 1).filter(counts).count(), steps.filter(counts).count())
@@ -1966,6 +2248,7 @@ pub(super) fn advance(
         Option<Res<crate::career::CareerFlight>>,
         Option<Res<crate::campaign::ActiveCampaign>>,
     ),
+    manning: Option<Res<crate::station::Manning>>,
     mut tip_clicks: MessageReader<super::controls::TipClick>,
 ) {
     let tutorial = &mut *tutorial;
@@ -2075,24 +2358,40 @@ pub(super) fn advance(
         },
     };
 
-    // An objective's steps from its first one: a step undone shows again.
+    // The seat: the pilot's, or the other one (its own gunner's, not another player's: the
+    // lesson is a single mission's), maybe at a console (the AC-130's, the MH-60R's). The A-6's
+    // and the F-14's seats have no MFDs.
+    let crew = manning.as_deref().filter(|m| m.gunner() && !m.remote_gunner());
+    let (console, crew) = (crew.is_some_and(|m| m.console()), crew.is_some());
+    let screens = settings.cockpit().0.mfd_count() > 0;
+    tutorial.crew = crew;
+
+    // An objective's steps from its first one: a step undone shows again. Else from the first
+    // step of the leg skipped for the other seat: back in it, it comes again if not done.
     let mut at = match tutorial.plan.get(tutorial.at).map(|e| e.leg) {
         Some(leg @ Leg::Objective(_)) => {
             tutorial.plan.iter().position(|e| e.leg == leg).unwrap_or(tutorial.at)
         }
-        _ => tutorial.at,
+        _ => tutorial.from.min(tutorial.at),
     };
     let mut state: Option<(Leg, LegState)> = None;
     let mut target = Target::None;
+    let mut skipped = None;
     while let Some(&e) = tutorial.plan.get(at) {
         let leg = match state {
             Some((l, s)) if l == e.leg => s,
             _ => {
                 let s = leg_state(e.leg);
                 state = Some((e.leg, s));
+                skipped = None;
                 s
             }
         };
+        if !e.step.seat.fits(crew) {
+            skipped.get_or_insert(at);
+            at += 1;
+            continue;
+        }
         // A display to discover: once, on a cruise long enough (the one being looked at until the
         // approach, 50 km out); the orders until then whatever the way. Left
         // undone, they would hold the approach's steps back.
@@ -2123,6 +2422,9 @@ pub(super) fn advance(
             nearest,
             accel,
             bingo: settings.aircraft.spec().flight().bingo,
+            crew,
+            console,
+            screens,
         };
         if !(e.step.done)(&ctx) {
             target = (e.step.target)(&ctx);
@@ -2140,6 +2442,7 @@ pub(super) fn advance(
         tutorial.zoom = zoom;
     }
     tutorial.reached = tutorial.reached.max(at);
+    tutorial.from = skipped.unwrap_or(at);
 
     // An alert first, while it lasts and a moment after.
     let ctx = Ctx {
@@ -2161,6 +2464,9 @@ pub(super) fn advance(
         nearest,
         accel,
         bingo: settings.aircraft.spec().flight().bingo,
+        crew,
+        console,
+        screens,
     };
     let now = time.elapsed_secs();
     match pick_alert(&ctx, &mut tutorial.alert_since, now) {
@@ -2797,6 +3103,9 @@ mod tests {
             nearest: Hud::Gnd,
             accel: false,
             bingo: 1500.0,
+            crew: false,
+            console: false,
+            screens: true,
         }
     }
 
@@ -2822,6 +3131,96 @@ mod tests {
             .chain(OBJECTIVE_STEPS)
             .chain(RETURN_ROUTE)
             .chain(RETURN_STEPS)
+    }
+
+    /// In the other seat the AI pilot flies: no step asks for the flight controls (the takeoff,
+    /// the autopilot, the speed, the landing), each objective still has its lock and its shot
+    /// (the pilot's bomb run, his attack, else the player's), a landing at an objective asks for
+    /// the pilot's seat; the pilot's lesson has none of the other seat's steps.
+    #[test]
+    fn the_other_seat_has_its_own_lesson() {
+        let flying = [
+            Action::Flaps,
+            Action::Gear,
+            Action::Autopilot,
+            Action::ThrottleDown,
+            Action::ThrottleUp,
+            Action::PitchUp,
+            Action::Ils,
+            Action::Brakes,
+        ];
+        for f in flights() {
+            let plan = lesson(f, &AIMS);
+            let seat = |crew: bool| plan.iter().filter(move |e| e.step.seat.fits(crew));
+            for e in seat(true) {
+                let t = e.step.title;
+                assert!(!e.step.keys.iter().any(|k| flying.contains(k)), "{f:?}: {t}");
+            }
+            assert!(seat(false).all(|e| e.step.seat != Seats::Crew), "{f:?}");
+            for (i, aim) in AIMS.into_iter().enumerate() {
+                let leg = || seat(true).filter(move |e| e.leg == Leg::Objective(i));
+                let has = |t: &str| leg().any(|e| e.step.title.starts_with(t));
+                match aim {
+                    Aim::Land => assert!(has("Land at"), "{f:?}"),
+                    Aim::Ground => {
+                        assert!(has("Designate"), "{f:?}");
+                        assert!(has("Fire") && (has("The pilot's bomb run") || f.helicopter));
+                    }
+                    Aim::Air => {
+                        assert!(has("Lock") && has("Fire"), "{f:?}");
+                        assert_eq!(has("The pilot attacks"), !f.helicopter, "{f:?}");
+                    }
+                    _ => assert!(has("Close in"), "{f:?} {aim:?}"),
+                }
+            }
+            let last = seat(true).next_back().unwrap().step;
+            assert!(std::ptr::eq(last, RETURN_STEPS.last().unwrap()));
+            assert!(seat(true).any(|e| e.step.title == "The pilot lands"));
+        }
+    }
+
+    /// The other seat's alerts: at a console only its own (the lesson waits in the cockpit);
+    /// in the cockpit a few seconds' word once airborne, then the threats as the pilot's, the
+    /// evasion and the way home the AI pilot's. Its weapons wait for no HUD mode; a seat without
+    /// MFDs skips the pages, not the camera.
+    #[test]
+    fn the_other_seat_is_told_what_is_its() {
+        let (mut a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        (a.on_ground, a.fuel) = (false, 10_000.0);
+        let mut since = Vec::new();
+        let mut alert = |c: &Ctx, now: f32| pick_alert(c, &mut since, now).map(|i| ALERTS[i].title);
+        let mut c = ctx(&a, &hud, &mfd);
+        c.crew = true;
+        c.console = true;
+        c.lights.ir_threat = true;
+        assert_eq!(alert(&c, 0.0), Some("At the console"));
+        c.console = false;
+        c.lights = default();
+        assert_eq!(alert(&c, 0.0), Some("In the other seat"));
+        assert_eq!(alert(&c, WARNING_SECONDS + 1.0), None);
+        c.lights.ir_threat = true;
+        c.stores = (0, 0, 0);
+        let evade = ALERTS.iter().position(|s| s.title == "Evade the missile").unwrap();
+        let shown = pick_alert(&c, &mut Vec::new(), 0.0).unwrap();
+        assert_eq!(ALERTS[shown].title, "Evade the missile");
+        assert_ne!(shown, evade, "the AI pilot's evasion");
+        assert_eq!((ALERTS[shown].target)(&c), Target::None);
+        // The pilot's seat: none of the other seat's alerts.
+        c.crew = false;
+        assert_eq!(pick_alert(&c, &mut Vec::new(), 0.0), Some(evade));
+        c.lights = default();
+        assert_eq!(pick_alert(&c, &mut Vec::new(), 0.0), None);
+
+        let mut modern = MfdState { modern: true, ..default() };
+        modern.av.aircraft = crate::aircraft::AircraftKind::F15E;
+        let leg = LegState { mode: Some(Hud::Air), ..default() };
+        let c = Ctx { leg, ..ctx(&a, &hud, &modern) };
+        assert!(c.store_waits());
+        assert!(!Ctx { crew: true, ..c }.store_waits());
+        let bare = Ctx { screens: false, ..ctx(&a, &hud, &mfd) };
+        assert!(bare.no_page(Page::Orders) && bare.no_page(Page::Map) && bare.shows(Page::Weapons));
+        assert!(!bare.no_page(Page::Camera));
     }
 
     #[test]
@@ -3047,7 +3446,8 @@ mod tests {
         let f = Flight { helicopter: false, bomb_bay: true, retract_gear: true, aim: None };
         let mut t = Tutorial { plan: lesson(f, &[Aim::Ground, Aim::Ground]), ..default() };
         t.discovered = vec![None; DISCOVERY.len()];
-        let all = t.plan.len();
+        // (The pilot's: the other seat's steps count in it only.)
+        let all = t.plan.iter().filter(|e| e.step.seat.fits(false)).count();
         let copies = t.plan.iter().filter(|e| e.discovery.is_some()).count() - DISCOVERY.len();
         assert_eq!(copies, 2 * DISCOVERY.len() - 2);
         assert_eq!(t.progress(), (1, all - copies));
@@ -3061,8 +3461,13 @@ mod tests {
                 t.discovered[k] = Some(i);
             }
         }
-        t.at = all - 1;
+        t.at = t.plan.len() - 1;
         assert_eq!(t.progress(), (all - copies, all - copies));
+        // In the other seat its own steps count instead of the pilot's.
+        t.crew = true;
+        let crew = t.plan.iter().filter(|e| e.step.seat.fits(true)).count();
+        assert_eq!(t.progress(), (crew - copies, crew - copies));
+        assert!(crew < all, "{crew} {all}");
     }
 
     /// A store before an objective's steps say it: the camera, the supplies, the missile that

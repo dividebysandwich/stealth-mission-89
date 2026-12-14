@@ -2016,7 +2016,13 @@ begin. Evading with the stick takes the autopilot off, so the lesson
 asks for it again afterwards; with the autopilot damaged it says to fly by hand. A step ends however it is done (a click, a key, the
 joystick), and shows again when it is undone (the bay shut, the lock lost, the store spent);
 the steps follow the aircraft (jet or helicopter, bomb bay or pylons) and the avionics (DOS era
-pages or F-16 style formats). Career sorties, the campaign and multiplayer games fly without it
+pages or F-16 style formats). In the other seat (the in-flight menu's **GUNNER'S SEAT**) the AI
+pilot takes off, flies, evades and lands: the lesson leaves out the flying and keeps the
+displays, the lock and the shot, says what the pilot does (his bomb run with free-fall and
+laser-guided bombs, his attack on a locked aircraft) and which radio menu crew orders send him
+home or lower; back in the pilot's seat it goes on with the pilot's steps not yet done. At a
+console (the AC-130 gunner's, the MH-60R sensor operator's) it waits for the cockpit; without
+MFDs (the A-6, the F-14) the pages' steps are left out. Career sorties, the campaign and multiplayer games fly without it
 (the in-flight menu's entry is greyed out).
 
 With head or eye tracking (chapter 1.4) the view follows your head; **Home** recentres it. In VR
