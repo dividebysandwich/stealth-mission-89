@@ -320,6 +320,38 @@ fn places_change_hands_and_get_repaired() {
     assert!(st.on_ground);
 }
 
+/// A SAM site the campaign repairs is drawn again: its radar's rubble (no target, so the
+/// nearest-tile search passed it by for a launcher) comes off the tile too, in every theater.
+#[test]
+fn repaired_sam_sites_lose_their_rubble() {
+    let d = data();
+    let mut checked = 0;
+    for t in 0..d.gdata.theaters.len() {
+        let s =
+            MissionSettings { theater: t as _, kind: MissionKind::Strike, ..Default::default() };
+        let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+        m.world = d.gdata.theaters[t].world.clone();
+        let base =
+            Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+        for i in 3..base.objects().len() {
+            let o = base.objects()[i];
+            if o.unit_type == 0 || base.threat_name(o.unit_type).is_empty() {
+                continue;
+            }
+            let mut sim = base.clone();
+            sim.remove_object(i);
+            // (A site without a tile object of its own: a ship's.)
+            if sim.world_damage().tiles.is_empty() {
+                continue;
+            }
+            sim.restore_object(i);
+            assert!(sim.world_damage().tiles.is_empty(), "theater {t} site {i} stays rubble");
+            checked += 1;
+        }
+    }
+    assert!(checked > 200, "{checked} sites");
+}
+
 #[test]
 fn intelligence_shortens_detection() {
     let (_, mut sim) = campaign();

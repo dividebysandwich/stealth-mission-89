@@ -625,10 +625,13 @@ fn test_watch(
                 None => return,
             }
         }
-        // The first enemy SAM site (its radar in the middle of the battery).
-        Some("sam") => {
-            let o = sim.objects().iter().position(|o| {
-                o.unit_type != 0
+        // The first enemy SAM site (its radar in the middle of the battery), `sam=<i>` world
+        // object i.
+        Some(w) if w == "sam" || w.starts_with("sam=") => {
+            let only = w.strip_prefix("sam=").and_then(|i| i.parse::<usize>().ok());
+            let o = sim.objects().iter().enumerate().position(|(i, o)| {
+                only.is_none_or(|k| k == i)
+                    && o.unit_type != 0
                     && o.flags
                         & (stealth_sim::oflags::FRIENDLY
                             | stealth_sim::oflags::NEUTRAL

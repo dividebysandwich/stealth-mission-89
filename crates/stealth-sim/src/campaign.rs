@@ -867,16 +867,29 @@ impl Sim {
         self.objects[i].shape = shape;
         self.display_shape[i] = shape;
         self.destroyed_at.retain(|&p| p != (o.x, o.y));
-        if self.tiles.is_some()
-            && let Some(t) = self.find_nearest_tile(o.x << 5, (0x8000 - o.y) << 5)
-            && let Some(k) = self
-                .tile_damage
-                .iter()
-                .position(|d| (d.level, d.index, d.col, d.row) == (t.level, t.index, t.col, t.row))
-        {
+        if let Some(k) = self.object_tile_damage(i) {
             let d = self.tile_damage.remove(k);
             self.emit(SimEvent::TileRestored(d));
         }
+    }
+
+    /// The damage entry of the tile object that is world object `i`: the one standing on its
+    /// map point. (Not the nearest-tile search's: rubble is no target, so that passed a site's
+    /// rubble by for a launcher round it, and a repaired SAM site stayed rubble.)
+    fn object_tile_damage(&self, i: usize) -> Option<usize> {
+        let o = self.objects.get(i)?;
+        let at = [o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP];
+        self.tile_damage
+            .iter()
+            .enumerate()
+            .filter_map(|(k, t)| {
+                let p = self.tile_metres(t)?;
+                Some((k, (p[0] - at[0]).hypot(p[1] - at[1])))
+            })
+            // (The object's map point is its tile's, rounded to a map unit.)
+            .filter(|&(_, d)| d < 2.0 * M_PER_MAP)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
     }
 
     /// Campaign: object `i` is gone for good (the defences of a place taken over).
