@@ -45,6 +45,16 @@ const DRAWING_AWAY: i32 = 4;
 const NEAR_MISS_SPREAD: i32 = 50;
 const NEAR_MISS_MIN: i32 = 8;
 
+/// How far out (map units) missile `mt`'s seeker locks on at launch, the LOCK oval's reach: an
+/// air-to-air missile's, a guided air-to-ground one's (slant range); None for the others.
+pub fn lock_reach(mt: &crate::MissileType) -> Option<f64> {
+    match mt.class {
+        7 => Some(AIR_LOCK as f64 * mt.lock_range as f64),
+        4..=6 => Some(GROUND_LOCK * mt.lock_range as f64),
+        _ => None,
+    }
+}
+
 /// What a predicted missile flies at: its position at the launch (wu: east, south, up), its
 /// velocity (wu/s) and its altitude as the classic flight compares it (viewZ for aircraft).
 #[derive(Debug, Clone, Copy)]

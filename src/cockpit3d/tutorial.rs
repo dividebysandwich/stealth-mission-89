@@ -11,7 +11,8 @@
 //!
 //! Hands off before eyes down: the autopilot flies before any display is looked at, and stays
 //! on while getting ready for the target (`READY_KM`), until about 15 km from it, the target
-//! locked (`HANDS_KM`). The displays to discover (the map, the waypoint list,
+//! locked (`HANDS_KM`); a missile locking on from farther than `ATTACK_KM` moves the attack and
+//! the distances before it out with it (`attack_km`). The displays to discover (the map, the waypoint list,
 //! the orders, the tactical page and its zoom) come on a cruise long enough for them (farther
 //! than `LEARN_KM`), each once in the flight: on the way to the first objective, else to the
 //! next one, else home. Time acceleration is offered only for a longer cruise (farther than
@@ -100,7 +101,8 @@ const LEARN_KM: f32 = 60.0;
 /// asked for again (`NORMAL_TIME_KM`).
 const ACCEL_KM: f32 = 100.0;
 /// Near an objective (km): getting ready for the run (slower, the TAC page, the lock), with time
-/// to do it (about 50 s at 600 knots, more slowed down); then the run itself.
+/// to do it (about 50 s at 600 knots, more slowed down); then the run itself. Farther for a
+/// missile locking on from farther (`attack_km`): the distances before it with it.
 const ATTACK_KM: f32 = 30.0;
 /// Normal time asked for this near an objective or the base (km), by acceleration level (off,
 /// ACCEL, ACCEL x2, ACCEL x3: time 2, 4, 6 times faster): the faster time runs, the farther out,
@@ -454,6 +456,23 @@ fn best_store(
     }
 }
 
+/// How far out (km) an attack with a store begins: `ATTACK_KM`, or farther for a missile whose
+/// seeker locks on from farther (the AMRAAM, the Phoenix, the Harpoon, the HARM).
+fn attack_km(store: Option<Store>, data: &SimData) -> f32 {
+    let reach = match store {
+        Some(Store::Weapon(w)) if data.weapon(w).spec > 0 => {
+            stealth_sim::dlz::lock_reach(data.missile(data.weapon(w).spec as i32))
+        }
+        _ => None,
+    };
+    reach.map_or(ATTACK_KM, |mu| ATTACK_KM.max(mu as f32 / MU_PER_KM))
+}
+
+/// A distance in the steps: "about 50 km" (to 5 km).
+fn km_words(km: f32) -> String {
+    format!("about {} km", (km / 5.0).round() as i32 * 5)
+}
+
 /// A store's name in the steps ("Harpoon (AGM-84A)").
 fn store_name(store: Option<Store>, data: &SimData) -> String {
     match store {
@@ -611,7 +630,8 @@ fn crew_run(f: Flight) -> bool {
 struct LegState {
     /// Its objective is done, or can no longer be (the time is up, the aircraft escaped).
     over: bool,
-    /// Near enough to attack (to land, going home); close enough for the run.
+    /// Near enough to attack (to land, going home): `attack_km` out; close enough for the run.
+    attack_km: f32,
     near: bool,
     close: bool,
     /// Near enough for time back to normal at the acceleration running (`NORMAL_TIME_KM`). Not
@@ -1253,7 +1273,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             phase: OBJECTIVE,
             title: "Fly to the {target}",
             detail: "Head for {name}: on the map, the line of the waypoints shows the way. \
-                     About 50 km out, getting ready for it",
+                     {Ready} out, getting ready for it",
             keys: &[Maps, SelectWaypoint],
             target: |c| c.route_way(),
             done: |c| c.leg.ready || c.leg.near || c.leg.over,
@@ -1265,7 +1285,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             title: "The pilot flies to the {target}",
             detail: "The AI pilot flies the waypoints to {name}: on the map, the line of the \
                      waypoints shows the way (the radio menu's crew orders send him straight \
-                     there). About 50 km out, getting ready for it",
+                     there). {Ready} out, getting ready for it",
             keys: &[Maps, RadioMenu],
             target: |c| c.route_way(),
             done: |c| c.leg.ready || c.leg.near || c.leg.over,
@@ -1334,8 +1354,8 @@ static OBJECTIVE_STEPS: &[Step] = {
             seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Approach the {target}",
-            detail: "Keep on towards {name}, the camera on it: about 30 km out, getting ready \
-                     for the run",
+            detail: "Keep on towards {name}, the camera on it: {attack} out, getting ready for \
+                     the run",
             keys: &[],
             target: |c| match c.page_display(Page::Camera) {
                 T::None => c.way_display(),
@@ -2111,6 +2131,9 @@ struct Words<'a> {
     sight: &'static str,
     bay: &'static str,
     rotate: String,
+    /// How far out the attack begins, the getting ready for it (`km_words`).
+    attack: String,
+    ready: String,
 }
 
 /// Where the seat shows the steering, the lock and the cues: the HUD, else the helmet display
@@ -2156,6 +2179,14 @@ fn fill(text: &str, w: &Words) -> String {
         .replace("{sight}", w.sight)
         .replace("{bay}", w.bay)
         .replace("{rotate}", &w.rotate)
+        .replace("{attack}", &w.attack)
+        .replace("{Ready}", &capital(&w.ready))
+}
+
+/// A text with its first letter a capital.
+fn capital(text: &str) -> String {
+    let mut c = text.chars();
+    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
 
 /// The MFDs' zoom: the classic TAC page's and map's, the modern HSD's range; the camera's.
@@ -2496,8 +2527,10 @@ pub(super) fn advance(
             let at =
                 o.unit.and_then(|u| sim.flights().get(u)).map_or(o.at, |u| IVec2::new(u.x, u.y));
             let over = done || late || (o.unit.is_some() && obj.target_escaped);
-            let near = within(at, ATTACK_KM);
             let best = best_store(o.aim, o.class, &carried, gun, data);
+            // The distances before the attack, farther out with it.
+            let attack = attack_km(best, data);
+            let ahead = |km: f32| within(at, km + attack - ATTACK_KM);
             let locked = match o.aim {
                 Aim::Air => o.unit.map_or(lock.air.is_some(), |u| lock.air == Some(u)),
                 _ => lock.ground.is_some(),
@@ -2510,12 +2543,13 @@ pub(super) fn advance(
             let busy = !over && !a.on_ground;
             LegState {
                 over,
-                near,
+                attack_km: attack,
+                near: within(at, attack),
                 close: within(at, RUN_KM),
-                time_back: busy && within(at, time_back_km),
-                leisure: !over && !within(at, LEARN_KM),
-                long_way: !over && !within(at, ACCEL_KM),
-                ready: within(at, READY_KM),
+                time_back: busy && ahead(time_back_km),
+                leisure: !over && !ahead(LEARN_KM),
+                long_way: !over && !ahead(ACCEL_KM),
+                ready: ahead(READY_KM),
                 hands: within(at, HANDS_KM),
                 on_route: route.is_none_or(|r| r == o.k),
                 past: route.is_some_and(|r| r > o.k),
@@ -2528,6 +2562,7 @@ pub(super) fn advance(
         }
         Leg::Return => LegState {
             over: false,
+            attack_km: HOME_KM,
             near: a.on_ground || within(tutorial.home, HOME_KM),
             close: false,
             time_back: !a.on_ground && within(tutorial.home, time_back_km),
@@ -2704,6 +2739,8 @@ pub(super) fn advance(
             "weapon bay"
         },
         rotate: rotate_words(rotate),
+        attack: km_words(leg.attack_km),
+        ready: km_words(leg.attack_km + READY_KM - ATTACK_KM),
     };
     let s = alert.map_or(e.step, |i| &ALERTS[i]);
     tutorial.texts = [fill(s.phase, &words), fill(s.title, &words), fill(s.detail, &words)];
@@ -3346,6 +3383,8 @@ mod tests {
             sight: "the HUD",
             bay: "weapon bay",
             rotate: rotate_words(15),
+            attack: km_words(ATTACK_KM),
+            ready: km_words(READY_KM),
         }
     }
 
@@ -3855,6 +3894,27 @@ mod tests {
         assert_eq!(best(Aim::Photo, 3, &[(16, 1), (6, 2)], true), name("camera"));
         assert_eq!(best(Aim::Drop, 3, &[(18, 1)], true), name("supplies"));
         assert_eq!(best(Aim::Land, 3, &strike, true), None);
+    }
+
+    /// The attack begins as far out as the store's missile locks on, 30 km at least: the
+    /// AMRAAM, the Phoenix, the Harpoon and the HARM from farther, the Sidewinder, the bombs and
+    /// the gun from 30 km.
+    #[test]
+    fn a_long_range_missile_attacks_from_farther() {
+        use crate::loadout::PHOENIX;
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let data = SimData::load_json(&assets.join("sim")).unwrap();
+        let km = |w: i32| attack_km(Some(Store::Weapon(w)), &data);
+        assert_eq!(km(0), ATTACK_KM);
+        assert_eq!(km(6), ATTACK_KM);
+        assert_eq!(attack_km(Some(Store::Gun), &data), ATTACK_KM);
+        assert_eq!(attack_km(None, &data), ATTACK_KM);
+        for w in [1, 2, 4] {
+            assert!(km(w) > ATTACK_KM, "{w}: {}", km(w));
+        }
+        assert!(km(PHOENIX.into()) > km(1), "{}", km(PHOENIX.into()));
+        assert_eq!(km_words(37.4), "about 35 km");
+        assert_eq!(capital("about 55 km"), "About 55 km");
     }
 
     /// An air mission: the special aircraft first (shot down where it flies), then a target on

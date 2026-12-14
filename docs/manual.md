@@ -2002,7 +2002,8 @@ on, the lesson asks for normal time, the farther out the faster time runs (60 km
 75 km at ACCEL x2, 90 km at ACCEL x3). The lesson never acts for you: every step is yours. The
 cruise follows the route on the map (the DOS era map draws it with the waypoint page up). About
 50 km out, the autopilot still on, the threats on the tactical page and the target camera
-ahead. About 30 km out, getting ready for the attack: slower (about 400 knots,
+ahead. About 30 km out, getting ready for the attack (these distances grow with a missile that
+locks on from farther than 30 km: the AMRAAM, the Phoenix, the Harpoon, the HARM): slower (about 400 knots,
 for a run on the ground), the HUD's attack mode (with a radar it shows its own display), the
 lock; about 15 km out, the target locked, the autopilot off (it would turn to the next waypoint
 about 8 km out); about 10 km out, or as soon as the missile reaches the target from where you
