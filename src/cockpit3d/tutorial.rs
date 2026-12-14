@@ -26,7 +26,8 @@
 //! (a page to look at, the faster time) once passed. The steps follow the
 //! flight: jets or helicopters, a bomb bay or pylons, a runway or a carrier (the catapult, the
 //! deck), the AV-8B's nozzles (vertical takeoff and landing), the AC-130's side guns (the pod, the
-//! orbit; at its gunner's console the AI pilot orbits), the classic or the modern avionics (whose MFD pages are formats); the texts name where
+//! orbit; at its gunner's console the AI pilot orbits), the MH-60R's submarine hunt (the MAD and
+//! the torpedo; at the sensor operator's console the buoys, the marks, the torpedo), the classic or the modern avionics (whose MFD pages are formats); the texts name where
 //! the seat shows the cues (`sight`) and the aircraft's own rotation speed.
 //!
 //! The arrow points at the part while the view shows it; otherwise it sticks to the window's
@@ -362,6 +363,8 @@ enum Aim {
     Drop,
     /// Land there: a secret airstrip, the troops' landing zone (helicopter).
     Land,
+    /// Hunt the submarines round the datum (the MH-60R: `stealth_sim::asw`).
+    Hunt,
 }
 
 impl Aim {
@@ -376,6 +379,7 @@ impl Aim {
             5..=8 => Aim::Air,
             DRONE_INTERCEPT if kind == MissionKind::DroneDefense => Aim::Air,
             INSERT => Aim::Land,
+            stealth_mission::asw::HUNT => Aim::Hunt,
             _ => Aim::Ground,
         })
     }
@@ -396,9 +400,9 @@ struct Objective {
     deadline: bool,
 }
 
-/// The mission's objectives, the primary first.
+/// The mission's objectives, the primary first (a hunt's secondary is the same hunt: once).
 fn objectives(m: &Mission) -> Vec<Objective> {
-    [&m.primary, &m.secondary]
+    let mut o: Vec<Objective> = [&m.primary, &m.secondary]
         .into_iter()
         .enumerate()
         .filter_map(|(k, t)| {
@@ -415,7 +419,9 @@ fn objectives(m: &Mission) -> Vec<Objective> {
                 deadline: t.has_deadline,
             })
         })
-        .collect()
+        .collect();
+    o.dedup_by(|b, a| a.aim == Aim::Hunt && b.aim == Aim::Hunt);
+    o
 }
 
 /// A store to fire: a weapon (its index in the weapon table), or the gun.
@@ -446,6 +452,7 @@ fn best_store(
         Aim::Land => None,
         Aim::Photo => carried().find(|&w| w == CAMERA).map(Store::Weapon),
         Aim::Drop => carried().find(|&w| w == SPECIAL_EQUIPMENT).map(Store::Weapon),
+        Aim::Hunt => carried().find(|&w| w == i32::from(crate::loadout::MK54)).map(Store::Weapon),
         Aim::Air => carried()
             .filter_map(|w| Some((w, reach(w)?)))
             .min_by_key(|&(_, r)| std::cmp::Reverse(r))
@@ -507,6 +514,7 @@ fn why(aim: Aim, store: Option<Store>) -> &'static str {
         }
         (Aim::Photo, _) => "The camera takes the photo",
         (Aim::Drop, _) => "The supplies are dropped over the radio beacon",
+        (Aim::Hunt, Some(_)) => "The Mk 54 torpedo searches for the submarine and homes on it",
         _ => "",
     }
 }
@@ -540,6 +548,8 @@ struct Flight {
     /// The AC-130 gunship: its side guns fire off the left wing, in a left-hand orbit round
     /// the point the pod looks at (`stealth_sim::gunship`).
     gunship: bool,
+    /// The mission is a submarine hunt (its console's steps).
+    hunt: bool,
     /// What the leg's objective asks for (None: the departure, the return).
     aim: Option<Aim>,
 }
@@ -604,6 +614,17 @@ fn gunship_attack(f: Flight) -> bool {
 fn gunship(f: Flight) -> bool {
     f.gunship
 }
+/// A submarine hunt: the leg's, the mission's (at the sensor operator's console).
+fn hunt(f: Flight) -> bool {
+    f.aim == Some(Aim::Hunt)
+}
+fn hunt_console(f: Flight) -> bool {
+    f.hunt
+}
+/// An objective seen through the camera (not a submarine under the sea).
+fn sighted(f: Flight) -> bool {
+    f.aim != Some(Aim::Hunt)
+}
 /// An objective needing the HUD's attack mode.
 fn attack(f: Flight) -> bool {
     matches!(f.aim, Some(Aim::Ground | Aim::Photo | Aim::Air))
@@ -651,7 +672,7 @@ fn jet_intercept(f: Flight) -> bool {
     !f.helicopter && f.aim == Some(Aim::Air)
 }
 fn crew_run(f: Flight) -> bool {
-    stores(f) && !jet_strike(f) && !jet_intercept(f) && !f.gunship
+    stores(f) && !jet_strike(f) && !jet_intercept(f) && !f.gunship && sighted(f)
 }
 
 /// How a leg stands this frame.
@@ -722,6 +743,20 @@ impl Countered {
     }
 }
 
+/// A submarine hunt as the player's crew has it (`stealth_sim::asw::AswCrew`): the layer known
+/// (a BT reported it), the BTs and the DIFARs left, the DIFARs in the water, a contact pinned
+/// down (one letter marked on two sensors or more, or the tracker's fixes: echoes, the MAD's
+/// marks), the MAD's bird down.
+#[derive(Debug, Clone, Copy, Default)]
+struct HuntState {
+    layer: bool,
+    bts: u8,
+    difars_left: u8,
+    difars: usize,
+    fix: bool,
+    mad: bool,
+}
+
 /// What the steps read.
 struct Ctx<'a> {
     /// The flight (which alerts are for it).
@@ -757,8 +792,9 @@ struct Ctx<'a> {
     accel: bool,
     /// The fuel (lbs) below which the low-fuel light blinks (the flown aircraft's bingo).
     bingo: f32,
-    /// The gunship's side guns (None: not the gunship).
+    /// The gunship's side guns (None: not the gunship); a submarine hunt's state.
     side_guns: Option<stealth_sim::gunship::SideGuns>,
+    hunt: HuntState,
     /// The player is in the other seat (the AI pilot flies), at a console there; the seat has
     /// MFDs (the A-6's and the F-14's have none: their own displays show no pages).
     crew: bool,
@@ -1407,7 +1443,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.hud.mode == Hud::Gnd || c.leg.over,
         },
         Step {
-            only: all,
+            only: sighted,
             seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Target camera",
@@ -1421,7 +1457,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             },
         },
         Step {
-            only: all,
+            only: sighted,
             seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Camera zoom",
@@ -1433,7 +1469,7 @@ static OBJECTIVE_STEPS: &[Step] = {
             done: |c| c.passed || c.zoomed || c.dwell >= LOOK_SECONDS || c.leg.over,
         },
         Step {
-            only: all,
+            only: sighted,
             seat: Seats::Any,
             phase: OBJECTIVE,
             title: "Approach the {target}",
@@ -1509,7 +1545,7 @@ static OBJECTIVE_STEPS: &[Step] = {
         },
         // 10 km out: the run itself.
         Step {
-            only: |f| !f.gunship,
+            only: |f| !f.gunship && sighted(f),
             seat: Seats::Pilot,
             phase: OBJECTIVE,
             title: "Close in",
@@ -1563,6 +1599,55 @@ static OBJECTIVE_STEPS: &[Step] = {
             keys: &[BayDoors],
             target: |_| T::Action(BayDoors),
             done: |c| c.a.bay_open || !c.leg.doors || c.leg.over,
+        },
+        // The hunt from the pilot's seat: the MAD and his own torpedo release (the buoys and the
+        // sonar are the sensor operator's).
+        Step {
+            only: hunt,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "The hunt",
+            detail: "The submarine is somewhere round the datum, a few km off. The buoys, the sonar \
+                     and the torpedo's program are the sensor operator's: the in-flight menu's \
+                     GUNNER'S SEAT takes you to his console, the AI flying. From here, the MAD \
+                     and your own torpedo release hunt it",
+            keys: &[Menu],
+            target: |_| T::None,
+            done: |c| c.passed || c.dwell >= LOOK_SECONDS || c.leg.over,
+        },
+        Step {
+            only: hunt,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "MAD down",
+            detail: "On the MAD page, MAD lowers the bird (at most 120 knots): it feels a \
+                     submarine's steel within some 700 m, flown at most 300 ft over the sea",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| c.hunt.mad || c.hunt.fix || c.leg.over,
+        },
+        Step {
+            only: hunt,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "MAD runs",
+            detail: "Low and straight, under 300 ft at 60 to 100 knots, crossing runs over the \
+                     datum (a cloverleaf): a pass over the submarine drops a mark, a red cross on \
+                     the map",
+            keys: &[],
+            target: |_| T::Stick,
+            done: |c| c.hunt.fix || c.leg.over,
+        },
+        Step {
+            only: hunt,
+            seat: Seats::Pilot,
+            phase: OBJECTIVE,
+            title: "Drop the {weapon}",
+            detail: "Over the mark, at most 300 ft and 100 knots, release it: it searches and \
+                     homes by itself. Again after a miss{how}",
+            keys: &[FireWeapon],
+            target: |_| T::Stick,
+            done: |c| c.leg.over || c.leg.best.is_none(),
         },
         Step {
             only: gunship_attack,
@@ -2023,8 +2108,59 @@ static ALERTS: &[Step] = {
             target: |_| T::None,
             done: |c| !c.console || c.leg.over || !c.guns_left(),
         },
+        // The MH-60R's sensor operator's console: the AI pilot flies the route (the operator's
+        // own on the MAP page) and holds the dip hover asked for; the hunt is the player's.
         Step {
-            only: |f| !f.gunship,
+            only: hunt_console,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "Drop a BT buoy",
+            detail: "At the console the AI pilot flies the route to the datum, where the submarine \
+                     was last reported. The keyset's BT drops a buoy where you are: some 25 s \
+                     later it reports the layer's depth, which sound bends away from",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| !c.console || c.hunt.layer || c.hunt.bts == 0 || c.leg.over,
+        },
+        Step {
+            only: hunt_console,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "Lay the DIFARs",
+            detail: "Round the datum, a few km apart: the DIFAR key drops one where you are, the \
+                     MAP page's D at a point you touch. Each hears which way the submarine is. \
+                     The SONAR page's HYD hangs the next ones DEEP, under a shallow layer",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| !c.console || c.hunt.difars >= 2 || c.hunt.difars_left == 0 || c.leg.over,
+        },
+        Step {
+            only: hunt_console,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "Mark the submarine",
+            detail: "On the SONAR page drag the listening cursor along each waterfall: the trace \
+                     that is not a ship's screws is the submarine. MARK it with one letter on two \
+                     DIFARs or more: on the MAP page their bearings cross in a yellow ring",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| !c.console || c.hunt.fix || c.leg.over,
+        },
+        Step {
+            only: hunt_console,
+            seat: Seats::Crew,
+            phase: CREW,
+            title: "The torpedo",
+            detail: "A waypoint on the ring (the MAP page) takes the AI pilot over it; HOVER asks \
+                     him for a low hover (at most 300 ft and 100 knots to release). On the WPN \
+                     page the Mk 54's program (a CIRCLE round a good fix, the depths round the \
+                     layer), ARM, then RELEASE",
+            keys: &[],
+            target: |_| T::None,
+            done: |c| !c.console || c.leg.over,
+        },
+        Step {
+            only: |f| !f.gunship && !f.hunt,
             seat: Seats::Crew,
             phase: CREW,
             title: "At the console",
@@ -2634,7 +2770,7 @@ pub(super) fn advance(
         Option<Res<crate::career::CareerFlight>>,
         Option<Res<crate::campaign::ActiveCampaign>>,
     ),
-    manning: Option<Res<crate::station::Manning>>,
+    (manning, asw_ui): (Option<Res<crate::station::Manning>>, Option<Res<crate::asw::AswUi>>),
     mut tip_clicks: MessageReader<super::controls::TipClick>,
 ) {
     let tutorial = &mut *tutorial;
@@ -2666,6 +2802,7 @@ pub(super) fn advance(
             catapult: a.catapult.is_some(),
             hover: spec.flight().aero.vtol.as_ref().map(|v| v.hover_lever()),
             gunship: settings.aircraft.spectre(),
+            hunt: tutorial.objectives.iter().any(|o| o.aim == Aim::Hunt),
             carrier: mission.as_ref().is_some_and(|m| m.0.landing.carrier),
             aim: None,
         };
@@ -2693,6 +2830,11 @@ pub(super) fn advance(
     let damage = sim.damage_effects();
     let (fire, jammed) = (damage.bits & stealth_sim::dmg::FIRE != 0, damage.doors_jammed);
     let side_guns = sim.side_guns();
+    let hunt = hunt_state(
+        sim,
+        crate::asw::crew_owner(manning.as_deref(), &combat, &settings),
+        asw_ui.as_deref(),
+    );
     let accel = time_accel.on();
     let time_back_km = NORMAL_TIME_KM[(time_accel.level as usize).min(NORMAL_TIME_KM.len() - 1)];
     let zoom = zoom(&mfd);
@@ -2720,7 +2862,7 @@ pub(super) fn advance(
             let mode = match o.aim {
                 Aim::Air => Some(Hud::Air),
                 Aim::Ground => Some(Hud::Gnd),
-                Aim::Photo | Aim::Drop | Aim::Land => None,
+                Aim::Photo | Aim::Drop | Aim::Land | Aim::Hunt => None,
             };
             let busy = !over && !a.on_ground;
             LegState {
@@ -2828,6 +2970,7 @@ pub(super) fn advance(
             accel,
             bingo: settings.aircraft.spec().flight().bingo,
             side_guns,
+            hunt,
             crew,
             console,
             screens,
@@ -2872,6 +3015,7 @@ pub(super) fn advance(
         accel,
         bingo: settings.aircraft.spec().flight().bingo,
         side_guns,
+        hunt,
         crew,
         console,
         screens,
@@ -2928,6 +3072,30 @@ pub(super) fn advance(
     };
     let s = alert.map_or(e.step, |i| &ALERTS[i]);
     tutorial.texts = [fill(s.phase, &words), fill(s.title, &words), fill(s.detail, &words)];
+}
+
+/// The hunt of the player's crew (`owner`: its aircraft's pilot), with the console's marks.
+fn hunt_state(
+    sim: &stealth_sim::Sim,
+    owner: Option<(u8, bool)>,
+    ui: Option<&crate::asw::AswUi>,
+) -> HuntState {
+    use stealth_sim::asw::BuoyKind;
+    let Some((owner, _)) = owner else { return HuntState::default() };
+    let asw = sim.asw();
+    let Some(crew) = asw.crews.iter().find(|c| c.owner == owner) else {
+        return HuntState::default();
+    };
+    let marks = ui.map_or(&[][..], |u| &u.marks[..]);
+    let crossed = marks.iter().any(|m| marks.iter().any(|n| n.id == m.id && n.sensor != m.sensor));
+    HuntState {
+        layer: crew.layer.is_some(),
+        bts: crew.buoys_left[BuoyKind::Bt as usize],
+        difars_left: crew.buoys_left[BuoyKind::Difar as usize],
+        difars: asw.buoys_of(owner).filter(|b| b.kind == BuoyKind::Difar && b.fall <= 0.0).count(),
+        fix: crossed || !crew.fixes.is_empty() || !crew.tracks.is_empty(),
+        mad: crew.mad_down,
+    }
 }
 
 /// The world bounds (min, max) of each cockpit mesh, in its own frame.
@@ -3529,6 +3697,7 @@ mod tests {
             accel: false,
             bingo: 1500.0,
             side_guns: None,
+            hunt: HuntState::default(),
             crew: false,
             console: false,
             screens: true,
@@ -3557,6 +3726,7 @@ mod tests {
             carrier,
             hover: None,
             gunship: false,
+            hunt: false,
             aim: None,
         })
     }
@@ -3868,6 +4038,42 @@ mod tests {
         assert_eq!(console(f, near, guns(0, true, 10)), "Pod on the {target}");
         assert_eq!(console(f, near, guns(30, true, 10)), "Fire the side guns");
         assert_eq!(console(Flight { gunship: false, ..f }, near, None), "At the console");
+    }
+
+    /// A submarine hunt (the MH-60R): no camera, run or lock on what is under the sea. From the
+    /// pilot's seat the MAD and the torpedo; at the sensor operator's console, the AI pilot
+    /// flying, a BT, the DIFARs, a contact marked on two of them, then the torpedo.
+    #[test]
+    fn a_submarine_hunt_has_its_sensors() {
+        let f = Flight { helicopter: true, hunt: true, ..default() };
+        let plan = lesson(f, &[Aim::Hunt]);
+        let at = |t: &str| plan.iter().position(|e| e.step.title == t && e.step.seat.fits(false));
+        let steps = ["The hunt", "MAD down", "MAD runs", "Drop the {weapon}"].map(at);
+        assert!(steps[0].is_some() && steps.is_sorted(), "{steps:?}");
+        for t in ["Target camera", "Approach the {target}", "Close in", "Designate the {target}"] {
+            assert!(at(t).is_none(), "{t}");
+        }
+
+        let (a, hud, mfd) =
+            (Aircraft::new_on_runway(0.0), HudState::default(), MfdState::default());
+        let done = |t: &str, hunt| {
+            (plan[at(t).unwrap()].step.done)(&Ctx { flight: f, hunt, ..ctx(&a, &hud, &mfd) })
+        };
+        let start = HuntState { bts: 2, difars_left: 4, ..default() };
+        assert!(!done("MAD down", start) && done("MAD down", HuntState { mad: true, ..start }));
+        assert!(!done("MAD runs", start) && done("MAD runs", HuntState { fix: true, ..start }));
+
+        let console = |flight, hunt| {
+            let c = Ctx { flight, hunt, crew: true, console: true, ..ctx(&a, &hud, &mfd) };
+            ALERTS[pick_alert(&c, &mut Vec::new(), 0.0).unwrap()].title
+        };
+        assert_eq!(console(f, start), "Drop a BT buoy");
+        let layer = HuntState { layer: true, ..start };
+        assert_eq!(console(f, layer), "Lay the DIFARs");
+        let laid = HuntState { difars: 2, ..layer };
+        assert_eq!(console(f, laid), "Mark the submarine");
+        assert_eq!(console(f, HuntState { fix: true, ..laid }), "The torpedo");
+        assert_eq!(console(Flight { hunt: false, ..f }, start), "At the console");
     }
 
     /// The steering, the lock and the cues are where the seat shows them: the HUD, else the

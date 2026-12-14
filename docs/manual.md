@@ -2029,8 +2029,11 @@ laser-guided bombs, his attack on a locked aircraft) and which radio menu crew o
 home or lower; back in the pilot's seat it goes on with the pilot's steps not yet done. The
 AC-130 has its own attack: the pod on the column (CZ, then slewed onto a vehicle), a left-hand
 orbit round it until the guns bear, then the side guns; at its gunner's console the AI pilot
-flies there and orbits, and the lesson asks for the pod, then the guns. At the MH-60R sensor
-operator's console it waits for the cockpit; without
+flies there and orbits, and the lesson asks for the pod, then the guns. A submarine hunt
+(the MH-60R, chapter 14) has its own steps too: from the pilot's seat the MAD (the bird down,
+low crossing runs over the datum until a pass marks the submarine) and the torpedo over the
+mark; at the sensor operator's console, the AI flying, a BT buoy for the layer, the DIFARs round
+the datum, the submarine marked on two of them, then the torpedo's program and release. Without
 MFDs (the A-6, the F-14) the pages' steps are left out. Career sorties, the campaign and multiplayer games fly without it
 (the in-flight menu's entry is greyed out).
 
