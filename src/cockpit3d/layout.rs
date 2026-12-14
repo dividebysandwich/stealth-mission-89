@@ -631,6 +631,26 @@ impl PanelStyle {
         )
     }
 
+    /// A HUD's glass: not the OH-58D's, the MH-60R's, the RAH-66 gunner's nor the F-35C's (a
+    /// helmet display instead), nor the jets' back seats'.
+    pub fn hud_glass(self) -> bool {
+        !matches!(
+            self,
+            PanelStyle::Oh58
+                | PanelStyle::Oh58Cpg
+                | PanelStyle::Mh60r
+                | PanelStyle::Rah66Cpg
+                | PanelStyle::Ea18gEwo
+                | PanelStyle::A6Bn
+                | PanelStyle::F14Rio
+                | PanelStyle::TornadoWso
+                | PanelStyle::F111Wso
+                | PanelStyle::F4eWso
+                | PanelStyle::F15eWso
+                | PanelStyle::F35c
+        )
+    }
+
     /// The radar scopes without bezel buttons or their legends (the F-4E's): the formats drawn
     /// bare, switched by the panel's caps (`Effect::Mfd`).
     pub fn bare_scopes(self) -> bool {

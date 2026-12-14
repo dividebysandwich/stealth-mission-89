@@ -200,6 +200,17 @@ pub(crate) fn take_off(
     }
 }
 
+/// The stall speed in level flight, knots (the aircraft's own is at the load it pulls now; 0
+/// before the flight model has run).
+fn level_stall(a: &Aircraft) -> f32 {
+    a.stall_speed / 27.0 / (a.gees / 16.0).max(1.0).sqrt()
+}
+
+/// The speed a jet rotates at on its takeoff run, knots (0: not known yet).
+pub fn rotate_knots(a: &Aircraft) -> f32 {
+    level_stall(a) * ROTATE_MARGIN
+}
+
 /// Flies a jet's take-off one frame.
 fn jet(
     a: &mut Aircraft,
@@ -211,8 +222,7 @@ fn jet(
 ) {
     let (h, p, _) = a.euler();
     let agl = a.altitude - a.ground_altitude;
-    // The stall speed in level flight (the aircraft's own is at the load it pulls now).
-    let stall = a.stall_speed / 27.0 / (a.gees / 16.0).max(1.0).sqrt();
+    let stall = level_stall(a);
     let mut c = FlightControls { throttle: Some(lever), ..default() };
     if takeoff.phase == Some(Phase::Roll) {
         a.brakes = false;

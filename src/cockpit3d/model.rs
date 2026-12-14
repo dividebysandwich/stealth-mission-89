@@ -1572,24 +1572,8 @@ mod tests {
                         | PanelStyle::F35c
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
-            // The OH-58D, the MH-60R and the UH-60, the RAH-66's gunner, the EA-18G's back seat, the A-6's
-            // bombardier/navigator and the F-14's radar intercept officer have no HUD (the
-            // helicopters' helmet displays only).
-            if !matches!(
-                style,
-                PanelStyle::Oh58
-                    | PanelStyle::Oh58Cpg
-                    | PanelStyle::Mh60r
-                    | PanelStyle::Rah66Cpg
-                    | PanelStyle::Ea18gEwo
-                    | PanelStyle::A6Bn
-                    | PanelStyle::F14Rio
-                    | PanelStyle::TornadoWso
-                    | PanelStyle::F111Wso
-                    | PanelStyle::F4eWso
-                    | PanelStyle::F15eWso
-                    | PanelStyle::F35c
-            ) {
+            // The helmet displays' cockpits and the back seats have no HUD (`hud_glass`).
+            if style.hud_glass() {
                 required.push("hud_glass");
             }
             // The generated cockpits' MENU buttons are caps of their up-front controls (atlas
