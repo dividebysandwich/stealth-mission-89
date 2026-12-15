@@ -50,6 +50,8 @@ const SERVICE_RANGE: f64 = 50_000.0;
 /// a jet, a helicopter.
 const AWAY_JET: f64 = 12_000.0;
 const AWAY_HELI: f64 = 4_000.0;
+/// The planned landing field is the one this close to the landing waypoint (metres).
+const LANDING_FIELD: f64 = 5_000.0;
 /// The initial point's distance out on the runway's centreline (metres).
 const INITIAL: f64 = 5_500.0;
 /// The GCA's final approach starts this far out (metres).
@@ -140,6 +142,9 @@ pub struct AtcInput<'a> {
     pub ceiling_ft: Option<i32>,
     /// The landing waypoint is the one steered to.
     pub homeward: bool,
+    /// Where the landing waypoint is (None without a route): only its field's approach calls
+    /// the pilot up by itself.
+    pub landing: Option<DVec2>,
     /// The radio is still saying the last call (the spoken ATC): the next waits.
     pub hold: bool,
     pub bases: &'a [Base],
@@ -216,6 +221,9 @@ pub struct Atc {
     pub divert: Option<usize>,
     /// The pilot's request from the radio menu, answered next frame.
     request: Option<AtcRequest>,
+    /// The field the pilot asked for vectors to (or was diverted to): the recovery goes there
+    /// rather than to the landing waypoint's.
+    field: Option<usize>,
 }
 
 /// A call to the controllers on the radio menu (`radio_menu.rs`).
@@ -314,6 +322,22 @@ impl Atc {
         (carrier > d(&field)).then_some(field)
     }
 
+    /// The field the recovery goes to by itself: the one asked for, else the landing waypoint's
+    /// (none when that is a carrier, or no field), else without a route the nearest.
+    fn destination<'a>(&self, i: &AtcInput<'a>) -> Option<&'a Base> {
+        let taking = |b: &&Base| !b.carrier && !self.closed.contains(&b.id);
+        if let Some(b) = self.field.and_then(|id| i.bases.iter().find(|b| b.id == id)) {
+            return Some(b).filter(taking);
+        }
+        let Some(land) = i.landing else { return self.nearest(i) };
+        let d = |b: &&Base| b.pos.distance(land);
+        i.bases
+            .iter()
+            .filter(|b| !self.closed.contains(&b.id) && d(b) < LANDING_FIELD)
+            .min_by(|a, b| d(a).total_cmp(&d(b)))
+            .filter(taking)
+    }
+
     fn control(&mut self, i: &AtcInput) {
         if let Some(r) = self.request.take() {
             self.answer(r, i);
@@ -332,6 +356,7 @@ impl Atc {
             // Off again after rearming: a new departure (unannounced) and recovery.
             Phase::Landed if !i.on_ground && i.agl_ft > 200.0 => {
                 self.base = None;
+                self.field = None;
                 self.phase = Phase::Enroute;
             }
             Phase::Landed => {}
@@ -406,6 +431,7 @@ impl Atc {
                 );
                 // On the way: the recovery starts once there.
                 self.away = true;
+                self.field = Some(b.id);
                 if self.phase == Phase::Start {
                     self.phase = Phase::Enroute;
                 }
@@ -565,11 +591,16 @@ impl Atc {
     }
 
     fn enroute(&mut self, i: &AtcInput) {
-        let Some(b) = self.nearest(i) else { return };
-        let range = b.pos.distance(i.pos);
-        if range > if i.helicopter { AWAY_HELI } else { AWAY_JET } {
+        let away = if i.helicopter { AWAY_HELI } else { AWAY_JET };
+        if self.nearest(i).is_some_and(|b| b.pos.distance(i.pos) > away) {
             self.away = true;
         }
+        // Only the planned field (or the one asked for) calls: passing another says nothing.
+        let Some(b) = self.destination(i) else {
+            self.closing = 0.0;
+            return;
+        };
+        let range = b.pos.distance(i.pos);
         if range < self.last_range - 1.0 {
             self.closing += i.dt;
         } else if range > self.last_range + 1.0 {
@@ -598,6 +629,7 @@ impl Atc {
         self.pilot(format!("{station}, {cs}, {range} miles {dir}, {intent}"));
         self.away = false;
         self.closing = 0.0;
+        self.field = None;
         if !b.open {
             self.closed.push(b.id);
             match self.nearest(i) {
@@ -615,6 +647,7 @@ impl Atc {
                         false,
                     );
                     self.divert = Some(d.id);
+                    self.field = Some(d.id);
                     // On the way to the new field: the next approach there is a recovery.
                     self.away = true;
                 }
@@ -1199,6 +1232,10 @@ fn control(
     let ifr = weather.as_ref().is_some_and(|w| instrument_conditions(&w.weather));
     let land = waypoints.as_ref().map_or(3, |w| w.land_index());
     let homeward = waypoints.as_ref().is_some_and(|w| w.current == land && !w.points.is_empty());
+    let landing = waypoints
+        .as_ref()
+        .and_then(|w| w.points.get(land))
+        .map(|p| DVec2::new(p.east * WU, p.north * WU));
     let (h, ..) = a.euler();
     let input = AtcInput {
         dt: time.delta_secs(),
@@ -1221,6 +1258,7 @@ fn control(
         vis_km: weather.as_ref().map_or(10, |w| w.weather.vis_km),
         ceiling_ft: weather.as_ref().and_then(|w| ceiling(&w.weather)),
         homeward,
+        landing,
         hold: tts.busy(),
         bases: &state.bases,
         traffic: &traffic,
@@ -1442,6 +1480,7 @@ mod tests {
         ifr: bool,
         knots: f32,
         wind: (f64, f64, f64),
+        landing: Option<DVec2>,
     }
 
     impl Flight {
@@ -1460,6 +1499,7 @@ mod tests {
                 ifr: false,
                 knots: 0.0,
                 wind: (0.0, 0.0, 0.0),
+                landing: None,
             }
         }
 
@@ -1485,6 +1525,7 @@ mod tests {
                     vis_km: 6,
                     ceiling_ft: Some(2440),
                     homeward: false,
+                    landing: self.landing,
                     hold: false,
                     bases: &self.bases,
                     traffic: &self.traffic,
@@ -1718,6 +1759,48 @@ mod tests {
         assert!(t.said("fly heading 180"), "{:?}", t.calls);
         t.run(250.0);
         assert!(t.said("inbound"), "{:?}", t.calls);
+    }
+
+    /// Passing another friendly field on the way home says nothing: only the landing
+    /// waypoint's field calls the pilot up.
+    #[test]
+    fn only_the_planned_field_calls() {
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        // Coming home from the far side of Gutersloh, towards Wildenrath.
+        f.fly(DVec2::new(-30_000.0, 0.0), 3000.0, 90.0, 400.0);
+        f.run(100.0);
+        assert!(!f.said("inbound"), "{:?}", f.calls);
+        // Over Gutersloh and on: still quiet until Wildenrath is near.
+        f.run(180.0);
+        assert!(f.said("Wildenrath Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert!(!f.calls.iter().any(|c| c.from.starts_with("Gutersloh")), "{:?}", f.calls);
+        assert_eq!(f.atc.base, Some(9));
+    }
+
+    /// The radio menu's approach request works a nearby field that is not the planned one.
+    #[test]
+    fn approach_request_works_another_field() {
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        f.fly(DVec2::new(0.0, -30_000.0), 2000.0, 0.0, 300.0);
+        f.run(20.0);
+        assert!(!f.said("inbound"), "{:?}", f.calls);
+        f.atc.request = Some(AtcRequest::Approach);
+        f.run(5.0);
+        assert!(f.said("Gutersloh Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert!(f.said("expect overhead runway 36"), "{:?}", f.calls);
+        // From afar: vectors, then the recovery there once close.
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        f.fly(DVec2::new(0.0, -80_000.0), 15000.0, 0.0, 400.0);
+        f.run(3.0);
+        f.atc.request = Some(AtcRequest::Approach);
+        f.run(5.0);
+        assert!(f.said("request vectors"), "{:?}", f.calls);
+        f.run(250.0);
+        assert!(f.said("Gutersloh Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert_eq!(f.atc.base, Some(5));
     }
 
     /// The weather check: wind, visibility and ceiling at the field.
