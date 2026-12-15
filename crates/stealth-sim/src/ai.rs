@@ -37,6 +37,13 @@ const CIRCUIT_ALT: i32 = 1500;
 const CIRCUIT_S: i32 = 520;
 const TRAFFIC_REST_S: i32 = 180;
 
+/// The frames of fuel an AI aircraft of type `t` takes off with, as its 16-bit timer counts
+/// them (past 0x7FFF through the negatives): at most 0xFFFF. A long-ranged type's (the Tu-95's)
+/// full count wrapped round to minutes and turned it home soon after take-off.
+pub(crate) fn fuel_frames(t: &crate::data::AircraftType, fs: i32) -> i32 {
+    cdiv((t.range as i32 * fs) << 11, (t.max_speed as i32).max(1)).clamp(1, 0xFFFF)
+}
+
 impl Sim {
     /// A map delta (or a point the flights steer for) as they take it: wrapped to 16 bits on a
     /// classic map, as it always was; whole on a larger one, whose deltas pass 16 bits (wrapped,
@@ -151,7 +158,8 @@ impl Sim {
         // A campaign fighter's quarry nearer than the pilot the defences reported: it stays on it.
         let quarry_nearer = self.campaign_pursuit(i).is_some_and(|(x, y, _)| {
             let (sx, sy) = self.pl.seen.map_or((self.ref_x, self.ref_y), |(x, y, _)| (x, y));
-            approx(self.d16(x - u.x), self.d16(y - u.y)) < approx(self.d16(sx - u.x), self.d16(sy - u.y))
+            approx(self.d16(x - u.x), self.d16(y - u.y))
+                < approx(self.d16(sx - u.x), self.d16(sy - u.y))
         });
         // A strike aircraft pressed on its way home fights first.
         let pressed = self.campaign_defending(i) && u.flags & fflags::FINAL == 0;
@@ -709,7 +717,7 @@ impl Sim {
         u.bank = 0;
         u.flags |= 0x403;
         u.wp = b as i32;
-        u.timer = s16(cdiv((t.range as i32 * fs) << 11, t.max_speed as i32));
+        u.timer = s16(fuel_frames(&t, fs));
         u.cat = 0;
         if leader == -1 {
             u.flags &= !fflags::ESCORT;
