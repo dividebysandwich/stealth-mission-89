@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 109;
+pub const PROTOCOL: u16 = 110;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -208,6 +208,10 @@ pub enum ToClient {
         state: Box<CampaignState>,
         /// He comes back within the grace period: his sortie goes on.
         resume: Option<Resume>,
+        /// The pilot roster's totals of the server's other campaigns (the best and this
+        /// campaign's pilots): the all-time scores with `state`'s
+        /// (`stealth_campaign::all_time`).
+        earlier: Vec<stealth_campaign::RosterPilot>,
     },
     /// `reason` in English (what an older game version reads), `text` translated where it is
     /// shown.

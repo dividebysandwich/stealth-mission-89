@@ -13,7 +13,7 @@ use stealth_campaign::Side;
 use stealth_host::Host;
 use stealth_master_proto::{
     LiveMap, MapPlace, MapPos, REPORT_EVERY, Registered, ReportPlayer, ServerEntry, ServerReport,
-    SideHolding,
+    SideHolding, TOP_PILOTS, TopPilot,
 };
 use stealth_sim::Sim;
 #[cfg(not(target_arch = "wasm32"))]
@@ -344,6 +344,20 @@ pub fn report(server: &Server, host: &Host, sim: &Sim, dedicated: bool) -> Serve
         rules: rules_list(&host.rules),
         sides,
         players,
+        top: stealth_campaign::all_time(&server.earlier, &host.state)
+            .into_iter()
+            .filter(|p| p.active())
+            .take(TOP_PILOTS)
+            .map(|p| TopPilot {
+                name: p.name,
+                points: p.points,
+                campaigns: p.campaigns,
+                sorties: p.sorties,
+                achieved: p.achieved,
+                air_kills: p.air_kills,
+                ground_kills: p.ground_kills,
+            })
+            .collect(),
         map: Some(LiveMap {
             theater: setup.theater_code.to_ascii_lowercase(),
             span: host.state.span().0,

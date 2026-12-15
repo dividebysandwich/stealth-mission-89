@@ -3878,6 +3878,15 @@ Kills from the consoles count as well: what you shoot down with a Patriot, a NAS
 and what your drones destroy or bring down while you sit at their command center, earn the same
 points per kill and go on the leaderboard with your sorties.
 
+**The pilot roster.** Points outlast the campaign. The game keeps every pilot's record over all
+the campaigns it has run, alone or as a host, in a file of its own (`pilots.roster.json` next to
+the campaigns, Appendix B): a campaign won, lost, deleted or started afresh takes nobody's points
+away, and a campaign continued from its save goes on adding to its own share without counting
+anything twice. The leaderboard on the PLAYERS pane switches between **THIS CAMPAIGN** and
+**ALL TIME**: every pilot's points, rank, campaigns, sorties, objectives and kills
+over all of them. On a server the roster is the server's own; the server list's page shows each
+server's ten best pilots.
+
 **Packages**: objectives of two different kinds achieved at one place within 15 minutes (SEAD and
 STRIKE, say, or CAS and the ESCORT of an insertion) earn every sortie of the package 100 more
 points. The mission's details name the other missions at the place. CAP, ANTI-SHIP, AWACS, CSAR,
@@ -4449,7 +4458,9 @@ The Ops screen and the campaign itself work as when you play alone (chapter 9). 
 - **PLAYERS** lists everybody in the campaign: who is on the mission board, who flies what, the
   sorties flown and objectives achieved, points and rank, and each player's ping; under it the
   leaderboard keeps every pilot's record, also of those who have left (a newcomer taking a free
-  slot does not take the record with it), and the line at the bottom names the campaign's rules.
+  slot does not take the record with it); **ALL TIME** above it shows the server's pilot roster,
+  every pilot's points over all the campaigns it has run (9.11). The line at the bottom names the
+  campaign's rules.
 - **CHAT** has every message of the game so far (newest at the bottom, the list scrolls) and a
   field to write one: Enter or SEND sends it. In a VR headset a keyboard opens under the field.
 - **SAVE & EXIT** (top right, under the clock) leaves the campaign; as the host it also ends the
@@ -4518,6 +4529,7 @@ stealth-mission-89 --dedicated --theater ukraine --name "Friday night ops" --por
 | `--no-crew-scaling` | The enemy's tempo stays the same however many players are connected (11.5). |
 | `--classic-terrain` | The classic flat ground instead of the default rolling hills and highlands; the players see and fly the server's terrain. |
 | `--save <file>` | The campaign file (default `campaigns/dedicated.json` in the game's folder for your files, Appendix B). |
+| `--pilots <file>` | The pilot roster, every pilot's scores over all the server's campaigns (default next to the save: `dedicated.roster.json`). |
 | `--send-rate <hz>` | How often the moving world goes to the players, 1 to 15 times a second (default 7.5). More is smoother; less leaves bandwidth for more players. |
 | `--master <url>` | The server list to be on (default `https://sm-master.playspoon.com`; reported every 30 seconds). |
 | `--no-master` | Not on the server list: players join by address. |
@@ -4538,6 +4550,13 @@ When the war is won or lost, every player sees the result with each pilot's reco
 countdown. Two minutes later (at once, if nobody is connected) the server keeps the finished
 campaign as `dedicated.json.<theater>.won-<time>.json` (or `lost-`) and starts a new one in the
 same theater. The players are disconnected and join the new campaign again.
+
+The pilots' points stay: the server records every campaign's scores in its pilot roster
+(`--pilots`) whenever it saves, and the players see them on the leaderboard's ALL TIME page and
+the server list's page as the server's top ten. A roster made for the first time takes in the
+saved campaign and the finished ones kept beside it, so a server that ran before keeps its
+pilots' earlier points. Delete the roster file (with the server stopped) to start the scores
+afresh; a roster file the server cannot read stops it rather than be written over.
 
 In a terminal the server shows a console screen: its uptime, the places and airfields each side
 holds, the players and what they do, and the recent events with their times (UTC). **q**, Esc or
@@ -6325,7 +6344,7 @@ The game keeps everything it writes for you in one folder:
 | Linux, Steam Deck, Steam Frame | `~/.local/share/stealth-mission-89` |
 
 In it: `saves` (single missions saved in flight), `pilots` (career), `campaigns` (dynamic
-campaigns), `config` (your options and key bindings) and `tacview` (Tacview recordings). Copy the
+campaigns, and `pilots.roster.json`, every pilot's scores over all of them), `config` (your options and key bindings) and `tacview` (Tacview recordings). Copy the
 folder to keep your progress or to take it to another computer. With Steam Cloud, the saves,
 pilots and campaigns follow you from one computer to another, also between Windows, macOS and
 Linux; your options and bindings stay on each computer.

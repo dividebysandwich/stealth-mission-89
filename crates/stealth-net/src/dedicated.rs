@@ -6,14 +6,17 @@
 //! starts (the old save is kept aside). The war waits while no player is connected. When it
 //! is won or lost, the result stays on the players' screens for two minutes; then the server
 //! keeps the finished campaign aside and starts the next one (unless `--no-rotate`).
+//!
+//! The pilots' scores over all the campaigns are in the pilot roster beside the save
+//! (`stealth_host::roster`), recorded with each save: a new campaign keeps everybody's points.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use stealth_campaign::{CampaignEvent, CampaignSetup, Side, tuning};
-use stealth_host::{Host, HostEvent, Rules, save, theater};
+use stealth_campaign::{CampaignEvent, CampaignSetup, PilotRoster, Side, tuning};
+use stealth_host::{Host, HostEvent, Rules, roster, save, theater};
 
 use crate::console::{Console, Status};
 use crate::protocol::{DEFAULT_PORT, MAX_PLAYERS};
@@ -47,6 +50,8 @@ pub struct Config {
     pub crew_scaling: bool,
     pub rules: Rules,
     pub save: PathBuf,
+    /// The pilot roster (`--pilots`, by default beside the save: `<save>.roster.json`).
+    pub pilots: PathBuf,
     /// Simulation frames between the moving world's messages (`--send-rate`, a second).
     pub send_every: u32,
     /// The server list's master server (None: not listed, `--no-master`).
@@ -59,7 +64,8 @@ pub struct Config {
 
 impl Config {
     /// From the command line: `--name`, `--port`, `--max-players`, `--theater`, `--era`, `--any-aircraft`, `--roe`,
-    /// `--opponents`, `--seed`, `--sky-ratio`, `--start-hour`, `--clear-sky`, `--no-crew-scaling`, `--save <file>` and the rules
+    /// `--opponents`, `--seed`, `--sky-ratio`, `--start-hour`, `--clear-sky`, `--no-crew-scaling`, `--save <file>`,
+    /// `--pilots <file>` and the rules
     /// `--classic-damage`, `--classic-guidance`, `--classic-time` (realistic damage and guidance
     /// and continuous time are the default), `--no-crashes`,
     /// `--friendly-fire`, `--classic-terrain`, `--airframe-losses`, `--no-ai-missions`, and
@@ -115,6 +121,7 @@ impl Config {
                 airframe_losses: has("--airframe-losses"),
                 no_ai_missions: has("--no-ai-missions"),
             },
+            pilots: get("--pilots").map_or_else(|| roster::path_beside(&save), PathBuf::from),
             save,
             send_every: {
                 let hz = num(get("--send-rate"), "--send-rate", FS as f32 / SEND_EVERY as f32)?;
@@ -133,8 +140,13 @@ fn theater_list() -> String {
 }
 
 /// The campaign to run: the save's if it is of the theater asked for, else a new one (the
-/// old save kept aside as `<file>.<theater>.bak.json`).
-fn campaign(cfg: &Config, data: &stealth_mission::GameData, con: &mut Console) -> Result<Host> {
+/// old save kept aside as `<file>.<theater>.bak.json`, its scores in the roster).
+fn campaign(
+    cfg: &Config,
+    data: &stealth_mission::GameData,
+    con: &mut Console,
+    roster: &mut PilotRoster,
+) -> Result<Host> {
     let saved = save::load_from(&cfg.save)?;
     match saved {
         Some(mut state)
@@ -155,6 +167,7 @@ fn campaign(cfg: &Config, data: &stealth_mission::GameData, con: &mut Console) -
         }
         saved => {
             if let Some(old) = saved {
+                keep_scores(cfg, con, roster, &old);
                 let mut aside = cfg.save.clone().into_os_string();
                 aside.push(format!(".{}.bak.json", old.setup.theater_code.to_ascii_lowercase()));
                 std::fs::rename(&cfg.save, &aside).with_context(|| {
@@ -236,6 +249,20 @@ fn next_campaign(
     new_campaign(cfg, data, con, &code, seed)
 }
 
+/// Records the campaign in the pilot roster, written when it changed.
+fn keep_scores(
+    cfg: &Config,
+    con: &mut Console,
+    roster: &mut PilotRoster,
+    state: &stealth_campaign::CampaignState,
+) {
+    if roster.record(state, roster::now())
+        && let Err(e) = roster::save_to(&cfg.pilots, roster)
+    {
+        con.say(format!("saving the pilot roster: {e:#}"));
+    }
+}
+
 /// The game server on its port, listed with the master server.
 fn open_server(cfg: &Config) -> Result<Server> {
     let mut server = Server::new(&cfg.name, cfg.port, cfg.max_players, None)
@@ -251,12 +278,22 @@ fn open_server(cfg: &Config) -> Result<Server> {
 pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
     let data = theater::game_data().context("the mission data (assets/mission)")?;
     let mut con = Console::new(cfg.plain);
-    let mut host = campaign(&cfg, &data, &mut con)?;
+    // A roster that does not read stops the server rather than be written over.
+    let mut roster = roster::load_from(&cfg.pilots, &cfg.save)
+        .with_context(|| format!("the pilot roster {}", cfg.pilots.display()))?;
+    let mut host = campaign(&cfg, &data, &mut con, &mut roster)?;
+    keep_scores(&cfg, &mut con, &mut roster, &host.state);
+    let (pilots, campaigns) = roster.counts();
+    con.say(format!(
+        "pilot roster: {pilots} pilots over {campaigns} campaigns in {}",
+        cfg.pilots.display()
+    ));
     let setup = host.state.setup.clone();
     let sim_data = theater::sim_data(setup.theater, &setup.theater_code)
         .context("the simulation data (assets/sim)")?;
     let mut sim = host.new_sim(&sim_data);
     let mut server = open_server(&cfg)?;
+    server.earlier = roster::earlier(&roster, &host.state);
     con.say(format!(
         "{} listening on UDP port {} for {} players, saving to {}",
         cfg.name,
@@ -323,9 +360,12 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
         {
             server.shutdown(stealth_i18n::text!("net-campaign-over"));
             drop(server);
+            keep_scores(&cfg, &mut con, &mut roster, &host.state);
             host = next_campaign(&cfg, &data, &mut con, &host)?;
+            keep_scores(&cfg, &mut con, &mut roster, &host.state);
             sim = host.new_sim(&sim_data);
             server = open_server(&cfg)?;
+            server.earlier = roster::earlier(&roster, &host.state);
             let ev = host.begin(&mut sim);
             log_events(&mut con, &ev);
             save_timer = 0.0;
@@ -335,15 +375,19 @@ pub fn run(cfg: Config, stop: &AtomicBool) -> Result<()> {
         save_timer += dt as f32;
         if save_timer >= SAVE_EVERY {
             save_timer = 0.0;
-            if let Err(e) = save::save_to(&cfg.save, &host.state_to_save(&sim)) {
+            let state = host.state_to_save(&sim);
+            if let Err(e) = save::save_to(&cfg.save, &state) {
                 con.say(format!("saving: {e:#}"));
             }
+            keep_scores(&cfg, &mut con, &mut roster, &state);
         }
     }
     con.close();
     con.say("stopping");
     server.shutdown(stealth_i18n::text!("net-shutting-down"));
-    save::save_to(&cfg.save, &host.state_to_save(&sim))?;
+    let state = host.state_to_save(&sim);
+    save::save_to(&cfg.save, &state)?;
+    keep_scores(&cfg, &mut con, &mut roster, &state);
     con.say(format!("saved to {}", cfg.save.display()));
     Ok(())
 }

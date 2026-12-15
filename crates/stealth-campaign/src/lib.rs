@@ -40,6 +40,7 @@ mod protect;
 mod quick;
 mod record;
 mod resupply;
+mod roster;
 pub mod rng;
 mod roads;
 mod sead;
@@ -69,6 +70,7 @@ pub use munitions::{CargoRun, CargoState, Munition, Stock, spec as munition_spec
 pub use protect::{HeloCover, HeloEscort};
 pub use quick::{QUICK_LEAD, QuickAttack, QuickFront};
 pub use record::PilotRecord;
+pub use roster::{CampaignTally, PilotRoster, RosterPilot, all_time, new_uid};
 pub use state::*;
 
 /// What the simulation sees now (sent with every tick).

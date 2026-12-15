@@ -27,6 +27,7 @@ first start without a `config` folder copies them over; the old files are left w
 | `saves/*.json` | Single missions saved in flight (SAVE MISSION) | yes |
 | `pilots/*.json` | Career pilots and their tours | yes |
 | `campaigns/*.json` | Dynamic campaigns (and a dedicated server's `dedicated.json`) | yes |
+| `campaigns/pilots.roster.json` | The pilot roster: every pilot's scores over all the campaigns the game ran (a dedicated server's is `dedicated.roster.json`). No campaign's save has a dot in its name, so it is never one of them | yes |
 | `config/prefs.json` | Options and the menu's choices | no: this computer's |
 | `config/input.json` | Key and joystick bindings | no: this computer's devices |
 | `config/route.json`, `config/loadout.json` | Handed to the game when FLY IN VR restarts it | no |

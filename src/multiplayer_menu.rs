@@ -307,11 +307,12 @@ fn multiplayer_window(
                 ClientEvent::Connected => {
                     w.status = Some(t!("mp-joining", address = addr.as_str()))
                 }
-                ClientEvent::Welcome { id, server, rules, state: st, resume } => {
+                ClientEvent::Welcome { id, server, rules, state: st, resume, earlier } => {
                     let Some((client, _)) = w.joining.take() else { break };
                     match ActiveCampaign::client(server, *st, &data, rules, id) {
                         Ok(mut c) => {
                             c.resume = resume;
+                            c.earlier = earlier;
                             // What came with the welcome (the first full world state) is the
                             // game's: lost, the client would never get it again.
                             let rest: Vec<ClientEvent> = events.by_ref().collect();
@@ -750,6 +751,7 @@ fn multiplayer_window(
                         server.list_on(&master_url());
                     }
                     let c = ActiveCampaign::with_host(name, h, Role::Host);
+                    server.earlier = c.earlier.clone();
                     c.save(None);
                     commands.insert_resource(NetLink::Host(Box::new(server)));
                     crate::campaign::start(&mut commands, c, &mut setup, &tables.start_dir);

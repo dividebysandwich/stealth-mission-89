@@ -127,6 +127,7 @@ impl Host {
     pub fn new(setup: CampaignSetup, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&setup, data)?;
         let mut state = CampaignState::new(setup, &mission.world);
+        state.uid = crate::roster::new_uid(state.setup.seed);
         state.roster = mission.roster.clone();
         state.rules = Some(rules.into());
         crate::theater::set_classic_terrain(rules.classic_terrain);
@@ -138,6 +139,8 @@ impl Host {
     /// takes `rules` from now on).
     pub fn resume(mut state: CampaignState, data: &GameData, rules: Rules) -> anyhow::Result<Self> {
         let mission = glue::base_mission(&state.setup, data)?;
+        // A save from before campaigns had a uid: its setup's, kept from now on.
+        state.uid = state.roster_uid();
         state.roster = mission.roster.clone();
         let rules = state.rules.map_or(rules, Rules::from);
         state.rules = Some(rules.into());
@@ -241,6 +244,8 @@ impl Host {
         if std::mem::replace(&mut self.started, true) {
             return Vec::new();
         }
+        // (A save from before a captured place's lone SAM sites went with it.)
+        self.state.overrun_sites();
         let world = self.state.world_state();
         for &(o, side) in &world.owners {
             sim.set_side(o as usize, side == Side::Blue, side == Side::Neutral);

@@ -72,6 +72,7 @@ pub fn load_from(path: &Path) -> Result<Option<CampaignState>> {
 pub fn list_saves() -> Vec<(String, String, f64, stealth_mission::Era)> {
     let mut found: Vec<(f64, String, String, f64, stealth_mission::Era)> = store::list(DIR)
         .into_iter()
+        .filter(|(file, _)| !file.ends_with(crate::roster::SUFFIX))
         .filter_map(|(file, modified)| {
             let name = file.strip_suffix(".json")?.to_string();
             let state: CampaignState =

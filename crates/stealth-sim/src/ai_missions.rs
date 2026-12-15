@@ -365,7 +365,7 @@ impl Sim {
         let i = self.flight_of_tag(tag).filter(|_| self.takeable(tag))?;
         let u = self.flights[i];
         let t = self.ac_type(u.spec);
-        let full = (((t.range as i32 * self.fs) << 11) / (t.max_speed as i32).max(1)).max(1);
+        let full = crate::ai::fuel_frames(t, self.fs);
         // The frames of fuel left count down in 16 bits: a long-ranged type's from past 0x7FFF
         // (negative, from `full` - 0x10000 down), then on through 0 into the negative once
         // the fuel is out.
@@ -446,7 +446,7 @@ impl Sim {
             }),
             flags: fflags::EXISTS | fflags::AIRBORNE,
             wp: from as i32,
-            timer: s16((((t.range as i32 * self.fs) << 11) / (t.max_speed as i32).max(1)) / 2),
+            timer: s16(crate::ai::fuel_frames(&t, self.fs) / 2),
             ..Default::default()
         };
         let mut f = self.mission_flight(spec, task, tag, blue, from);

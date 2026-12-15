@@ -1361,6 +1361,47 @@ fn console_kills_count_on_the_leaderboard() {
     assert_eq!((p.sorties, p.air_kills, p.ground_kills), (1, 2, 1));
 }
 
+/// The pilot roster keeps every campaign's scores: recording one again replaces its tally,
+/// another campaign adds to the totals.
+#[test]
+fn the_pilot_roster_keeps_scores_over_campaigns() {
+    let kill = |tag| Report::FlightDestroyed { tag, side: Side::Red, x: 0, y: 0, by: Some(P0) };
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[kill(999)]);
+    let mut roster = PilotRoster::default();
+    assert!(roster.record(&c, 100));
+    assert!(!roster.record(&c, 200), "nothing new: nothing changes");
+    take(&mut c, P0, MissionKind::Recon);
+    c.tick(1.0, &WorldView::default(), &[kill(998)]);
+    finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    assert!(roster.record(&c, 300));
+    let first = c.pilot_record(P0);
+    let t = &roster.totals(None)[0];
+    assert_eq!((t.name.as_str(), t.points), ("Player", first.points as i64), "replaced, not added");
+    assert_eq!((t.campaigns, t.sorties, t.air_kills, t.last_flown), (1, 1, 2, 300));
+    // The campaign is reset: a new one with its own uid, the totals go on.
+    let mut next = campaign("central_europe", 3);
+    next.uid = new_uid(12345, next.setup.seed);
+    assert_ne!(next.roster_uid(), c.roster_uid());
+    next.tick(1.0, &WorldView::default(), &[kill(997)]);
+    roster.record(&next, 400);
+    let t = &roster.totals(None)[0];
+    assert_eq!(t.campaigns, 2);
+    assert_eq!(t.points, (first.points + tuning::POINTS_AIR_KILL) as i64);
+    assert_eq!(t.best, first.best);
+    // Live: the other campaigns' totals and this one's records, as recorded.
+    let earlier = roster.totals(Some(next.roster_uid()));
+    assert_eq!(all_time(&earlier, &next)[0].points, t.points);
+    // A save from before uids: the same uid on every load, the file keeps it.
+    let json = serde_json::to_string(&c).unwrap();
+    let back: CampaignState = serde_json::from_str(&json).unwrap();
+    assert_eq!((back.uid, back.roster_uid()), (0, c.roster_uid()));
+    let json = serde_json::to_string(&next).unwrap();
+    assert_eq!(serde_json::from_str::<CampaignState>(&json).unwrap().uid, next.uid);
+    let json = serde_json::to_string(&roster).unwrap();
+    assert_eq!(serde_json::from_str::<PilotRoster>(&json).unwrap(), roster);
+}
+
 #[test]
 fn a_pending_sortie_earns_its_points_when_settled() {
     let mut c = campaign("central_europe", 3);
@@ -3220,6 +3261,48 @@ fn the_front_moves_for_who_takes_places_and_destroys_sites() {
     // Forgotten after a while.
     c.clock += tuning::MOMENTUM_WINDOW + 1.0;
     assert_eq!(c.momentum(), 0);
+}
+
+/// A lone SAM site (Az Zarqa's, just out of `SITE_ASSOCIATION` of Amman) is gone with the
+/// place nearest it when the other side takes that: no more repairs next to the new owner's
+/// place. One nearer another place of its side stays.
+#[test]
+fn a_lone_sam_site_goes_with_the_place_taken() {
+    let mut c = campaign("middle_east", 5);
+    let amman = place_named(&c, "Amman");
+    let zarqa = c.sites.iter().find(|s| s.kind == SiteKind::Sam && s.name == "Az Zarqa").unwrap();
+    assert_eq!((zarqa.place, zarqa.side), (None, Side::Red));
+    let zarqa = zarqa.object;
+    let lone_elsewhere: Vec<ObjectId> = c
+        .sites
+        .iter()
+        .filter(|s| s.kind == SiteKind::Sam && s.place.is_none() && s.object != zarqa)
+        .map(|s| s.object)
+        .collect();
+    // Destroyed, a crew on it.
+    let s = c.sites.iter_mut().find(|s| s.object == zarqa).unwrap();
+    s.destroyed_at = Some(c.clock);
+    s.repair_from = Some(c.clock);
+    let mut ev = Vec::new();
+    c.capture_place(amman, Side::Blue, &mut ev);
+    let removed = ev
+        .iter()
+        .find_map(|e| match e {
+            CampaignEvent::PlaceCaptured { removed, .. } => Some(removed.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(removed.contains(&zarqa));
+    assert!(c.site(zarqa).unwrap().removed);
+    assert!(lone_elsewhere.iter().all(|&o| !c.site(o).unwrap().removed));
+    // Never repaired.
+    c.red.materiel = 1000.0;
+    let ev = c.tick(4.0 * 3600.0, &WorldView::default(), &[]);
+    assert!(
+        !ev.iter().any(|e| matches!(e, CampaignEvent::Repaired { object } if *object == zarqa))
+    );
+    assert!(!c.site(zarqa).unwrap().alive());
+    assert!(c.overrun_sites().is_empty());
 }
 
 #[test]

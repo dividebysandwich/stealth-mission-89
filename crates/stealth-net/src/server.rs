@@ -36,6 +36,8 @@ const FAR_EVERY: u32 = 4;
 /// Voice packets a player may send a second (about 17 while talking), and in a burst.
 const VOICE_RATE: f32 = 30.0;
 const VOICE_BURST: f32 = 45.0;
+/// The roster's best pilots a player is sent when he joins (with the campaign's own).
+const WELCOME_PILOTS: usize = 100;
 
 /// A connection, and once it has joined its player.
 struct Remote {
@@ -85,6 +87,9 @@ pub struct Server {
     /// On the public server list: its reporter, and the time since the last update.
     master: Option<crate::master::Reporter>,
     master_timer: f32,
+    /// The pilot roster's totals of the other campaigns (`stealth_host::roster::earlier`):
+    /// with the campaign's own, the all-time scores the players and the list see.
+    pub earlier: Vec<stealth_campaign::RosterPilot>,
 }
 
 impl Server {
@@ -117,6 +122,7 @@ impl Server {
             voice: Vec::new(),
             master: None,
             master_timer: f32::MAX,
+            earlier: Vec::new(),
         })
     }
 
@@ -491,10 +497,27 @@ impl Server {
             rules: host.rules,
             state: Box::new(host.state.clone()),
             resume,
+            earlier: self.earlier_for(&host.state),
         };
         self.send(conn, Channel::Reliable, &welcome);
         self.log.push(format!("{name} joined as player {}", id.0 + 1));
         self.roster_timer = ROSTER_EVERY;
+    }
+
+    /// The roster a joining player is sent: the best pilots and those of campaign `state`.
+    fn earlier_for(
+        &self,
+        state: &stealth_campaign::CampaignState,
+    ) -> Vec<stealth_campaign::RosterPilot> {
+        let here = state.pilot_records();
+        self.earlier
+            .iter()
+            .enumerate()
+            .filter(|(k, p)| {
+                *k < WELCOME_PILOTS || here.iter().any(|h| h.name.eq_ignore_ascii_case(&p.name))
+            })
+            .map(|(_, p)| p.clone())
+            .collect()
     }
 
     /// The players' reports for this step (those with a new one).

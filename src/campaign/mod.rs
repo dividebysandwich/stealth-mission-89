@@ -355,6 +355,10 @@ pub struct ActiveCampaign {
     pub wingmen: u8,
     /// A quick air defence mission (the single mission screen's), never saved.
     pub quick: Option<quick::Quick>,
+    /// The pilot roster's totals of the other campaigns (the game's own roster alone and as a
+    /// listen server, the server's on a client): with this campaign's records, everybody's
+    /// all-time scores (`stealth_campaign::all_time`).
+    pub earlier: Vec<stealth_campaign::RosterPilot>,
 }
 
 impl ActiveCampaign {
@@ -390,6 +394,13 @@ impl ActiveCampaign {
         let mission = host.mission.clone();
         let rules = host.rules;
         let mut c = Self::blank(name, mission, rules, role, HOST_PLAYER);
+        c.earlier = match stealth_host::roster::load() {
+            Ok(roster) => stealth_host::roster::earlier(&roster, &host.state),
+            Err(e) => {
+                warn!("the pilot roster: {e:#}");
+                Vec::new()
+            }
+        };
         c.host = Some(host);
         c
     }
@@ -444,6 +455,7 @@ impl ActiveCampaign {
             take_route: None,
             wingmen: 0,
             quick: None,
+            earlier: Vec::new(),
         }
     }
 
@@ -494,9 +506,19 @@ impl ActiveCampaign {
         }
         let Some(h) = &self.host else { return };
         let state = sim.map(|sim| h.state_to_save(sim));
-        if let Err(e) = save::save(&self.name, state.as_ref().unwrap_or(&h.state)) {
+        let state = state.as_ref().unwrap_or(&h.state);
+        if let Err(e) = save::save(&self.name, state) {
             warn!("saving campaign {}: {e:#}", self.name);
         }
+        // Everybody's scores outlast the campaign.
+        if let Err(e) = stealth_host::roster::record(state) {
+            warn!("recording the pilot roster: {e:#}");
+        }
+    }
+
+    /// Every pilot's scores over all the campaigns: the roster's and this campaign's now.
+    pub fn all_time(&self) -> Vec<stealth_campaign::RosterPilot> {
+        stealth_campaign::all_time(&self.earlier, self.state())
     }
 
     /// The players as the PLAYERS tab shows them (alone: just this one).
