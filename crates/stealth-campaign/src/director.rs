@@ -246,7 +246,7 @@ impl CampaignState {
         let p = &mut self.places[place as usize];
         let airfield = p.airfield.is_some();
         let members = p.members.clone();
-        let removed = std::mem::take(&mut p.defences);
+        let mut removed = std::mem::take(&mut p.defences);
         let name = p.name.clone();
         for &o in &members {
             if let Some(s) = self.site_mut(o) {
@@ -259,6 +259,7 @@ impl CampaignState {
                 s.removed = true;
             }
         }
+        removed.extend(self.overrun_sites());
         // Other insertions against it are called off.
         let off: Vec<u32> = self
             .insertions
@@ -281,6 +282,33 @@ impl CampaignState {
         ev.push(CampaignEvent::Message(text!("cl-exclaim", text = text)));
         ev.push(CampaignEvent::PlaceCaptured { place, side, members, removed });
         self.facilities_captured(&facilities, ev);
+    }
+
+    /// The lone SAM sites (out of `SITE_ASSOCIATION` of every place, so no place's defences)
+    /// whose nearest place the other side took: they stood on its ground and are gone with it,
+    /// as its own defences are (else their side's repair crews rebuilt them there for ever).
+    /// Marked removed; returns them.
+    pub fn overrun_sites(&mut self) -> Vec<ObjectId> {
+        let overrun: Vec<usize> = (0..self.sites.len())
+            .filter(|&k| {
+                let s = &self.sites[k];
+                if s.kind != SiteKind::Sam || s.place.is_some() || s.removed {
+                    return false;
+                }
+                self.places.iter().min_by_key(|p| dist(p.x - s.x, p.y - s.y)).is_some_and(|p| {
+                    p.captured_at.is_some() && p.owner != s.side && p.owner != Side::Neutral
+                })
+            })
+            .collect();
+        overrun
+            .into_iter()
+            .map(|k| {
+                let s = &mut self.sites[k];
+                s.removed = true;
+                s.repair_from = None;
+                s.object
+            })
+            .collect()
     }
 
     /// The friendly side's insertion (a player's order, or the campaign's own).

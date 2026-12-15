@@ -241,6 +241,8 @@ impl Host {
         if std::mem::replace(&mut self.started, true) {
             return Vec::new();
         }
+        // (A save from before a captured place's lone SAM sites went with it.)
+        self.state.overrun_sites();
         let world = self.state.world_state();
         for &(o, side) in &world.owners {
             sim.set_side(o as usize, side == Side::Blue, side == Side::Neutral);

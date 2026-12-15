@@ -3222,6 +3222,48 @@ fn the_front_moves_for_who_takes_places_and_destroys_sites() {
     assert_eq!(c.momentum(), 0);
 }
 
+/// A lone SAM site (Az Zarqa's, just out of `SITE_ASSOCIATION` of Amman) is gone with the
+/// place nearest it when the other side takes that: no more repairs next to the new owner's
+/// place. One nearer another place of its side stays.
+#[test]
+fn a_lone_sam_site_goes_with_the_place_taken() {
+    let mut c = campaign("middle_east", 5);
+    let amman = place_named(&c, "Amman");
+    let zarqa = c.sites.iter().find(|s| s.kind == SiteKind::Sam && s.name == "Az Zarqa").unwrap();
+    assert_eq!((zarqa.place, zarqa.side), (None, Side::Red));
+    let zarqa = zarqa.object;
+    let lone_elsewhere: Vec<ObjectId> = c
+        .sites
+        .iter()
+        .filter(|s| s.kind == SiteKind::Sam && s.place.is_none() && s.object != zarqa)
+        .map(|s| s.object)
+        .collect();
+    // Destroyed, a crew on it.
+    let s = c.sites.iter_mut().find(|s| s.object == zarqa).unwrap();
+    s.destroyed_at = Some(c.clock);
+    s.repair_from = Some(c.clock);
+    let mut ev = Vec::new();
+    c.capture_place(amman, Side::Blue, &mut ev);
+    let removed = ev
+        .iter()
+        .find_map(|e| match e {
+            CampaignEvent::PlaceCaptured { removed, .. } => Some(removed.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(removed.contains(&zarqa));
+    assert!(c.site(zarqa).unwrap().removed);
+    assert!(lone_elsewhere.iter().all(|&o| !c.site(o).unwrap().removed));
+    // Never repaired.
+    c.red.materiel = 1000.0;
+    let ev = c.tick(4.0 * 3600.0, &WorldView::default(), &[]);
+    assert!(
+        !ev.iter().any(|e| matches!(e, CampaignEvent::Repaired { object } if *object == zarqa))
+    );
+    assert!(!c.site(zarqa).unwrap().alive());
+    assert!(c.overrun_sites().is_empty());
+}
+
 #[test]
 fn a_prepared_operation_sends_the_insertion_in_at_once() {
     let mut c = campaign("central_europe", 3);
