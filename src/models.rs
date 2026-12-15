@@ -596,6 +596,8 @@ pub struct ModelAssets<'w> {
     pub palette: Res<'w, Palette>,
     pub dots: Res<'w, crate::dots::DotAssets>,
     pub terrain: Res<'w, crate::terrain::RefinedTerrain>,
+    /// The other jets' afterburner plumes, drawn for the classic flame cones.
+    pub plumes: Option<Res<'w, crate::afterburner_flame::ModelPlumes>>,
 }
 
 impl ModelAssets<'_> {
@@ -771,6 +773,27 @@ impl ModelAssets<'_> {
                         }
                         commands.entity(entity).add_child(child);
                     }
+                }
+            } else if !lights_only
+                && name.contains("_s13v1")
+                && let Some(plumes) = self.plumes.as_deref()
+                && let nozzles = mesh
+                    .primitives
+                    .iter()
+                    .filter_map(|p| self.mesh_data.get(&p.mesh))
+                    .flat_map(crate::afterburner_flame::model_nozzles)
+                    .collect::<Vec<_>>()
+                && !nozzles.is_empty()
+            {
+                // The classic afterburner flame cones: translucent plumes instead.
+                for nozzle in nozzles {
+                    let child = commands.spawn(plumes.bundle(nozzle)).id();
+                    if let Some(l) = lod {
+                        commands
+                            .entity(child)
+                            .insert((LodMesh(l), bevy::camera::visibility::RenderLayers::layer(0)));
+                    }
+                    commands.entity(entity).add_child(child);
                 }
             } else if !lights_only {
                 for (i, prim) in mesh.primitives.iter().enumerate() {

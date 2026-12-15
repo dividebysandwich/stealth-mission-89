@@ -5,6 +5,11 @@
 //! and longer with the afterburner's setting, longer in thinner air. With local lighting on, a
 //! flickering point light behind the nozzle lights the aircraft and what is near it (not the
 //! cockpit).
+//!
+//! Every other jet (AI aircraft, wingmen, other players, the menu scenes) draws the same plumes
+//! in place of its model's classic flame cones (`_s13v1`, shown while airborne): `model_nozzles`
+//! finds each cone's nozzle, `ModelPlumes` holds the plumes' shared mesh and material, burning
+//! as at `OTHERS_SETTING`.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology};
@@ -40,13 +45,24 @@ const DIAMONDS_ALT: f32 = 30000.0;
 const LIGHT_AFT: f32 = 4.0;
 const LIGHT_COLOUR: Vec3 = Vec3::new(7.0, 4.0, 1.6);
 const LIGHT_RANGE: f32 = 12.0;
+/// Model units per metre of the aircraft models (tools/models/aircraft.py `K`).
+const MODEL_UNITS: f32 = 16.384;
+/// A classic flame cone (aircraft.py `flame`) starts this far ahead of its nozzle's exit (m),
+/// at this share of the nozzle's radius.
+const CLASSIC_AHEAD: f32 = 0.3;
+const CLASSIC_RADIUS: f32 = 0.85;
+/// The other jets' plumes: as the own one's at this afterburner setting, with these shock
+/// diamonds.
+const OTHERS_SETTING: f32 = 0.5;
+const OTHERS_DIAMONDS: f32 = 0.5;
 
 pub struct AfterburnerFlamePlugin;
 
 impl Plugin for AfterburnerFlamePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(MaterialPlugin::<FlameMaterial>::default())
-            .add_systems(Update, (attach, update).chain());
+            .add_systems(Startup, model_plumes)
+            .add_systems(Update, ((attach, update).chain(), flicker_others));
     }
 }
 
@@ -189,6 +205,122 @@ fn flame_mesh(rect: bool) -> Mesh {
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
         .with_inserted_indices(Indices::U32(idx))
+}
+
+/// The other jets' plumes: their shared mesh and material (`models.rs` spawns them).
+#[derive(Resource)]
+pub struct ModelPlumes {
+    mesh: Handle<Mesh>,
+    material: Handle<FlameMaterial>,
+}
+
+impl ModelPlumes {
+    /// A plume behind a nozzle of a model (`model_nozzles`), in model units.
+    pub fn bundle(&self, (at, radius): (Vec3, Vec2)) -> impl Bundle {
+        let length = (MIN_LENGTH + (1.0 - MIN_LENGTH) * OTHERS_SETTING) * MODEL_UNITS;
+        (
+            Mesh3d(self.mesh.clone()),
+            MeshMaterial3d(self.material.clone()),
+            Transform::from_translation(at).with_scale((radius / EXIT).extend(length)),
+        )
+    }
+}
+
+fn model_plumes(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<FlameMaterial>>,
+) {
+    commands.insert_resource(ModelPlumes {
+        mesh: meshes.add(flame_mesh(false)),
+        material: materials.add(FlameMaterial { params: Vec4::ZERO }),
+    });
+}
+
+/// The other jets' plumes flicker.
+fn flicker_others(
+    time: Res<Time>,
+    plumes: Option<Res<ModelPlumes>>,
+    mut materials: ResMut<Assets<FlameMaterial>>,
+) {
+    let Some(plumes) = plumes else { return };
+    if let Some(mut m) = materials.get_mut(&plumes.material) {
+        m.params = Vec4::new(
+            0.4 + 0.6 * OTHERS_SETTING.sqrt(),
+            time.elapsed_secs() % 1000.0,
+            OTHERS_DIAMONDS,
+            0.0,
+        );
+    }
+}
+
+/// The nozzles behind a model's classic flame cones (`_s13v1`, model units, aft along +z): each
+/// cone's exit centre and its radii across (x, y). The cones are flat shaded: their faces are
+/// joined by their corners' positions.
+pub fn model_nozzles(mesh: &Mesh) -> Vec<(Vec3, Vec2)> {
+    let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+    else {
+        return vec![];
+    };
+    let mut up: Vec<usize> = (0..pos.len()).collect();
+    fn find(up: &mut [usize], mut i: usize) -> usize {
+        while up[i] != i {
+            up[i] = up[up[i]];
+            i = up[i];
+        }
+        i
+    }
+    let join = |up: &mut Vec<usize>, a: usize, b: usize| {
+        let (a, b) = (find(up, a), find(up, b));
+        up[a] = b;
+    };
+    let key = |p: [f32; 3]| p.map(|c| (c * 64.0).round() as i32);
+    let mut at: std::collections::HashMap<[i32; 3], usize> = std::collections::HashMap::new();
+    for (i, &p) in pos.iter().enumerate() {
+        let first = *at.entry(key(p)).or_insert(i);
+        join(&mut up, i, first);
+    }
+    // Loaded models are drawn without indices: their triangles' corners follow each other.
+    let idx: Vec<usize> = match mesh.indices() {
+        Some(indices) => indices.iter().collect(),
+        None => (0..pos.len()).collect(),
+    };
+    for &[a, b, c] in idx.as_chunks::<3>().0 {
+        join(&mut up, a, b);
+        join(&mut up, a, c);
+    }
+    let mut cones: std::collections::BTreeMap<usize, Vec<Vec3>> = Default::default();
+    for (i, &p) in pos.iter().enumerate() {
+        let c = find(&mut up, i);
+        cones.entry(c).or_default().push(Vec3::from(p));
+    }
+    let mut out = Vec::new();
+    for points in cones.into_values() {
+        let (z0, z1) =
+            points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.z), b.max(p.z)));
+        if z1 - z0 < 1e-3 {
+            continue;
+        }
+        // The wide end's ring (each corner once): its middle and, for a regular polygon,
+        // radius² = 2 · mean square offset along each axis.
+        let mut ring: Vec<Vec3> = Vec::new();
+        for p in points.iter().filter(|p| p.z < z0 + 0.02 * (z1 - z0)) {
+            if !ring.iter().any(|q| q.distance_squared(*p) < 1e-4) {
+                ring.push(*p);
+            }
+        }
+        if ring.len() < 3 {
+            continue;
+        }
+        let n = ring.len() as f32;
+        let mid = ring.iter().copied().sum::<Vec3>() / n;
+        let sq = ring.iter().map(|p| (p.truncate() - mid.truncate()).powf(2.0)).sum::<Vec2>() / n;
+        let radius = (sq * 2.0).map(f32::sqrt) / CLASSIC_RADIUS;
+        let exit = (z0 + CLASSIC_AHEAD * MODEL_UNITS).min((z0 + z1) / 2.0);
+        out.push((mid.truncate().extend(exit), radius));
+    }
+    out
 }
 
 /// A plume per nozzle on a jet with an afterburner; none on any other. Each lit nozzle is a
