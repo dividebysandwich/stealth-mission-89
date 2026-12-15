@@ -330,6 +330,19 @@ fn page_key(page: Page) -> Action {
     }
 }
 
+/// A Typhoon key as what it presses now: the MHDD's bezel button under it, or its action.
+fn resolved(effect: Effect, mfd: &MfdState) -> Effect {
+    use crate::typhoon::keys::{Press, press};
+    match effect {
+        Effect::Typhoon(k) => match press(k, mfd) {
+            Some(Press::Osb(side, slot)) => Effect::Osb(side, slot),
+            Some(Press::Action(a)) => Effect::Action(a),
+            None => effect,
+        },
+        e => e,
+    }
+}
+
 /// The part presses key `a` itself: its cap, a bezel button or a lever bound to it, a page's or
 /// the camera's own command (the key's); not a command of the key's family only
 /// (`mfd::cmd_action`: the HSD's CEN for the pages' key, the F-4E's scope knob for the camera's).
@@ -339,7 +352,7 @@ fn presses_key(effect: Effect, a: Action, mfd: &MfdState) -> bool {
         matches!(c, MfdCmd::LeftPage(_) | MfdCmd::RightPage(_) | MfdCmd::Cam(_))
             && crate::mfd::cmd_action(c) == a
     };
-    match effect {
+    match resolved(effect, mfd) {
         Effect::Osb(side, slot) => match osb(side, slot, mfd).map(|o| o.1) {
             Some(OsbFn::Action(b)) => b == a,
             Some(OsbFn::Cmd(c)) => keyed(c),
@@ -3211,7 +3224,7 @@ impl Parts<'_, '_> {
         };
         let display = |role| self.displays.iter().find(|(_, r)| **r == role).map(|(e, _)| e);
         // A bezel button or a panel's control sends the command.
-        let sends = |e: Effect, cmd: MfdCmd| match e {
+        let sends = |e: Effect, cmd: MfdCmd| match resolved(e, mfd) {
             Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)),
             e => e == Effect::Mfd(cmd),
         };
@@ -4900,8 +4913,8 @@ mod tests {
         // The part the arrow points at, as `Parts::entity` finds it (a key's: a bezel button or
         // a cap, not lit, first).
         let key_part = |a: Action, mfd: &MfdState, keyed: bool| {
-            let lit = |e: &Effect| match e {
-                Effect::Osb(side, slot) => osb(*side, *slot, mfd).is_some_and(|o| o.2),
+            let lit = |e: &Effect| match resolved(*e, mfd) {
+                Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.2),
                 _ => false,
             };
             let mut keys: Vec<Effect> = effects
@@ -4912,7 +4925,7 @@ mod tests {
             keys.sort_by_key(|e| (!matches!(e, Effect::Osb(..) | Effect::Action(_)), lit(e)));
             keys.first().copied()
         };
-        let sends = |e: Effect, cmd: MfdCmd, mfd: &MfdState| match e {
+        let sends = |e: Effect, cmd: MfdCmd, mfd: &MfdState| match resolved(e, mfd) {
             Effect::Osb(side, slot) => osb(side, slot, mfd).is_some_and(|o| o.1 == OsbFn::Cmd(cmd)),
             e => e == Effect::Mfd(cmd),
         };
@@ -4935,7 +4948,7 @@ mod tests {
         // Pressing a part, as `Fire::fire` does.
         let press = |app: &mut App, effect: Effect, mfd: &MfdState| {
             let world = app.world_mut();
-            match effect {
+            match resolved(effect, mfd) {
                 Effect::Action(a) => {
                     world.write_message(ActionEvent(a));
                 }
