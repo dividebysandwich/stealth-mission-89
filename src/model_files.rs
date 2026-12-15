@@ -48,6 +48,7 @@ const BLUE: &[i32] = &[
     79,  // F/A-18E
     81,  // EA-18G
     200, // Rafale
+    205, // Typhoon
 ];
 /// The Soviet and Russian aircraft (`aircraft_red`).
 const RED: &[i32] = &[0, 2, 4, 6, 7, 9, 13, 14, 16, 17, 18, 22, 28, 31, 33, 38, 39, 40];

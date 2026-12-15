@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Rechter wapenpylon
 hardpoint-mh60r-left-outer = Linker buitenstation (Hellfire-lanceerder)
 hardpoint-mh60r-left-inner = Linker binnenstation
 hardpoint-mh60r-right-inner = Rechter binnenstation
+hardpoint-typhoon-5-left-front-fuselage = Station 5, linker romp, voor
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, linker romp, achter
+hardpoint-typhoon-7-centreline = Station 7, middenlijn
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, rechter romp, achter
+hardpoint-typhoon-9-right-front-fuselage = Station 9, rechter romp, voor
+hardpoint-typhoon-10-right-inner-wing = Station 10, rechter binnenvleugel
+hardpoint-typhoon-11-right-wing = Station 11, rechter vleugel
+hardpoint-typhoon-12-right-wing = Station 12, rechter vleugel
+hardpoint-typhoon-13-right-outer-wing = Station 13, rechter buitenvleugel
 weapon-role-22 = Machinegeweerpod: wordt als het kanon afgevuurd, langs de neus
 employment-22 = Bereik: tot 1,5 km, 500 patronen per pod
 weapon-role-23 = Wapen met sensorontsteking: veertig skeets vuren omlaag op de voertuigen eronder
@@ -311,6 +320,12 @@ weapon-role-44 = Glijbom: glijdt naar het aangewezen punt; het bereik groeit met
 employment-44 =
     Gericht op het punt van de pod of de grondvergrendeling, anders op het primaire doel
     Bereik: zo'n 14 km laag, tot 55 km van grote hoogte; de luchtverdediging kan hem neerschieten
+# Meteor
+weapon-role-45 = Lucht-lucht, radargeleid, groot bereik
+employment-45 = Bereik: 1-72 km, verder van voren
+# ASRAAM
+weapon-role-46 = Lucht-lucht, infraroodgeleiding, korte afstand
+employment-46 = Bereik: 1-27 km, verder van voren
 loadout-wingmen = WINGMEN
     .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
 

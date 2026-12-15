@@ -338,6 +338,11 @@ aircraft-rafale =
         Flerrollsjaktplan med deltavinge och nosvingar
         Mach 1,8, 9 g, 30 mm automatkanon, terrängföljning
         Cockpit med pekskärmar; MICA-robotar, Hammer-bomber
+aircraft-typhoon =
+    .facts =
+        Smidigt jaktflygplan med nosvingar och deltavinge
+        Mach 2, 9 g, 27 mm automatkanon, supercruise
+        Knappar med punktmatrisdisplayer; Meteor- och ASRAAM-robotar
 aircraft-a6 =
     .facts =
         Hangarfartygsbaserat allvädersattackflygplan, två mans besättning sida vid sida
@@ -496,6 +501,10 @@ ref-vehicles = MARKFORDON
 ref-ships = FARTYG
 ref-missiles = ROBOTAR
 ref-hint = Dra för att vrida, rulla för att zooma
+ref-view-external = UTVÄNDIG VY
+ref-view-front = VY FRÅN FRAMSÄTET
+ref-view-back = VY FRÅN BAKSÄTET
+ref-view-side = VY FRÅN SÄTET BREDVID
 ref-fishing-boat = Beväpnad fiskebåt
 ref-trawler = Trålare
 ref-submarine = Ubåt

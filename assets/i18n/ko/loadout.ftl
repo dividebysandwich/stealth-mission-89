@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = 오른쪽 무장 파일론
 hardpoint-mh60r-left-outer = 왼쪽 바깥 스테이션 (헬파이어 발사기)
 hardpoint-mh60r-left-inner = 왼쪽 안쪽 스테이션
 hardpoint-mh60r-right-inner = 오른쪽 안쪽 스테이션
+hardpoint-typhoon-5-left-front-fuselage = 스테이션 5, 왼쪽 동체, 전방
+hardpoint-typhoon-6-left-rear-fuselage = 스테이션 6, 왼쪽 동체, 후방
+hardpoint-typhoon-7-centreline = 스테이션 7, 중심선
+hardpoint-typhoon-8-right-rear-fuselage = 스테이션 8, 오른쪽 동체, 후방
+hardpoint-typhoon-9-right-front-fuselage = 스테이션 9, 오른쪽 동체, 전방
+hardpoint-typhoon-10-right-inner-wing = 스테이션 10, 오른쪽 안쪽 날개
+hardpoint-typhoon-11-right-wing = 스테이션 11, 오른쪽 날개
+hardpoint-typhoon-12-right-wing = 스테이션 12, 오른쪽 날개
+hardpoint-typhoon-13-right-outer-wing = 스테이션 13, 오른쪽 바깥 날개
 weapon-role-22 = 기관총 포드: 기관포처럼 기수 방향으로 발사합니다
 employment-22 = 사거리: 최대 1.5 km, 포드당 500발
 weapon-role-23 = 센서 신관 무기: 40 개의 스키트가 아래 차량을 향해 발사됩니다
@@ -311,6 +320,12 @@ weapon-role-44 = 활공 폭탄: 지정 지점까지 활공하며 투하 고도�
 employment-44 =
     포드 지점이나 지상 고정을, 없으면 주 목표를 겨냥
     사거리: 저공 약 14 km, 고공에서 최대 55 km. 방공망에 격추될 수 있음
+# Meteor
+weapon-role-45 = 공대공, 레이더 유도, 장거리
+employment-45 = 사거리: 1-72 km, 정면 교전 시 더 멀리
+# ASRAAM
+weapon-role-46 = 공대공, 적외선 유도, 단거리
+employment-46 = 사거리: 1-27 km, 정면 교전 시 더 멀리
 loadout-wingmen = 윙맨
     .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴(\)로 명령한다
 

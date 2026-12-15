@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pilon de armament drept
 hardpoint-mh60r-left-outer = Stația exterioară stângă (lansator Hellfire)
 hardpoint-mh60r-left-inner = Stația interioară stângă
 hardpoint-mh60r-right-inner = Stația interioară dreaptă
+hardpoint-typhoon-5-left-front-fuselage = Stația 5, fuzelaj stânga, în față
+hardpoint-typhoon-6-left-rear-fuselage = Stația 6, fuzelaj stânga, în spate
+hardpoint-typhoon-7-centreline = Stația 7, axul median
+hardpoint-typhoon-8-right-rear-fuselage = Stația 8, fuzelaj dreapta, în spate
+hardpoint-typhoon-9-right-front-fuselage = Stația 9, fuzelaj dreapta, în față
+hardpoint-typhoon-10-right-inner-wing = Stația 10, aripa dreaptă interioară
+hardpoint-typhoon-11-right-wing = Stația 11, aripa dreaptă
+hardpoint-typhoon-12-right-wing = Stația 12, aripa dreaptă
+hardpoint-typhoon-13-right-outer-wing = Stația 13, aripa dreaptă exterioară
 weapon-role-22 = Container cu mitralieră: trage ca tunul, de-a lungul nasului
 employment-22 = Rază: până la 1,5 km, 500 de cartușe pe container
 weapon-role-23 = Armă cu focos senzorial: patruzeci de skeet trag în jos asupra vehiculelor
@@ -311,6 +320,12 @@ weapon-role-44 = Bombă planantă: planează până la punctul desemnat; raza cr
 employment-44 =
     Țintește punctul containerului sau fixarea la sol, altfel ținta principală
     Rază: circa 14 km la joasă înălțime, până la 55 km de sus; apărarea antiaeriană o poate doborî
+# Meteor
+weapon-role-45 = Aer-aer, ghidat radar, rază lungă
+employment-45 = Distanță: 1-72 km, mai mare din față
+# ASRAAM
+weapon-role-46 = Aer-aer, ghidare în infraroșu, rază scurtă
+employment-46 = Distanță: 1-27 km, mai mare din față
 loadout-wingmen = COECHIPIERI
     .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
 

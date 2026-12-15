@@ -102,7 +102,8 @@ impl Sim {
             match self.units.get(k as usize).filter(|u| !u.destroyed) {
                 Some(u) => {
                     let (ux, uy) = u.map_xy();
-                    (x, y) = (ux.round() as i32, uy.round() as i32);
+                    // The map unit it stands in (the weapons aim at its middle).
+                    (x, y) = (ux.floor() as i32, uy.floor() as i32);
                     self.pl.spi = Some((x, y));
                 }
                 None => self.pl.spi_unit = None,
@@ -145,10 +146,12 @@ impl Sim {
             self.credit = Some(self.pl.id);
             for s in Self::own_slots() {
                 if self.proj[s].ttl != 0 {
+                    self.credit_weapon = i16::try_from(self.proj[s].weapon).ok();
                     self.missile_frame(s);
                 }
             }
             self.credit = None;
+            self.credit_weapon = None;
         }
         // The other pilots' missiles homing on a pilot light his warnings.
         for (k, close) in std::mem::take(&mut self.pilot_threats) {

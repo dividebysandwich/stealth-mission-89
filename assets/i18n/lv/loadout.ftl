@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Labais bruņojuma pilons
 hardpoint-mh60r-left-outer = Kreisais ārējais piekares punkts (Hellfire palaišanas iekārta)
 hardpoint-mh60r-left-inner = Kreisais iekšējais piekares punkts
 hardpoint-mh60r-right-inner = Labais iekšējais piekares punkts
+hardpoint-typhoon-5-left-front-fuselage = Stacija 5, kreisais fizelāžas sāns, priekšā
+hardpoint-typhoon-6-left-rear-fuselage = Stacija 6, kreisais fizelāžas sāns, aizmugurē
+hardpoint-typhoon-7-centreline = Stacija 7, centrālā ass
+hardpoint-typhoon-8-right-rear-fuselage = Stacija 8, labais fizelāžas sāns, aizmugurē
+hardpoint-typhoon-9-right-front-fuselage = Stacija 9, labais fizelāžas sāns, priekšā
+hardpoint-typhoon-10-right-inner-wing = Stacija 10, labais iekšējais spārns
+hardpoint-typhoon-11-right-wing = Stacija 11, labais spārns
+hardpoint-typhoon-12-right-wing = Stacija 12, labais spārns
+hardpoint-typhoon-13-right-outer-wing = Stacija 13, labais ārējais spārns
 weapon-role-22 = Ložmetēja konteiners: šauj kā lielgabals, gar degunu
 employment-22 = Darbības rādiuss: līdz 1,5 km, 500 patronas konteinerā
 weapon-role-23 = Ierocis ar sensora degli: četrdesmit skeet šauj lejup uz transportlīdzekļiem
@@ -311,6 +320,12 @@ weapon-role-44 = Planējošā bumba: planē uz norādīto punktu; tāluma pieaug
 employment-44 =
     Tēmēta uz konteinera punktu vai zemes fiksāciju, citādi uz galveno mērķi
     Tālums: ap 14 km zemu, līdz 55 km no liela augstuma; pretgaisa aizsardzība var to notriekt
+# Meteor
+weapon-role-45 = Gaiss-gaiss, radara vadīta, liels rādiuss
+employment-45 = Rādiuss: 1-72 km, tālāk pret pretinieku
+# ASRAAM
+weapon-role-46 = Gaiss-gaiss, infrasarkanā vadība, mazs rādiuss
+employment-46 = Rādiuss: 1-27 km, tālāk pret pretinieku
 loadout-wingmen = PĀRINIEKI
     .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
 

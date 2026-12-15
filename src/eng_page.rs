@@ -230,6 +230,7 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         }
         AircraftKind::F117 | AircraftKind::F117Retro => sweep_arcs(c, w, top, e),
         AircraftKind::F16 | AircraftKind::F35C => round_dials(c, w, top, e),
+        AircraftKind::Typhoon => typhoon_tapes(c, w, top, e),
         AircraftKind::Rafale => rafale_arcs(c, w, top, e),
         AircraftKind::Tornado
         | AircraftKind::F14
@@ -668,6 +669,34 @@ fn rafale_arcs(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
             }
             text(c, o.x, o.y + 1.0, &format!("{:.0}", v[i]), 7.0, col, Align::Centre);
         }
+    }
+}
+
+// --- paired vertical tapes with their readouts boxed over them (Typhoon)
+
+/// The Typhoon's engine page: for each of NL, NH, TJ and the nozzle a pair of filled vertical
+/// tapes (left and right EJ200), the boxed readouts over them and the name under them.
+fn typhoon_tapes(c: &mut Canvas, w: f32, top: f32, e: &Eng) {
+    let cols = [
+        ("NL", e.fan, (0.0, 110.0), JET_CORE),
+        ("NH", e.core, (0.0, 110.0), JET_CORE),
+        ("TJ", e.temp, (200.0, 1100.0), JET_TEMP),
+        ("NOZ", e.nozzle, (0.0, 100.0), NONE),
+    ];
+    let (y0, y1) = (top + 22.0, top + 112.0);
+    let pitch = (w - 16.0) / cols.len() as f32;
+    for (k, (name, v, (lo, hi), l)) in cols.into_iter().enumerate() {
+        let mid = 8.0 + pitch * (k as f32 + 0.5);
+        let at = |v: f32| y1 - (y1 - y0) * ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+        for i in 0..e.engines.min(2) {
+            let x = mid + if i == 0 { -7.0 } else { 7.0 };
+            let col = if l.amber.is_finite() { e.col(i, v[i], l) } else { CYAN };
+            c.frame(v2(x - 4.0, y0), v2(x + 4.0, y1), 0.6, DARK);
+            c.stroke(v2(x, at(v[i]).min(y1 - 0.5)), v2(x, y1), 6.4, col);
+            c.frame(v2(x - 7.5, y0 - 15.0), v2(x + 7.5, y0 - 5.0), 0.6, col);
+            text(c, x, y0 - 10.0, &format!("{:.0}", v[i]), 5.5, WHITE, Align::Centre);
+        }
+        text(c, mid, y1 + 7.0, name, 7.0, GREEN, Align::Centre);
     }
 }
 

@@ -338,6 +338,11 @@ aircraft-rafale =
         Trodaire ilróil le sciathán deilte agus canard
         Mach 1.8, 9 g, gunna 30 mm, leanúint tír-raon
         Cábán le scáileáin tadhaill; diúracáin MICA, buamaí Hammer
+aircraft-typhoon =
+    .facts =
+        Trodaire aclaí le sciathán deilte agus canáird
+        Mach 2, 9 g, gunna mór 27 mm, sárchúrsáil
+        Eochracha le taispeántais phoncmhaitrís; diúracáin Meteor agus ASRAAM
 aircraft-a6 =
     .facts =
         Aerárthach ionsaithe uile-aimsire ó na hiompróirí, beirt chriú taobh le taobh
@@ -496,6 +501,10 @@ ref-vehicles = FEITHICLÍ TALÚN
 ref-ships = LONGA
 ref-missiles = DIÚRACÁIN
 ref-hint = Tarraing le casadh, scrollaigh le zúmáil
+ref-view-external = RADHARC SEACHTRACH
+ref-view-front = RADHARC ÓN SUÍOCHÁN TOSAIGH
+ref-view-back = RADHARC ÓN SUÍOCHÁN CÚIL
+ref-view-side = RADHARC ÓN SUÍOCHÁN TAOIBH
 ref-fishing-boat = Bád iascaireachta armtha
 ref-trawler = Trálaer
 ref-submarine = Fomhuireán

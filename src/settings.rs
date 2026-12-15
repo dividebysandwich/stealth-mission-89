@@ -369,6 +369,10 @@ const F15E_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.02, pitch: 0.15 }
 /// to keep the displays and the flight instruments in the picture.
 const F117_DESK_VIEW: DeskView = DeskView { lean: 0.36, drop: 0.0, pitch: 0.21 };
 
+/// The Typhoon pilot's: tilted down a little more than the default, the centre MHDD's bottom
+/// keys over the stick, the HUD still in the picture.
+const TYPHOON_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.06 };
+
 /// Where an aircraft's 2D camera sits and looks relative to the seat's eye.
 #[derive(Clone, Copy, Default)]
 struct DeskView {
@@ -466,6 +470,7 @@ impl Settings {
             AircraftKind::F15E if self.gunner_seat().is_some() => F15E_WSO_DESK_VIEW,
             AircraftKind::F15E => F15E_DESK_VIEW,
             AircraftKind::F117 => F117_DESK_VIEW,
+            AircraftKind::Typhoon => TYPHOON_DESK_VIEW,
             _ => DeskView::default(),
         }
     }

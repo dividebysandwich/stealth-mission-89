@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = 右侧武器挂架
 hardpoint-mh60r-left-outer = 左外侧挂点（地狱火发射架）
 hardpoint-mh60r-left-inner = 左内侧挂点
 hardpoint-mh60r-right-inner = 右内侧挂点
+hardpoint-typhoon-5-left-front-fuselage = 5 号挂点，左机身前部
+hardpoint-typhoon-6-left-rear-fuselage = 6 号挂点，左机身后部
+hardpoint-typhoon-7-centreline = 7 号挂点，中线
+hardpoint-typhoon-8-right-rear-fuselage = 8 号挂点，右机身后部
+hardpoint-typhoon-9-right-front-fuselage = 9 号挂点，右机身前部
+hardpoint-typhoon-10-right-inner-wing = 10 号挂点，右内翼
+hardpoint-typhoon-11-right-wing = 11 号挂点，右翼
+hardpoint-typhoon-12-right-wing = 12 号挂点，右翼
+hardpoint-typhoon-13-right-outer-wing = 13 号挂点，右外翼
 weapon-role-22 = 机枪吊舱：像机炮一样沿机头方向射击
 employment-22 = 射程：最远 1.5 km，每个吊舱 500 发
 weapon-role-23 = 传感器引信武器：四十枚“飞碟”向下方车辆射击
@@ -311,6 +320,12 @@ weapon-role-44 = 滑翔炸弹：滑翔至指定点，射程随投放高度和速
 employment-44 =
     瞄准吊舱点或地面锁定，否则瞄准主要目标
     射程：低空约 14 公里，高空最远 55 公里；可被防空火力击落
+# Meteor
+weapon-role-45 = 空对空，雷达制导，远程
+employment-45 = 射程：1-72 km，迎头时更远
+# ASRAAM
+weapon-role-46 = 空对空，红外制导，近程
+employment-46 = 射程：1-27 km，迎头时更远
 loadout-wingmen = 僚机
     .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
 

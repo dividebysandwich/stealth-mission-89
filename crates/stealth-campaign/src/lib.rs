@@ -245,6 +245,11 @@ pub enum Report {
         tag: u32,
         kills: u8,
     },
+    /// Player `by` destroyed something: what and where, for his debrief.
+    Kill {
+        by: PlayerId,
+        line: Text,
+    },
 }
 
 /// A player's request.

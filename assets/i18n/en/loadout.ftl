@@ -224,6 +224,15 @@ hardpoint-f15e-8-right-wing = Station 8, right wing pylon
 hardpoint-f15e-8a-right-outer-rail = Station 8A, right outer missile rail
 hardpoint-c5-hold = Cargo hold (airdrop pallets)
 hardpoint-ch47-cabin = Cabin (paratroopers)
+hardpoint-typhoon-5-left-front-fuselage = Station 5, left fuselage, front
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, left fuselage, rear
+hardpoint-typhoon-7-centreline = Station 7, centreline
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, right fuselage, rear
+hardpoint-typhoon-9-right-front-fuselage = Station 9, right fuselage, front
+hardpoint-typhoon-10-right-inner-wing = Station 10, right inner wing
+hardpoint-typhoon-11-right-wing = Station 11, right wing
+hardpoint-typhoon-12-right-wing = Station 12, right wing
+hardpoint-typhoon-13-right-outer-wing = Station 13, right outer wing
 weapon-role-21 = Air-to-air, infrared homing, very short range
 employment-21 = Range: 1-6 km, farther head-on
 weapon-role-22 = Machine gun pod: fired as the gun, along the nose
@@ -311,6 +320,12 @@ weapon-role-44 = Glide bomb with a rocket motor: glides to the designated point,
 employment-44 =
     Aimed at the pod's point or the ground lock, else the primary target
     Range: some 14 km low, up to 55 km from high; air defences can shoot it down
+# Meteor
+weapon-role-45 = Air-to-air, radar guided, long range
+employment-45 = Range: 1-72 km, farther head-on
+# ASRAAM
+weapon-role-46 = Air-to-air, infrared homing, short range
+employment-46 = Range: 1-27 km, farther head-on
 loadout-wingmen = WINGMEN
     .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
 

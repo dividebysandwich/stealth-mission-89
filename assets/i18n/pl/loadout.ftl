@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Prawy pylon uzbrojenia
 hardpoint-mh60r-left-outer = Lewy zewnętrzny węzeł (wyrzutnia Hellfire)
 hardpoint-mh60r-left-inner = Lewy wewnętrzny węzeł
 hardpoint-mh60r-right-inner = Prawy wewnętrzny węzeł
+hardpoint-typhoon-5-left-front-fuselage = Stacja 5, lewa strona kadłuba, z przodu
+hardpoint-typhoon-6-left-rear-fuselage = Stacja 6, lewa strona kadłuba, z tyłu
+hardpoint-typhoon-7-centreline = Stacja 7, podkadłubowa
+hardpoint-typhoon-8-right-rear-fuselage = Stacja 8, prawa strona kadłuba, z tyłu
+hardpoint-typhoon-9-right-front-fuselage = Stacja 9, prawa strona kadłuba, z przodu
+hardpoint-typhoon-10-right-inner-wing = Stacja 10, prawe skrzydło wewnętrzna
+hardpoint-typhoon-11-right-wing = Stacja 11, prawe skrzydło
+hardpoint-typhoon-12-right-wing = Stacja 12, prawe skrzydło
+hardpoint-typhoon-13-right-outer-wing = Stacja 13, prawe skrzydło zewnętrzna
 weapon-role-22 = Gondola karabinu maszynowego: strzela jak działko, wzdłuż dziobu
 employment-22 = Zasięg: do 1,5 km, 500 nabojów w gondoli
 weapon-role-23 = Broń z zapalnikiem sensorowym: czterdzieści skeetów strzela w dół w pojazdy
@@ -311,6 +320,12 @@ weapon-role-44 = Bomba szybująca: szybuje do wskazanego punktu; zasięg rośnie
 employment-44 =
     Celuje w punkt zasobnika lub namiar naziemny, inaczej w cel główny
     Zasięg: ok. 14 km nisko, do 55 km z dużej wysokości; obrona przeciwlotnicza może ją zestrzelić
+# Meteor
+weapon-role-45 = Powietrze-powietrze, naprowadzany radarowo, duży zasięg
+employment-45 = Zasięg: 1-72 km, większy przy ataku z przedniej półsfery
+# ASRAAM
+weapon-role-46 = Powietrze-powietrze, naprowadzanie na podczerwień, krótki zasięg
+employment-46 = Zasięg: 1-27 km, większy przy ataku z przedniej półsfery
 loadout-wingmen = SKRZYDŁOWI
     .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
 

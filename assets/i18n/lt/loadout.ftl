@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Dešinysis ginkluotės pilonas
 hardpoint-mh60r-left-outer = Kairysis išorinis pakabinimo taškas (Hellfire paleidimo įrenginys)
 hardpoint-mh60r-left-inner = Kairysis vidinis pakabinimo taškas
 hardpoint-mh60r-right-inner = Dešinysis vidinis pakabinimo taškas
+hardpoint-typhoon-5-left-front-fuselage = Stotis 5, kairysis fiuzeliažas, priekyje
+hardpoint-typhoon-6-left-rear-fuselage = Stotis 6, kairysis fiuzeliažas, gale
+hardpoint-typhoon-7-centreline = Stotis 7, centrinė linija
+hardpoint-typhoon-8-right-rear-fuselage = Stotis 8, dešinysis fiuzeliažas, gale
+hardpoint-typhoon-9-right-front-fuselage = Stotis 9, dešinysis fiuzeliažas, priekyje
+hardpoint-typhoon-10-right-inner-wing = Stotis 10, dešinysis vidinis sparnas
+hardpoint-typhoon-11-right-wing = Stotis 11, dešinysis sparnas
+hardpoint-typhoon-12-right-wing = Stotis 12, dešinysis sparnas
+hardpoint-typhoon-13-right-outer-wing = Stotis 13, dešinysis išorinis sparnas
 weapon-role-22 = Kulkosvaidžio konteineris: šaudo kaip patranka, išilgai nosies
 employment-22 = Nuotolis: iki 1,5 km, 500 šovinių konteineryje
 weapon-role-23 = Jutikliniu sprogdikliu valdomas ginklas: keturiasdešimt skeet šauna į apačioje esančias mašinas
@@ -311,6 +320,12 @@ weapon-role-44 = Sklandanti bomba: sklendžia į nurodytą tašką; nuotolis aug
 employment-44 =
     Taikoma į konteinerio tašką arba žemės užrakinimą, kitaip į pagrindinį taikinį
     Nuotolis: apie 14 km žemai, iki 55 km iš aukštai; oro gynyba gali ją numušti
+# Meteor
+weapon-role-45 = Oras-oras, radaru valdoma, didelis nuotolis
+employment-45 = Nuotolis: 1-72 km, toliau iš priekio
+# ASRAAM
+weapon-role-46 = Oras-oras, infraraudonųjų spindulių vedimas, mažas nuotolis
+employment-46 = Nuotolis: 1-27 km, toliau iš priekio
 loadout-wingmen = SPARNININKAI
     .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus
 

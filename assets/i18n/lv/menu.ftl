@@ -338,6 +338,11 @@ aircraft-rafale =
         Daudzfunkciju iznīcinātājs ar delta spārnu un priekšspārniem
         Mach 1,8, 9 g, 30 mm lielgabals, reljefa sekošana
         Kabīne ar skārienekrāniem; MICA raķetes, Hammer bumbas
+aircraft-typhoon =
+    .facts =
+        Manevrētspējīgs iznīcinātājs ar priekšējiem stabilizatoriem un delta spārnu
+        Mach 2, 9 g, 27 mm lielgabals, virsskaņas lidojums bez forsāžas
+        Taustiņi ar punktu matricas displejiem; Meteor un ASRAAM raķetes
 aircraft-a6 =
     .facts =
         Bāzeskuģu visu laikapstākļu triecienlidmašīna, divi apkalpes locekļi blakus
@@ -496,6 +501,10 @@ ref-vehicles = SAUSZEMES TEHNIKA
 ref-ships = KUĢI
 ref-missiles = RAĶETES
 ref-hint = Velciet, lai grieztu, ritiniet, lai tuvinātu
+ref-view-external = ĀRĒJAIS SKATS
+ref-view-front = SKATS NO PRIEKŠĒJĀ SĒDEKĻA
+ref-view-back = SKATS NO AIZMUGURĒJĀ SĒDEKĻA
+ref-view-side = SKATS NO BLAKUS SĒDEKĻA
 ref-fishing-boat = Bruņota zvejas laiva
 ref-trawler = Traleris
 ref-submarine = Zemūdene

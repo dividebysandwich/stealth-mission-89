@@ -338,6 +338,11 @@ aircraft-rafale =
         Viacúčelová stíhačka s delta krídlom a kačicovými plochami
         Mach 1,8, 9 g, kanón 30 mm, sledovanie terénu
         Kokpit s dotykovými displejmi; strely MICA, bomby Hammer
+aircraft-typhoon =
+    .facts =
+        Obratné stíhacie lietadlo s kačicovými plochami a delta krídlom
+        Mach 2, 9 g, 27 mm kanón, nadzvukový let bez prídavného spaľovania
+        Tlačidlá s maticovými displejmi; rakety Meteor a ASRAAM
 aircraft-a6 =
     .facts =
         Palubné útočné lietadlo do každého počasia, dvaja členovia posádky vedľa seba
@@ -496,6 +501,10 @@ ref-vehicles = POZEMNÉ VOZIDLÁ
 ref-ships = LODE
 ref-missiles = RIADENÉ STRELY
 ref-hint = Ťahaním otáčajte, kolieskom približujte
+ref-view-external = VONKAJŠÍ POHĽAD
+ref-view-front = POHĽAD Z PREDNÉHO SEDADLA
+ref-view-back = POHĽAD ZO ZADNÉHO SEDADLA
+ref-view-side = POHĽAD Z VEDĽAJŠIEHO SEDADLA
 ref-fishing-boat = Ozbrojený rybársky čln
 ref-trawler = Trawler
 ref-submarine = Ponorka

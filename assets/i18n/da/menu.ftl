@@ -338,6 +338,11 @@ aircraft-rafale =
         Multirolle-kampfly med deltavinge og canards
         Mach 1,8, 9 g, 30 mm-kanon, terrænfølgning
         Cockpit med berøringsskærme; MICA-missiler, Hammer-bomber
+aircraft-typhoon =
+    .facts =
+        Manøvredygtigt kampfly med canards og deltavinge
+        Mach 2, 9 g, 27 mm kanon, supercruise
+        Knapper med prikmatrixdisplay; Meteor- og ASRAAM-missiler
 aircraft-a6 =
     .facts =
         Hangarskibsbaseret altvejrs-angrebsfly, to mand side om side
@@ -496,6 +501,10 @@ ref-vehicles = KØRETØJER
 ref-ships = SKIBE
 ref-missiles = MISSILER
 ref-hint = Træk for at dreje, rul for at zoome
+ref-view-external = UDVENDIG VISNING
+ref-view-front = VISNING FRA FORSÆDET
+ref-view-back = VISNING FRA BAGSÆDET
+ref-view-side = VISNING FRA SIDESÆDET
 ref-fishing-boat = Bevæbnet fiskerbåd
 ref-trawler = Trawler
 ref-submarine = Ubåd

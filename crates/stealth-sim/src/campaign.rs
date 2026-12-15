@@ -233,6 +233,9 @@ pub struct CampaignFlight {
     /// The SAM radar (AAA unit) whose missile shot it down.
     #[serde(default)]
     pub killed_by_radar: Option<u16>,
+    /// The weapon (type index) of the pilot who shot it down.
+    #[serde(default)]
+    pub killed_with: Option<i16>,
     /// Strike aircraft: the object it attacks (None once it has fired).
     #[serde(default)]
     pub strike: Option<i32>,
@@ -668,6 +671,7 @@ impl Sim {
             strike_eagle: self.pl.strike_eagle,
             lightning: self.pl.lightning,
             rafale: self.pl.rafale,
+            typhoon: self.pl.typhoon,
         };
         self.respawn_pilot(self.pl.id, base, objective, airframe)
     }
@@ -706,6 +710,7 @@ impl Sim {
             strike_eagle,
             lightning,
             rafale,
+            typhoon,
         } = airframe;
         if !self.opts.campaign {
             return self.start_state();
@@ -742,6 +747,7 @@ impl Sim {
         self.pl.strike_eagle = strike_eagle;
         self.pl.lightning = lightning;
         self.pl.rafale = rafale;
+        self.pl.typhoon = typhoon;
         self.pl.cargo_tag = None;
         self.pl.unload = [0; 2];
         self.pl.damage = 0;
@@ -861,16 +867,29 @@ impl Sim {
         self.objects[i].shape = shape;
         self.display_shape[i] = shape;
         self.destroyed_at.retain(|&p| p != (o.x, o.y));
-        if self.tiles.is_some()
-            && let Some(t) = self.find_nearest_tile(o.x << 5, (0x8000 - o.y) << 5)
-            && let Some(k) = self
-                .tile_damage
-                .iter()
-                .position(|d| (d.level, d.index, d.col, d.row) == (t.level, t.index, t.col, t.row))
-        {
+        if let Some(k) = self.object_tile_damage(i) {
             let d = self.tile_damage.remove(k);
             self.emit(SimEvent::TileRestored(d));
         }
+    }
+
+    /// The damage entry of the tile object that is world object `i`: the one standing on its
+    /// map point. (Not the nearest-tile search's: rubble is no target, so that passed a site's
+    /// rubble by for a launcher round it, and a repaired SAM site stayed rubble.)
+    fn object_tile_damage(&self, i: usize) -> Option<usize> {
+        let o = self.objects.get(i)?;
+        let at = [o.x as f64 * M_PER_MAP, (0x8000 - o.y) as f64 * M_PER_MAP];
+        self.tile_damage
+            .iter()
+            .enumerate()
+            .filter_map(|(k, t)| {
+                let p = self.tile_metres(t)?;
+                Some((k, (p[0] - at[0]).hypot(p[1] - at[1])))
+            })
+            // (The object's map point is its tile's, rounded to a map unit.)
+            .filter(|&(_, d)| d < 2.0 * M_PER_MAP)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
     }
 
     /// Campaign: object `i` is gone for good (the defences of a place taken over).
@@ -1608,6 +1627,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -1710,6 +1730,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -1792,6 +1813,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: Some(target as i32),
             kamikaze,
@@ -1865,6 +1887,7 @@ impl Sim {
             killed_by_ai: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             reported: false,
             strike: None,
             kamikaze: false,
@@ -2027,6 +2050,7 @@ impl Sim {
                     by_player: !f.killed_by_ai,
                     by: if f.killed_by_ai { None } else { f.killed_by },
                     radar: f.killed_by_radar.map(usize::from),
+                    weapon: if f.killed_by_ai { None } else { f.killed_with },
                 });
             }
             // Down, or stopped at the end of its landing roll.

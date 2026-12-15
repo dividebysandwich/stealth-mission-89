@@ -397,6 +397,7 @@ fn start_combat(
     let strike_eagle = settings.aircraft == crate::aircraft::AircraftKind::F15E;
     let lightning = settings.aircraft == crate::aircraft::AircraftKind::F35C;
     let rafale = settings.aircraft == crate::aircraft::AircraftKind::Rafale;
+    let typhoon = settings.aircraft == crate::aircraft::AircraftKind::Typhoon;
     let tornado = aardvark || settings.aircraft == crate::aircraft::AircraftKind::Tornado;
     let a10 = settings.aircraft == crate::aircraft::AircraftKind::A10;
     let comanche = settings.aircraft == crate::aircraft::AircraftKind::RAH66;
@@ -441,6 +442,7 @@ fn start_combat(
             strike_eagle,
             lightning,
             rafale,
+            typhoon,
             ..c.rules.sim_options()
         },
         None => SimOptions {
@@ -469,6 +471,7 @@ fn start_combat(
             strike_eagle,
             lightning,
             rafale,
+            typhoon,
             realistic_damage: settings.realistic_damage,
             realistic_guidance: settings.realistic_guidance,
             realistic_ai_flight: settings.realistic_ai_flight,
@@ -909,9 +912,17 @@ pub(crate) fn sight_aim(d: Vec3, ground: Option<DVec3>) -> stealth_sim::PodAim {
     let pitch = to_bam(d.y.clamp(-1.0, 1.0).asin()).round() as i32 as i16;
     let ground = ground.map(|p| {
         let (e, n, _) = bevy_to_wu(p);
-        ((e / 32.0).round() as i32, (0x8000 as f64 - n / 32.0).round() as i32)
+        map_cell(e, n)
     });
     stealth_sim::PodAim { heading, pitch, ground }
+}
+
+/// The map unit (y south) a point (world units east, north) is in, for a designation: the
+/// weapons aim at the middle of a map unit, where its explosions are drawn and judged. (Rounded
+/// to the nearest map unit, every designation landed half a map unit, 11 m, south-east of the
+/// point meant.)
+pub(crate) fn map_cell(east: f64, north: f64) -> (i32, i32) {
+    ((east / 32.0).floor() as i32, (0x8000 as f64 - north / 32.0).floor() as i32)
 }
 
 #[derive(SystemParam)]
@@ -1493,6 +1504,8 @@ pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3,
         "F-35C"
     } else if p.rafale {
         "Rafale"
+    } else if p.typhoon {
+        "Typhoon"
     } else if p.growler {
         "EA-18G"
     } else if p.hornet {
@@ -2969,6 +2982,18 @@ fn end_overlay(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pod designates the map unit its point is in, whose middle the weapons aim at: a
+    /// point near a map unit's south-east corner stays in it (rounding took the next one).
+    #[test]
+    fn the_pod_designates_the_map_unit_its_point_is_in() {
+        // Map unit (100, 200): east 3200..3232 wu, north (0x8000 - 201) * 32 .. that + 32.
+        let (east, north) = (100.0 * 32.0 + 30.0, (0x8000 - 201) as f64 * 32.0 + 2.0);
+        assert_eq!(map_cell(east, north), (100, 200));
+        let p = crate::world::wu_to_bevy(east, north, 0.0);
+        let aim = sight_aim(Vec3::NEG_Y, Some(p));
+        assert_eq!(aim.ground, Some((100, 200)));
+    }
 
     /// Clicking TIME (or pressing Shift-Z) goes ACCEL, x2, x3, then back to normal time.
     #[test]

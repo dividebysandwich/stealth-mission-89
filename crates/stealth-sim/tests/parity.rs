@@ -37,7 +37,8 @@ fn mission(d: &Data, theater: usize, seed: u16, opponents: u8) -> Mission {
     stealth_mission::generate(&d.gdata, &s, Seed::Srand(seed)).unwrap()
 }
 
-/// An event as text, without the fields added for several pilots (`by`, the launcher's pilot),
+/// An event as text, without the fields added for several pilots (`by`, the launcher's pilot,
+/// the kill's `weapon`),
 /// a HUD message in English as it was written before the translations, a sound made somewhere
 /// (`SoundAt`) as the classic sound.
 fn event_text(e: &SimEvent) -> String {
@@ -47,9 +48,17 @@ fn event_text(e: &SimEvent) -> String {
     if let SimEvent::SoundAt { id, priority, .. } = e {
         return format!("{:?}", SimEvent::Sound { id: *id, priority: *priority });
     }
+    if let SimEvent::CampaignFlightDestroyed { weapon: Some(_), .. } = e {
+        let mut e = e.clone();
+        if let SimEvent::CampaignFlightDestroyed { weapon, .. } = &mut e {
+            *weapon = None;
+        }
+        return event_text(&e);
+    }
     format!("{e:?}")
         .replace(", by: None", "")
         .replace(", by: Some(0)", "")
+        .replace(", weapon: None", "")
         .replace("Player(0)", "Player")
         .replace(", heavy: false", "")
 }

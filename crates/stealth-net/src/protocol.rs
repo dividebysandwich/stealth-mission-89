@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 105;
+pub const PROTOCOL: u16 = 109;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -394,6 +394,14 @@ mod tests {
             CrewCmd::Dispense { flare: true, chaff: false },
             CrewCmd::Designate { at: Some((0x1000, 0x2000)), unit: None },
             CrewCmd::Designate { at: None, unit: Some(17) },
+            CrewCmd::Lock(stealth_sim::crew::CrewLock {
+                at: Some((0x1000, 0x2000)),
+                exact: true,
+                radar: true,
+                ..Default::default()
+            }),
+            CrewCmd::Lock(stealth_sim::crew::CrewLock { pilot: Some(3), ..Default::default() }),
+            CrewCmd::Lock(stealth_sim::crew::CrewLock { clear: true, ..Default::default() }),
         ] {
             let m = ToServer::Crew(cmd);
             assert_eq!(decode::<ToServer>(&encode(&m)), Some(m));
@@ -689,6 +697,7 @@ mod tests {
             strike_eagle: false,
             lightning: false,
             rafale: false,
+            typhoon: false,
             sweep: 0,
             gun_firing: true,
             gun_aim: Some((0x4000, -0x800)),
@@ -875,6 +884,10 @@ mod tests {
         // The Rafale's, with its stores outside.
         let r = RemotePilot { lightning: false, rafale: true, external_stores: true, ..l };
         let w = WorldFast { pilots: vec![r.clone()], ..Default::default() };
-        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![r]);
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![r.clone()]);
+        // The Typhoon's.
+        let t = RemotePilot { rafale: false, typhoon: true, ..r };
+        let w = WorldFast { pilots: vec![t.clone()], ..Default::default() };
+        assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().pilots, vec![t]);
     }
 }

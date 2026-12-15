@@ -338,6 +338,11 @@ aircraft-rafale =
         Avion de combat omnirôle à aile delta et plans canard
         Mach 1,8, 9 g, canon de 30 mm, suivi de terrain
         Cockpit à écrans tactiles ; missiles MICA, bombes Hammer
+aircraft-typhoon =
+    .facts =
+        Chasseur agile à aile delta et plans canard
+        Mach 2, 9 g, canon de 27 mm, supercroisière
+        Touches à afficheurs matriciels ; missiles Meteor et ASRAAM
 aircraft-a6 =
     .facts =
         Avion d'attaque embarqué tout temps, deux membres d'équipage côte à côte
@@ -496,6 +501,10 @@ ref-vehicles = VÉHICULES TERRESTRES
 ref-ships = NAVIRES
 ref-missiles = MISSILES
 ref-hint = Glisser pour tourner, molette pour zoomer
+ref-view-external = VUE EXTÉRIEURE
+ref-view-front = VUE DU PILOTE
+ref-view-back = VUE DU SIÈGE ARRIÈRE
+ref-view-side = VUE DU SIÈGE LATÉRAL
 ref-fishing-boat = Bateau de pêche armé
 ref-trawler = Chalutier
 ref-submarine = Sous-marin

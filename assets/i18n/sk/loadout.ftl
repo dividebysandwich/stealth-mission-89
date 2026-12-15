@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pravý závesník zbraní
 hardpoint-mh60r-left-outer = Ľavý vonkajší závesník (odpaľovacie zariadenie Hellfire)
 hardpoint-mh60r-left-inner = Ľavý vnútorný závesník
 hardpoint-mh60r-right-inner = Pravý vnútorný závesník
+hardpoint-typhoon-5-left-front-fuselage = Stanica 5, ľavý trup, vpredu
+hardpoint-typhoon-6-left-rear-fuselage = Stanica 6, ľavý trup, vzadu
+hardpoint-typhoon-7-centreline = Stanica 7, os lietadla
+hardpoint-typhoon-8-right-rear-fuselage = Stanica 8, pravý trup, vzadu
+hardpoint-typhoon-9-right-front-fuselage = Stanica 9, pravý trup, vpredu
+hardpoint-typhoon-10-right-inner-wing = Stanica 10, pravé vnútorné krídlo
+hardpoint-typhoon-11-right-wing = Stanica 11, pravé krídlo
+hardpoint-typhoon-12-right-wing = Stanica 12, pravé krídlo
+hardpoint-typhoon-13-right-outer-wing = Stanica 13, pravé vonkajšie krídlo
 weapon-role-22 = Kontajner s guľometom: strieľa ako kanón, pozdĺž prídi
 employment-22 = Dosah: do 1,5 km, 500 nábojov v kontajneri
 weapon-role-23 = Zbraň so senzorovým zapaľovačom: štyridsať skeetov strieľa nadol na vozidlá
@@ -311,6 +320,12 @@ weapon-role-44 = Kĺzavá bomba: kĺže k určenému bodu; dolet rastie s výšk
 employment-44 =
     Mieri na bod kontajnera alebo pozemné zameranie, inak na hlavný cieľ
     Dolet: asi 14 km nízko, až 55 km z výšky; protivzdušná obrana ju môže zostreliť
+# Meteor
+weapon-role-45 = Vzduch-vzduch, radarom navádzaná, veľký dosah
+employment-45 = Dosah: 1-72 km, vo vzájomnom čelnom kurze väčší
+# ASRAAM
+weapon-role-46 = Vzduch-vzduch, infračervené navádzanie, krátky dosah
+employment-46 = Dosah: 1-27 km, vo vzájomnom čelnom kurze väčší
 loadout-wingmen = WINGMANI
     .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
 

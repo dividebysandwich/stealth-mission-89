@@ -1018,6 +1018,7 @@ impl Sim {
             reported: false,
             killed_by: None,
             killed_by_radar: None,
+            killed_with: None,
             strike: None,
             kamikaze: false,
             strike_aaa: false,

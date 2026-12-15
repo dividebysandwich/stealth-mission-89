@@ -173,6 +173,8 @@ ops-waiting-raid = ОЖИДАНИЕ НАЛЁТА
 ops-waiting-insertion = ОЖИДАНИЕ ВЫСАДКИ
 ops-flight-time = Время полёта { $mins } мин
 ops-kills = Победы: в воздухе { $air }, на земле { $ground }
+ops-kill-near = { $what } - { $place }
+ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } км)
 ops-crew = Экипаж: { $names }
 ops-points = { $points ->
         [one] { $points } очко

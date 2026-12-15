@@ -1438,6 +1438,7 @@ mod tests {
             (PanelStyle::F15eWso, "cockpit_f15e_wso", "build_cockpit_f15e_wso"),
             (PanelStyle::F35c, "cockpit_f35c", "build_cockpit_f35c"),
             (PanelStyle::Rafale, "cockpit_rafale", "build_cockpit_rafale"),
+            (PanelStyle::Typhoon, "cockpit_typhoon", "build_cockpit_typhoon"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1490,6 +1491,7 @@ mod tests {
             ("cockpit_f15e_wso", PanelStyle::F15eWso),
             ("cockpit_f35c", PanelStyle::F35c),
             ("cockpit_rafale", PanelStyle::Rafale),
+            ("cockpit_typhoon", PanelStyle::Typhoon),
         ] {
             let j = gltf_json(name);
             let nodes = j["nodes"].as_array().unwrap();
@@ -1556,8 +1558,8 @@ mod tests {
                     assert!(!materials.contains(&m), "{name}: an MFD ({m})");
                 }
             }
-            // The helicopters, the EA-18G's back seat, the A-6's right seat and the F-14's back
-            // seat have no approach indexer.
+            // The helicopters, the EA-18G's back seat, the A-6's right seat, the F-14's back
+            // seat, the F-35C and the Typhoon have no approach indexer.
             let approach = materials.contains(&"approach");
             let indexer = !style.helicopter()
                 && !matches!(
@@ -1570,6 +1572,7 @@ mod tests {
                         | PanelStyle::F4eWso
                         | PanelStyle::F15eWso
                         | PanelStyle::F35c
+                        | PanelStyle::Typhoon
                 );
             assert_eq!(approach, indexer, "{name}: approach indexer");
             // The helmet displays' cockpits and the back seats have no HUD (`hud_glass`).
@@ -1665,6 +1668,11 @@ mod tests {
                     "trackcam_left",
                     "trackcam_third",
                 ],
+                // The Typhoon's centre MHDD (the third), its up-front display and engine and
+                // fuel panel.
+                PanelStyle::Typhoon => {
+                    vec!["screen_third", "ded", "screen_aux", "trackcam_left", "trackcam_third"]
+                }
                 PanelStyle::Ah64Cpg | PanelStyle::Ea18gEwo => {
                     vec!["screen_third", "ded", "trackcam_left", "trackcam_third", "label_NEAR"]
                 }

@@ -328,6 +328,7 @@ impl Sim {
             self.flights[j].flags |= fflags::DESTROYED;
             if let Some(Some(f)) = self.campaign.as_mut().and_then(|c| c.flights.get_mut(j)) {
                 f.killed_by = self.credit;
+                f.killed_with = self.credit.and(self.credit_weapon);
             }
             self.smoke_src = -1;
             self.wreck = Wreck { x: u.x, y: u.y, alt: u.alt, vel: 0x80 };

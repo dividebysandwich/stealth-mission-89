@@ -1040,6 +1040,14 @@ fn missions(
             None => groups.push((place, vec![o.clone()])),
         }
     }
+    // A capture's SEAD listed before its recon, as its steps go (`operation_steps`).
+    for (_, offers) in &mut groups {
+        offers.sort_by_key(|o| match o.kind {
+            MissionKind::Sead => 0,
+            MissionKind::Recon => 1,
+            _ => 2,
+        });
+    }
     egui::ScrollArea::vertical().id_salt("offers").auto_shrink([false, false]).show(ui, |ui| {
         if groups.is_empty() {
             ui.label(egui::RichText::new(t!("ops-no-missions")).color(DIM));
@@ -1786,7 +1794,7 @@ fn crew_line(c: &ActiveCampaign, o: &MissionOffer) -> Vec<(String, egui::Color32
 }
 
 /// The capture of an enemy place an offer prepares: the place, and its steps in order
-/// (recon, SEAD, a strike on its airfield, then the insertion that takes it), each done or not.
+/// (SEAD, recon, a strike on its airfield, then the insertion that takes it), each done or not.
 fn operation_steps(
     c: &ActiveCampaign,
     o: &MissionOffer,
@@ -2290,6 +2298,10 @@ fn debrief(ui: &mut egui::Ui, c: &ActiveCampaign) {
     let mins = ((r.ended - r.started) / 60.0).round();
     ui.label(t!("ops-flight-time", mins = mins as i64));
     ui.label(t!("ops-kills", air = r.air_kills, ground = r.ground_kills));
+    // What they were, where, and an aircraft's weapon and range.
+    for k in &r.kills {
+        ui.label(egui::RichText::new(format!("  {}", k.tr())).color(GREEN));
+    }
     if !r.crew.is_empty() {
         ui.label(t!("ops-crew", names = r.crew.join(", ")));
     }

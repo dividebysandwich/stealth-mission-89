@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Jobb fegyvertartó
 hardpoint-mh60r-left-outer = Bal külső felfüggesztési pont (Hellfire-indító)
 hardpoint-mh60r-left-inner = Bal belső felfüggesztési pont
 hardpoint-mh60r-right-inner = Jobb belső felfüggesztési pont
+hardpoint-typhoon-5-left-front-fuselage = 5. állomás, bal törzs, elöl
+hardpoint-typhoon-6-left-rear-fuselage = 6. állomás, bal törzs, hátul
+hardpoint-typhoon-7-centreline = 7. állomás, középvonal
+hardpoint-typhoon-8-right-rear-fuselage = 8. állomás, jobb törzs, hátul
+hardpoint-typhoon-9-right-front-fuselage = 9. állomás, jobb törzs, elöl
+hardpoint-typhoon-10-right-inner-wing = 10. állomás, jobb belső szárny
+hardpoint-typhoon-11-right-wing = 11. állomás, jobb szárny
+hardpoint-typhoon-12-right-wing = 12. állomás, jobb szárny
+hardpoint-typhoon-13-right-outer-wing = 13. állomás, jobb külső szárny
 weapon-role-22 = Géppuskatároló: úgy tüzel, mint az ágyú, az orr irányában
 employment-22 = Hatótáv: legfeljebb 1,5 km, 500 lőszer tárolónként
 weapon-role-23 = Szenzoros gyújtású fegyver: negyven skeet lő le az alatta lévő járművekre
@@ -311,6 +320,12 @@ weapon-role-44 = Siklóbomba: a kijelölt pontig siklik; hatótávja a kioldási
 employment-44 =
     A konténer pontjára vagy a földi rávezetésre céloz, különben az elsődleges célra
     Hatótáv: alacsonyan kb. 14 km, magasról akár 55 km; a légvédelem lelőheti
+# Meteor
+weapon-role-45 = Levegő-levegő, radarirányítású, nagy hatótávolság
+employment-45 = Hatótávolság: 1-72 km, szemből nagyobb
+# ASRAAM
+weapon-role-46 = Levegő-levegő, infravörös önirányítás, kis hatótávolság
+employment-46 = Hatótávolság: 1-27 km, szemből nagyobb
 loadout-wingmen = KÍSÉRŐK
     .facts = 1–3 MI-kísérő ugyanazzal a géppel és fegyverzettel lépcsőzetesen száll fel veled (vagy a levegőben csatlakozik) és V-alakzatban repül; a rádiómenü (\) adja ki a parancsaikat
 

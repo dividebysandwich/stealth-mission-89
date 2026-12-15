@@ -21,9 +21,12 @@
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use stealth_sim::crew::{CrewCmd, GunnerAim, Seat, SharedPod, SharedSteer};
+use stealth_sim::crew::{CrewCmd, CrewLock, GunnerAim, Seat, SharedPod, SharedSteer};
 
-use crate::avionics::{Format, LockRequest, PodDesignate, PodTrack, TgpMode};
+use crate::aircraft::AircraftKind;
+use crate::avionics::{
+    Format, LockRequest, PodDesignate, PodTrack, RadarDesignate, TgpMode, Unlock,
+};
 use crate::camera::{View, ViewState};
 use crate::canvas::CanvasTexture;
 use crate::cockpit3d::{ConsoleButton, ConsoleCanvas, ConsoleKey, ConsolePanel, ConsoleScreen};
@@ -195,7 +198,7 @@ const OBSTACLE_CLEARANCE: f32 = 60.0;
 
 /// Where the gunner's console's eye is: in the pilot's aircraft as it is drawn (another's,
 /// between the server's frames), the view kept inside; its engines run as his flight model
-/// reports them, for the sound.
+/// reports them, for the sound and the engine pages, with his fuel.
 pub fn seat_gunner(
     m: &Manning,
     combat: &Combat,
@@ -212,6 +215,7 @@ pub fn seat_gunner(
     let v = combat.remote_track.view_at(owner, combat.remote_time, p.view);
     let crew = combat.sim.crew_view(combat.sim.active_pilot());
     let engine = crew.as_ref().map(|c| c.engine);
+    let fuel = crew.as_ref().map(|c| c.fuel);
     let stick = crew.as_ref().map(|c| c.stick);
     if let Ok((mut pos, mut a, mut tf)) = player.single_mut() {
         pos.0 = at;
@@ -224,6 +228,11 @@ pub fn seat_gunner(
         a.velocity = v.velocity as f32;
         if let Some(e) = engine {
             a.show_engine(p.helicopter, e, dt);
+        }
+        // The owner's tanks on the engine and fuel pages, not the gunner's own parked aircraft's
+        // (put back with it when he leaves the seat).
+        if let Some(f) = fuel {
+            a.fuel = f as f32;
         }
         // The owner's stick as his flight model applies it (the back seat's stick follows it).
         if let Some([pitch, roll]) = stick {
@@ -718,6 +727,7 @@ fn send_aim(
     mut designate: MessageReader<PodDesignate>,
     mut track: MessageReader<PodTrack>,
     mut locks: MessageReader<LockRequest>,
+    (mut unlocks, mut by_radar): (MessageReader<Unlock>, MessageReader<RadarDesignate>),
     mut actions: MessageReader<crate::input::ActionEvent>,
     (time, settings): (Res<Time>, Res<crate::settings::Settings>),
 ) {
@@ -726,6 +736,8 @@ fn send_aim(
         designate.clear();
         track.clear();
         locks.clear();
+        unlocks.clear();
+        by_radar.clear();
         actions.clear();
         return;
     };
@@ -785,24 +797,31 @@ fn send_aim(
         let same = stores.iter().position(|&(w, n)| w >= 0 && w == kind && n > 0);
         state.station = same.map(|i| i as u8).or_else(|| next(Some(s))).filter(|_| cockpit);
     }
-    for PodDesignate(x, y, _) in designate.read() {
-        cmds.push(CrewCmd::Designate { at: Some((*x, *y)), unit: None });
+    // His locks as his own displays pick them, the owner's: the ground map's designations see
+    // through the weather as the pilot's own do. The aircraft whose crew's panel carries the
+    // air locks and the unlocks (the F-14's, and the weapon systems officers' in
+    // `tornado::back_seat`) send those that way only.
+    let radar = by_radar.read().count() > 0;
+    let paneled = settings.aircraft.wso_systems() || settings.aircraft == AircraftKind::F14;
+    let lock = |l: CrewLock| CrewCmd::Lock(CrewLock { radar, ..l });
+    for PodDesignate(x, y, exact) in designate.read() {
+        cmds.push(lock(CrewLock { at: Some((*x, *y)), exact: *exact, ..default() }));
     }
     for PodTrack(k) in track.read() {
-        cmds.push(CrewCmd::Designate { at: None, unit: u16::try_from(*k).ok() });
+        cmds.push(lock(CrewLock { vehicle: u16::try_from(*k).ok(), ..default() }));
     }
     for LockRequest(target) in locks.read() {
-        match *target {
-            ContactRef::Point(x, y) => {
-                cmds.push(CrewCmd::Designate { at: Some((x, y)), unit: None })
-            }
-            ContactRef::Object(i) => {
-                if let Some(o) = combat.as_deref().and_then(|c| c.sim.objects().get(i)) {
-                    cmds.push(CrewCmd::Designate { at: Some((o.x, o.y)), unit: None });
-                }
-            }
-            _ => {}
-        }
+        let l = match *target {
+            ContactRef::Point(x, y) => CrewLock { at: Some((x, y)), ..default() },
+            ContactRef::Object(i) => CrewLock { object: u16::try_from(i).ok(), ..default() },
+            ContactRef::Unit(_) | ContactRef::Pilot(_) if paneled => continue,
+            ContactRef::Unit(i) => CrewLock { unit: u16::try_from(i).ok(), ..default() },
+            ContactRef::Pilot(k) => CrewLock { pilot: Some(k), ..default() },
+        };
+        cmds.push(lock(l));
+    }
+    if unlocks.read().count() > 0 && !paneled {
+        cmds.push(lock(CrewLock { clear: true, ..default() }));
     }
     let aim = GunnerAim {
         pod: crate::combat::pod_aim(&mfd.av.tgp),

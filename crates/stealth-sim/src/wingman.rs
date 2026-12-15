@@ -282,9 +282,10 @@ fn wing_stores(sim: &Sim, bays: &[(i32, i32)]) -> (AiLoadout, u8, i32, u8) {
     let mut arm = 0;
     for &(w, n) in bays.iter().filter(|b| b.0 >= 0 && b.1 > 0) {
         match w {
-            // The Rafale's MICAs: flown as the AMRAAM and the Sidewinder.
-            1 | MICA_EM_WEAPON => radar += n,
-            0 | MICA_IR_WEAPON => ir += n,
+            // The Rafale's MICAs, the Typhoon's Meteors and ASRAAMs: flown as the AMRAAM and the
+            // Sidewinder.
+            1 | MICA_EM_WEAPON | METEOR_WEAPON => radar += n,
+            0 | MICA_IR_WEAPON | ASRAAM_WEAPON => ir += n,
             21 => stingers += n,
             HARM_WEAPON | SHRIKE_WEAPON | SIDEARM_WEAPON | ALARM_WEAPON => {
                 harms = harms.saturating_add(n as u8);

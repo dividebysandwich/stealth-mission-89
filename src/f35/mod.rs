@@ -100,9 +100,16 @@ fn touches(
     }
 }
 
-/// The ground map's page: the portal showing it, which its picture fills.
+/// The ground map's page: the portal showing it, which its picture fills; the Typhoon's square
+/// MHDD (`avionics::draw_fill`).
 fn gm_page(pcd: Res<pcd::PcdState>, mut mfd: ResMut<MfdState>) {
-    let page = if mfd.av.f35() { pcd::gm_page(&pcd, &mfd.av) } else { None };
+    let page = if mfd.av.f35() {
+        pcd::gm_page(&pcd, &mfd.av)
+    } else if mfd.av.typhoon() && mfd.modern {
+        Some(Vec2::splat(crate::avionics::TYPHOON_PAGE as f32))
+    } else {
+        None
+    };
     if mfd.av.gm_page != page {
         mfd.av.gm_page = page;
     }

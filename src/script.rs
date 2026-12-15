@@ -263,6 +263,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::phantom::PressKey>,
     MessageWriter<'w, crate::strike_eagle::ufc::PressKey>,
     MessageWriter<'w, crate::ifei::PressKey>,
+    MessageWriter<'w, crate::typhoon::PressKey>,
 );
 
 fn apply(
@@ -341,6 +342,13 @@ fn apply(
             {
                 // An F/A-18E IFEI key (`press=Ifei(Up)`).
                 presses.5.write(crate::ifei::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Typhoon(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::typhoon::Key::parse)
+            {
+                // A Typhoon key (`press=Typhoon(ApAt)`, `press=Typhoon(Mhdd(Left:13))`).
+                presses.6.write(crate::typhoon::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }

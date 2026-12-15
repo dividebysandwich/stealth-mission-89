@@ -340,7 +340,7 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 65);
+        assert_eq!(t.aircraft.len(), 66);
         // The Su-27 family's Su-33 and Su-30SM, appended, and the Su-35 on its own model.
         assert_eq!(t.aircraft[crate::ai_missions::SU33 as usize].name, "Su-33");
         assert_eq!(t.aircraft[crate::ai_missions::SU30 as usize].name, "Su-30SM");
@@ -367,10 +367,13 @@ mod tests {
         // The Rafale, appended: the first model numbered after the hundred.
         let rafale = &t.aircraft[crate::ai_missions::RAFALE as usize];
         assert_eq!((rafale.name.as_str(), rafale.model), ("Rafale", 200));
+        // The Typhoon, appended.
+        let typhoon = &t.aircraft[crate::ai_missions::TYPHOON as usize];
+        assert_eq!((typhoon.name.as_str(), typhoon.model), ("Typhoon", 205));
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));
-        assert_eq!(t.missiles.len(), 78);
+        assert_eq!(t.missiles.len(), 80);
         // The Rafale's MICA IR and MICA EM, and its Hammer, appended: their weapons fire them;
         // the MICAs the player's air-to-air seeker, the IR one a heat seeker; the EM one
         // reaching about as far as the AMRAAM, both turning as hard (harder in the realistic
@@ -389,6 +392,18 @@ mod tests {
         assert_eq!((mica_ir.class, mica_em.class), (7, 7));
         assert!(crate::types::ir_aam(MICA_IR_SPEC) && !crate::types::ir_aam(MICA_EM_SPEC));
         assert!(mica_em.lock_range > mica_ir.lock_range && mica_ir.turn >= t.missiles[22].turn);
+        // The Typhoon's Meteor and ASRAAM, appended: the Meteor reaching about twice as far as
+        // the AMRAAM, the ASRAAM a heat seeker farther than the Sidewinder and turning harder.
+        use crate::types::{ASRAAM_SPEC, ASRAAM_WEAPON, METEOR_SPEC, METEOR_WEAPON};
+        for (w, spec) in [(METEOR_WEAPON, METEOR_SPEC), (ASRAAM_WEAPON, ASRAAM_SPEC)] {
+            assert_eq!(t.weapons[w as usize].spec as i32, spec);
+        }
+        let (meteor, asraam) =
+            (&t.missiles[METEOR_SPEC as usize], &t.missiles[ASRAAM_SPEC as usize]);
+        assert_eq!((meteor.class, asraam.class), (7, 7));
+        assert!(crate::types::ir_aam(ASRAAM_SPEC) && !crate::types::ir_aam(METEOR_SPEC));
+        assert!(meteor.lock_range >= 18 * t.missiles[22].lock_range / 10);
+        assert!(asraam.lock_range > t.missiles[23].lock_range && asraam.turn > t.missiles[23].turn);
         // The ALARM, appended: its weapon fires it, an anti-radiation missile as the HARM is.
         let alarm = &t.missiles[crate::types::ALARM_SPEC as usize];
         assert_eq!(
@@ -407,7 +422,7 @@ mod tests {
         // The friendly I-Hawk batteries' missile, appended.
         assert_eq!(t.missiles[crate::aaa::HAWK as usize].name, "MIM-23 Hawk");
         assert_eq!(t.missiles[crate::naval::SEA_MISSILE_SPEC as usize].name, "3M-54");
-        assert_eq!((t.weapons.len(), t.compat.len()), (45, 45));
+        assert_eq!((t.weapons.len(), t.compat.len()), (47, 47));
         // The F/A-18E's AIM-174B: the player's air-to-air seeker, reaching beyond the Phoenix.
         use crate::types::{AIM174_SPEC, AIM174_WEAPON};
         assert_eq!(t.weapons[AIM174_WEAPON as usize].spec as i32, AIM174_SPEC);

@@ -75,6 +75,9 @@ pub enum Munition {
     MicaIr,
     MicaEm,
     Hammer,
+    /// The Typhoon's Meteor and ASRAAM air-to-air missiles.
+    Meteor,
+    Asraam,
     /// The drone command centers' drones (made by the side's drone factory): Stork surveillance
     /// drones, FP-2 attack drones, interceptor drones and X-12s.
     Stork,
@@ -85,7 +88,7 @@ pub enum Munition {
     Geran,
 }
 
-const BLUE: [Munition; 35] = [
+const BLUE: [Munition; 37] = [
     Munition::Aim120,
     Munition::Aim7,
     Munition::Harm,
@@ -117,6 +120,8 @@ const BLUE: [Munition; 35] = [
     Munition::MicaIr,
     Munition::MicaEm,
     Munition::Hammer,
+    Munition::Meteor,
+    Munition::Asraam,
     Munition::Stork,
     Munition::Fp2,
     Munition::Interceptor,
@@ -197,6 +202,8 @@ impl Munition {
             MicaIr => "MICA IR",
             MicaEm => "MICA EM",
             Hammer => "AASM Hammer",
+            Meteor => "Meteor",
+            Asraam => "ASRAAM",
             Stork => "Stork",
             Fp2 => "FP-2",
             Interceptor => "Interceptor",
@@ -254,6 +261,8 @@ impl Munition {
             MicaIr => 16.0,
             MicaEm => 12.0,
             Hammer => 12.0,
+            Meteor => 12.0,
+            Asraam => 16.0,
             // A drone command center's load of each.
             Stork => DRONE_CENTER_STOCK[0] as f64,
             Fp2 => DRONE_CENTER_STOCK[1] as f64,
@@ -302,6 +311,8 @@ impl Munition {
             MicaIr => 4.0,
             MicaEm => 3.0,
             Hammer => 3.0,
+            Meteor => 2.0,
+            Asraam => 4.0,
             Stork => DRONES_PER_HOUR[0],
             Fp2 => DRONES_PER_HOUR[1],
             Interceptor => DRONES_PER_HOUR[2],
@@ -335,6 +346,7 @@ impl Munition {
             Munition::Alarm => Some(Munition::Harm),
             Munition::MicaEm => Some(Munition::Aim120),
             Munition::Hammer => Some(Munition::Gbu12),
+            Munition::Meteor => Some(Munition::Aim120),
             Munition::Harm | Munition::Shrike => Some(Munition::Agm65),
             Munition::As11 => Some(Munition::As10),
             Munition::Harpoon => Some(Munition::Penguin),
@@ -377,6 +389,8 @@ impl Munition {
             42 => MicaIr,
             43 => MicaEm,
             44 => Hammer,
+            45 => Meteor,
+            46 => Asraam,
             _ => return None,
         })
     }

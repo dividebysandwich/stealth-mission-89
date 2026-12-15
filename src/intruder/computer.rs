@@ -224,10 +224,8 @@ pub(super) fn drive(
         let keyed = panel.keyed_waypoint();
         mfd.av.tgp.cue = keyed;
         if let (Some(k), Some(c)) = (keyed, combat.as_deref_mut()) {
-            c.designate_at(
-                (k.east / 32.0).round() as i32,
-                (0x8000 as f64 - k.north / 32.0).round() as i32,
-            );
+            let (x, y) = crate::combat::map_cell(k.east, k.north);
+            c.designate_at(x, y);
         }
     }
     // POD FWD: the pod straight ahead, as SP.

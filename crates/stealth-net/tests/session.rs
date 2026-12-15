@@ -992,6 +992,7 @@ fn a_gunner_crews_another_players_comanche_and_takes_it_over() {
     ps.heading = 0;
     ps.pitch = 0;
     ps.roll = 0;
+    ps.fuel = 1234;
     let fly = |w: &mut World, a: &mut Client, b: &mut Client, now: &mut Instant, n: usize| {
         for _ in 0..n {
             *now += Duration::from_millis(66);
@@ -1010,6 +1011,15 @@ fn a_gunner_crews_another_players_comanche_and_takes_it_over() {
     b.send(&ToServer::Crew(CrewCmd::Join { owner: pa.0 }));
     fly(&mut w, &mut a, &mut b, &mut now, 15);
     assert_eq!(w.sim.crew_of(pb.0), Some((pa.0, Seat::Gunner)));
+    // Bravo's engine and fuel pages show Alpha's fuel, not his own parked aircraft's.
+    let mut fuel = None;
+    assert!(until(&mut w, &mut [&mut a, &mut b], &mut now, |k, e| {
+        if let (1, ClientEvent::Fast { pilot, .. }) = (k, e) {
+            fuel = pilot.as_ref().and_then(|p| p.crew).map(|c| c.fuel);
+        }
+        fuel.is_some()
+    }));
+    assert_eq!(fuel, Some(1234));
     // His sight 20 degrees down ahead, the trigger held: the chin gun fires.
     let ammo = w.sim.as_pilot(pa.0, |s| s.gun_ammo());
     let pod = Some(PodAim { heading: 0, pitch: -3641, ground: None });

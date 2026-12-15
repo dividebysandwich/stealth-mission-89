@@ -41,6 +41,7 @@ pub mod scene;
 mod shading;
 pub mod tooltips;
 mod tutorial;
+mod typhoon_layout;
 
 pub use instruments::SceneAircraft;
 

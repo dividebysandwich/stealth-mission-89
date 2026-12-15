@@ -29,6 +29,7 @@ pub mod ground;
 pub mod guidance;
 pub mod gunship;
 mod hitbox;
+pub use hitbox::aircraft_middle_m;
 mod hitbox_table;
 pub use stealth_mission::hills;
 pub mod f117;
@@ -196,6 +197,9 @@ pub struct Sim {
     /// The pilot whose weapon is being flown (kills are his).
     #[serde(skip)]
     pub(crate) credit: Option<u8>,
+    /// The weapon (type index) being flown for him, for the kills' record.
+    #[serde(skip)]
+    pub(crate) credit_weapon: Option<i16>,
     /// The local player's radar is switched off (standby): the friendly side's air picture
     /// leaves out what it would see (set by the client).
     #[serde(skip)]
@@ -508,6 +512,7 @@ impl Sim {
         let strike_eagle = opts.strike_eagle;
         let lightning = opts.lightning;
         let rafale = opts.rafale;
+        let typhoon = opts.typhoon;
         let mut sim = Self {
             threats: data.threats.clone(),
             aircraft_types: data.aircraft.clone(),
@@ -543,6 +548,7 @@ impl Sim {
             aaa_pilot: Vec::new(),
             alarm_pilot: 0,
             credit: None,
+            credit_weapon: None,
             player_radar_off: false,
             pl: Pilot {
                 id: 0,
@@ -570,6 +576,7 @@ impl Sim {
                 strike_eagle,
                 lightning,
                 rafale,
+                typhoon,
                 side_guns: Default::default(),
                 cargo_tag: None,
                 unload: [0; 2],

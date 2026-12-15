@@ -338,6 +338,11 @@ aircraft-rafale =
         Monitoimihävittäjä, deltasiipi ja canard-siivekkeet
         Mach 1,8, 9 g, 30 mm:n tykki, maastonseuranta
         Kosketusnäyttöohjaamo; MICA-ohjukset, Hammer-pommit
+aircraft-typhoon =
+    .facts =
+        Ketterä canard-deltasiipinen hävittäjä
+        Mach 2, 9 g, 27 mm:n tykki, superristeily
+        Pistematriisinäytöin varustetut näppäimet; Meteor- ja ASRAAM-ohjukset
 aircraft-a6 =
     .facts =
         Lentotukialusten jokasään rynnäkkökone, kaksi miehistön jäsentä rinnakkain
@@ -496,6 +501,10 @@ ref-vehicles = MAA-AJONEUVOT
 ref-ships = ALUKSET
 ref-missiles = OHJUKSET
 ref-hint = Käännä vetämällä, zoomaa rullaamalla
+ref-view-external = ULKONÄKYMÄ
+ref-view-front = NÄKYMÄ ETUISTUIMELTA
+ref-view-back = NÄKYMÄ TAKAISTUIMELTA
+ref-view-side = NÄKYMÄ VIEREISELTÄ ISTUIMELTA
 ref-fishing-boat = Aseistettu kalastusvene
 ref-trawler = Troolari
 ref-submarine = Sukellusvene

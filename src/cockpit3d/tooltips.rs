@@ -549,6 +549,24 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
         // The A-10C's clock buttons: the legend and what it does.
         // The F/A-18E's IFEI keys: the legend and what it does.
         Effect::Ifei(k) => (k.label().to_string(), t!(k.tip()).to_string()),
+        // A Typhoon key: an MHDD's is the bezel button it presses now (a blank one its
+        // number); one round the panel its legend and what it does.
+        Effect::Typhoon(crate::typhoon::Key::Mhdd(side, k)) => {
+            let pressed = crate::typhoon::keys::press(crate::typhoon::Key::Mhdd(side, k), mfd);
+            if let Some(crate::typhoon::keys::Press::Osb(side, slot)) = pressed
+                && let Some(tip) = control_tip(Effect::Osb(side, slot), mfd, style)
+            {
+                return Some(tip);
+            }
+            (format!("MHDD {}", k + 1), String::new())
+        }
+        Effect::Typhoon(k) => {
+            let detail = k.action().map_or(String::new(), |a| {
+                let (title, detail) = action_text(a);
+                if detail.is_empty() { title } else { detail.to_string() }
+            });
+            (k.label(), detail)
+        }
         Effect::A10Clock(k) => {
             let id = match k {
                 crate::warthog::ClockKey::Sel => "tip-a10-clock-sel",
@@ -784,7 +802,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         | Elem::Arrow(..)
         | Elem::Hazard
         | Elem::Control(..)
-        | Elem::Tomcat(..) => {
+        | Elem::Tomcat(..)
+        | Elem::Typhoon(..) => {
             return None;
         }
     };
@@ -1400,6 +1419,7 @@ mod tests {
             PanelStyle::F15e,
             PanelStyle::F15eWso,
             PanelStyle::Rafale,
+            PanelStyle::Typhoon,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));

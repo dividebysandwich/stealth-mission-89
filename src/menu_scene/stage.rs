@@ -175,10 +175,7 @@ impl Stage<'_, '_> {
     /// The ground as a radar maps it (`ground_radar::Ground`): the hills and the scenery's
     /// cover.
     pub fn radar_ground(&self) -> RadarGround<'_> {
-        RadarGround {
-            hills: self.theater.as_deref().map(|t| &t.hills),
-            scenery: self.scenery.as_deref(),
-        }
+        RadarGround::of(self.theater.as_deref(), self.scenery.as_deref())
     }
 
     /// The look's theater's places.
@@ -198,6 +195,17 @@ impl Stage<'_, '_> {
 pub struct RadarGround<'a> {
     hills: Option<&'a stealth_sim::hills::Hills>,
     scenery: Option<&'a crate::scenery::Scenery>,
+}
+
+impl<'a> RadarGround<'a> {
+    /// The ground of `theater` and its `scenery`: the scenes' (`Stage::radar_ground`) and the
+    /// REFERENCE window's preview cockpit's radar scopes'.
+    pub(crate) fn of(
+        theater: Option<&'a Theater>,
+        scenery: Option<&'a crate::scenery::Scenery>,
+    ) -> Self {
+        RadarGround { hills: theater.map(|t| &t.hills), scenery }
+    }
 }
 
 impl crate::ground_radar::Ground for RadarGround<'_> {
@@ -291,7 +299,7 @@ impl Head {
 }
 
 /// `Stage::land` for a scene whose random number is `roll`.
-fn land_for(
+pub(crate) fn land_for(
     roll: u32,
     theater: Option<&Theater>,
     scenery: Option<&crate::scenery::Scenery>,

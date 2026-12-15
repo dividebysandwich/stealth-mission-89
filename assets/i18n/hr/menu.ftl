@@ -338,6 +338,11 @@ aircraft-rafale =
         Višenamjenski lovac s delta krilom i kanardima
         Mach 1,8, 9 g, top 30 mm, praćenje terena
         Kabina sa zaslonima osjetljivima na dodir; projektili MICA, bombe Hammer
+aircraft-typhoon =
+    .facts =
+        Okretni lovac s kanardima i delta krilom
+        Mach 2, 9 g, top 27 mm, nadzvučni let bez naknadnog izgaranja
+        Tipke s točkastim matričnim zaslonima; projektili Meteor i ASRAAM
 aircraft-a6 =
     .facts =
         Palubni jurišni zrakoplov za sve vremenske uvjete, dva člana posade jedan do drugoga
@@ -496,6 +501,10 @@ ref-vehicles = KOPNENA VOZILA
 ref-ships = BRODOVI
 ref-missiles = PROJEKTILI
 ref-hint = Povucite za okretanje, kotačić za zum
+ref-view-external = VANJSKI POGLED
+ref-view-front = POGLED S PREDNJEG SJEDALA
+ref-view-back = POGLED SA STRAŽNJEG SJEDALA
+ref-view-side = POGLED SA SUSJEDNOG SJEDALA
 ref-fishing-boat = Naoružani ribarski brod
 ref-trawler = Koćarica
 ref-submarine = Podmornica

@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pylône d'armement droit
 hardpoint-mh60r-left-outer = Point d'emport extérieur gauche (lanceur Hellfire)
 hardpoint-mh60r-left-inner = Point d'emport intérieur gauche
 hardpoint-mh60r-right-inner = Point d'emport intérieur droit
+hardpoint-typhoon-5-left-front-fuselage = Station 5, fuselage gauche, avant
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, fuselage gauche, arrière
+hardpoint-typhoon-7-centreline = Station 7, axe
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, fuselage droit, arrière
+hardpoint-typhoon-9-right-front-fuselage = Station 9, fuselage droit, avant
+hardpoint-typhoon-10-right-inner-wing = Station 10, aile droite intérieure
+hardpoint-typhoon-11-right-wing = Station 11, aile droite
+hardpoint-typhoon-12-right-wing = Station 12, aile droite
+hardpoint-typhoon-13-right-outer-wing = Station 13, aile droite extérieure
 weapon-role-22 = Nacelle de mitrailleuse : tire comme le canon, dans l'axe du nez
 employment-22 = Portée : jusqu'à 1,5 km, 500 cartouches par nacelle
 weapon-role-23 = Arme à fusée sensorielle : quarante skeets tirent vers le bas sur les véhicules
@@ -311,6 +320,12 @@ weapon-role-44 = Bombe planante propulsée : plane jusqu'au point désigné, sa 
 employment-44 =
     Visée sur le point de la nacelle ou l'accrochage sol, sinon l'objectif principal
     Portée : environ 14 km à basse altitude, jusqu'à 55 km de haut ; la défense aérienne peut l'abattre
+# Meteor
+weapon-role-45 = Air-air, guidage radar, longue portée
+employment-45 = Portée : 1-72 km, plus de face
+# ASRAAM
+weapon-role-46 = Air-air, guidage infrarouge, courte portée
+employment-46 = Portée : 1-27 km, plus de face
 loadout-wingmen = AILIERS
     .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
 

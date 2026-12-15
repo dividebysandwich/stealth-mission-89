@@ -382,6 +382,28 @@ pub fn draw_hud(
     t: f32,
 ) {
     let Some(mut tex) = screens.canvas(Screen::Hud) else { return };
+    let frame = hud_frame(settings, kind, rot, vel, alt, mode, weapon, t);
+    tex.canvas.px.fill(0);
+    if tex.canvas.w == 320 {
+        crate::hud::draw(&mut tex.canvas, art, fonts, &frame);
+    } else {
+        crate::hud::modern::draw(&mut tex.canvas, &frame);
+    }
+    tex.dirty = true;
+}
+
+/// What a scene's HUD shows (`draw_hud`), the F-14's VDI too.
+#[allow(clippy::too_many_arguments)]
+pub fn hud_frame(
+    settings: &crate::settings::Settings,
+    kind: AircraftKind,
+    rot: Quat,
+    vel: Vec3,
+    alt: f32,
+    mode: crate::hud::HudMode,
+    weapon: Option<(u32, &str)>,
+    t: f32,
+) -> crate::hud::HudFrame {
     let bam = |a: f32| (a / std::f32::consts::TAU * 65536.0).round() as i32;
     let f = rot * Vec3::NEG_Z;
     let r = rot * Vec3::X;
@@ -390,7 +412,7 @@ pub fn draw_hud(
     let roll = (-r.y).clamp(-1.0, 1.0).asin();
     let s = crate::settings::Settings { aircraft: kind, ..settings.clone() };
     let speed = vel.length();
-    let frame = crate::hud::HudFrame {
+    crate::hud::HudFrame {
         scale: s.hud_scale(),
         state: crate::hud::HudState { mode, ..Default::default() },
         knots: (speed * 1.944) as i32,
@@ -409,12 +431,5 @@ pub fn draw_hud(
         aoa: 4.0,
         radar_alt: alt * 3.281,
         ..Default::default()
-    };
-    tex.canvas.px.fill(0);
-    if tex.canvas.w == 320 {
-        crate::hud::draw(&mut tex.canvas, art, fonts, &frame);
-    } else {
-        crate::hud::modern::draw(&mut tex.canvas, &frame);
     }
-    tex.dirty = true;
 }

@@ -511,6 +511,52 @@ impl Aero {
         vtol: None,
     };
 
+    /// The Eurofighter Typhoon: two EJ200s (27,000 lbf dry, 40,500 lbf with the afterburners)
+    /// on 36,000 lb with its internal fuel (11,000 lb), 551 ft^2 of canard delta (65 lb/ft^2),
+    /// unstable and clean: it supercruises high up, nearly reaches Mach 2 with the afterburners, pulls
+    /// 9 g.
+    pub const TYPHOON: Aero = Aero {
+        wing_loading: 65.0,
+        dry_weight: 24_300.0,
+        ref_weight: 36_000.0,
+        thrust_ratio: 0.75,
+        ab_thrust_ratio: 1.0,
+        ab_thrust_mach: 0.6,
+        thrust_mach: 0.3,
+        cl_alpha: 3.7,
+        alpha_stall: 0.56,
+        alpha_stall_neg: -0.30,
+        alpha_limit: 0.50,
+        alpha_limit_neg: -0.25,
+        cl_flaps: 0.20,
+        alpha_flaps: 0.04,
+        cd0: 0.018,
+        cd_k: 0.17,
+        cd_sep: 0.45,
+        cl_sep: 1.3,
+        cd_gear: 0.02,
+        cd_flaps: 0.03,
+        cd_speed_brake: 0.08,
+        cd_bay: 0.0,
+        cd_idle: 0.022,
+        cy_beta: 0.8,
+        drag_rise: DragRise::Supersonic {
+            start: 0.9,
+            peak_mach: 1.1,
+            peak: 0.022,
+            supersonic: 0.0165,
+        },
+        n_max: 9.0,
+        n_min: -3.0,
+        roll_rate: 4.6,
+        pitch_rate_max: 0.8,
+        push_rate: 0.6,
+        yaw_rate_max: 0.7,
+        rotate_rate: ROTATE_RATE,
+        swing_wing: None,
+        vtol: None,
+    };
+
     /// The F/A-18E: two F414s (about 26,000 lbf dry, 44,000 lbf with the afterburners) on
     /// 47,000 lb, 500 ft^2 of wing with big leading edge extensions, so it flies to a high angle
     /// of attack and comes aboard slowly with its flaps down; draggy through the transonic
@@ -1082,6 +1128,17 @@ const HOLD_AFTER: f32 = 1.5;
 const HOLD_LATEST: f32 = 4.0;
 const HOLD_SETTLED: f32 = 0.02;
 const HOLD_GAIN: f32 = 0.5;
+/// Near level flight (flight path within `HOLD_STEEPEST`, rad) the stick released holds the
+/// path; from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
+/// g-command system's: a dive or a climb rounds out by itself. (Held at any angle, a dive went on
+/// straight down as if on rails, ever faster.)
+const HOLD_STEEPEST: f32 = 0.26;
+const ONE_G_FROM: f32 = 0.52;
+/// With the stick released the fly-by-wire flies at most this angle of attack (rad, ~12
+/// degrees): slow, after a zoom climb or high up, the nose goes down and the speed comes back.
+/// (It asked for what the path hold or 1 g wanted up to the limiter, and the aircraft sank on
+/// nose up at 30 degrees as if gliding.)
+const ALPHA_FREE: f32 = 0.21;
 /// Terrain following: pitch rate per radian of flight path error, the flight path angle led by
 /// its rate over `TF_LEAD` seconds (damping the bobbing the path's lag behind the nose gives).
 const TF_GAIN: f32 = 3.0;
@@ -1090,6 +1147,10 @@ const TF_LEAD: f32 = 0.5;
 /// the roll bias trimmed out per second with the stick released.
 const TRIM_PATH_GAIN: f32 = 0.5;
 const TRIM_ROLL_GAIN: f32 = 2.0;
+/// The path trim integrates at most this share of the rate the path hold's gain allows against
+/// the flight path's lag behind the nose (long high up and slow): faster, the two fought each
+/// other into a growing porpoise (stick released at 35,000 ft, 3 g either way within a minute).
+const TRIM_STABLE: f32 = 0.6;
 
 /// Jet-borne flight: the dynamic pressures (psf) where the wing's control laws start taking
 /// over from the reaction controls and have taken over, the nozzle angles (rad) where the
@@ -1387,8 +1448,10 @@ pub(super) fn step(
         let n0 = neutral_load(gamma, roll);
         let v = speed.max(50.0);
         // Turn compensation: the body pitch rate of a level turn at this bank (nose held up in
-        // banks to 60 degrees, fading out towards 90).
-        let q_turn = (n0 - gamma.cos() * roll.cos()).max(0.0) * G / v;
+        // banks to 60 degrees, fading out towards 90); on a steep path that of 1 g.
+        let steep = smooth((gamma.abs() - HOLD_STEEPEST) / (ONE_G_FROM - HOLD_STEEPEST));
+        let n_free = n0 + (neutral_load(0.0, roll) - n0) * steep;
+        let q_turn = (n_free - gamma.cos() * roll.cos()).max(0.0) * G / v;
         // Pilot: pitch rate, at most what gives the load factor limits.
         let q_stick = if pitch_stick >= 0.0 {
             pitch_stick * ae.pitch_rate_max.min((ae.n_max - n0).max(0.0) * G / v)
@@ -1398,13 +1461,15 @@ pub(super) fn step(
         let free = pitch_stick.abs() < STICK_FREE && !a.autopilot();
         let st = &mut a.modern;
         st.released = if free { st.released + dt } else { 0.0 };
-        // Flight path hold once the path has caught up with the nose (wings within 60 degrees).
+        // Flight path hold once the path has caught up with the nose (wings within 60 degrees,
+        // near level flight).
         let gamma_rate = path_rate.dot(right) * roll.cos();
         if !free || roll.cos() < 0.5 {
             st.hold = None;
         } else if st.hold.is_none()
             && st.released > HOLD_AFTER
             && (gamma_rate.abs() < HOLD_SETTLED || st.released > HOLD_LATEST)
+            && gamma.abs() < HOLD_STEEPEST
         {
             st.hold = Some(gamma);
         }
@@ -1420,7 +1485,9 @@ pub(super) fn step(
         // jet-borne: the reaction controls hold the attitude there and the path follows the
         // nozzles, so the trim would run to its stop and pitch the nose up once on the wing.
         if a.auto_trim && !a.autopilot() {
-            let pitch_trim = a.modern.hold.map_or(0.0, |g0| (g0 - gamma) * TRIM_PATH_GAIN);
+            let lag = v / (G * (per_cl * cl_slope(ae, a)).max(1e-3));
+            let gain = TRIM_PATH_GAIN.min(TRIM_STABLE * HOLD_GAIN / (lag * ae.pitch_rate_max));
+            let pitch_trim = a.modern.hold.map_or(0.0, |g0| (g0 - gamma) * gain);
             let roll_free = stick_released(controls).0;
             let roll_trim = if roll_free { -roll_fault * TRIM_ROLL_GAIN } else { 0.0 };
             a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
@@ -1494,6 +1561,17 @@ pub(super) fn step(
             a.modern.hold = None;
         }
         q_cmd += pitch_fault * ae.pitch_rate_max;
+        // Stick released: no more than a moderate angle of attack, and no path hold that would
+        // take more (not jet-borne, where the reaction controls hold the attitude).
+        if free && jet < 0.5 {
+            let most = q_path + (ALPHA_FREE - alpha) / TAU_LIMIT;
+            if q_cmd > most {
+                q_cmd = most;
+                if alpha > ALPHA_FREE {
+                    a.modern.hold = None;
+                }
+            }
+        }
         // Limiters: the angle of attack stays within the limiter angles and the angles that give
         // the load factor limits (corrected towards them near the limits only).
         let lo_n =

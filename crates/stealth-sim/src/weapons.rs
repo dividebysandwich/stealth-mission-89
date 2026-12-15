@@ -139,7 +139,8 @@ impl Sim {
             && let Some(u) = self.units.get(k as usize).filter(|u| !u.destroyed)
         {
             let (ux, uy) = u.map_xy();
-            let (x, y) = (ux.round() as i32, uy.round() as i32);
+            // The map unit it stands in (the weapons aim at its middle).
+            let (x, y) = (ux.floor() as i32, uy.floor() as i32);
             if !c.designate_radar && !self.player_sees(x, y, 0) {
                 self.msg(text!("sim-target-obscured"));
             } else {

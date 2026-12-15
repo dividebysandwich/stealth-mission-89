@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Desni nosač oružja
 hardpoint-mh60r-left-outer = Lijevi vanjski nosač (lanser Hellfire)
 hardpoint-mh60r-left-inner = Lijevi unutarnji nosač
 hardpoint-mh60r-right-inner = Desni unutarnji nosač
+hardpoint-typhoon-5-left-front-fuselage = Nosač 5, lijevi trup, naprijed
+hardpoint-typhoon-6-left-rear-fuselage = Nosač 6, lijevi trup, straga
+hardpoint-typhoon-7-centreline = Nosač 7, središnja os
+hardpoint-typhoon-8-right-rear-fuselage = Nosač 8, desni trup, straga
+hardpoint-typhoon-9-right-front-fuselage = Nosač 9, desni trup, naprijed
+hardpoint-typhoon-10-right-inner-wing = Nosač 10, desno unutarnje krilo
+hardpoint-typhoon-11-right-wing = Nosač 11, desno krilo
+hardpoint-typhoon-12-right-wing = Nosač 12, desno krilo
+hardpoint-typhoon-13-right-outer-wing = Nosač 13, desno vanjsko krilo
 weapon-role-22 = Kontejner s mitraljezom: puca kao top, uzduž nosa
 employment-22 = Domet: do 1,5 km, 500 metaka po kontejneru
 weapon-role-23 = Oružje sa senzorskim upaljačem: četrdeset skeetova puca prema vozilima ispod
@@ -311,6 +320,12 @@ weapon-role-44 = Klizna bomba: klizi do označene točke; domet raste s visinom 
 employment-44 =
     Cilja točku kontejnera ili zemaljsko zaključavanje, inače primarni cilj
     Domet: oko 14 km nisko, do 55 km s visine; protuzračna obrana može je oboriti
+# Meteor
+weapon-role-45 = Zrak-zrak, radarski vođen, veliki domet
+employment-45 = Domet: 1-72 km, dalje čeono
+# ASRAAM
+weapon-role-46 = Zrak-zrak, infracrveno samonavođenje, kratki domet
+employment-46 = Domet: 1-27 km, dalje čeono
 loadout-wingmen = PRATITELJI
     .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi
 

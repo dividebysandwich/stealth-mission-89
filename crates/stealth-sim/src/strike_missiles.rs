@@ -566,6 +566,7 @@ impl Sim {
                     by_player: false,
                     by: None,
                     radar: None,
+                    weapon: None,
                 });
                 continue;
             };

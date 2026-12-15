@@ -40,6 +40,9 @@ pub enum AircraftKind {
     F117Retro,
     /// The Rafale (C): the French canard delta, its MICAs and Hammers, its touchscreens.
     Rafale,
+    /// The Eurofighter Typhoon: the European canard delta, its Meteors and ASRAAMs, its keys
+    /// with dot-matrix legends.
+    Typhoon,
 }
 
 /// The exterior model drawn from the cockpit: without its canopy glass, and without the parts
@@ -271,6 +274,17 @@ impl AircraftSpec {
         self.model.trim_start_matches("aircraft_").parse().unwrap_or(-1)
     }
 
+    /// Height (m, aircraft frame) over the aircraft position, the ground contact point, of the
+    /// point it turns about in the air and the external views centre on: a jet's model origin
+    /// on its fuselage, a helicopter's middle (its model origin is on the ground under it).
+    pub fn pivot_height(&self) -> f32 {
+        if self.helicopter {
+            self.model_lift + stealth_sim::aircraft_middle_m(self.model_number()).unwrap_or(1.5)
+        } else {
+            self.model_lift
+        }
+    }
+
     /// Size of the cockpit model against the F-16's (life size): the units of the cockpit
     /// frame (`cockpit3d::CockpitRoot`) per metre.
     pub fn cockpit_model_scale(&self) -> f32 {
@@ -333,6 +347,7 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         75 => Some(F22_LIFT - RUNWAY_Y),
         37 => Some(F35C_LIFT - RUNWAY_Y),
         200 => Some(RAFALE_LIFT - RUNWAY_Y),
+        205 => Some(TYPHOON_LIFT - RUNWAY_Y),
         79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
         27 => Some(A6_LIFT - RUNWAY_Y),
         5 => Some(F14_LIFT - RUNWAY_Y),
@@ -374,6 +389,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         75 => f22_point(0.0, 5.30, -1.05) - Vec3::Y * F22_LIFT,
         37 => f35c_point(0.0, 4.0, -0.80) - Vec3::Y * F35C_LIFT,
         200 => rafale_point(0.0, 3.6, -1.15) - Vec3::Y * RAFALE_LIFT,
+        205 => typhoon_point(0.0, 5.75, -1.55) - Vec3::Y * TYPHOON_LIFT,
         79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
@@ -1336,6 +1352,60 @@ static RAFALE: AircraftSpec = AircraftSpec {
     flight: FlightConstants::rafale,
 };
 
+/// The Typhoon's wheels are 2.302 m below its model origin (tools/models/aircraft.py
+/// `TYPHOON_LIFT`: the origin at the nose tip's height).
+const TYPHOON_LIFT: f32 = 2.3018 + RUNWAY_Y;
+/// A point of the Typhoon's builder (tools/models/aircraft.py `typhoon`: metres, x right, s aft
+/// of the nose, z up from the nose tip) in the aircraft frame: the model is centred on its
+/// length, its middle 7.98 m behind the nose.
+const fn typhoon_point(x: f32, s: f32, z: f32) -> Vec3 {
+    const K: f32 = 16.384;
+    model_point(TYPHOON_LIFT, x * K, z * K, -(7.98 - s) * K)
+}
+
+static TYPHOON: AircraftSpec = AircraftSpec {
+    model: "aircraft_205",
+    model_lift: TYPHOON_LIFT,
+    // Under the canopy (its glass s 2.75..6.61 m, its top 1.51 m at s 5.25), where the cockpit
+    // model's pilot looks through the HUD (tools/models/typhoon_source.py `COCKPIT_EYE`).
+    eye: typhoon_point(0.0, 4.577, 1.218),
+    cockpit_view: Some(CockpitView {
+        canopy_colours: &[144, 145],
+        cut: (Vec3::new(-0.55, -1.10, -1.45), Vec3::new(0.55, 0.60, 2.20)),
+        two_sided: false,
+        parts: false,
+    }),
+    cockpit: (PanelStyle::Typhoon, "cockpit_typhoon"),
+    cockpit_size: 1.0,
+    vr_scale: 1.25 * 0.7,
+    vr_eye_height: None,
+    hud_scale: 2080.0,
+    vr_hud_scale: 2080.0,
+    bomb_bay: false,
+    helicopter: false,
+    turret: false,
+    // The Litening pod under the fuselage, right of the centreline.
+    pod: Some(typhoon_point(0.30, 7.6, -1.05)),
+    // The Striker helmet: its symbols where the pilot looks, the HUD in front.
+    hmd: Hmd::Full,
+    // The 27 mm Mauser BK-27 in the right wing root.
+    muzzle: Some(typhoon_point(0.97, 5.9, -0.35)),
+    sight: None,
+    // The nozzles' exits: the rings at the tail's end of typhoon.blend's airframe (x 0.194..0.774,
+    // z -0.263..0.316 each side), the plume a little inside their outer lip.
+    exhaust: typhoon_point(0.0, 15.96, 0.027),
+    nozzles: &[typhoon_point(0.484, 15.96, 0.027), typhoon_point(-0.484, 15.96, 0.027)],
+    nozzle_radius: 0.27,
+    nozzle_rect: None,
+    swing_wing: false,
+    vtol: false,
+    ground_radar: true,
+    asw: false,
+    gunner_seat: None,
+    console: None,
+    flight: FlightConstants::typhoon,
+};
+
 /// The F-22A's wheels are 2.05 m below its model origin (tools/models/aircraft.py `F22_GROUND`).
 const F22_LIFT: f32 = 2.05 + RUNWAY_Y;
 /// A point of the F-22A's builder (tools/models/aircraft.py `f22`: metres, x right, s aft of the
@@ -1849,6 +1919,7 @@ impl AircraftKind {
                 | AircraftKind::F22
                 | AircraftKind::F35C
                 | AircraftKind::Rafale
+                | AircraftKind::Typhoon
                 | AircraftKind::FA18E
                 | AircraftKind::EA18G
                 | AircraftKind::A10
@@ -1876,13 +1947,14 @@ impl AircraftKind {
         self == AircraftKind::F117
     }
 
-    pub const ALL: [AircraftKind; 25] = [
+    pub const ALL: [AircraftKind; 26] = [
         AircraftKind::F117,
         AircraftKind::F117Retro,
         AircraftKind::F16,
         AircraftKind::F22,
         AircraftKind::F35C,
         AircraftKind::Rafale,
+        AircraftKind::Typhoon,
         AircraftKind::FA18E,
         AircraftKind::EA18G,
         AircraftKind::F14,
@@ -1938,6 +2010,8 @@ impl AircraftKind {
             AircraftKind::F35C
         } else if p.rafale {
             AircraftKind::Rafale
+        } else if p.typhoon {
+            AircraftKind::Typhoon
         } else if p.growler {
             AircraftKind::EA18G
         } else if p.hornet {
@@ -1986,6 +2060,7 @@ impl AircraftKind {
             AircraftKind::F15E => &F15E,
             AircraftKind::F35C => &F35C,
             AircraftKind::Rafale => &RAFALE,
+            AircraftKind::Typhoon => &TYPHOON,
         }
     }
 
@@ -2017,6 +2092,7 @@ impl AircraftKind {
             AircraftKind::F15E => "f15e",
             AircraftKind::F35C => "f35c",
             AircraftKind::Rafale => "rafale",
+            AircraftKind::Typhoon => "typhoon",
         }
     }
 
@@ -2067,6 +2143,8 @@ impl AircraftKind {
                     && *k == AircraftKind::C5)
                 || (matches!(s.as_str(), "rafalec" | "rafalem" | "rafaleb")
                     && *k == AircraftKind::Rafale)
+                || (matches!(s.as_str(), "eurofighter" | "ef2000" | "fgr4" | "ef")
+                    && *k == AircraftKind::Typhoon)
                 || (matches!(s.as_str(), "c130" | "gunship" | "spectre" | "ac130h" | "ac130u")
                     && *k == AircraftKind::AC130)
         })
@@ -2099,6 +2177,7 @@ impl AircraftKind {
             AircraftKind::F15E => "F-15E Strike Eagle",
             AircraftKind::F35C => "F-35C Lightning II",
             AircraftKind::Rafale => "Rafale C",
+            AircraftKind::Typhoon => "Eurofighter Typhoon",
         }
     }
 }
@@ -2188,6 +2267,7 @@ mod tests {
             AircraftKind::F15E,
             AircraftKind::F35C,
             AircraftKind::Rafale,
+            AircraftKind::Typhoon,
         ] {
             let spec = kind.spec();
             let (lo, hi) = primitive_bounds(

@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Rechter Waffenträger
 hardpoint-mh60r-left-outer = Linke Außenstation (Hellfire-Werfer)
 hardpoint-mh60r-left-inner = Linke Innenstation
 hardpoint-mh60r-right-inner = Rechte Innenstation
+hardpoint-typhoon-5-left-front-fuselage = Station 5, linker Rumpf, vorn
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, linker Rumpf, hinten
+hardpoint-typhoon-7-centreline = Station 7, Rumpfmitte
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, rechter Rumpf, hinten
+hardpoint-typhoon-9-right-front-fuselage = Station 9, rechter Rumpf, vorn
+hardpoint-typhoon-10-right-inner-wing = Station 10, rechter Innenflügel
+hardpoint-typhoon-11-right-wing = Station 11, rechter Flügel
+hardpoint-typhoon-12-right-wing = Station 12, rechter Flügel
+hardpoint-typhoon-13-right-outer-wing = Station 13, rechter Außenflügel
 weapon-role-22 = MG-Behälter: wird wie die Bordkanone geschossen, entlang der Nase
 employment-22 = Reichweite: bis 1,5 km, 500 Schuss pro Behälter
 weapon-role-23 = Sensorgezündete Waffe: vierzig Skeets feuern auf die Fahrzeuge unter ihrem Muster
@@ -311,6 +320,12 @@ weapon-role-44 = Gleitbombe mit Raketenmotor: gleitet zum bezeichneten Punkt, Re
 employment-44 =
     Ziel: Punkt des Pods oder Bodenaufschaltung, sonst das Primärziel
     Reichweite: etwa 14 km tief, bis 55 km aus großer Höhe; die Luftabwehr kann sie abschießen
+# Meteor
+weapon-role-45 = Luft-Luft, radargelenkt, große Reichweite
+employment-45 = Reichweite: 1-72 km, frontal weiter
+# ASRAAM
+weapon-role-46 = Luft-Luft, Infrarotsuchkopf, kurze Reichweite
+employment-46 = Reichweite: 1-27 km, frontal weiter
 loadout-wingmen = ROTTENFLIEGER
     .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
 

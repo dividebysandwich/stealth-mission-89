@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Pilón de armas derecho
 hardpoint-mh60r-left-outer = Estación exterior izquierda (lanzador Hellfire)
 hardpoint-mh60r-left-inner = Estación interior izquierda
 hardpoint-mh60r-right-inner = Estación interior derecha
+hardpoint-typhoon-5-left-front-fuselage = Estación 5, fuselaje izquierdo, delante
+hardpoint-typhoon-6-left-rear-fuselage = Estación 6, fuselaje izquierdo, detrás
+hardpoint-typhoon-7-centreline = Estación 7, ventral
+hardpoint-typhoon-8-right-rear-fuselage = Estación 8, fuselaje derecho, detrás
+hardpoint-typhoon-9-right-front-fuselage = Estación 9, fuselaje derecho, delante
+hardpoint-typhoon-10-right-inner-wing = Estación 10, ala derecha interior
+hardpoint-typhoon-11-right-wing = Estación 11, ala derecha
+hardpoint-typhoon-12-right-wing = Estación 12, ala derecha
+hardpoint-typhoon-13-right-outer-wing = Estación 13, ala derecha exterior
 weapon-role-22 = Vaina de ametralladora: se dispara como el cañón, a lo largo del morro
 employment-22 = Alcance: hasta 1,5 km, 500 cartuchos por vaina
 weapon-role-23 = Arma de espoleta sensora: cuarenta skeets disparan hacia abajo contra los vehículos
@@ -311,6 +320,12 @@ weapon-role-44 = Bomba planeadora: planea hasta el punto designado; su alcance c
 employment-44 =
     Apunta al punto del pod o al blanco fijado en tierra, si no al objetivo principal
     Alcance: unos 14 km a baja cota, hasta 55 km desde gran altura; la defensa aérea puede derribarla
+# Meteor
+weapon-role-45 = Aire-aire, guiado por radar, largo alcance
+employment-45 = Alcance: 1-72 km, más de frente
+# ASRAAM
+weapon-role-46 = Aire-aire, guiado infrarrojo, corto alcance
+employment-46 = Alcance: 1-27 km, más de frente
 loadout-wingmen = PUNTOS
     .facts = De 1 a 3 puntos IA en el mismo avión y con el mismo armamento despegan escalonados contigo (o se te unen en el aire) y vuelan en V; el menú de radio (\) les da órdenes
 

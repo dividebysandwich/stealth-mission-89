@@ -54,11 +54,7 @@ pub enum HostEvent {
     /// are about one player).
     Campaign(CampaignEvent),
     /// A player's sortie started: the start state for his flight model.
-    SortieStarted {
-        player: PlayerId,
-        sortie: Sortie,
-        start: PlayerState,
-    },
+    SortieStarted { player: PlayerId, sortie: Sortie, start: PlayerState },
     SortieFinished {
         player: PlayerId,
         debrief: Debrief,
@@ -68,10 +64,7 @@ pub enum HostEvent {
         crew: Vec<PlayerId>,
     },
     /// A player came to a stop on a friendly runway (rearm, or end the sortie).
-    Landed {
-        player: PlayerId,
-        base: usize,
-    },
+    Landed { player: PlayerId, base: usize },
 }
 
 /// The stores a player chose for a sortie: stations (weapon index, count; -1 empty) and the
@@ -184,6 +177,40 @@ impl Host {
     /// The base a player in a sortie came to a stop at.
     pub(crate) fn landed_at(&self, player: PlayerId) -> Option<u16> {
         self.landed.iter().find(|l| l.0 == player).map(|l| l.1)
+    }
+
+    /// Player `by`'s kill of `what` at map point (x, y), for his debrief: near the friendly or
+    /// enemy place nearest it, and for one his weapon shot down, the weapon and how far he was
+    /// from it then.
+    fn kill_line(
+        &self,
+        sim: &Sim,
+        what: String,
+        (x, y): (i32, i32),
+        by: u8,
+        weapon: Option<i16>,
+    ) -> Text {
+        let d2 = |px: i32, py: i32| {
+            (px - x) as i64 * (px - x) as i64 + (py - y) as i64 * (py - y) as i64
+        };
+        let place = self
+            .state
+            .places
+            .iter()
+            .min_by_key(|p| d2(p.x, p.y))
+            .map_or(String::new(), |p| p.name.clone());
+        let weapon = weapon
+            .and_then(|w| sim.weapon_types().get(usize::try_from(w).ok()?))
+            .map(|t| t.short_name.clone());
+        let Some(weapon) = weapon else {
+            return text!("ops-kill-near", what = what, place = place);
+        };
+        // His aircraft (world units: east, north) to the kill (map units: east, south).
+        let p = sim.pilot_input(by);
+        let (mx, my) = (p.x as f64 / 32.0, 0x8000 as f64 - p.y as f64 / 32.0);
+        let m = (mx - x as f64).hypot(my - y as f64) * stealth_sim::aaa::M_PER_MAP;
+        let km = (m / 1000.0).round() as i64;
+        text!("ops-kill-weapon", what = what, place = place, weapon = weapon, km = km)
     }
 
     /// The supply road a destroyed tile object cuts: a bridge's span on it came down (its
@@ -917,8 +944,13 @@ impl Host {
                         object: object as u16,
                         by: by.map(PlayerId),
                     });
+                    if let (Some(by), Some(o)) = (by, sim.objects().get(object)) {
+                        let line =
+                            self.kill_line(sim, sim.place_name(object), (o.x, o.y), by, None);
+                        reports.push(Report::Kill { by: PlayerId(by), line });
+                    }
                 }
-                SimEvent::CampaignFlightDestroyed { unit, tag, by, radar, .. } => {
+                SimEvent::CampaignFlightDestroyed { unit, tag, by, radar, weapon, .. } => {
                     let u = sim.flights().get(unit).copied().unwrap_or_default();
                     let blue = sim.campaign_flight(unit).is_some_and(|f| f.blue);
                     reports.push(Report::FlightDestroyed {
@@ -928,6 +960,11 @@ impl Host {
                         y: u.y,
                         by: by.map(PlayerId),
                     });
+                    if let Some(by) = by.filter(|_| unit < sim.flights().len()) {
+                        let what = sim.aircraft_name(u.spec);
+                        let line = self.kill_line(sim, what, (u.x, u.y), by, weapon);
+                        reports.push(Report::Kill { by: PlayerId(by), line });
+                    }
                     if let Some(aaa) = radar {
                         reports.push(Report::SamKill { aaa: aaa as u32, side: side_of(blue) });
                     }
@@ -971,7 +1008,13 @@ impl Host {
                     }
                 }
                 SimEvent::AaaDestroyed { unit, by } => {
-                    reports.push(Report::AaaDestroyed { index: unit as u32, by: by.map(PlayerId) })
+                    reports.push(Report::AaaDestroyed { index: unit as u32, by: by.map(PlayerId) });
+                    if let (Some(by), Some(u)) = (by, sim.units().get(unit)) {
+                        let (x, y) = u.map_xy();
+                        let what = u.kind.name().to_string();
+                        let line = self.kill_line(sim, what, (x as i32, y as i32), by, None);
+                        reports.push(Report::Kill { by: PlayerId(by), line });
+                    }
                 }
                 SimEvent::PilotDown { x, y } => reports.push(Report::PilotDown { player, x, y }),
                 SimEvent::SortieEnded(end) => ended.push((player, end)),

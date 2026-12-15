@@ -1058,9 +1058,15 @@ impl PanelParams<'_, '_> {
     /// steerpoint and the target, the clock, the leg to the steerpoint and the time on target
     /// or the fuel, 24 columns of 5 lines in amber (green on the F/A-18E's touchscreen).
     pub fn draw_ded(&self, c: &mut Canvas, fonts: &Fonts) {
+        self.draw_ded_as(c, fonts, &self.settings);
+    }
+
+    /// The data entry display (`draw_ded`) of `settings`' cockpit, not the flight's: the
+    /// REFERENCE window's preview cockpit's.
+    pub fn draw_ded_as(&self, c: &mut Canvas, fonts: &Fonts, settings: &crate::settings::Settings) {
         use crate::cockpit3d::layout::{DED_COLS, DED_SCALE};
         // The F-15E's up-front control.
-        if self.settings.aircraft == crate::aircraft::AircraftKind::F15E {
+        if settings.aircraft == crate::aircraft::AircraftKind::F15E {
             let data = self.ufc_data();
             crate::strike_eagle::ufc::draw(c, &self.ufc, &data);
             return;
@@ -1068,7 +1074,7 @@ impl PanelParams<'_, '_> {
         const AMBER: u8 = 18;
         // The F/A-18E's scratchpad (and the EA-18G's back seat's) is on the up-front
         // controller's green touchscreen.
-        let green = matches!(self.settings.cockpit().0, PanelStyle::Fa18e | PanelStyle::Ea18gEwo);
+        let green = matches!(settings.cockpit().0, PanelStyle::Fa18e | PanelStyle::Ea18gEwo);
         let ink = if green { GREEN.on.0 } else { AMBER };
         c.clear(5);
         let a = self.aircraft.single().ok();
@@ -1106,8 +1112,21 @@ impl PanelParams<'_, '_> {
         };
         let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
         let clock = format!("{hh:02}:{mm:02}:{ss:02}");
+        // The Typhoon's up-front display: the steering, the target, the radios, in green.
+        if self.settings.aircraft == crate::aircraft::AircraftKind::Typhoon {
+            let lines = [
+                format!("{:<11}{clock:>9}", steer.replace("STPT", "WAYPT")),
+                cut(&kind, 20),
+                cut(&place, 20),
+                format!("BRG {bearing:03} {dist:>12}"),
+                format!("ETA {eta} {right:>10}"),
+                "UHF 305.00 VHF 123.45".to_string(),
+            ];
+            crate::typhoon::small::draw_ufd(c, fonts, &lines);
+            return;
+        }
         // The F-117A's modern panel's display is wider and four lines tall.
-        if self.settings.cockpit().0 == PanelStyle::Modern {
+        if settings.cockpit().0 == PanelStyle::Modern {
             use crate::cockpit3d::layout::DED4_COLS;
             let lines = [
                 format!("{:<12}{:<12}{:>14}", "UHF 305.00", "VHF 123.45", steer),

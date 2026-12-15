@@ -174,6 +174,8 @@ Testing and screenshots
   --open-reference [name]      start with the REFERENCE open, on the unit of that name
   --reference-view <yaw,pitch,zoom>
                                hold its preview at that view (degrees)
+  --reference-seat <front|back|side>
+                               show that seat's cockpit (--reference-view: its look)
   --open-voices                start with the VOICES dialog open
   --atc-voice, --pilot-voice <voice[:speaker]>
                                the spoken ATC's voices (test runs, which skip the prefs)
@@ -194,6 +196,7 @@ Testing and screenshots
                                a friendly NASAMS launcher, an enemy strategic facility, an
                                enemy KS-19 or its Fire Can radar, a friendly I-Hawk launcher,
                                M163 or Chaparral (eras)
+  --campaign-watch sam[=<i>]   watch the first enemy SAM site (or world object i)
   --watch-orbit <yaw>,<pitch>,<m>
                                the watching camera's place (radians from behind, above)
   --watch-ir                   the watching window starts in infrared

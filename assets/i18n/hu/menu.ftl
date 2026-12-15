@@ -338,6 +338,11 @@ aircraft-rafale =
         Többfeladatú kacsa-delta vadászgép
         Mach 1,8, 9 g, 30 mm-es gépágyú, terepkövetés
         Érintőképernyős pilótafülke; MICA rakéták, Hammer bombák
+aircraft-typhoon =
+    .facts =
+        Fordulékony kacsa-delta szárnyú vadászgép
+        2 Mach, 9 g, 27 mm-es gépágyú, utánégető nélküli szuperszonikus repülés
+        Pontmátrix-kijelzős gombok; Meteor és ASRAAM rakéták
 aircraft-a6 =
     .facts =
         Hordozófedélzeti, minden időjárási csapásmérő repülőgép, kétfős személyzet egymás mellett
@@ -496,6 +501,10 @@ ref-vehicles = SZÁRAZFÖLDI JÁRMŰVEK
 ref-ships = HAJÓK
 ref-missiles = RAKÉTÁK
 ref-hint = Húzással forgatás, görgetéssel nagyítás
+ref-view-external = KÜLSŐ NÉZET
+ref-view-front = NÉZET AZ ELSŐ ÜLÉSBŐL
+ref-view-back = NÉZET A HÁTSÓ ÜLÉSBŐL
+ref-view-side = NÉZET A MELLETTES ÜLÉSBŐL
 ref-fishing-boat = Felfegyverzett halászhajó
 ref-trawler = Vonóhálós hajó
 ref-submarine = Tengeralattjáró

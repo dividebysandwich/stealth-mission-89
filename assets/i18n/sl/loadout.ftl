@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Desni nosilec orožja
 hardpoint-mh60r-left-outer = Levi zunanji nosilec (izstrelišče Hellfire)
 hardpoint-mh60r-left-inner = Levi notranji nosilec
 hardpoint-mh60r-right-inner = Desni notranji nosilec
+hardpoint-typhoon-5-left-front-fuselage = Postaja 5, levi trup, spredaj
+hardpoint-typhoon-6-left-rear-fuselage = Postaja 6, levi trup, zadaj
+hardpoint-typhoon-7-centreline = Postaja 7, središčnica
+hardpoint-typhoon-8-right-rear-fuselage = Postaja 8, desni trup, zadaj
+hardpoint-typhoon-9-right-front-fuselage = Postaja 9, desni trup, spredaj
+hardpoint-typhoon-10-right-inner-wing = Postaja 10, desno notranje krilo
+hardpoint-typhoon-11-right-wing = Postaja 11, desno krilo
+hardpoint-typhoon-12-right-wing = Postaja 12, desno krilo
+hardpoint-typhoon-13-right-outer-wing = Postaja 13, desno zunanje krilo
 weapon-role-22 = Strojnični kontejner: strelja kot top, vzdolž nosu
 employment-22 = Doseg: do 1,5 km, 500 nabojev na kontejner
 weapon-role-23 = Orožje s senzorskim vžigalnikom: štirideset skeetov strelja navzdol na vozila
@@ -311,6 +320,12 @@ weapon-role-44 = Jadralna bomba: jadra do določene točke; doseg raste z višin
 employment-44 =
     Meri na točko vsebnika ali zemeljsko zaklepanje, sicer na glavni cilj
     Doseg: okoli 14 km nizko, do 55 km z višine; zračna obramba jo lahko sestreli
+# Meteor
+weapon-role-45 = Zrak-zrak, radarsko vodena, velik doseg
+employment-45 = Doseg: 1-72 km, dlje čelno
+# ASRAAM
+weapon-role-46 = Zrak-zrak, infrardeče samonavajanje, kratek doseg
+employment-46 = Doseg: 1-27 km, dlje čelno
 loadout-wingmen = KRILNI PILOTI
     .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
 

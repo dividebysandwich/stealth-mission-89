@@ -139,6 +139,10 @@ pub enum PanelStyle {
     /// displays, the small touch menu and fuel screens left, the standby attitude display
     /// right; a side stick (`rafale_layout`).
     Rafale,
+    /// The Eurofighter Typhoon's: three MHDDs whose bezel keys carry the pages' legends on
+    /// their dot-matrix displays, the up-front display and the engine and fuel panel under the
+    /// HUD, the glare shield's and the keypad's keys; a centre stick (`typhoon_layout`).
+    Typhoon,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -166,7 +170,7 @@ impl PanelStyle {
             // AV-8B Night Attack, the Tornado GR4, the helicopters, the C-5M and the C-130J.
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
             | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
-            | F15eWso | F35c | Rafale => NightLight::NvisGreen,
+            | F15eWso | F35c | Rafale | Typhoon => NightLight::NvisGreen,
         }
     }
 }
@@ -230,6 +234,8 @@ pub enum Effect {
     A10Clock(crate::warthog::ClockKey),
     /// A key of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
     Ifei(crate::ifei::Key),
+    /// A key of the Typhoon's cockpit (`typhoon::keys`): an MHDD's or one round the panel.
+    Typhoon(crate::typhoon::Key),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -336,6 +342,8 @@ pub enum Elem {
     StrikeEagle(crate::strike_eagle::Face),
     /// A window of the F/A-18E's and EA-18G's integrated fuel/engine indicator (`ifei`).
     Ifei(crate::ifei::Face),
+    /// A Typhoon key's dot-matrix face (`typhoon::keys`).
+    Typhoon(crate::typhoon::Key),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -691,7 +699,8 @@ impl PanelStyle {
             | PanelStyle::F111
             | PanelStyle::F111Wso
             | PanelStyle::F15e
-            | PanelStyle::Rafale => 3,
+            | PanelStyle::Rafale
+            | PanelStyle::Typhoon => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
             // The A-6 and the F-14 have none.
@@ -737,6 +746,7 @@ impl PanelLayout {
             PanelStyle::F15eWso => Self::f15e_wso(),
             PanelStyle::F35c => Self::f35c(),
             PanelStyle::Rafale => Self::rafale(),
+            PanelStyle::Typhoon => Self::typhoon(),
         }
     }
 
@@ -4063,7 +4073,7 @@ pub const DED4_CANVAS: (usize, usize) =
 pub fn ded_canvas(style: PanelStyle) -> (usize, usize) {
     match style {
         PanelStyle::Modern => DED4_CANVAS,
-        PanelStyle::F15e | PanelStyle::F15eWso => UFC_CANVAS,
+        PanelStyle::F15e | PanelStyle::F15eWso | PanelStyle::Typhoon => UFC_CANVAS,
         _ => DED_CANVAS,
     }
 }
@@ -4097,7 +4107,7 @@ mod tests {
         }
     }
 
-    fn all() -> [PanelLayout; 30] {
+    fn all() -> [PanelLayout; 31] {
         [
             PanelLayout::classic(),
             PanelLayout::modern(),
@@ -4129,6 +4139,7 @@ mod tests {
             PanelLayout::f4e_wso(),
             PanelLayout::f15e(),
             PanelLayout::rafale(),
+            PanelLayout::typhoon(),
         ]
     }
 

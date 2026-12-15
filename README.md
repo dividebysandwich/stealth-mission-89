@@ -67,6 +67,7 @@ See the [User Manual](docs/manual.md) for details.
 | **F-22A Raptor** | Stealth, supercruise, internal weapon bays | No | |
 | **F-35C Lightning II** | Stealth, internal weapon bays, carrier operations, the panoramic touchscreen display with its portals (also on an MFD5 monitor), helmet-only HUD | No | |
 | **Rafale C** | Canard delta, MICA IR/EM and AASM Hammer, terrain following, touchscreen lateral displays and touch menu, head-level situation display, working side stick and throttle | No | |
+| **Eurofighter Typhoon** | Canard delta, Meteor and ASRAAM, supercruise, dot-matrix keys carrying the MHDDs' legends, working centre stick and throttle | No | |
 | **F-16C Fighting Falcon** | Multirole, helmet sight (HMCS), HARM for SEAD, JSOW and MALD | No | |
 | **F/A-18E Super Hornet** | Carrier operations (catapult and arrested landing), SLAM-ER and JSOW stand-off weapons | No | |
 | **EA-18G Growler** | Electronic warfare: ALQ-99 jamming pods, HARM and MALD; carrier operations | Yes | Electronic warfare officer: works the jammers from the back seat |

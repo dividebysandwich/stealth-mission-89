@@ -71,6 +71,8 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
         P::Modern => [m(Left), m(Third), m(Right), None, None],
         // The Rafale's head-level display between its two lateral displays.
         P::Rafale => [m(Left), m(Third), m(Right), None, None],
+        // The Typhoon's centre MHDD between the left and right ones.
+        P::Typhoon => [m(Left), m(Right), m(Third), None, None],
         P::F22 => [m(Left), m(Third), m(Right), m(Fourth), None],
         // The TEDAC between the gunner's MFDs; the F/A-18E's centre display under its DDIs; the
         // Tornado WSO's centre MFD and the small one under it; the side by side cockpits' other
@@ -197,14 +199,28 @@ pub(super) fn publish(
     config: Res<crate::hotas::InputConfig>,
     roles: Query<(&CanvasRole, &CanvasTexture)>,
     cam: Res<crate::mfd::TrackCam>,
-    (pcd, mfd): (Res<crate::f35::pcd::PcdState>, Res<crate::mfd::MfdState>),
+    (pcd, mfd, copies): (
+        Res<crate::f35::pcd::PcdState>,
+        Res<crate::mfd::MfdState>,
+        Query<(&super::displays::TyphoonPanelCopy, &CanvasTexture)>,
+    ),
 ) {
     let on = resolve(settings.cockpit().0, configured(&config, ext.open));
     if ext.screen != on {
         ext.screen = on;
     }
+    let typhoon = settings.cockpit().0 == super::layout::PanelStyle::Typhoon;
     for k in 0..SLOTS {
-        let tex = on[k].and_then(|s| roles.iter().find(|(r, _)| **r == s.role())).map(|(_, t)| t);
+        // (The Typhoon's MHDDs: their pages with the bezel legends the cockpit's keys carry.)
+        let copy = match on[k] {
+            Some(Screen::Mfd(side)) if typhoon => {
+                copies.iter().find(|(c, _)| c.0 == side).map(|(_, t)| t)
+            }
+            _ => None,
+        };
+        let tex = copy.or_else(|| {
+            on[k].and_then(|s| roles.iter().find(|(r, _)| **r == s.role())).map(|(_, t)| t)
+        });
         let image = tex.map(|t| t.image.clone());
         if ext.image[k] != image {
             ext.image[k] = image;
@@ -276,7 +292,7 @@ mod tests {
         [
             Classic, Modern, F16, Ah1z, Tornado, A10, Rah66, Av8b, Oh58, Ch47, F22, C5, C130, Ah64,
             Ah64Cpg, Oh58Cpg, Rah66Cpg, Mh60r, Fa18e, Ea18gEwo, A6, A6Bn, F14, F14Rio, TornadoWso,
-            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c, Rafale,
+            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c, Rafale, Typhoon,
         ]
     };
 

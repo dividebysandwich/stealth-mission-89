@@ -33,7 +33,8 @@ AIRCRAFT = [("F117_OUTLINE", "aircraft_024"), ("F16_OUTLINE", "aircraft_023"), (
             ("FA18E_OUTLINE", "aircraft_079"), ("A6_OUTLINE", "aircraft_027"),
             ("F14_OUTLINE", "aircraft_005"), ("F111_OUTLINE", "aircraft_029"),
             ("F4_OUTLINE", "aircraft_008"), ("F15E_OUTLINE", "aircraft_034"),
-            ("F35C_OUTLINE", "aircraft_037"), ("RAFALE_OUTLINE", "aircraft_200")]
+            ("F35C_OUTLINE", "aircraft_037"), ("RAFALE_OUTLINE", "aircraft_200"),
+            ("TYPHOON_OUTLINE", "aircraft_205")]
 WITH_PARTS = {"aircraft_045", "aircraft_005", "aircraft_029"}
 
 

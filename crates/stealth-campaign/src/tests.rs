@@ -1286,6 +1286,29 @@ fn finished(ev: &[CampaignEvent]) -> SortieRecord {
         .expect("finished")
 }
 
+/// The debrief lists what the pilot destroyed and where (the host's lines), not another's.
+#[test]
+fn the_sortie_record_lists_the_pilots_kills() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    take(&mut c, P0, MissionKind::Recon);
+    let line = stealth_i18n::text!(
+        "ops-kill-weapon",
+        what = "A-50",
+        place = "Orsha",
+        weapon = "AIM-174",
+        km = 287
+    );
+    let other = stealth_i18n::text!("ops-kill-near", what = "ZSU-23-4", place = "Orsha");
+    let kills = [
+        Report::Kill { by: P0, line: line.clone() },
+        Report::Kill { by: PlayerId(P0.0 + 1), line: other },
+    ];
+    c.tick(1.0, &WorldView::default(), &kills);
+    let r = finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    assert_eq!(r.kills, vec![line]);
+}
+
 #[test]
 fn sorties_earn_points_and_pilots_keep_their_record() {
     let mut c = campaign("central_europe", 3);
@@ -3212,7 +3235,7 @@ fn a_prepared_operation_sends_the_insertion_in_at_once() {
     // Not on the front: no operation.
     let rear = (0..c.places.len() as PlaceId).find(|p| !front.contains(p)).unwrap();
     assert!(c.operation(rear).is_none());
-    // Recon, SEAD and the strike done (the guns are not in the view).
+    // SEAD, recon and the strike done (the guns are not in the view).
     c.places[place as usize].intel_until = Some(c.clock + 3600.0);
     let targets: Vec<ObjectId> = c.places[place as usize]
         .defences
@@ -3229,6 +3252,30 @@ fn a_prepared_operation_sends_the_insertion_in_at_once() {
     let ev: Vec<_> = ev.into_iter().chain(c.tick(1.0, &WorldView::default(), &[])).collect();
     assert!(c.insertions.iter().any(|i| i.side == Side::Blue && i.place == place), "{:?}", ev);
     assert!(ev.iter().any(|e| matches!(e, CampaignEvent::Message(t) if t.contains("prepared"))));
+}
+
+/// An operation starts with SEAD (on the SAM sites its board's SEAD offer covers, a lone one's
+/// too), then recon.
+#[test]
+fn an_operation_takes_the_sams_down_before_its_recon() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let front = c.front(Side::Blue);
+    let place = *front.iter().find(|&&p| !c.places[p as usize].defences.is_empty()).unwrap();
+    let kinds: Vec<MissionKind> = c.operation(place).unwrap().steps.iter().map(|s| s.0).collect();
+    assert_eq!(kinds[..2], [MissionKind::Sead, MissionKind::Recon]);
+    // A front place without SAM sites of its own, a lone one standing next to it.
+    let bare = *front.iter().find(|&&p| c.places[p as usize].defences.is_empty()).unwrap();
+    assert!(c.operation(bare).unwrap().steps.iter().all(|s| s.0 != MissionKind::Sead));
+    let sam = c.places[place as usize].defences[0];
+    c.places[place as usize].defences.retain(|&d| d != sam);
+    let (bx, by) = (c.places[bare as usize].x, c.places[bare as usize].y);
+    let s = c.sites.iter_mut().find(|s| s.object == sam).unwrap();
+    (s.place, s.x, s.y) = (None, bx + 0x10, by);
+    let op = c.operation(bare).unwrap();
+    assert_eq!(op.steps[0], (MissionKind::Sead, false), "{op:?}");
+    let offers = c.sead_targets(&front);
+    assert!(offers.iter().any(|g| g.0 == bare && g.1 == [sam]), "{offers:?}");
 }
 
 #[test]
@@ -3718,6 +3765,8 @@ fn the_war_starts_with_every_airfield_stocked_and_a_production_base_in_the_rear(
         (42, Munition::MicaIr, 16),
         (43, Munition::MicaEm, 12),
         (44, Munition::Hammer, 12),
+        (45, Munition::Meteor, 12),
+        (46, Munition::Asraam, 16),
     ] {
         assert_eq!(Munition::of_weapon(w), Some(m));
         assert!(Munition::of_side(Side::Blue).contains(&m));

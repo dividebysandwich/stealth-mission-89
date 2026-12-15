@@ -226,6 +226,15 @@ hardpoint-oh58-right-pylon = Höger vapenpylon
 hardpoint-mh60r-left-outer = Vänster yttre balk (Hellfire-lavett)
 hardpoint-mh60r-left-inner = Vänster inre balk
 hardpoint-mh60r-right-inner = Höger inre balk
+hardpoint-typhoon-5-left-front-fuselage = Station 5, vänster flygkropp, fram
+hardpoint-typhoon-6-left-rear-fuselage = Station 6, vänster flygkropp, bak
+hardpoint-typhoon-7-centreline = Station 7, mittlinje
+hardpoint-typhoon-8-right-rear-fuselage = Station 8, höger flygkropp, bak
+hardpoint-typhoon-9-right-front-fuselage = Station 9, höger flygkropp, fram
+hardpoint-typhoon-10-right-inner-wing = Station 10, höger innervinge
+hardpoint-typhoon-11-right-wing = Station 11, höger vinge
+hardpoint-typhoon-12-right-wing = Station 12, höger vinge
+hardpoint-typhoon-13-right-outer-wing = Station 13, höger yttervinge
 weapon-role-22 = Kulsprutebehållare: avfyras som kanonen, längs nosen
 employment-22 = Räckvidd: upp till 1,5 km, 500 skott per behållare
 weapon-role-23 = Sensortänt vapen: fyrtio skeets skjuter ner mot fordonen under mönstret
@@ -311,6 +320,12 @@ weapon-role-44 = Glidbomb: glider till den utpekade punkten; räckvidden växer 
 employment-44 =
     Riktas mot kapselns punkt eller marklåsningen, annars primärmålet
     Räckvidd: cirka 14 km lågt, upp till 55 km från hög höjd; luftvärnet kan skjuta ned den
+# Meteor
+weapon-role-45 = Luft-luft, radarstyrd, lång räckvidd
+employment-45 = Räckvidd: 1-72 km, längre rakt framifrån
+# ASRAAM
+weapon-role-46 = Luft-luft, infraröd målsökning, kort räckvidd
+employment-46 = Räckvidd: 1-27 km, längre rakt framifrån
 loadout-wingmen = ROTEKAMRATER
     .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
 

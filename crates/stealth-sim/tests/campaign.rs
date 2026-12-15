@@ -320,6 +320,38 @@ fn places_change_hands_and_get_repaired() {
     assert!(st.on_ground);
 }
 
+/// A SAM site the campaign repairs is drawn again: its radar's rubble (no target, so the
+/// nearest-tile search passed it by for a launcher) comes off the tile too, in every theater.
+#[test]
+fn repaired_sam_sites_lose_their_rubble() {
+    let d = data();
+    let mut checked = 0;
+    for t in 0..d.gdata.theaters.len() {
+        let s =
+            MissionSettings { theater: t as _, kind: MissionKind::Strike, ..Default::default() };
+        let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+        m.world = d.gdata.theaters[t].world.clone();
+        let base =
+            Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+        for i in 3..base.objects().len() {
+            let o = base.objects()[i];
+            if o.unit_type == 0 || base.threat_name(o.unit_type).is_empty() {
+                continue;
+            }
+            let mut sim = base.clone();
+            sim.remove_object(i);
+            // (A site without a tile object of its own: a ship's.)
+            if sim.world_damage().tiles.is_empty() {
+                continue;
+            }
+            sim.restore_object(i);
+            assert!(sim.world_damage().tiles.is_empty(), "theater {t} site {i} stays rubble");
+            checked += 1;
+        }
+    }
+    assert!(checked > 200, "{checked} sites");
+}
+
 #[test]
 fn intelligence_shortens_detection() {
     let (_, mut sim) = campaign();
@@ -2263,4 +2295,66 @@ fn an_offline_sam_site_lets_helicopters_by() {
     }
     sim.set_site_offline(3, false);
     assert_eq!(sim.objects()[3].flags & oflags::OFFLINE, 0);
+}
+
+/// A player's Sidewinder shoots down a campaign fighter: the report says whose kill it was and
+/// with which weapon (for his debrief).
+#[test]
+fn a_players_kill_names_his_weapon() {
+    use stealth_sim::ai_loadout::FighterTask;
+    let (_, mut sim) = campaign();
+    quiet(&mut sim);
+    let base = find(&sim, 0x401, Some("Neuburg"));
+    let enemy = find(&sim, 0x001, Some("Tabor"));
+    sim.respawn_player(base, None);
+    let b = sim.objects()[base];
+    let (mx, my) = (b.x, b.y - 0x400);
+    let (x, y) = Sim::map_to_world(mx, my);
+    let p = PlayerState {
+        x,
+        y,
+        altitude: 5000,
+        height: 5000,
+        velocity: 300 * 27,
+        gear_up: true,
+        fuel: 10000,
+        hud_visible: true,
+        ..Default::default()
+    };
+    sim.set_bay(0, 0, 4);
+    sim.select_bay(0);
+    let f = sim.spawn_fighter(enemy, mx, my, 77, false, FighterTask::Patrol);
+    // Held 3 km ahead, flying north like the player, too slow to turn on him.
+    let hold = |sim: &mut Sim| {
+        let u = &mut sim.flights_mut()[f];
+        if u.flags & fflags::DESTROYED == 0 {
+            (u.x, u.y, u.alt, u.speed, u.heading) = (mx, my - 64 * 3, 5000, 200, 0);
+            (u.wx, u.wy) = (u.x << 5, u.y << 5);
+            u.flags |= fflags::AIRBORNE;
+        }
+    };
+    let mut p = p;
+    p.cmd.toggle_bay = true;
+    hold(&mut sim);
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    for _ in 0..5 {
+        hold(&mut sim);
+        sim.step(&p, 15);
+    }
+    p.cmd.fire = true;
+    let mut killed = None;
+    for _ in 0..15 * 20 {
+        hold(&mut sim);
+        for e in sim.step(&p, 15) {
+            if let SimEvent::CampaignFlightDestroyed { tag: 77, by, weapon, .. } = e {
+                killed = Some((by, weapon));
+            }
+        }
+        p.cmd = Commands::default();
+        if killed.is_some() {
+            break;
+        }
+    }
+    assert_eq!(killed, Some((Some(0), Some(0))), "his Sidewinder (weapon 0)");
 }

@@ -338,6 +338,11 @@ aircraft-rafale =
         Avion de luptă multirol cu aripă delta și canarduri
         Mach 1,8, 9 g, tun de 30 mm, urmărirea terenului
         Cabină cu ecrane tactile; rachete MICA, bombe Hammer
+aircraft-typhoon =
+    .facts =
+        Avion de vânătoare agil cu aripă delta și canarduri
+        Mach 2, 9 g, tun de 27 mm, zbor supersonic fără postcombustie
+        Taste cu afișaje matriceale; rachete Meteor și ASRAAM
 aircraft-a6 =
     .facts =
         Aeronavă de atac ambarcată pentru orice vreme, doi membri de echipaj alături
@@ -496,6 +501,10 @@ ref-vehicles = VEHICULE TERESTRE
 ref-ships = NAVE
 ref-missiles = RACHETE
 ref-hint = Trage pentru a roti, derulează pentru a mări
+ref-view-external = VEDERE EXTERIOARĂ
+ref-view-front = VEDERE DIN SCAUNUL DIN FAȚĂ
+ref-view-back = VEDERE DIN SCAUNUL DIN SPATE
+ref-view-side = VEDERE DIN SCAUNUL ALĂTURAT
 ref-fishing-boat = Barcă de pescuit înarmată
 ref-trawler = Trauler
 ref-submarine = Submarin
