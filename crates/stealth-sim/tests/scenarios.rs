@@ -6773,3 +6773,224 @@ fn the_awacs_commits_a_fighter_already_up() {
     assert_eq!(f.hunt, Some(PILOT_QUARRY + me as u32));
     assert_eq!(f.task, FighterTask::Patrol);
 }
+
+/// One frame of a slow lead: moved on his heading at his speed from `at` (wu east, north;
+/// finer than his state's whole units, which a taxiing lead would not leave sideways).
+fn taxi_step(sim: &mut Sim, p: &mut PlayerState, at: &mut (f64, f64)) {
+    sim.step(p, 15);
+    let h = p.heading as f64 * std::f64::consts::TAU / 65536.0;
+    let d = (p.velocity as f64 / 16.0) / 15.0;
+    at.0 += h.sin() * d;
+    at.1 += h.cos() * d;
+    (p.x, p.y) = (at.0.round() as i32, at.1.round() as i32);
+}
+
+/// The lead (a scripted taxi) heads for (`e`, `n`) m at `ms` m/s, turning only as he rolls (at
+/// most a 12 m radius): true once within 6 m of it.
+fn taxi_lead_to(p: &mut PlayerState, e: f64, n: f64, ms: f64) -> bool {
+    let m = aaa::M_PER_MAP / 32.0;
+    let (de, dn) = (e - p.x as f64 * m, n - p.y as f64 * m);
+    if de.hypot(dn) < 6.0 {
+        return true;
+    }
+    let tau = std::f64::consts::TAU;
+    let h = p.heading as f64 * tau / 65536.0;
+    let off = (de.atan2(dn) - h + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI;
+    let v = p.velocity as f64 / 16.0 * m;
+    let step = v / 12.0 / 15.0;
+    let h = h + off.clamp(-step, step);
+    p.heading = ((h.rem_euclid(tau)) / tau * 65536.0).round() as i32 as u16;
+    p.velocity = (ms / m * 16.0).round() as u16;
+    false
+}
+
+/// Started on the apron (`SimOptions::apron_start`): the lead parks on a free spot facing the
+/// runway, his three wingmen on the spots next to his; they wait while he waits, taxi out behind
+/// him one after the other (never close to each other, turning only as they roll), line up
+/// behind him on the runway, and roll one after the other after him and get up.
+#[test]
+fn wingmen_taxi_out_from_the_apron_behind_their_lead() {
+    use stealth_sim::wingman::WingPhase;
+    let d = data();
+    let mut sim = runway_sandbox(d);
+    let r = sim.runways()[0];
+    let m = aaa::M_PER_MAP / 32.0;
+    // The base whose apron is nearest the runway's middle.
+    let near = |e: f64, n: f64| (e - r.c.0).hypot(n - r.c.1);
+    let base = (1..sim.objects().len())
+        .filter(|&b| sim.objects()[b].flags & oflags::AIRFIELD != 0)
+        .min_by_key(|&b| {
+            let o = sim.objects()[b];
+            near(o.x as f64 * aaa::M_PER_MAP, (0x8000 - o.y) as f64 * aaa::M_PER_MAP) as i64
+        })
+        .expect("an airfield");
+    let me = sim.active_pilot();
+    let mut p = sim.apron_start_at(base, me).expect("a free apron spot");
+    let all = sim.parking_spots().to_vec();
+    let spot = |x: f64, y: f64| all.iter().copied().find(|s| (s.at.0 - x).hypot(s.at.1 - y) < 1.0);
+    let lead_spot = spot(p.x as f64 * m, p.y as f64 * m).expect("on a spot");
+    assert_eq!(p.heading as i32, stealth_sim::apron::heading_of(lead_spot.dir));
+    p.on_ground = true;
+    p.gear_up = false;
+    p.velocity = 0;
+    sim.request_wingmen(me, stealth_sim::ai_missions::F16, 3);
+    wing_step(&mut sim, &mut p);
+    let wings = sim.wingmen_of(me);
+    assert_eq!(wings.len(), 3);
+    let at = |sim: &Sim, i: usize| {
+        let u = sim.flights()[i];
+        (u.wx as f64 * m, (0x10_0000 - u.wy) as f64 * m)
+    };
+    let mut spots = vec![lead_spot.at];
+    for &i in &wings {
+        let (e, n) = at(&sim, i);
+        let s = spot(e, n).unwrap_or_else(|| panic!("{i} not on a spot: {e:.0} {n:.0}"));
+        assert!(!spots.contains(&s.at), "{i} on a taken spot");
+        assert!(near(e, n) < 2000.0);
+        spots.push(s.at);
+        let w = sim.campaign_flight(i).and_then(|f| f.wing);
+        assert_eq!(w.map(|w| w.phase), Some(WingPhase::Taxi));
+    }
+    let start: Vec<(i32, i32, i32)> = wings
+        .iter()
+        .map(|&i| (sim.flights()[i].wx, sim.flights()[i].wy, sim.flights()[i].heading))
+        .collect();
+    // He waits: so do they.
+    for _ in 0..15 * 10 {
+        wing_step(&mut sim, &mut p);
+    }
+    for (k, &i) in wings.iter().enumerate() {
+        let u = sim.flights()[i];
+        assert_eq!((u.wx, u.wy, u.heading), start[k], "{k} moved while he waited");
+    }
+    // His taxi: onto the runway's centreline, down it to near its end, a U-turn, lined up.
+    let (ax, perp) = (r.axis, (-r.axis.1, r.axis.0));
+    let pt = |along: f64, across: f64| {
+        (r.c.0 + ax.0 * along + perp.0 * across, r.c.1 + ax.1 * along + perp.1 * across)
+    };
+    let rel = (lead_spot.at.0 - r.c.0, lead_spot.at.1 - r.c.1);
+    let s_along = rel.0 * ax.0 + rel.1 * ax.1;
+    let taxiway = (rel.0 * perp.0 + rel.1 * perp.1) * 0.5;
+    let end = -r.half_len;
+    let route = [
+        (pt(s_along, taxiway), 8.0),
+        (pt(end + 60.0, taxiway), 8.0),
+        (pt(end + 40.0, 0.0), 4.0),
+        (pt(end + 120.0, 0.0), 4.0),
+    ];
+    let mut leg = 0;
+    let mut moved = [false; 3];
+    let mut last = start.clone();
+    let check = |sim: &Sim, p: &PlayerState, f: usize, last: &mut Vec<(i32, i32, i32)>| {
+        for (k, &i) in wings.iter().enumerate() {
+            let u = sim.flights()[i];
+            assert_eq!(u.flags & fflags::DESTROYED, 0, "{k} crashed");
+            if sim.campaign_flight(i).and_then(|f| f.wing).map(|w| w.phase)
+                == Some(WingPhase::Taxi)
+            {
+                assert!(u.speed > 0 || u.heading == last[k].2, "{f}: {k} turned on the spot");
+                let v = u.speed as f64 * m;
+                assert!(v < 11.0, "{f}: {k} taxies at {v:.1} m/s");
+            }
+            last[k] = (u.wx, u.wy, u.heading);
+            let (e, n) = at(sim, i);
+            let lead = (p.x as f64 * m, p.y as f64 * m);
+            let others = wings.iter().filter(|&&j| j != i).map(|&j| at(sim, j));
+            for (o, (oe, on)) in others.chain([lead]).enumerate() {
+                let d = (e - oe).hypot(n - on);
+                let phases: Vec<_> = wings
+                    .iter()
+                    .map(|&j| {
+                        let w = sim.campaign_flight(j).and_then(|f| f.wing).map(|w| w.phase);
+                        (w, sim.flights()[j].speed, unit_offset(sim, p, j))
+                    })
+                    .collect();
+                assert!(d > 12.0, "{f}: {k} {d:.0} m from {o} {phases:?} lead v {}", p.velocity);
+            }
+        }
+    };
+    let mut fine = (p.x as f64, p.y as f64);
+    for f in 0..15 * 400 {
+        if leg < route.len() {
+            let ((e, n), v) = route[leg];
+            if taxi_lead_to(&mut p, e, n, v) {
+                leg += 1;
+            }
+        } else {
+            p.velocity = 0;
+        }
+        taxi_step(&mut sim, &mut p, &mut fine);
+        for (k, &i) in wings.iter().enumerate() {
+            moved[k] |= (sim.flights()[i].wx, sim.flights()[i].wy) != (start[k].0, start[k].1);
+        }
+        check(&sim, &p, f, &mut last);
+        if leg == route.len() && f > 15 * 200 {
+            break;
+        }
+    }
+    assert_eq!(leg, route.len(), "the lead never got to the runway");
+    assert!(moved.iter().all(|&m| m), "{moved:?}");
+    // Waiting lined up: behind him on the runway or its way there, one after the other.
+    for _ in 0..15 * 40 {
+        p.velocity = 0;
+        wing_step(&mut sim, &mut p);
+        check(&sim, &p, 0, &mut last);
+    }
+    // Behind him (on the runway, or round the corner onto it), each farther from him than the
+    // one before and well clear of it.
+    let behind: Vec<(f64, f64)> = wings.iter().map(|&i| unit_offset(&sim, &p, i)).collect();
+    let far: Vec<f64> = behind.iter().map(|o| o.0.hypot(o.1)).collect();
+    assert!(behind.iter().all(|o| o.0 < -20.0), "{behind:?}");
+    assert!(far.windows(2).all(|w| w[1] > w[0]) && far[2] < 300.0, "{behind:?}");
+    for w in behind.windows(2) {
+        assert!((w[1].0 - w[0].0).hypot(w[1].1 - w[0].1) > 25.0, "{behind:?}");
+    }
+    // The roll: 8 kt/s to 150 kt, then up at 20 ft/s. Each rolls for the take-off (past a
+    // taxi's pace) some seconds after the one before.
+    let mut rolled = [None; 3];
+    p.heading = ((ax.0.atan2(ax.1) / std::f64::consts::TAU * 65536.0).round() as i32) as u16;
+    for f in 0..15 * 150 {
+        if p.on_ground {
+            p.velocity += 8 * 27 / 15;
+            p.on_ground = p.velocity < 150 * 27;
+        } else {
+            p.altitude += 2;
+            p.height = p.altitude;
+            p.gear_up = p.height > 100;
+        }
+        wing_step(&mut sim, &mut p);
+        for (k, &i) in wings.iter().enumerate() {
+            let u = sim.flights()[i];
+            if rolled[k].is_none() && u.speed as f64 * m > 20.0 {
+                rolled[k] = Some(f);
+            }
+            assert_eq!(u.flags & fflags::DESTROYED, 0, "{k} crashed");
+        }
+    }
+    let r = rolled.map(|r| r.expect("rolled"));
+    assert!(r[0] > 15 * 7 && r[1] > r[0] + 15 * 4 && r[2] > r[1] + 15 * 4, "{rolled:?}");
+    for &i in &wings {
+        let w = sim.campaign_flight(i).and_then(|f| f.wing);
+        assert_eq!(w.map(|w| w.phase), Some(WingPhase::Air), "{i} still on the track");
+    }
+}
+
+/// `SimOptions::apron_start`: the player starts on an apron spot of his base facing the runway,
+/// not lined up on it; without it, on the runway as ever.
+#[test]
+fn the_player_starts_on_the_apron_with_apron_start() {
+    let d = data();
+    let (_, lined) = aaa_mission_with(d, SimOptions::default());
+    let (_, apron) = aaa_mission_with(d, SimOptions { apron_start: true, ..Default::default() });
+    let (a, b) = (lined.start_state(), apron.start_state());
+    let m = aaa::M_PER_MAP / 32.0;
+    let s = apron
+        .parking_spots()
+        .iter()
+        .find(|s| (s.at.0 - b.x as f64 * m).hypot(s.at.1 - b.y as f64 * m) < 1.0)
+        .expect("on a spot");
+    assert_eq!(b.heading as i32, stealth_sim::apron::heading_of(s.dir));
+    let d = ((a.x - b.x) as f64).hypot((a.y - b.y) as f64) * m;
+    assert!((100.0..4000.0).contains(&d), "{d:.0} m from the runway start");
+    assert!(b.on_ground && b.altitude == 0);
+}

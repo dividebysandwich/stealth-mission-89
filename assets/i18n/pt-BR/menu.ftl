@@ -558,6 +558,10 @@ menu-load = CARREGAR
         Retome o voo de onde foi salvo
 menu-fly = VOAR
     .facts = Decolar para a missão do briefing
+menu-lined-up = INÍCIO NA PISTA
+    .facts =
+        Sim: você começa na pista, pronto para decolar
+        Não: você começa no pátio e taxia até a pista; seus alas taxiam atrás de você
 menu-fly-vr = VOAR EM VR
     .facts =
         Reinicia o jogo no headset de VR

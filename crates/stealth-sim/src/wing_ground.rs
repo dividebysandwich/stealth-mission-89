@@ -7,6 +7,11 @@
 //! On the ground and on the approach each flies its lead's own track ([`WingPath`]), shifted to
 //! his side and some way back along it, and (rolling) where he was some seconds before, so it
 //! lifts off where he did and lands where he lands, stopping short of him.
+//!
+//! Started on the apron ([`crate::apron`]) they park on the spots next to his and taxi out
+//! behind him one after the other ([`WingPhase::Taxi`]): each steers for a point a little ahead
+//! of it on his track, its gap behind the one before, turning only as it rolls; once he rolls
+//! for the take-off they take it as from the runway, some seconds after him.
 
 use std::collections::VecDeque;
 
@@ -59,6 +64,22 @@ const HELI_LANDING_KT: i32 = 40;
 const ABORT_JET_FT: i32 = 500;
 const ABORT_HELI_FT: i32 = 200;
 const ABORT_HELI_KT: i32 = 60;
+/// Taxiing out behind its lead: this far (m, at least a few wingspans) behind the one
+/// before, at most this fast (m/s), speeding up and turning as a taxiing aircraft does (m/s²,
+/// tightest turn radius m), steering for the point of his track this far ahead (m).
+const TAXI_GAP_M: f64 = 40.0;
+const TAXI_TOP_MS: f64 = 10.0;
+const TAXI_ACCEL: f64 = 1.5;
+const TAXI_BRAKE: f64 = 2.5;
+const TAXI_RADIUS_M: f64 = 15.0;
+const TAXI_LOOK_M: f64 = 25.0;
+/// How fast (1/s) it closes up on its gap.
+const TAXI_CLOSE: f64 = 0.4;
+/// It holds while its lead, or a wingman before it in the line, is this close (m) in front of
+/// it (within 60° of its nose): his track doubling back, or a corner cut.
+const TAXI_HOLD_M: f64 = 30.0;
+/// Its lead rolling faster than this (m/s) on a runway: the take-off.
+const TAXI_ROLL_MS: f64 = 15.0;
 /// Its lead up this high (ft): a wingman parked after the landing is done.
 const LEFT_BEHIND_FT: i32 = 1000;
 
@@ -112,6 +133,10 @@ pub struct WingPath {
     brake: f64,
     /// Where it was off its place when it took it up (wu east, south, viewZ), easing to 0.
     off: [f64; 3],
+    /// Taxiing out ([`WingPhase::Taxi`]): where it is (wu east, south) and its heading (rad),
+    /// finer than its flight unit's.
+    #[serde(default)]
+    taxi: Option<[f64; 3]>,
 }
 
 /// How a wingman starts with its lead on the ground.
@@ -121,6 +146,8 @@ enum Start {
     Track { shift: f64, back: f64, delay: f64 },
     /// On a catapult of carrier object `b`.
     Catapult(usize),
+    /// On an apron spot near him, taxiing out behind him.
+    Taxi(crate::Parking),
 }
 
 /// Where a wingman takes up its place on its lead's track.
@@ -262,13 +289,21 @@ impl Sim {
     /// Where the wingman in slot `slot` of pilot `lead` starts while he is on the ground: in
     /// the stagger behind him on his runway (on alternate sides, or one behind the other), a
     /// jet on a carrier on a catapult. None: not on a runway (it joins him once he is up).
-    fn ground_start(&self, lead: u8, spec: i32, slot: u8) -> Option<Start> {
+    fn ground_start(&self, lead: u8, spec: i32, slot: u8, home: i32) -> Option<Start> {
         let pilot = self.pilot_ref(lead as usize);
         if !pilot.on_ground || pilot.p.knots > 30 {
             return None;
         }
         let heli = self.aircraft_kind(spec) == AircraftKind::Helicopter;
         let carrier = self.carrier_near(pilot.p.mx, pilot.p.my, 400.0);
+        // Him on the apron: a jet on the next free spot, to taxi out behind him.
+        if !heli
+            && carrier.is_none()
+            && self.lead_on_spot(lead).is_some()
+            && let Some(spot) = self.wing_spot(lead, home.max(0) as usize, span_m(spec) * 1.05)
+        {
+            return Some(Start::Taxi(spot));
+        }
         if let Some(b) =
             carrier.filter(|_| !heli && self.ac_type(spec).model != crate::ai::HARRIER_MODEL)
         {
@@ -342,7 +377,7 @@ impl Sim {
 
     /// Wingman `p` starts with its lead on the ground (true), or waits for him to get up.
     pub(crate) fn spawn_wingman_on_ground(&mut self, p: &PendingWing) -> bool {
-        let Some(start) = self.ground_start(p.lead, p.spec, p.slot) else { return false };
+        let Some(start) = self.ground_start(p.lead, p.spec, p.slot, p.home) else { return false };
         let i = self.spawn_wingman_at(p.clone(), None);
         let u = &mut self.flights[i];
         u.speed = 0;
@@ -360,8 +395,143 @@ impl Sim {
                 let phase = WingPhase::Takeoff;
                 self.start_track(i, p.lead, Place { phase, shift, back, delay, rank: 1.0 })
             }
+            Start::Taxi(spot) => {
+                let (e, n) = (spot.at.0 * WU_PER_M, 0x10_0000 as f64 - spot.at.1 * WU_PER_M);
+                let g = self.ground_at(e, n);
+                let u = &mut self.flights[i];
+                u.wx = e.round() as i32;
+                u.wy = n.round() as i32;
+                u.x = u.wx >> 5;
+                u.y = u.wy >> 5;
+                u.alt = g + GEAR_Z;
+                u.heading = s16(crate::apron::heading_of(spot.dir));
+                self.start_taxi(i, p.lead);
+            }
         }
         true
+    }
+
+    /// Flight unit `i`, parked on the apron, taxies out behind pilot `lead`, its place in the
+    /// line after the wingmen before it.
+    fn start_taxi(&mut self, i: usize, lead: u8) {
+        let spec = self.flights[i].spec;
+        let slot = self.wing_key(i).map_or(0, |k| k.1);
+        let rank = (slot + 1) as f64;
+        let l = self.lead_point(lead);
+        let u = self.flights[i];
+        let h = (u.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
+        let path = WingPath {
+            lead,
+            slot,
+            taxi: Some([u.wx as f64, u.wy as f64, h]),
+            pts: VecDeque::from([TrackPoint { s: 0.0, t: 0.0, ..l }]),
+            last: (l.e, l.n),
+            gap: TAXI_GAP_M.max(span_m(spec) * 2.5) * rank * WU_PER_M,
+            brake: TAXI_BRAKE * WU_PER_M,
+            ..Default::default()
+        };
+        self.wing_paths.retain(|w| w.lead != lead || w.slot != slot);
+        self.wing_paths.push(path);
+        self.set_wing_phase(i, WingPhase::Taxi);
+        self.fly_track(i);
+    }
+
+    /// How far along its track (wu) the point nearest (`e`, `n`) is, from `from` on (never
+    /// back) and at most this far ahead.
+    fn track_project(path: &WingPath, e: f64, n: f64, from: f64) -> f64 {
+        let ahead = from + 120.0 * WU_PER_M;
+        let k = path.pts.partition_point(|p| p.s <= from).saturating_sub(1);
+        let mut best = (f64::MAX, from);
+        for w in path.pts.range(k..).collect::<Vec<_>>().windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if a.s > ahead {
+                break;
+            }
+            let (dx, dy) = (b.e - a.e, b.n - a.n);
+            let len2 = dx * dx + dy * dy;
+            let t = if len2 > 0.0 {
+                (((e - a.e) * dx + (n - a.n) * dy) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let d = (a.e + dx * t - e).hypot(a.n + dy * t - n);
+            if d < best.0 {
+                best = (d, a.s + (b.s - a.s) * t);
+            }
+        }
+        best.1.max(from)
+    }
+
+    /// One frame of a wingman taxiing out behind its lead: it steers for his track a little
+    /// ahead of it, rolling up to its gap behind him (turning only as it rolls). Returns its
+    /// place: wu east, south, heading (BAM) and speed (wu/s).
+    fn taxi(&self, i: usize, path: &mut WingPath, dt: f64, hold: bool) -> (f64, f64, i32, f64) {
+        let u = self.flights[i];
+        let [mut e, mut n, mut h] = path.taxi.unwrap_or([
+            u.wx as f64,
+            u.wy as f64,
+            (u.heading as u16) as f64 * std::f64::consts::TAU / 65536.0,
+        ]);
+        path.s = Self::track_project(path, e, n, path.s);
+        // Its gap behind him on his track, closing up at walking pace once there is room; none
+        // with him or one before it in the line close in front of it.
+        let fwd = (h.sin(), -h.cos());
+        let lead = &self.pilot_ref(path.lead as usize).p;
+        let before = (0..path.slot)
+            .filter_map(|s| self.wingman_in(path.lead, s))
+            .map(|j| (self.flights[j].wx as f64, self.flights[j].wy as f64));
+        let blocked = [(lead.wx as f64, (0x10_0000 - lead.wy) as f64)].into_iter().chain(before).any(
+            |(oe, on)| {
+                let (de, dn) = (oe - e, on - n);
+                let d = de.hypot(dn);
+                d < TAXI_HOLD_M * WU_PER_M && de * fwd.0 + dn * fwd.1 > d * 0.5
+            },
+        );
+        let room = if blocked || hold { 0.0 } else { path.len - path.gap - path.s };
+        let to = Self::track_point(path, (path.s + TAXI_LOOK_M * WU_PER_M).min(path.len));
+        let (de, dn) = (to.e - e, to.n - n);
+        let off = if de.hypot(dn) > 1.0 {
+            let want = de.atan2(-dn);
+            (want - h + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI
+        } else {
+            0.0
+        };
+        let top = TAXI_TOP_MS * WU_PER_M;
+        // Slow for a sharp turn, and to stop short of the one before.
+        let turning = (1.0 - off.abs() / 1.6).clamp(0.3, 1.0);
+        let want_v = (room * TAXI_CLOSE)
+            .min(top * turning)
+            .min((2.0 * path.brake * room.max(0.0)).sqrt())
+            .max(0.0);
+        let dv = want_v - path.v;
+        path.v += dv.clamp(-path.brake * dt, TAXI_ACCEL * WU_PER_M * dt);
+        path.v = path.v.max(0.0);
+        let rate = path.v / (TAXI_RADIUS_M * WU_PER_M);
+        h += off.clamp(-rate * dt, rate * dt);
+        e += h.sin() * path.v * dt;
+        n -= h.cos() * path.v * dt;
+        path.taxi = Some([e, n, h]);
+        let heading = (h / std::f64::consts::TAU * 65536.0).round() as i32;
+        (e, n, s16(heading), path.v)
+    }
+
+    /// The wingman taxiing out takes off behind its lead as from the runway: rolling where he
+    /// rolled, some seconds after him (at most as long after him as he was where it is now),
+    /// from where it is.
+    fn taxi_to_takeoff(&mut self, i: usize, path: &mut WingPath) {
+        let slot = self.wing_key(i).map_or(0, |k| k.1);
+        let s = path.s;
+        let passed = Self::track_point(path, s).t;
+        let delay = ((slot + 1) as f64 * ROLL_GAP_JET_S).min(path.clock - passed).max(0.5);
+        path.delay = delay;
+        path.back = (Self::track_s_at(path, path.clock - delay) - s).max(0.0);
+        path.shift = 0.0;
+        let u = self.flights[i];
+        let (e, n, _, _) = self.track_place(path, s);
+        let [ue, un, _] = path.taxi.take().unwrap_or([u.wx as f64, u.wy as f64, 0.0]);
+        path.off = [ue - e, un - n, 0.0];
+        self.set_wing_phase(i, WingPhase::Takeoff);
     }
 
     fn set_wing_phase(&mut self, i: usize, phase: WingPhase) {
@@ -409,6 +579,7 @@ impl Sim {
             gap,
             brake,
             off: [0.0; 3],
+            taxi: None,
         };
         if phase == WingPhase::Landing {
             // From where it is now, easing onto its place.
@@ -514,6 +685,7 @@ impl Sim {
         let fs = self.fs.max(1) as f64;
         let dt = 1.0 / fs;
         let pilot = self.pilot_ref(w.lead as usize);
+        let pilot_p = pilot.p;
         let (on_ground, height, knots, gear_up) =
             (pilot.on_ground, pilot.p.height, pilot.p.knots, pilot.pflags & pflags::GEAR_UP != 0);
         let mut l = self.lead_point(w.lead);
@@ -541,8 +713,49 @@ impl Sim {
             // when he did).
             *b = TrackPoint { s: b.s, e: b.e, n: b.n, ..l };
         }
-        // Its place on the track.
         let phase = w.phase;
+        if phase == WingPhase::Taxi {
+            // He rolls for the take-off (or is up): it takes off behind him.
+            let (le, ln) = Self::pilot_metres(&pilot_p);
+            let lh = (pilot_p.heading as u16) as f64 * std::f64::consts::TAU / 65536.0;
+            let on_runway = self.runway_near(le, ln, lh, 0.0, false).is_some();
+            if !on_ground || (on_runway && path.lead_v > TAXI_ROLL_MS * WU_PER_M) {
+                self.taxi_to_takeoff(i, &mut path);
+                self.wing_paths[k] = path;
+                self.fly_track(i);
+                return;
+            }
+            // His roll starting (faster than a taxi on the runway): it holds where it is.
+            let hold = on_runway && path.lead_v > TAXI_TOP_MS * WU_PER_M;
+            let (e, n, heading, v) = self.taxi(i, &mut path, dt, hold);
+            while path.pts.len() > 2 && path.pts[1].s < path.s - 50.0 * WU_PER_M {
+                path.pts.pop_front();
+            }
+            self.wing_paths[k] = path;
+            let g = self.ground_at(e, n);
+            let was = self.flights[i];
+            let u = &mut self.flights[i];
+            u.wx = e.round() as i32;
+            u.wy = n.round() as i32;
+            u.x = u.wx >> 5;
+            u.y = u.wy >> 5;
+            u.alt = g + GEAR_Z;
+            u.heading = heading;
+            u.pitch = 0;
+            u.bank = 0;
+            // Rolling at all: a speed (stopped: none).
+            u.speed = if v > 0.0 { (v.round() as i32).max(1) } else { 0 };
+            u.flags |= fflags::EXISTS | fflags::AIRBORNE | fflags::FINAL;
+            if let Some(fv) = self.flight_vel.get_mut(i) {
+                *fv = [
+                    (u.wx - was.wx) as f32 * fs as f32,
+                    (u.wy - was.wy) as f32 * fs as f32,
+                    (u.alt - was.alt) as f32 * fs as f32,
+                ];
+            }
+            return;
+        }
+        // Its place on the track.
         let fast_lead = !on_ground || path.lead_v > TAXI_MS * WU_PER_M;
         match phase {
             WingPhase::Takeoff => {

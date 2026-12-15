@@ -569,6 +569,10 @@ menu-load = LOAD
         Fly on from where they were saved
 menu-fly = FLY
     .facts = Take off on the briefed mission
+menu-lined-up = START LINED UP
+    .facts =
+        On: start on the runway, ready for takeoff
+        Off: start on the apron and taxi out to the runway; your wingmen taxi behind you
 menu-fly-vr = FLY IN VR
     .facts =
         Restarts the game in the VR headset

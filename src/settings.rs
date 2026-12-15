@@ -112,6 +112,9 @@ pub struct Settings {
     /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
     /// and campaign missions).
     pub wingmen: u8,
+    /// `--apron-start`: the aircraft starts on the apron and taxies out to the runway (else
+    /// lined up on it; single, career and campaign missions).
+    pub apron_start: bool,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -539,6 +542,7 @@ impl Settings {
                 .and_then(|n| n.parse::<u8>().ok())
                 .unwrap_or(has("--wingman") as u8)
                 .min(stealth_sim::wingman::MAX_WINGMEN),
+            apron_start: has("--apron-start"),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))

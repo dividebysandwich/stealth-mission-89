@@ -516,6 +516,7 @@ impl Theater {
             hills: self.hills.clone(),
             helipads: stealth_host::theater::helipads(&self.id),
             runways: stealth_host::theater::runways(&self.id),
+            parking: stealth_host::theater::parking(&self.id),
         }
     }
 

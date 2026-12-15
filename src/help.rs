@@ -20,6 +20,7 @@ Starting
     --start-hour <0..23>       takeoff time
     --moon <0..7>              moon phase in eighths (0 new, 4 full; default: the date's)
     --start-base <name>        take off from another airfield
+    --apron-start              start on the apron and taxi out (else lined up on the runway)
     --career <pilot>           a tour sortie of that pilot
     --route <file>             a route planned in the menu (JSON)
     --loadout <file>           stores chosen in the menu (JSON)
@@ -133,9 +134,9 @@ Testing and screenshots
   --diag                       frame time and entity count diagnostics in the log
   --write-relief               with --freecam --theater <id>: save the theater's mountains
                                for the AI (assets/theaters/<id>.relief) and exit
-  --write-helipads             with --freecam --theater <id>: save the airfields' helipads
-                               and runways for the AI (assets/theaters/<id>.helipads,
-                               .runways) and exit
+  --write-helipads             with --freecam --theater <id>: save the airfields' helipads,
+                               runways and apron spots for the AI (assets/theaters/
+                               <id>.helipads, .runways, .parking) and exit
   --write-hills                with --freecam --theater <id>: save where the theater's
                                rolling hills rise (assets/theaters/<id>.hills) and exit
   --menu-video <file>          record the main menu's scenes without the menu (16:9,

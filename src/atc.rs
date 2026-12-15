@@ -2,8 +2,9 @@
 //! airfields, on the cockpit's notices panel with a radio click. Fully automatic: the pilot's
 //! own calls go out by themselves when the aircraft gets there.
 //!
-//! - Departure: "ready for departure" on the runway, the tower clears the takeoff (or lines
-//!   the aircraft up while traffic is on final), departure control lets it go on its way.
+//! - Departure: started on the apron, ground control clears the taxi to the runway into the
+//!   wind; "ready for departure" on the runway, the tower clears the takeoff (or lines the
+//!   aircraft up while traffic is on final), departure control lets it go on its way.
 //! - Recovery, VFR: inbound, "report initial", initial, the break, base with the gear down,
 //!   cleared to land (or told to go around with the gear up or traffic on the runway).
 //! - Recovery, IFR (low cloud or poor visibility at the field): vectors to an 8-mile final and
@@ -53,6 +54,10 @@ const AWAY_HELI: f64 = 4_000.0;
 const INITIAL: f64 = 5_500.0;
 /// The GCA's final approach starts this far out (metres).
 const GCA_FINAL: f64 = 16_000.0;
+/// On the runway, lined up (metres off the centreline, degrees off its heading): at the start
+/// (a lined-up start, else the apron), and taxiing out.
+const START_OFF: (f64, f64) = (60.0, 30.0);
+const LINED_UP: (f64, f64) = (25.0, 15.0);
 /// Glide path, degrees.
 const GLIDE: f64 = crate::scenery::GLIDE_PATH_DEG;
 /// Altitude the GCA descends the aircraft to before the final (ft).
@@ -154,6 +159,8 @@ enum Phase {
     /// The first frames: on the runway, or already in the air.
     #[default]
     Start,
+    /// Started on the apron: taxiing out to the runway.
+    Taxi,
     /// Lined up, waiting for traffic on final.
     Holding,
     /// Cleared, climbing out.
@@ -313,6 +320,7 @@ impl Atc {
         }
         match self.phase {
             Phase::Start => self.start(i),
+            Phase::Taxi => self.taxi(i),
             Phase::Holding => self.holding(i),
             Phase::Departing => self.departing(i),
             Phase::Enroute => self.enroute(i),
@@ -420,6 +428,32 @@ impl Atc {
             return;
         }
         self.base = Some(b.id);
+        // Off the runway (on the apron): taxi out to the one into the wind first.
+        if !i.helicopter && !b.ends.is_empty() && !b.ends.iter().any(|e| lined_up(e, i, START_OFF)) {
+            let (from, kt, _) = self.wind;
+            let calm = kt < 3.0;
+            self.end = b
+                .ends
+                .iter()
+                .min_by(|x, y| {
+                    let f = |e: &RunwayEnd| {
+                        if calm {
+                            e.aim.distance(i.pos)
+                        } else {
+                            angle_diff(e.heading(), from).abs()
+                        }
+                    };
+                    f(x).total_cmp(&f(y))
+                })
+                .copied();
+            let ground = format!("{} Ground", b.name);
+            let cs = self.callsign.clone();
+            self.pilot(format!("{ground}, {cs}, ready to taxi"));
+            let rw = self.runway(b);
+            self.say(ground, format!("{cs}, taxi to runway {rw}, {}", self.wind_check()), false);
+            self.phase = Phase::Taxi;
+            return;
+        }
         // The runway lined up on.
         self.end = b
             .ends
@@ -429,6 +463,32 @@ impl Atc {
                 f(x).total_cmp(&f(y))
             })
             .copied();
+        self.ready_for_departure(i, b);
+    }
+
+    /// Taxiing out: lined up on one of the field's runways, ready for departure.
+    fn taxi(&mut self, i: &AtcInput) {
+        let Some(b) = self.base(i) else {
+            self.phase = Phase::Enroute;
+            return;
+        };
+        if i.has_flown || !i.on_ground {
+            // Off without a clearance (from the taxiway): on its way.
+            self.phase = Phase::Departing;
+            return;
+        }
+        if self.radio_busy(i) {
+            return;
+        }
+        if let Some(e) = b.ends.iter().find(|e| lined_up(e, i, LINED_UP)) {
+            self.end = Some(*e);
+            self.ready_for_departure(i, b);
+        }
+    }
+
+    /// On the runway: the pilot's "ready for departure", the tower's clearance (or "line up
+    /// and wait" with traffic on final).
+    fn ready_for_departure(&mut self, i: &AtcInput, b: &Base) {
         let tower = format!("{} Tower", b.name);
         if i.helicopter {
             self.pilot(format!("{tower}, {}, ready for departure from the pad", self.callsign));
@@ -939,6 +999,15 @@ impl Atc {
 }
 
 /// The aircraft is on final for `e`: in front of it, near the centreline, lined up and low.
+/// On runway end `e`'s runway (between its far end and a little past its threshold), within
+/// `off` (metres off its centreline, degrees off its heading) of lined up for a takeoff on it.
+fn lined_up(e: &RunwayEnd, i: &AtcInput, off: (f64, f64)) -> bool {
+    let (along, lateral) = e.along_lateral(i.pos);
+    lateral.abs() < off.0
+        && (-5000.0..400.0).contains(&along)
+        && angle_diff(e.heading(), i.heading).abs() < off.1
+}
+
 fn on_final(e: &RunwayEnd, i: &AtcInput) -> bool {
     let (along, lateral) = e.along_lateral(i.pos);
     (200.0..4500.0).contains(&along)
@@ -1450,6 +1519,30 @@ mod tests {
         f.run(3.0);
         assert!(f.said("radar contact, climb as filed"));
         assert_eq!(f.atc.phase, Phase::Enroute);
+    }
+
+    #[test]
+    fn an_apron_start_taxies_to_the_runway_into_the_wind() {
+        let mut f = Flight::new(vec![field(true)]);
+        // On the apron east of the runway, facing it; the wind from the south.
+        f.pos = DVec2::new(200.0, 0.0);
+        f.heading = 270.0;
+        f.wind = (180.0, 12.0, 12.0);
+        f.run(5.0);
+        assert!(f.said("Gutersloh Ground, Nighthawk 1-1, ready to taxi"), "{:?}", f.calls);
+        assert!(f.said("taxi to runway 18, wind 180 at 12"), "{:?}", f.calls);
+        assert!(!f.said("cleared for takeoff"));
+        // Taxiing: nothing more until lined up on the runway.
+        f.heading = 0.0;
+        f.knots = 10.0;
+        f.run(10.0);
+        assert!(!f.said("ready for departure"), "{:?}", f.calls);
+        f.knots = 0.0;
+        f.pos = DVec2::new(2.0, 600.0);
+        f.heading = 182.0;
+        f.run(5.0);
+        assert!(f.said("ready for departure, runway 18"), "{:?}", f.calls);
+        assert!(f.said("runway 18, cleared for takeoff"));
     }
 
     #[test]

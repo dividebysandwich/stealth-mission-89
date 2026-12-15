@@ -2,6 +2,7 @@ pub mod aaa;
 pub mod ai_loadout;
 pub mod air_picture;
 pub mod alarm;
+pub mod apron;
 pub mod asw;
 pub mod awacs;
 pub mod ballistics;
@@ -66,7 +67,7 @@ mod wing_ground;
 pub mod wingman;
 
 pub use data::{
-    AircraftKind, AircraftType, MissileType, Runway, SimData, TheaterTiles, ThreatType, Town,
+    AircraftKind, AircraftType, MissileType, Parking, Runway, SimData, TheaterTiles, ThreatType, Town,
     WeaponType,
 };
 pub use pilot::{Pilot, PilotEvent};
@@ -856,8 +857,14 @@ impl Sim {
     }
 
     /// The player's start state: at the takeoff base, on the ground.
+    /// On the apron (`SimOptions::apron_start`) when the base has a free spot there.
     pub fn start_state(&self) -> PlayerState {
         let b = self.pl.targets[0].base.clamp(0, self.objects.len() as i32 - 1).max(0) as usize;
+        if self.opts.apron_start
+            && let Some(st) = self.apron_start_at(b, self.pl.id)
+        {
+            return st;
+        }
         self.start_state_at(b)
     }
 

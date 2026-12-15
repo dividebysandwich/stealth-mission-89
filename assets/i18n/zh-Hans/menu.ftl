@@ -558,6 +558,10 @@ menu-load = 载入
         从保存的位置继续飞行
 menu-fly = 起飞
     .facts = 执行简报规定的任务并起飞
+menu-lined-up = 跑道上开始
+    .facts =
+        开:在跑道上开始,准备起飞
+        关:在停机坪开始并滑行到跑道;僚机在你身后滑行
 menu-fly-vr = 以 VR 飞行
     .facts =
         在 VR 头显中重新启动游戏

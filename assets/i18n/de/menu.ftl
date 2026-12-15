@@ -558,6 +558,10 @@ menu-load = LADEN
         Dort weiterfliegen, wo gespeichert wurde
 menu-fly = FLIEGEN
     .facts = Zur Mission des Briefings starten
+menu-lined-up = AUF DER PISTE BEGINNEN
+    .facts =
+        An: du beginnst auf der Piste, startbereit
+        Aus: du beginnst auf dem Vorfeld und rollst zur Piste; deine Rottenflieger rollen hinter dir
 menu-fly-vr = IN VR FLIEGEN
     .facts =
         Startet das Spiel im VR-Headset neu

@@ -558,6 +558,10 @@ menu-load = CHARGER
         Reprenez le vol là où il a été enregistré
 menu-fly = VOLER
     .facts = Décoller pour la mission du briefing
+menu-lined-up = DÉPART ALIGNÉ
+    .facts =
+        Oui : vous commencez sur la piste, prêt au décollage
+        Non : vous commencez sur l'aire de stationnement et roulez jusqu'à la piste ; vos ailiers roulent derrière vous
 menu-fly-vr = VOLER EN VR
     .facts =
         Relance le jeu dans le casque VR

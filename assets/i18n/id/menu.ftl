@@ -558,6 +558,10 @@ menu-load = MUAT
         Lanjut terbang dari tempat penyimpanan
 menu-fly = TERBANG
     .facts = Lepas landas untuk misi dalam briefing
+menu-lined-up = MULAI DI LANDASAN
+    .facts =
+        Aktif: Anda mulai di landasan, siap lepas landas
+        Nonaktif: Anda mulai di apron dan taxi ke landasan; wingman Anda taxi di belakang Anda
 menu-fly-vr = TERBANG DALAM VR
     .facts =
         Memulai ulang game di headset VR

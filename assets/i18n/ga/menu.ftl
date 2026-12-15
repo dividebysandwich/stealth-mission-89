@@ -558,6 +558,10 @@ menu-load = LÓD
         Lean ar aghaidh ón áit ar sábháladh iad
 menu-fly = EITIL
     .facts = Éirigh den talamh don mhisean sa bhriefing
+menu-lined-up = TOSAIGH AR AN RÚIDBHEALACH
+    .facts =
+        Air: tosaíonn tú ar an rúidbhealach, réidh le héirí de thalamh
+        As: tosaíonn tú ar an aprún agus tacsálann tú go dtí an rúidbhealach; tacsálann do sciathánaithe i do dhiaidh
 menu-fly-vr = EITIL I VR
     .facts =
         Atosaíonn an cluiche sa cheannsraith VR

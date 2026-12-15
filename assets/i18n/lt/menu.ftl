@@ -558,6 +558,10 @@ menu-load = ĮKELTI
         Skriskite toliau iš ten, kur išsaugojote
 menu-fly = SKRISTI
     .facts = Pakilti vykdyti instruktaže numatytą misiją
+menu-lined-up = PRADĖTI KILIMO TAKE
+    .facts =
+        Įjungta: pradedate kilimo take, pasiruošę kilti
+        Išjungta: pradedate perone ir riedate į kilimo taką; sparnininkai rieda paskui jus
 menu-fly-vr = SKRISTI VR
     .facts =
         Iš naujo paleidžia žaidimą VR ausinėje

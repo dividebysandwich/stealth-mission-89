@@ -558,6 +558,10 @@ menu-load = BETÖLTÉS
         Folytassa ott, ahol mentette
 menu-fly = REPÜLÉS
     .facts = Felszállás a briefingben szereplő küldetésre
+menu-lined-up = INDULÁS A PÁLYÁRÓL
+    .facts =
+        Be: a futópályán kezdesz, felszállásra készen
+        Ki: a forgalmi előtéren kezdesz és kigurulsz a pályára; a kísérők mögötted gurulnak
 menu-fly-vr = REPÜLÉS VR-BAN
     .facts =
         Újraindítja a játékot a VR headsetben

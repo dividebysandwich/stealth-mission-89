@@ -3,6 +3,9 @@
 //! the runway, the deck or the pad where it started. Without it the aircraft sat there until he
 //! went back to the pilot's seat to take off himself.
 //!
+//! - Started on the apron (not lined up on a runway), a jet first taxies out: along the
+//!   scenery's taxiway to the nearer runway end and onto the runway's centreline, at a taxi's
+//!   pace (slower into the turns), steering on the nose wheel.
 //! - A jet (and the gunship): flaps down, brakes off, take-off power (a little afterburner where
 //!   it has one), the nose wheel steering it down the runway on the heading it started on (a
 //!   carrier's catapult throws it off); the nose up past the stall speed, then the autopilot
@@ -43,6 +46,9 @@ pub struct CrewTakeoff {
     phase: Option<Phase>,
     /// The heading it started the roll on (rad).
     heading: f32,
+    /// Taxiing out: the route to the runway (ground metres) and the point of it steered for.
+    route: Vec<bevy::math::DVec2>,
+    leg: usize,
     /// The stick, pedals and throttle the AI holds: `flight::step_flight` flies with them in
     /// place of the gunner seat's parked controls.
     pub controls: Option<FlightControls>,
@@ -58,6 +64,8 @@ impl CrewTakeoff {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Phase {
+    /// From the apron along the taxiway onto the runway.
+    Taxi,
     /// Down the runway (or on the catapult), rotating at the end of it.
     Roll,
     /// Off the ground, climbing out on the autopilot.
@@ -75,6 +83,17 @@ const ROTATE_PITCH: f32 = 0.22;
 const PITCH_GAIN: f32 = 5.0;
 /// Nose wheel steering by the pedals, per rad off the heading.
 const STEER_GAIN: f32 = 4.0;
+/// Taxiing: this fast (kt), this slow into a turn of more than `TAXI_TURN` (rad) within
+/// `TAXI_SLOW_M` of it; a point of the route is passed this close (m); the throttle lever at
+/// `TAXI_IDLE` plus this much per knot short of the speed (at most `TAXI_MOST`).
+const TAXI_KT: f32 = 14.0;
+const TAXI_TURN_KT: f32 = 6.0;
+const TAXI_TURN: f32 = 0.7;
+const TAXI_SLOW_M: f64 = 45.0;
+const TAXI_PASS_M: f64 = 10.0;
+const TAXI_IDLE: f32 = 0.15;
+const TAXI_GAIN: f32 = 0.04;
+const TAXI_MOST: f32 = 0.55;
 /// Airborne once this high over the ground (altitude units): the autopilot climbs it then.
 const AIRBORNE: f32 = 10.0;
 /// The climb's path angle (rad): the full one from `CLIMB_FAST` times the (1 g) stall speed,
@@ -123,6 +142,7 @@ pub(crate) fn take_off(
     mut gunner: ResMut<crate::gunner::GunnerState>,
     mut takeoff: ResMut<CrewTakeoff>,
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
+    scenery: Option<Res<crate::scenery::Scenery>>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
@@ -162,6 +182,19 @@ pub(crate) fn take_off(
             heading,
             ..default()
         };
+        // Off the runway (on the apron, a carrier's deck aside): it taxies out first.
+        let at = bevy::math::DVec2::new(pos.0.x, -pos.0.z);
+        if !heli
+            && a.catapult.is_none()
+            && let Some(s) = scenery.as_deref()
+            && !s.on_runway_lined_up(at, heading as f64)
+            && let Some((route, dir)) = s.taxi_route(at)
+        {
+            info!("crew takeoff: taxiing out ({} points)", route.len());
+            takeoff.phase = Some(Phase::Taxi);
+            takeoff.route = route;
+            takeoff.heading = dir.x.atan2(dir.y) as f32;
+        }
     }
     let agl = a.altitude - a.ground_altitude;
     match &k.heli {
@@ -213,6 +246,39 @@ fn jet(
     let agl = a.altitude - a.ground_altitude;
     // The stall speed in level flight (the aircraft's own is at the load it pulls now).
     let stall = a.stall_speed / 27.0 / (a.gees / 16.0).max(1.0).sqrt();
+    if takeoff.phase == Some(Phase::Taxi) {
+        let at = bevy::math::DVec2::new(pos.0.x, -pos.0.z);
+        while takeoff.route.get(takeoff.leg).is_some_and(|q| q.distance(at) < TAXI_PASS_M) {
+            takeoff.leg += 1;
+        }
+        let Some(&to) = takeoff.route.get(takeoff.leg) else {
+            info!("crew takeoff: lined up, rolling");
+            takeoff.phase = Some(Phase::Roll);
+            return jet(a, pos, waypoints, lever, takeoff, gunner);
+        };
+        a.gear_down = true;
+        a.flaps = true;
+        a.autopilot_alt = 0.0;
+        let d = to - at;
+        let off = wrap(d.x.atan2(d.y) as f32 - h);
+        // Slow into a sharp turn at the next point (or the one being turned for).
+        let next = takeoff.route.get(takeoff.leg + 1).map(|&q| q - to);
+        let corner = next.map_or(0.0, |n| wrap(n.x.atan2(n.y) as f32 - d.x.atan2(d.y) as f32));
+        let sharp = off.abs() > TAXI_TURN
+            || (corner.abs() > TAXI_TURN && d.length() < TAXI_SLOW_M)
+            || next.is_none();
+        let want = if sharp { TAXI_TURN_KT } else { TAXI_KT };
+        let kt = a.knots();
+        a.brakes = kt > want + 3.0;
+        let lever = (TAXI_IDLE + (want - kt) * TAXI_GAIN).clamp(0.0, TAXI_MOST);
+        let lever = if a.brakes { 0.0 } else { lever };
+        takeoff.controls = Some(FlightControls {
+            throttle: Some(lever),
+            yaw: (off * STEER_GAIN).clamp(-1.0, 1.0),
+            ..default()
+        });
+        return;
+    }
     let mut c = FlightControls { throttle: Some(lever), ..default() };
     if takeoff.phase == Some(Phase::Roll) {
         a.brakes = false;

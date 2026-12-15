@@ -74,6 +74,8 @@ pub struct Prefs {
     /// The old switch (one wingman), read from older files.
     #[serde(skip_serializing)]
     pub wingman: bool,
+    /// Missions start on the apron (taxiing out), not lined up on the runway.
+    pub apron_start: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
@@ -196,6 +198,7 @@ impl Default for Prefs {
             tacview: false,
             wingmen: 0,
             wingman: false,
+            apron_start: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
@@ -346,6 +349,7 @@ impl Prefs {
             tacview: s.tacview,
             wingmen: s.wingmen,
             wingman: false,
+            apron_start: s.apron_start,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
@@ -456,6 +460,7 @@ impl Prefs {
         s.realistic_damage |= self.realistic_damage;
         s.tacview |= self.tacview;
         s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
+        s.apron_start |= self.apron_start;
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
@@ -587,6 +592,7 @@ impl Prefs {
         self.tacview = s.tacview;
         self.wingmen = s.wingmen;
         self.wingman = false;
+        self.apron_start = s.apron_start;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;

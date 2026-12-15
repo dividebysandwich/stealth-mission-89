@@ -558,6 +558,10 @@ menu-load = INDLÆS
         Flyv videre fra der, hvor de blev gemt
 menu-fly = FLYV
     .facts = Start på den briefede mission
+menu-lined-up = START PÅ BANEN
+    .facts =
+        Til: du starter på banen, klar til afgang
+        Fra: du starter på forpladsen og taxier ud til banen; dine wingmen taxier efter dig
 menu-fly-vr = FLYV I VR
     .facts =
         Genstarter spillet i VR-headsettet
