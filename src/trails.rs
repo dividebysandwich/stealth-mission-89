@@ -5,11 +5,14 @@
 //! until its last segment has faded.
 //!
 //! * Missiles (all projectiles but bombs and dropped equipment) trail smoke.
-//! * Aircraft (AI and the player) above `CONTRAIL_VIEW_Z` leave two contrails.
+//! * Aircraft (AI, the player and the other pilots) above `CONTRAIL_VIEW_Z` leave a contrail
+//!   behind each engine (`aircraft::engine_exits`, `aircraft::model_engine_exits`), condensing
+//!   a little behind it.
 //! * The damaged player aircraft trails smoke: grey, black when badly hit or on fire. It fades
 //!   in behind the smoke puffs of [`crate::explosions`] and hangs in the air for a minute.
 //! * So do the other pilots' (coop) missiles and damaged aircraft.
-//! * Pulling hard (`Effects::vapour`) the player's wingtips trail short vortices of vapour,
+//! * Pulling hard (`Effects::vapour`) the player's wingtips (`aircraft::wingtips`) trail short
+//!   vortices of vapour,
 //!   sooner in moist air than over the deserts.
 //! * A Phoenix's trail is a wake: flying through it shakes the aircraft ([`WakeTurbulence`],
 //!   felt through `shake`, the VR controllers and a force feedback stick).
@@ -135,9 +138,11 @@ struct Style {
     fade: f32,
     /// A new segment starts every this many metres.
     spacing: f64,
-    /// Alpha at the emitter (contrails form a little behind the engines).
+    /// Alpha at the emitter.
     head_alpha: f32,
-    /// Seconds a segment takes to fade in (0: born opaque).
+    /// Seconds a segment stays clear before it fades in (a contrail condenses a little behind
+    /// the engine), and the seconds it takes to fade in (0: born opaque).
+    form: f32,
     fade_in: f32,
 }
 
@@ -150,6 +155,7 @@ const SMOKE: Style = Style {
     fade: 20.0,
     spacing: 12.0,
     head_alpha: 1.0,
+    form: 0.0,
     fade_in: 0.0,
 };
 
@@ -163,19 +169,23 @@ const BOOSTER_SMOKE: Style = Style {
     fade: 45.0,
     spacing: 10.0,
     head_alpha: 1.0,
+    form: 0.0,
     fade_in: 0.0,
 };
 
+/// Contrails: clear air for some 15 m behind the engine (at 250 m/s), condensing over the next
+/// 75, about the exhaust's width there, spreading to some 25 m across in a minute.
 const CONTRAIL: Style = Style {
     colour: 15,
     opacity: 0.6,
-    width: (1.0, 14.0),
+    width: (0.5, 12.0),
     grow: 60.0,
     fade_after: 10.0,
     fade: 60.0,
-    spacing: 30.0,
+    spacing: 20.0,
     head_alpha: 0.0,
-    fade_in: 0.0,
+    form: 0.06,
+    fade_in: 0.3,
 };
 
 /// Smoke of the damaged player aircraft: light and heavy damage (or fire).
@@ -188,6 +198,7 @@ const DAMAGE_SMOKE: Style = Style {
     fade: 40.0,
     spacing: 20.0,
     head_alpha: 0.0,
+    form: 0.0,
     fade_in: 4.0,
 };
 
@@ -200,68 +211,25 @@ const HEAVY_DAMAGE_SMOKE: Style = Style {
     fade: 40.0,
     spacing: 20.0,
     head_alpha: 0.0,
+    form: 0.0,
     fade_in: 4.0,
 };
 
-/// Wingtip vortices: thin, short lived.
+/// Wingtip vortices: thin cores of condensed vapour, short lived.
 const VORTEX: Style = Style {
     colour: 15,
-    opacity: 0.35,
-    width: (0.2, 0.8),
+    opacity: 0.4,
+    width: (0.1, 0.4),
     grow: 1.0,
-    fade_after: 0.1,
-    fade: 0.4,
-    spacing: 8.0,
+    fade_after: 0.15,
+    fade: 0.5,
+    spacing: 6.0,
     head_alpha: 0.0,
+    form: 0.0,
     fade_in: 0.0,
 };
 /// G load (g) from which the wingtips trail vortices: moist air, the deserts' dry air.
 const VORTEX_G: (f32, f32) = (4.5, 6.5);
-
-/// The wingtips (aircraft frame, metres) of the flown jet (none for helicopters); a swing
-/// wing's at its sweep `sweep` (0 forward .. 1 back).
-pub(crate) fn wingtips(kind: crate::aircraft::AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
-    use crate::aircraft::AircraftKind::*;
-    // The C-5's high wing is some 6 m above its wheels.
-    if kind == C5 {
-        return Some([Vec3::new(-34.0, 6.4, 3.6), Vec3::new(34.0, 6.4, 3.6)]);
-    }
-    // The AC-130's straight high wing, some 5 m above its wheels.
-    if kind == AC130 {
-        return Some([Vec3::new(-20.3, 5.4, -1.8), Vec3::new(20.3, 5.4, -1.8)]);
-    }
-    let (x, z) = match kind {
-        F117 | F117Retro => (6.6, 3.5),
-        F16 => (4.7, 1.5),
-        F22 => (6.8, 3.7),
-        FA18E | EA18G => (6.6, 3.2),
-        A10 => (8.7, 0.5),
-        A6 => (8.1, 1.1),
-        // The tips from 20 to 68 degrees of sweep (the swept span 11.2 m).
-        F14 => (9.6 - 4.0 * sweep, 2.6 + 4.2 * sweep),
-        AV8B => (4.5, 1.6),
-        Tornado => (6.9 - 2.6 * sweep, 1.0 + 1.5 * sweep),
-        // The tips from 16 to 72.5 degrees of sweep (the swept span 9.7 m).
-        F111 => (9.5 - 4.6 * sweep, 4.1 + 5.3 * sweep),
-        // The tips of the outer panels (12 degrees of dihedral), behind the middle.
-        F4E => (5.87, 4.0),
-        // The raked tips, 4.15 m behind the middle.
-        F15E => (6.50, 4.15),
-        // The tips, 3.2 m behind the middle.
-        F35C => (6.55, 3.2),
-        // The tips, 4.0 m behind the middle.
-        Rafale => (5.30, 4.0),
-        // The wingtip pods, 4.8 m behind the middle.
-        Typhoon => (5.40, 4.8),
-        UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 | C5 | AC130 => return None,
-    };
-    Some([Vec3::new(-x, 0.0, z), Vec3::new(x, 0.0, z)])
-}
-
-/// The AI's contrail emitters: left and right of the exhaust (aircraft frame, metres).
-const ENGINES: [Vec3; 2] = [Vec3::new(-3.0, 0.0, 0.0), Vec3::new(3.0, 0.0, 0.0)];
-/// The AI aircraft's exhaust: behind the aircraft centre (aircraft frame, metres).
-const AI_EXHAUST: Vec3 = Vec3::new(0.0, 0.0, 8.0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Source {
@@ -279,6 +247,8 @@ enum Source {
     RemoteMissile((u8, u8), i32),
     /// Another pilot's damaged aircraft (heavy smoke).
     RemoteSmoke(u8, bool),
+    /// Another pilot's engine.
+    RemoteContrail(u8, usize),
     /// An aircraft of the menu's scene (`Contrails`) and its engine.
     Scene(Entity, usize),
     /// A 70 mm rocket (its id) while its motor burns.
@@ -310,7 +280,8 @@ const SCENE_CONTRAIL: Style = Style {
     fade: 80.0,
     spacing: 150.0,
     head_alpha: 0.0,
-    fade_in: 0.0,
+    form: 0.06,
+    fade_in: 0.3,
 };
 
 /// The contrails of the menu scene's aircraft that have `Contrails`.
@@ -409,7 +380,7 @@ impl Trail {
                 let age = now - t;
                 let mut alpha = 1.0 - ((age - s.fade_after) / s.fade).clamp(0.0, 1.0);
                 if s.fade_in > 0.0 {
-                    alpha *= (age / s.fade_in).clamp(0.0, 1.0);
+                    alpha *= ((age - s.form) / s.fade_in).clamp(0.0, 1.0);
                 }
                 let w = s.width.0 + (s.width.1 - s.width.0) * (age / s.grow).clamp(0.0, 1.0).sqrt();
                 (p, w, alpha)
@@ -539,7 +510,7 @@ fn update_trails(
         && settings.effects.vapour
         && !a.on_ground
         && a.ended.is_none()
-        && let Some(tips) = wingtips(settings.aircraft, a.wing_sweep)
+        && let Some(tips) = crate::aircraft::wingtips(settings.aircraft, a.wing_sweep)
     {
         let dry = theater.as_ref().is_some_and(|t| crate::weather::dry_theater(&t.id));
         let from = if dry { VORTEX_G.1 } else { VORTEX_G.0 };
@@ -582,19 +553,18 @@ fn update_trails(
         let style = if stealth_sim::naval::fleet_missile(m.spec) { &BOOSTER_SMOKE } else { &SMOKE };
         emitters.push((Source::AiMissile(m.id), style, crate::sim_render::metres_point(m.pos)));
     }
-    for (i, u, _) in sim.active_aircraft() {
+    // The AI's contrails behind their models' engines, drawn as `sim_render` draws them.
+    for (i, u, model) in sim.active_aircraft() {
         if u.flags & fflags::DESTROYED != 0 || (u.wx == 0 && u.wy == 0) || u.alt < CONTRAIL_VIEW_Z {
             continue;
         }
         let prev = combat.prev_flights.get(i);
         let (east, north, alt) = unit_position(prev, &u, alpha);
         let rot = attitude(u.heading, u.pitch, u.bank);
-        for (k, &o) in ENGINES.iter().enumerate() {
-            emitters.push((
-                Source::Aircraft(i, k),
-                &CONTRAIL,
-                wu_to_bevy(east, north, alt) + (rot * (AI_EXHAUST + o)).as_dvec3(),
-            ));
+        let rot = prev.map_or(rot, |p| attitude(p.heading, p.pitch, p.bank).slerp(rot, alpha));
+        let at = wu_to_bevy(east, north, alt);
+        for (k, o) in crate::aircraft::model_engine_exits(model).enumerate() {
+            emitters.push((Source::Aircraft(i, k), &CONTRAIL, at + (rot * o).as_dvec3()));
         }
     }
     let exhaust = settings.aircraft.spec().exhaust;
@@ -632,6 +602,19 @@ fn update_trails(
                 let key = (p.id, slot);
                 let (pos, _) = crate::sim_render::remote_missile_pose(&combat, key, &m);
                 emitters.push((Source::RemoteMissile(key, m.spec), &SMOKE, pos));
+            }
+        }
+        // Their contrails, high enough (as the player's own).
+        let kind = crate::aircraft::AircraftKind::of_remote(p);
+        let from = if kind.spectre() { 2 * CONTRAIL_VIEW_Z } else { CONTRAIL_VIEW_Z };
+        if !p.on_ground && p.chute.is_none() && p.view.view_z >= from {
+            let (pos, rot) = crate::sim_render::remote_pose(&combat, p);
+            for (k, &o) in crate::aircraft::engine_exits(kind).iter().enumerate() {
+                emitters.push((
+                    Source::RemoteContrail(p.id, k),
+                    &CONTRAIL,
+                    pos + (rot * o).as_dvec3(),
+                ));
             }
         }
         if p.smoke > 0 && p.chute.is_none() {

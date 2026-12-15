@@ -147,7 +147,7 @@ impl Shape {
         if spec.helicopter || matches!(kind, AircraftKind::C5 | AircraftKind::AC130) {
             return None;
         }
-        let tips = crate::trails::wingtips(kind, sweep)?;
+        let tips = crate::aircraft::wingtips(kind, sweep)?;
         let radius = tips[1].x.abs() * WIDTH;
         let rim_z = (tips[1].z + 1.0).max(spec.eye.z + 4.0);
         let apex_z = (rim_z - radius * DEPTH).max(spec.eye.z + 0.5);
