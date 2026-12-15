@@ -1361,6 +1361,47 @@ fn console_kills_count_on_the_leaderboard() {
     assert_eq!((p.sorties, p.air_kills, p.ground_kills), (1, 2, 1));
 }
 
+/// The pilot roster keeps every campaign's scores: recording one again replaces its tally,
+/// another campaign adds to the totals.
+#[test]
+fn the_pilot_roster_keeps_scores_over_campaigns() {
+    let kill = |tag| Report::FlightDestroyed { tag, side: Side::Red, x: 0, y: 0, by: Some(P0) };
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[kill(999)]);
+    let mut roster = PilotRoster::default();
+    assert!(roster.record(&c, 100));
+    assert!(!roster.record(&c, 200), "nothing new: nothing changes");
+    take(&mut c, P0, MissionKind::Recon);
+    c.tick(1.0, &WorldView::default(), &[kill(998)]);
+    finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+    assert!(roster.record(&c, 300));
+    let first = c.pilot_record(P0);
+    let t = &roster.totals(None)[0];
+    assert_eq!((t.name.as_str(), t.points), ("Player", first.points as i64), "replaced, not added");
+    assert_eq!((t.campaigns, t.sorties, t.air_kills, t.last_flown), (1, 1, 2, 300));
+    // The campaign is reset: a new one with its own uid, the totals go on.
+    let mut next = campaign("central_europe", 3);
+    next.uid = new_uid(12345, next.setup.seed);
+    assert_ne!(next.roster_uid(), c.roster_uid());
+    next.tick(1.0, &WorldView::default(), &[kill(997)]);
+    roster.record(&next, 400);
+    let t = &roster.totals(None)[0];
+    assert_eq!(t.campaigns, 2);
+    assert_eq!(t.points, (first.points + tuning::POINTS_AIR_KILL) as i64);
+    assert_eq!(t.best, first.best);
+    // Live: the other campaigns' totals and this one's records, as recorded.
+    let earlier = roster.totals(Some(next.roster_uid()));
+    assert_eq!(all_time(&earlier, &next)[0].points, t.points);
+    // A save from before uids: the same uid on every load, the file keeps it.
+    let json = serde_json::to_string(&c).unwrap();
+    let back: CampaignState = serde_json::from_str(&json).unwrap();
+    assert_eq!((back.uid, back.roster_uid()), (0, c.roster_uid()));
+    let json = serde_json::to_string(&next).unwrap();
+    assert_eq!(serde_json::from_str::<CampaignState>(&json).unwrap().uid, next.uid);
+    let json = serde_json::to_string(&roster).unwrap();
+    assert_eq!(serde_json::from_str::<PilotRoster>(&json).unwrap(), roster);
+}
+
 #[test]
 fn a_pending_sortie_earns_its_points_when_settled() {
     let mut c = campaign("central_europe", 3);

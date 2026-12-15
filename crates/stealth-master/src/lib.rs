@@ -324,6 +324,36 @@ mod tests {
     }
 
     #[test]
+    fn a_server_shows_its_top_pilots() {
+        let mut l = List::default();
+        let t = Instant::now();
+        let mut r: ServerReport = serde_json::from_slice(&report("Alpha", 28989, 1)).unwrap();
+        r.top = (0..14)
+            .map(|k| stealth_master_proto::TopPilot {
+                name: if k == 0 { "P0".into() } else { format!("Ace <{k}>") },
+                points: 12_000 - k * 1000,
+                sorties: 30,
+                ..Default::default()
+            })
+            .collect();
+        l.handle("POST", "/api/servers", &serde_json::to_vec(&r).unwrap(), A, t);
+        let e = &l.entries(t)[0];
+        assert_eq!(e.report.top.len(), stealth_master_proto::TOP_PILOTS, "ten at most");
+        let page = l.handle("GET", &format!("/server/{}", e.id), b"", A, t).text().into_owned();
+        assert!(page.contains("Top pilots"));
+        assert!(page.contains(">12,000<") && page.contains(">3,000<") && !page.contains(">2,000<"));
+        assert!(page.contains("Ace &lt;9&gt;") && !page.contains("Ace <"));
+        assert!(page.contains("P0<span class=\"tag\">ONLINE</span>"), "connected now");
+        // An older game's report has none: no section.
+        let old = l.handle("POST", "/api/servers", &report("Bravo", 29000, 1), B, t);
+        assert_eq!(old.status, 200);
+        let id = server_id("Bravo", &B.to_string());
+        assert!(
+            !l.handle("GET", &format!("/server/{id}"), b"", A, t).text().contains("Top pilots")
+        );
+    }
+
+    #[test]
     fn a_server_has_a_page_with_its_live_map() {
         let mut l = List::default();
         let t = Instant::now();

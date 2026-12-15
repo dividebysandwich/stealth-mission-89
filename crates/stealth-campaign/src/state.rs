@@ -1015,6 +1015,10 @@ fn yes() -> bool {
     true
 }
 
+fn no_uid(v: &u64) -> bool {
+    *v == 0
+}
+
 /// The rules the campaign is fought under (kept with it: the same whoever serves it later).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CampaignRules {
@@ -1207,6 +1211,10 @@ pub struct Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CampaignState {
     pub setup: CampaignSetup,
+    /// The campaign's identity in the pilot roster ([`crate::PilotRoster`]); 0 in a save from
+    /// before it had one ([`CampaignState::roster_uid`]).
+    #[serde(default, skip_serializing_if = "no_uid")]
+    pub uid: u64,
     /// What each side flies and fields in the era, when it is not the theater's own (the
     /// base mission's; none: the classic choices).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2046,6 +2054,7 @@ impl CampaignState {
             players: vec![PlayerSlot { id: PlayerId(0), name: "Player".into(), sortie: None }],
             history: Vec::new(),
             console_kills: Vec::new(),
+            uid: 0,
             log: Vec::new(),
             chat: Vec::new(),
             next_id: 1,

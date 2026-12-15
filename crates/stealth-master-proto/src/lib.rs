@@ -22,6 +22,8 @@ pub const EXPIRE_AFTER: u64 = 90;
 pub const MAX_TEXT: usize = 64;
 pub const MAX_PLAYERS: usize = 64;
 pub const MAX_PLACES: usize = 256;
+/// The best pilots a report names.
+pub const TOP_PILOTS: usize = 10;
 
 /// A game server's state.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -48,6 +50,24 @@ pub struct ServerReport {
     pub players: Vec<ReportPlayer>,
     /// The campaign's map (none from an older game).
     pub map: Option<LiveMap>,
+    /// The server's best pilots over all its campaigns (its pilot roster), the most points
+    /// first, at most [`TOP_PILOTS`] (none from an older game).
+    pub top: Vec<TopPilot>,
+}
+
+/// A pilot's all-time totals on a server.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TopPilot {
+    pub name: String,
+    pub points: i64,
+    /// Campaigns he flew in.
+    pub campaigns: u32,
+    pub sorties: u32,
+    /// Objectives achieved.
+    pub achieved: u32,
+    pub air_kills: u32,
+    pub ground_kills: u32,
 }
 
 /// The campaign's map: the theater and its places. Map units: x east, y south, `0..0x8000` in
@@ -156,6 +176,8 @@ impl ServerReport {
             cut(&mut p.name);
             cut(&mut p.status);
         }
+        self.top.truncate(TOP_PILOTS);
+        self.top.iter_mut().for_each(|p| cut(&mut p.name));
         if let Some(m) = &mut self.map {
             m.theater.retain(|c| c.is_ascii_alphanumeric() || c == '_');
             cut(&mut m.theater);

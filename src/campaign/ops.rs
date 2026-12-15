@@ -309,7 +309,7 @@ pub fn block_input(
     }
 }
 
-/// Test aids: `--campaign-tab board|map|flights|airdefense|logistics|players|debrief|log|chat`
+/// Test aids: `--campaign-tab board|map|flights|airdefense|logistics|players|alltime|debrief|log|chat`
 /// opens a pane (`map`: none), `--campaign-take <n>` takes the n-th mission of the board (0: the
 /// first) once the campaign is up.
 pub fn test_pane() -> Option<Option<Pane>> {
@@ -322,7 +322,7 @@ pub fn test_pane() -> Option<Option<Pane>> {
         "logistics" | "forces" => Some(Pane::Logistics),
         "debrief" => Some(Pane::Debrief),
         "log" => Some(Pane::Log),
-        "players" => Some(Pane::Players),
+        "players" | "alltime" => Some(Pane::Players),
         "chat" => Some(Pane::Chat),
         "exit" => Some(Pane::Exit),
         _ => Some(Pane::Missions),
@@ -2624,18 +2624,81 @@ fn players(ui: &mut egui::Ui, c: &ActiveCampaign, voice: &mut crate::voice::Voic
     });
     ui.add_space(8.0);
     section(ui, t!("ops-section-leaderboard"));
+    // This campaign's records, or everybody's over all the campaigns (the pilot roster).
+    let key = egui::Id::new("leaders-all-time");
+    let mut all_time = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or_else(test_all_time);
+    let options = [(false, None, t!("ops-board-campaign")), (true, None, t!("ops-board-all-time"))];
+    if let Some(v) = shell::segmented(ui, all_time, &options, 40.0) {
+        all_time = v;
+        ui.data_mut(|d| d.insert_temp(key, v));
+    }
+    ui.add_space(4.0);
     let height = (ui.available_height() - 70.0).max(100.0);
     egui::ScrollArea::vertical()
         .id_salt("leaders")
         .max_height(height)
         .auto_shrink([false, true])
-        .show(ui, |ui| leaderboard(ui, c, "leaders"));
+        .show(ui, |ui| {
+            if all_time {
+                all_time_board(ui, c);
+            } else {
+                leaderboard(ui, c, "leaders");
+            }
+        });
     if c.role == Role::Local {
         ui.add_space(10.0);
         ui.label(egui::RichText::new(t!("ops-alone")).color(DIM));
     }
     ui.add_space(10.0);
     ui.label(egui::RichText::new(t!("ops-rules", rules = rules_text(&c.rules))).color(DIM));
+}
+
+/// `--campaign-tab alltime`: the PLAYERS pane opens on the ALL TIME leaderboard.
+fn test_all_time() -> bool {
+    let args: Vec<String> = std::env::args().collect();
+    args.windows(2).any(|w| w[0] == "--campaign-tab" && w[1] == "alltime")
+}
+
+/// Every pilot's scores over all the campaigns of the game (or the server), this one's as
+/// they are now, the most points first.
+fn all_time_board(ui: &mut egui::Ui, c: &ActiveCampaign) {
+    let rows: Vec<_> = c.all_time().into_iter().filter(|p| p.active()).collect();
+    let me = c.state().player_name(c.me).unwrap_or("");
+    egui::Grid::new("all-time").num_columns(7).spacing(egui::vec2(22.0, 6.0)).striped(true).show(
+        ui,
+        |ui| {
+            for h in [
+                "ops-col-pilot",
+                "career-rank",
+                "ops-col-points",
+                "ops-col-campaigns",
+                "ops-col-sorties",
+                "ops-col-objectives",
+                "ops-col-kills",
+            ] {
+                ui.label(egui::RichText::new(t!(h)).color(DIM));
+            }
+            ui.end_row();
+            for p in &rows {
+                let mut name = egui::RichText::new(&p.name).color(BRIGHT);
+                if p.name.eq_ignore_ascii_case(me) {
+                    name = name.strong();
+                }
+                let points = p.points.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+                ui.label(name);
+                ui.label(rank_of(points));
+                ui.label(egui::RichText::new(p.points.to_string()).color(BRIGHT));
+                ui.label(p.campaigns.to_string());
+                ui.label(p.sorties.to_string());
+                ui.label(p.achieved.to_string());
+                ui.label(format!("{}/{}", p.air_kills, p.ground_kills));
+                ui.end_row();
+            }
+        },
+    );
+    if rows.is_empty() {
+        ui.label(egui::RichText::new(t!("ops-no-sorties")).color(DIM));
+    }
 }
 
 /// Every pilot of the campaign (who has left too), the most points first.

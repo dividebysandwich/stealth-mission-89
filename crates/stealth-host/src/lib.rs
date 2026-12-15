@@ -8,6 +8,7 @@ pub mod facilities;
 pub mod glue;
 pub mod host;
 pub mod munitions;
+pub mod roster;
 pub mod rules;
 pub mod save;
 pub mod sky;

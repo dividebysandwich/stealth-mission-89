@@ -27,6 +27,8 @@ pub enum ClientEvent {
         rules: Rules,
         state: Box<CampaignState>,
         resume: Option<Resume>,
+        /// The server's pilot roster before this campaign.
+        earlier: Vec<stealth_campaign::RosterPilot>,
     },
     /// Not taken in, or gone: why.
     Closed(Text),
@@ -174,9 +176,9 @@ impl Client {
 
     fn message(&mut self, msg: ToClient) -> Option<ClientEvent> {
         Some(match msg {
-            ToClient::Welcome { id, server, rules, state, resume } => {
+            ToClient::Welcome { id, server, rules, state, resume, earlier } => {
                 self.id = Some(id);
-                ClientEvent::Welcome { id, server, rules, state, resume }
+                ClientEvent::Welcome { id, server, rules, state, resume, earlier }
             }
             ToClient::Reject { reason, text } => {
                 self.closed = true;

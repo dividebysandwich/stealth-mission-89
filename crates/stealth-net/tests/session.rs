@@ -1275,3 +1275,49 @@ fn a_wso_crews_another_players_strike_eagle_and_takes_it_over() {
     assert_eq!(w.sim.owner_seat(pb.0), Seat::Gunner);
     assert_eq!(w.sim.pilot_bays(pb.0)[0], (1, 4), "his AMRAAMs went with the aircraft");
 }
+
+/// A joining player is sent the server's pilot roster (its best pilots and his own record),
+/// and the server list gets the top ten over all the campaigns.
+#[test]
+fn the_pilot_roster_comes_with_the_welcome_and_the_report() {
+    use stealth_campaign::RosterPilot;
+    let mut w = world();
+    let pilot = |name: &str, points: i64| RosterPilot {
+        name: name.into(),
+        campaigns: 1,
+        sorties: 2,
+        points,
+        ..Default::default()
+    };
+    // The roster sorted, as `PilotRoster::totals` gives it: Maverick far down.
+    let mut earlier: Vec<RosterPilot> =
+        (0..150).map(|k| pilot(&format!("Ace {k}"), 2000 - k as i64 * 10)).collect();
+    earlier.push(pilot("Maverick", 5));
+    w.server.earlier = earlier;
+    let port = w.server.port().unwrap();
+    let mut c = Client::connect(&format!("127.0.0.1:{port}"), "maverick").unwrap();
+    let mut now = Instant::now();
+    let mut got = None;
+    for _ in 0..300 {
+        now += Duration::from_millis(66);
+        for e in frame(&mut w, &mut c, None, now) {
+            if let ClientEvent::Welcome { earlier, state, .. } = e {
+                got = Some((earlier, state));
+            }
+        }
+        if got.is_some() {
+            break;
+        }
+    }
+    let (earlier, state) = got.expect("welcome");
+    assert_eq!(earlier.len(), 101, "the best hundred and his own");
+    assert_eq!(earlier[0].name, "Ace 0");
+    let all = stealth_campaign::all_time(&earlier, &state);
+    let me = all.iter().find(|p| p.name.eq_ignore_ascii_case("maverick")).unwrap();
+    assert_eq!((me.points, me.campaigns), (5, 1));
+    let report = stealth_net::master::report(&w.server, &w.host, &w.sim, true);
+    let names: Vec<&str> = report.top.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names.len(), stealth_master_proto::TOP_PILOTS);
+    assert_eq!((names[0], names[9]), ("Ace 0", "Ace 9"));
+    assert_eq!(report.top[0].points, 2000);
+}

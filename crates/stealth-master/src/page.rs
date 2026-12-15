@@ -1,12 +1,13 @@
 //! The server list as a web page: a row per server with its name and players, opened for the
-//! theater, the campaign's clock and settings, the places each side holds, who plays and the
-//! live map (the places and the flying players over the theater's picture). A server's own
+//! theater, the campaign's clock and settings, the places each side holds, who plays, the
+//! server's best pilots over all its campaigns (its top 10) and the live map (the places and
+//! the flying players over the theater's picture). A server's own
 //! page (`/server/<id>`) shows it opened with a bigger map. A little script fetches the page
 //! again every few seconds and swaps in what changed (without it, the page reloads).
 
 use std::fmt::Write;
 
-use stealth_master_proto::{MapPos, ServerEntry};
+use stealth_master_proto::{MapPos, ServerEntry, ServerReport};
 
 /// The theaters' map pictures (`--export-maps` in the game), 0..0x8000 map units both ways.
 const MAPS: [(&str, &[u8]); 12] = [
@@ -103,7 +104,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 td, th { text-align: left; padding: 3px 8px 3px 0; }
 th { color: var(--dim); font-weight: 500; font-size: 13px; }
-td.n { text-align: right; padding-right: 12px; }
+td.n, th.n { text-align: right; padding-right: 12px; }
 .blue { color: var(--blue); } .red { color: var(--red); } .neutral { color: var(--neutral); }
 ul { margin: 0; padding: 0; list-style: none; }
 li { padding: 2px 0; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -112,7 +113,13 @@ li .what { color: var(--dim); }
 .addr { font: 13px ui-monospace, Menlo, Consolas, monospace; color: var(--dim); }
 .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 6px;
   padding: 28px 16px; text-align: center; color: var(--dim); }
-.map { grid-column: 1 / -1; }
+.map, .wide { grid-column: 1 / -1; }
+.scroll { overflow-x: auto; }
+.top td:first-child, .top th:first-child { color: var(--dim); width: 2.5ch; }
+.top td.who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 22ch; }
+.top tr.first td.who, .top tr.first td.pts { color: var(--amber); }
+.top td.pts { font-weight: 600; }
 .map svg { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #11212f;
   border: 1px solid var(--line); border-radius: 4px; }
 .map svg text { font-family: ui-monospace, Menlo, Consolas, monospace; paint-order: stroke;
@@ -128,7 +135,7 @@ footer { margin-top: 24px; color: var(--dim); font-size: 13px; }
 footer code { font-size: 12px; }
 @media (max-width: 560px) {
   .head, details > summary { grid-template-columns: 1fr 7ch; }
-  .head .t, .theater { display: none; }
+  .head .t, .theater, .top .opt { display: none; }
 }
 "#;
 
@@ -296,8 +303,43 @@ fn server(h: &mut String, s: &ServerEntry, open: bool) {
         h.push_str("</ul>");
     }
     h.push_str("</section>");
+    top(h, r);
     map(h, s, open);
     h.push_str("</div></details>");
+}
+
+/// The server's best pilots over all its campaigns (those connected now marked).
+fn top(h: &mut String, r: &ServerReport) {
+    if r.top.is_empty() {
+        return;
+    }
+    h.push_str(
+        "<section class=\"wide\"><h2>Top pilots, all campaigns</h2><div class=\"scroll\">\
+         <table class=\"top\"><tr><th>#</th><th>Pilot</th><th class=\"n\">Points</th>\
+         <th class=\"n\">Sorties</th><th class=\"n opt\">Objectives</th>\
+         <th class=\"n\">Air kills</th><th class=\"n\">Ground kills</th>\
+         <th class=\"n opt\">Campaigns</th></tr>",
+    );
+    for (k, p) in r.top.iter().enumerate() {
+        let online = r.players.iter().any(|q| q.name.eq_ignore_ascii_case(&p.name));
+        let _ = write!(
+            h,
+            "<tr{}><td>{}</td><td class=\"who\">{}{}</td><td class=\"n pts\">{}</td>\
+             <td class=\"n\">{}</td><td class=\"n opt\">{}</td><td class=\"n\">{}</td>\
+             <td class=\"n\">{}</td><td class=\"n opt\">{}</td></tr>",
+            if k == 0 { " class=\"first\"" } else { "" },
+            k + 1,
+            esc(&p.name),
+            if online { "<span class=\"tag\">ONLINE</span>" } else { "" },
+            thousands(p.points),
+            p.sorties,
+            p.achieved,
+            p.air_kills,
+            p.ground_kills,
+            p.campaigns,
+        );
+    }
+    h.push_str("</table></div></section>");
 }
 
 /// A side's colour on the map.
@@ -404,7 +446,7 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
             font * 1.15,
             font * 0.3,
             esc(name),
-            thousands(p.alt.max(0)),
+            thousands(p.alt.max(0) as i64),
         );
     }
     h.push_str(
@@ -421,9 +463,9 @@ fn map(h: &mut String, s: &ServerEntry, own_page: bool) {
 }
 
 /// "12,400".
-fn thousands(n: i32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
+fn thousands(n: i64) -> String {
+    let s = n.unsigned_abs().to_string();
+    let mut out = String::from(if n < 0 { "-" } else { "" });
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push(',');
