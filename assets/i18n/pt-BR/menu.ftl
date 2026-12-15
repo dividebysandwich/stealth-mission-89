@@ -440,6 +440,13 @@ menu-crash-protection = Proteção contra colisão
         Arremete automaticamente perto do solo (trem recolhido)
         Contato com o solo e colisões não são fatais
         Desligada: o solo sempre pode ser atingido
+menu-tutorial = Tutorial interativo
+    .facts =
+        Passo a passo da decolagem ao pouso, em qualquer teatro e missão
+        Uma seta aponta a parte do cockpit a usar, que pisca em azul
+        Um quadro diz o que fazer e com quais teclas
+        Dica: ative a proteção contra colisões e escolha inimigos novatos
+        Somente missões avulsas
 menu-tacview-export = Exportar
     .facts =
         Salva cada voo como gravação do Tacview (.acmi)

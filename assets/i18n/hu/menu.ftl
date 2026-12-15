@@ -440,6 +440,13 @@ menu-crash-protection = Ütközésvédelem
         Automatikusan felhúz a talaj közelében (behúzott futóval)
         A földet érés és az ütközések nem végzetesek
         Kikapcsolva: a talajnak mindig neki lehet menni
+menu-tutorial = Interaktív oktató
+    .facts =
+        Lépésről lépésre a felszállástól a leszállásig, bármely hadszíntéren és küldetésben
+        Egy nyíl mutatja a következő pilótafülke-elemet, amely kéken villog
+        Egy doboz megmondja, mit kell tenni és mely billentyűkkel
+        Tipp: kapcsold be a lezuhanás elleni védelmet és válassz tapasztalatlan ellenfeleket
+        Csak egyedi küldetések
 menu-tacview-export = Exportálás
     .facts =
         Minden repülést Tacview-felvételként (.acmi) ment

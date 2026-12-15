@@ -440,6 +440,13 @@ menu-crash-protection = Cosaint in aghaidh tuairteanna
         Tarraingíonn suas go huathoibríoch gar don talamh (gear suas)
         Ní bhíonn teagmháil leis an talamh ná imbhuailtí marfach
         As: is féidir an talamh a bhualadh i gcónaí
+menu-tutorial = Teagaisc idirghníomhach
+    .facts =
+        Céim ar chéim ón éirí de thalamh go dtí an tuirlingt, in aon limistéar agus misean
+        Taispeánann saighead an chuid den choicpit le húsáid, a chaochann gorm
+        Insíonn bosca cad atá le déanamh agus cé na heochracha
+        Leid: cas cosaint ar thuairteáil air agus roghnaigh naimhde gan taithí
+        Misin aonair amháin
 menu-tacview-export = Easpórtáil
     .facts =
         Sábhálann gach eitilt mar thaifead Tacview (.acmi)

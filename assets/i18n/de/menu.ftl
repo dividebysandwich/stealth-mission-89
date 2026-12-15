@@ -440,6 +440,13 @@ menu-crash-protection = Absturzschutz
         Zieht in Bodennähe automatisch hoch (Fahrwerk eingefahren)
         Bodenberührung und Kollisionen sind nicht tödlich
         Aus: Der Boden kann immer getroffen werden
+menu-tutorial = Interaktives Tutorial
+    .facts =
+        Schritt für Schritt vom Start bis zur Landung, in jedem Schauplatz und jeder Mission
+        Ein Pfeil zeigt auf das nächste Cockpitteil, das blau blinkt
+        Ein Kasten sagt, was zu tun ist und mit welchen Tasten
+        Tipp: Absturzschutz einschalten und unerfahrene Gegner wählen
+        Nur Einzelmissionen
 menu-tacview-export = Export
     .facts =
         Speichert jeden Flug als Tacview-Aufzeichnung (.acmi)

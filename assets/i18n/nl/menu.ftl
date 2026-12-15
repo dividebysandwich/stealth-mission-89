@@ -440,6 +440,13 @@ menu-crash-protection = Crashbeveiliging
         Trekt automatisch op vlak bij de grond (landingsgestel ingetrokken)
         Contact met de grond en botsingen zijn niet dodelijk
         Uit: de grond kan altijd worden geraakt
+menu-tutorial = Interactieve handleiding
+    .facts =
+        Stap voor stap van de start tot de landing, in elk gebied en elke missie
+        Een pijl wijst naar het cockpitonderdeel dat je nu gebruikt, dat blauw knippert
+        Een kader zegt wat je moet doen en met welke toetsen
+        Tip: zet crashbescherming aan en kies onervaren tegenstanders
+        Alleen losse missies
 menu-tacview-export = Exporteren
     .facts =
         Slaat elke vlucht op als Tacview-opname (.acmi)

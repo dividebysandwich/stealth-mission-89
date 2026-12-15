@@ -440,6 +440,13 @@ menu-crash-protection = Protezzjoni mill-ħabtiet
         Titla' awtomatikament qrib l-art (gear mgħolli)
         Il-kuntatt mal-art u l-kolliżjonijiet mhumiex fatali
         Off: l-art dejjem tista' tintlaqat
+menu-tutorial = Tutorjal interattiv
+    .facts =
+        Pass pass mit-tlugħ sal-inżul, fi kwalunkwe teatru u missjoni
+        Vleġġa tipponta lejn il-parti tal-cockpit li trid tuża, li tteptep blu
+        Kaxxa tgħid x'għandek tagħmel u b'liema tasti
+        Parir: ixgħel il-protezzjoni mill-ħabta u agħżel għedewwa bla esperjenza
+        Missjonijiet singoli biss
 menu-tacview-export = Esporta
     .facts =
         Jaħżen kull titjira bħala reġistrazzjoni Tacview (.acmi)

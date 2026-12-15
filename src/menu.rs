@@ -1585,16 +1585,7 @@ fn crash_option(ui: &mut egui::Ui, settings: &mut SettingsMut) {
 /// The interactive tutorial, in the simulation group: single missions only (a career or campaign
 /// pilot knows the cockpit).
 fn tutorial_option(ui: &mut egui::Ui, tutorial: &mut bool) {
-    facts(
-        ui.checkbox(tutorial, "Interactive tutorial"),
-        &[
-            "Step by step from the takeoff to the landing, in any theater and mission",
-            "An arrow points at the cockpit part to use next, which blinks blue",
-            "The tooltip says what to do and which hotkeys to use",
-            "Tip: enable crash protection and choose green opponents",
-            "Single missions only",
-        ],
-    );
+    facts(ui.checkbox(tutorial, t!("menu-tutorial")), t_lines!("menu-tutorial.facts"));
 }
 
 pub(crate) fn tacview_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {

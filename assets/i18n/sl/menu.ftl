@@ -440,6 +440,13 @@ menu-crash-protection = Zaščita pred strmoglavljenjem
         Samodejno izravna blizu tal (podvozje uvlečeno)
         Stik s tlemi in trki niso usodni
         Izklopljeno: v tla se je vedno mogoče zabiti
+menu-tutorial = Interaktivni vodnik
+    .facts =
+        Korak za korakom od vzleta do pristanka, na vsakem bojišču in v vsaki misiji
+        Puščica kaže na naslednji del pilotske kabine, ki modro utripa
+        Okvir pove, kaj storiti in s katerimi tipkami
+        Nasvet: vklopite zaščito pred strmoglavljenjem in izberite neizkušene nasprotnike
+        Samo posamezne misije
 menu-tacview-export = Izvoz
     .facts =
         Vsak let shrani kot posnetek Tacview (.acmi)
