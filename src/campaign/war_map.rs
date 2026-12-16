@@ -218,6 +218,10 @@ pub(super) fn map(
     let resp = ui.interact(rect, ui.id().with("war map"), egui::Sense::click_and_drag());
     ui.painter().rect_filled(rect, 0.0, egui::Color32::BLACK);
     fit_map(c, rect);
+    // Not fitted yet (egui's first screen): its scale is 0, which puts the map at infinity.
+    if !c.ui.fitted {
+        return;
+    }
     // What shows of the map beside the pane.
     let clear = egui::Rect::from_min_max(egui::pos2(rect.left() + pane, rect.top()), rect.max);
     // Something picked in a list: brought into view beside the pane.
@@ -261,7 +265,7 @@ pub(super) fn map(
         }
         if let (Some(a), Some(b)) = (st.site(ins.from), st.site(ins.target)) {
             let pts = [at(a.x, a.y), at(b.x, b.y)];
-            painter.extend(egui::Shape::dashed_line(
+            painter.extend(map_draw::dashed_line(
                 &pts,
                 egui::Stroke::new(1.5, FRIENDLY_BLUE),
                 6.0,
@@ -343,12 +347,7 @@ pub(super) fn map(
         let base = c.ui.base.unwrap_or(o.base);
         if let Some(b) = st.site(base) {
             let pts = [at(b.x, b.y), at(o.x, o.y)];
-            painter.extend(egui::Shape::dashed_line(
-                &pts,
-                egui::Stroke::new(2.5, colour),
-                10.0,
-                6.0,
-            ));
+            painter.extend(map_draw::dashed_line(&pts, egui::Stroke::new(2.5, colour), 10.0, 6.0));
         }
         painter.circle_stroke(at(o.x, o.y), 14.0 * k, egui::Stroke::new(3.0, colour));
     }
@@ -408,7 +407,7 @@ pub(super) fn map(
                                     Layer::Insertions,
                                     t!("ops-legend-insertion"),
                                     |p, c0| {
-                                        p.extend(egui::Shape::dashed_line(
+                                        p.extend(map_draw::dashed_line(
                                             &[c0 - egui::vec2(8.0, 0.0), c0 + egui::vec2(8.0, 0.0)],
                                             egui::Stroke::new(1.5, FRIENDLY_BLUE),
                                             6.0,

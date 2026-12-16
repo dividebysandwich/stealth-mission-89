@@ -1674,7 +1674,7 @@ fn map_view(
             tips.add(p, t!("planner-uav"), "", UAV_PINK)
                 .line(t!("mt-flying-at", target = target))
                 .symbol(drone_cross);
-            painter.extend(egui::Shape::dashed_line(
+            painter.extend(map_draw::dashed_line(
                 &[p, to_screen(t.x as f32, t.y as f32)],
                 egui::Stroke::new(0.8, UAV_PINK.gamma_multiply(0.5)),
                 3.0,
@@ -2040,7 +2040,7 @@ fn detection_circle(c: egui::Pos2, r: f32, doppler: bool, alpha: f32) -> Vec<egu
         .map(|k| c + egui::Vec2::angled(k as f32 / n as f32 * std::f32::consts::TAU) * r)
         .collect();
     let mut shapes = vec![egui::Shape::circle_filled(c, r, fill)];
-    shapes.extend(egui::Shape::dotted_line(&pts, stroke.color, 4.0, 0.9));
+    shapes.extend(map_draw::dotted_line(&pts, stroke.color, 4.0, 0.9));
     shapes
 }
 
@@ -2534,7 +2534,7 @@ fn vertical_view(
     let feet = planner.profile.feet() as f32;
     let flown: Vec<egui::Pos2> =
         v.ground.iter().enumerate().map(|(c, &g)| egui::pos2(col_x(c), alt_y(g + feet))).collect();
-    painter.extend(egui::Shape::dashed_line(&flown, egui::Stroke::new(1.5, BRIGHT), 6.0, 4.0));
+    painter.extend(map_draw::dashed_line(&flown, egui::Stroke::new(1.5, BRIGHT), 6.0, 4.0));
 
     // The route points.
     for (i, &d) in v.marks.iter().enumerate().skip(1) {
@@ -2545,7 +2545,7 @@ fn vertical_view(
             Some(RouteKind::Land) => FRIENDLY_BLUE,
             _ => GREEN,
         };
-        painter.extend(egui::Shape::dashed_line(
+        painter.extend(map_draw::dashed_line(
             &[egui::pos2(x, plot.top()), egui::pos2(x, plot.bottom())],
             egui::Stroke::new(1.0, colour.gamma_multiply(0.6)),
             3.0,

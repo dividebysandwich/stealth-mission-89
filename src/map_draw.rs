@@ -165,18 +165,48 @@ pub fn picture(painter: &egui::Painter, view: &MapView, tex: Option<&egui::Textu
     }
 }
 
+/// Paths longer than this (points) are not dashed: egui pushes a shape for every dash, and its
+/// dash loop never ends on an infinite segment (a client froze and ate all memory on a war map
+/// drawn at scale 0).
+const MAX_DASHED: f32 = 1.0e6;
+
+/// The path is finite and not absurdly long.
+fn dashable(path: &[egui::Pos2]) -> bool {
+    path.iter().all(|p| p.x.is_finite() && p.y.is_finite())
+        && path.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() <= MAX_DASHED
+}
+
+/// `egui::Shape::dashed_line`, nothing for a path that is not `dashable`.
+pub fn dashed_line(
+    path: &[egui::Pos2],
+    stroke: egui::Stroke,
+    dash: f32,
+    gap: f32,
+) -> Vec<egui::Shape> {
+    if dashable(path) { egui::Shape::dashed_line(path, stroke, dash, gap) } else { Vec::new() }
+}
+
+/// `egui::Shape::dotted_line`, nothing for a path that is not `dashable`.
+pub fn dotted_line(
+    path: &[egui::Pos2],
+    colour: egui::Color32,
+    spacing: f32,
+    radius: f32,
+) -> Vec<egui::Shape> {
+    if dashable(path) {
+        egui::Shape::dotted_line(path, colour, spacing, radius)
+    } else {
+        Vec::new()
+    }
+}
+
 /// A SAM site's missile range: a dotted red circle.
 pub fn missile_circle(c: egui::Pos2, r: f32, alpha: f32) -> Vec<egui::Shape> {
     let n = ((r * std::f32::consts::TAU / 2.0) as usize).clamp(24, 720);
     let pts: Vec<egui::Pos2> = (0..=n)
         .map(|k| c + egui::Vec2::angled(k as f32 / n as f32 * std::f32::consts::TAU) * r)
         .collect();
-    egui::Shape::dashed_line(
-        &pts,
-        egui::Stroke::new(1.4, MISSILE_RED.gamma_multiply(alpha * 0.8)),
-        3.0,
-        4.0,
-    )
+    dashed_line(&pts, egui::Stroke::new(1.4, MISSILE_RED.gamma_multiply(alpha * 0.8)), 3.0, 4.0)
 }
 
 /// Where a unit opens fire: a thin yellow circle.
@@ -1022,5 +1052,27 @@ mod tests {
         assert!(!MapPrefs::default().app6);
         let p: MapPrefs = serde_json::from_str("{}").unwrap();
         assert!(!p.app6);
+    }
+
+    /// A map drawn at scale 0 (not fitted yet) puts a column's route at infinity: egui's dash
+    /// loop never ends on such a segment (its length is `hypot(NaN, inf)` = inf).
+    #[test]
+    fn no_dashes_at_infinity() {
+        let view = MapView {
+            rect: egui::Rect::from_min_max(egui::pos2(96.0, 60.0), egui::pos2(10000.0, 10000.0)),
+            centre: egui::Vec2::ZERO,
+            scale: 0.0,
+        };
+        let pts: Vec<_> = [(33568, 562), (35408, -1392)]
+            .iter()
+            .map(|&(x, y)| view.to_screen(x as f32, y as f32))
+            .collect();
+        let stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
+        assert!(dashed_line(&pts, stroke, 4.0, 3.0).is_empty());
+        assert!(dotted_line(&pts, egui::Color32::WHITE, 4.0, 1.0).is_empty());
+        assert!(missile_circle(egui::pos2(0.0, 0.0), f32::INFINITY, 1.0).is_empty());
+        // An ordinary path still dashes.
+        let line = [egui::pos2(0.0, 0.0), egui::pos2(70.0, 0.0)];
+        assert_eq!(dashed_line(&line, stroke, 4.0, 3.0).len(), 10);
     }
 }

@@ -639,7 +639,7 @@ pub fn draw(
         let faint = egui::Stroke::new(1.2, FRIENDLY_BLUE.gamma_multiply(0.6));
         for route in &pic.columns {
             let pts: Vec<egui::Pos2> = route.iter().map(|&(x, y)| at(x, y)).collect();
-            painter.extend(egui::Shape::dashed_line(&pts, faint, 4.0, 3.0));
+            painter.extend(map_draw::dashed_line(&pts, faint, 4.0, 3.0));
             if let [.., a, b] = pts[..] {
                 let fwd = (b - a).normalized();
                 let side = egui::vec2(-fwd.y, fwd.x);
@@ -674,7 +674,7 @@ pub fn draw(
         for s in &pic.supply {
             let faint = egui::Stroke::new(1.0, MISSILE_RED.gamma_multiply(0.45));
             let pts: Vec<egui::Pos2> = s.route.iter().map(|&(x, y)| at(x, y)).collect();
-            painter.extend(egui::Shape::dashed_line(&pts, faint, 3.0, 3.0));
+            painter.extend(map_draw::dashed_line(&pts, faint, 3.0, 3.0));
             for v in &s.vehicles {
                 let p = at(v.x, v.y);
                 let ink = lit(UnitRef::Aaa(v.index));
@@ -860,7 +860,7 @@ fn reach_circle(c: egui::Pos2, r: f32) -> Vec<egui::Shape> {
         .map(|k| c + egui::Vec2::angled(k as f32 / n as f32 * std::f32::consts::TAU) * r)
         .collect();
     let stroke = egui::Stroke::new(1.2, FRIENDLY_BLUE.gamma_multiply(0.3));
-    egui::Shape::dashed_line(&pts, stroke, 3.0, 5.0)
+    map_draw::dashed_line(&pts, stroke, 3.0, 5.0)
 }
 
 /// The legend lines of the picture, with their layers' checkboxes; the SAM sites' (and a
