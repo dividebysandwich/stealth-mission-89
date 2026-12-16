@@ -160,6 +160,7 @@ pub struct Prefs {
     pub ui_scale: f32,
     pub radio_ducking: f32,
     pub kill_cam: bool,
+    pub hit_feedback: bool,
 }
 
 const VR_SCALE_VERSION: u32 = 2;
@@ -269,6 +270,7 @@ impl Default for Prefs {
             ui_scale: 1.0,
             radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
             kill_cam: false,
+            hit_feedback: true,
         }
     }
 }
@@ -418,6 +420,7 @@ impl Prefs {
             ui_scale: s.ui_scale,
             radio_ducking: s.radio_ducking,
             kill_cam: s.kill_cam,
+            hit_feedback: s.hit_feedback,
         }
     }
 
@@ -534,6 +537,7 @@ impl Prefs {
         s.ui_scale = self.ui_scale.clamp(*scales.start(), *scales.end());
         s.radio_ducking = self.radio_ducking.clamp(0.0, 1.0);
         s.kill_cam |= self.kill_cam;
+        s.hit_feedback &= self.hit_feedback;
         if !std::env::args().any(|a| a == "--effects") {
             s.effects = self.effects;
         }
@@ -619,6 +623,7 @@ impl Prefs {
         self.ui_scale = s.ui_scale;
         self.radio_ducking = s.radio_ducking;
         self.kill_cam = s.kill_cam;
+        self.hit_feedback = s.hit_feedback;
     }
 
     /// The OPTIONS menus' settings of `s`, to compare.

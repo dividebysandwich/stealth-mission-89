@@ -625,6 +625,23 @@ impl Combat {
         self.pending.iff = true;
     }
 
+    /// What a victim of the player's weapon was: an aircraft's type, a ground object's type
+    /// (else its place), a ground unit's system.
+    pub fn victim_name(&self, v: Victim) -> String {
+        let sim = &self.sim;
+        match v {
+            Victim::Flight(u) => sim.flights().get(u).map_or(String::new(), |f| sim.aircraft_name(f.spec)),
+            Victim::Object(o) => {
+                let kind = sim.objects().get(o).and_then(|ob| self.names.get((ob.shape & 0x7F) as usize));
+                match kind.filter(|k| !k.is_empty()) {
+                    Some(k) => k.clone(),
+                    None => sim.place_name(o),
+                }
+            }
+            Victim::Unit(k) => sim.units().get(k).map_or("", |u| u.kind.name()).to_string(),
+        }
+    }
+
     /// Drops the locks at the next simulation frame (the targeting pod's snowplow).
     pub fn clear_target(&mut self) {
         self.pending.clear_target = true;

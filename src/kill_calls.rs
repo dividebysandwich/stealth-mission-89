@@ -10,6 +10,8 @@
 //!   too when there is no crewman to say it), and the AWACS a moment after an aircraft falls,
 //!   with whether the picture is clean. Each once in a while, so a cluster bomb's pass or a
 //!   gun's spray makes one call.
+//!
+//! Each of the player's kills also goes out as an `OwnKill` (`kill_feedback`).
 
 use bevy::prelude::*;
 use stealth_i18n::tf;
@@ -24,15 +26,26 @@ pub struct KillCallsPlugin;
 impl Plugin for KillCallsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<KillCalls>()
+            .add_message::<OwnKill>()
             .add_systems(
                 Update,
-                (objective_calls, own_kill_calls).run_if(in_state(AppState::Flight)),
+                (objective_calls, own_kill_calls)
+                    .in_set(KillCallsSet)
+                    .run_if(in_state(AppState::Flight)),
             )
             .add_systems(OnExit(AppState::Flight), |mut k: ResMut<KillCalls>| {
                 *k = KillCalls::default()
             });
     }
 }
+
+/// The kill calls' systems (an `OwnKill` is written in them).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct KillCallsSet;
+
+/// Something the player's weapon destroyed this frame.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct OwnKill(pub Victim);
 
 /// The topic of the crew's kill calls (`Chatter::may`): shared with the back-seater's own call
 /// on the target he was told to engage (`crew_wso`), so one kill makes one call.
@@ -147,9 +160,11 @@ fn own_kill_calls(
     mut msgs: ResMut<crate::hud::HudMessages>,
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
     mut state: ResMut<KillCalls>,
+    mut own: MessageWriter<OwnKill>,
 ) {
     let Some(mut combat) = combat else { return };
     let feed = std::mem::take(&mut combat.kill_feed);
+    own.write_batch(feed.iter().map(|&v| OwnKill(v)));
     let sim = &combat.sim;
     let me = sim.active_pilot();
     if feed.iter().any(|v| matches!(v, Victim::Flight(_))) {

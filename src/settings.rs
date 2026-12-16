@@ -216,6 +216,9 @@ pub struct Settings {
     pub radio_ducking: f32,
     /// After this player's weapon destroys something, a few seconds of it (`camera::KillCam`).
     pub kill_cam: bool,
+    /// The gamey kill cues: a confirmation chime, the kill list, the stick's, the VR
+    /// controllers' and the gamepad's jolt (`kill_feedback`).
+    pub hit_feedback: bool,
 }
 
 /// The menus' size range (`Settings::ui_scale`).
@@ -608,6 +611,7 @@ impl Settings {
             ui_scale: 1.0,
             radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
             kill_cam: a.iter().any(|x| x == "--kill-cam"),
+            hit_feedback: !has("--no-hit-feedback"),
         }
     }
 }
