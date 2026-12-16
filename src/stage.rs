@@ -11,7 +11,8 @@
 //!   the first Phalanx mount of the fleet, looking at the nearest threat at sea: a
 //!   sea-skimmer, an attack boat, else out from the ship); a negative distance looks back at
 //!   the mount from out over the water; `para` (beside the paratroopers in the air, else
-//!   on the ground, looking at them).
+//!   on the ground, looking at them); `target` (the mission's primary target from `distance`
+//!   south and `height` up: a strike's blast).
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
@@ -118,6 +119,23 @@ fn stage_camera(
         let eye = at + DVec3::new(dist as f64, height as f64, dist as f64 * 0.3);
         let world_rot =
             Transform::from_translation(eye.as_vec3()).looking_at(at.as_vec3(), Vec3::Y).rotation;
+        let local = a.orientation.inverse();
+        *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
+            .with_rotation(local * world_rot);
+        *cam = Transform::IDENTITY;
+        return;
+    }
+    if mode == "target" {
+        // The mission's primary target from `dist` m south and `height` m up (its blast).
+        let slot = sim.target_slots()[0];
+        let Some(o) = usize::try_from(slot.object).ok().and_then(|i| sim.objects().get(i)) else {
+            return;
+        };
+        let at = crate::sim_render::map_point(o.x as f64 + 0.5, o.y as f64 + 0.5, 0.0);
+        let eye = at + DVec3::new(dist as f64 * 0.3, height as f64, dist as f64);
+        let look = at + DVec3::Y * (height as f64 * 0.25);
+        let world_rot =
+            Transform::from_translation(eye.as_vec3()).looking_at(look.as_vec3(), Vec3::Y).rotation;
         let local = a.orientation.inverse();
         *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
             .with_rotation(local * world_rot);

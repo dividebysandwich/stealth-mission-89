@@ -2,8 +2,9 @@
 //! airfields, on the cockpit's notices panel with a radio click. Fully automatic: the pilot's
 //! own calls go out by themselves when the aircraft gets there.
 //!
-//! - Departure: "ready for departure" on the runway, the tower clears the takeoff (or lines
-//!   the aircraft up while traffic is on final), departure control lets it go on its way.
+//! - Departure: started on the apron, ground control clears the taxi to the runway into the
+//!   wind; "ready for departure" on the runway, the tower clears the takeoff (or lines the
+//!   aircraft up while traffic is on final), departure control lets it go on its way.
 //! - Recovery, VFR: inbound, "report initial", initial, the break, base with the gear down,
 //!   cleared to land (or told to go around with the gear up or traffic on the runway).
 //! - Recovery, IFR (low cloud or poor visibility at the field): vectors to an 8-mile final and
@@ -49,10 +50,16 @@ const SERVICE_RANGE: f64 = 50_000.0;
 /// a jet, a helicopter.
 const AWAY_JET: f64 = 12_000.0;
 const AWAY_HELI: f64 = 4_000.0;
+/// The planned landing field is the one this close to the landing waypoint (metres).
+const LANDING_FIELD: f64 = 5_000.0;
 /// The initial point's distance out on the runway's centreline (metres).
 const INITIAL: f64 = 5_500.0;
 /// The GCA's final approach starts this far out (metres).
 const GCA_FINAL: f64 = 16_000.0;
+/// On the runway, lined up (metres off the centreline, degrees off its heading): at the start
+/// (a lined-up start, else the apron), and taxiing out.
+const START_OFF: (f64, f64) = (60.0, 30.0);
+const LINED_UP: (f64, f64) = (25.0, 15.0);
 /// Glide path, degrees.
 const GLIDE: f64 = crate::scenery::GLIDE_PATH_DEG;
 /// Altitude the GCA descends the aircraft to before the final (ft).
@@ -135,6 +142,9 @@ pub struct AtcInput<'a> {
     pub ceiling_ft: Option<i32>,
     /// The landing waypoint is the one steered to.
     pub homeward: bool,
+    /// Where the landing waypoint is (None without a route): only its field's approach calls
+    /// the pilot up by itself.
+    pub landing: Option<DVec2>,
     /// The radio is still saying the last call (the spoken ATC): the next waits.
     pub hold: bool,
     pub bases: &'a [Base],
@@ -154,6 +164,8 @@ enum Phase {
     /// The first frames: on the runway, or already in the air.
     #[default]
     Start,
+    /// Started on the apron: taxiing out to the runway.
+    Taxi,
     /// Lined up, waiting for traffic on final.
     Holding,
     /// Cleared, climbing out.
@@ -209,6 +221,9 @@ pub struct Atc {
     pub divert: Option<usize>,
     /// The pilot's request from the radio menu, answered next frame.
     request: Option<AtcRequest>,
+    /// The field the pilot asked for vectors to (or was diverted to): the recovery goes there
+    /// rather than to the landing waypoint's.
+    field: Option<usize>,
 }
 
 /// A call to the controllers on the radio menu (`radio_menu.rs`).
@@ -307,12 +322,29 @@ impl Atc {
         (carrier > d(&field)).then_some(field)
     }
 
+    /// The field the recovery goes to by itself: the one asked for, else the landing waypoint's
+    /// (none when that is a carrier, or no field), else without a route the nearest.
+    fn destination<'a>(&self, i: &AtcInput<'a>) -> Option<&'a Base> {
+        let taking = |b: &&Base| !b.carrier && !self.closed.contains(&b.id);
+        if let Some(b) = self.field.and_then(|id| i.bases.iter().find(|b| b.id == id)) {
+            return Some(b).filter(taking);
+        }
+        let Some(land) = i.landing else { return self.nearest(i) };
+        let d = |b: &&Base| b.pos.distance(land);
+        i.bases
+            .iter()
+            .filter(|b| !self.closed.contains(&b.id) && d(b) < LANDING_FIELD)
+            .min_by(|a, b| d(a).total_cmp(&d(b)))
+            .filter(taking)
+    }
+
     fn control(&mut self, i: &AtcInput) {
         if let Some(r) = self.request.take() {
             self.answer(r, i);
         }
         match self.phase {
             Phase::Start => self.start(i),
+            Phase::Taxi => self.taxi(i),
             Phase::Holding => self.holding(i),
             Phase::Departing => self.departing(i),
             Phase::Enroute => self.enroute(i),
@@ -324,6 +356,7 @@ impl Atc {
             // Off again after rearming: a new departure (unannounced) and recovery.
             Phase::Landed if !i.on_ground && i.agl_ft > 200.0 => {
                 self.base = None;
+                self.field = None;
                 self.phase = Phase::Enroute;
             }
             Phase::Landed => {}
@@ -398,6 +431,7 @@ impl Atc {
                 );
                 // On the way: the recovery starts once there.
                 self.away = true;
+                self.field = Some(b.id);
                 if self.phase == Phase::Start {
                     self.phase = Phase::Enroute;
                 }
@@ -420,6 +454,32 @@ impl Atc {
             return;
         }
         self.base = Some(b.id);
+        // Off the runway (on the apron): taxi out to the one into the wind first.
+        if !i.helicopter && !b.ends.is_empty() && !b.ends.iter().any(|e| lined_up(e, i, START_OFF)) {
+            let (from, kt, _) = self.wind;
+            let calm = kt < 3.0;
+            self.end = b
+                .ends
+                .iter()
+                .min_by(|x, y| {
+                    let f = |e: &RunwayEnd| {
+                        if calm {
+                            e.aim.distance(i.pos)
+                        } else {
+                            angle_diff(e.heading(), from).abs()
+                        }
+                    };
+                    f(x).total_cmp(&f(y))
+                })
+                .copied();
+            let ground = format!("{} Ground", b.name);
+            let cs = self.callsign.clone();
+            self.pilot(format!("{ground}, {cs}, ready to taxi"));
+            let rw = self.runway(b);
+            self.say(ground, format!("{cs}, taxi to runway {rw}, {}", self.wind_check()), false);
+            self.phase = Phase::Taxi;
+            return;
+        }
         // The runway lined up on.
         self.end = b
             .ends
@@ -429,6 +489,32 @@ impl Atc {
                 f(x).total_cmp(&f(y))
             })
             .copied();
+        self.ready_for_departure(i, b);
+    }
+
+    /// Taxiing out: lined up on one of the field's runways, ready for departure.
+    fn taxi(&mut self, i: &AtcInput) {
+        let Some(b) = self.base(i) else {
+            self.phase = Phase::Enroute;
+            return;
+        };
+        if i.has_flown || !i.on_ground {
+            // Off without a clearance (from the taxiway): on its way.
+            self.phase = Phase::Departing;
+            return;
+        }
+        if self.radio_busy(i) {
+            return;
+        }
+        if let Some(e) = b.ends.iter().find(|e| lined_up(e, i, LINED_UP)) {
+            self.end = Some(*e);
+            self.ready_for_departure(i, b);
+        }
+    }
+
+    /// On the runway: the pilot's "ready for departure", the tower's clearance (or "line up
+    /// and wait" with traffic on final).
+    fn ready_for_departure(&mut self, i: &AtcInput, b: &Base) {
         let tower = format!("{} Tower", b.name);
         if i.helicopter {
             self.pilot(format!("{tower}, {}, ready for departure from the pad", self.callsign));
@@ -505,11 +591,16 @@ impl Atc {
     }
 
     fn enroute(&mut self, i: &AtcInput) {
-        let Some(b) = self.nearest(i) else { return };
-        let range = b.pos.distance(i.pos);
-        if range > if i.helicopter { AWAY_HELI } else { AWAY_JET } {
+        let away = if i.helicopter { AWAY_HELI } else { AWAY_JET };
+        if self.nearest(i).is_some_and(|b| b.pos.distance(i.pos) > away) {
             self.away = true;
         }
+        // Only the planned field (or the one asked for) calls: passing another says nothing.
+        let Some(b) = self.destination(i) else {
+            self.closing = 0.0;
+            return;
+        };
+        let range = b.pos.distance(i.pos);
         if range < self.last_range - 1.0 {
             self.closing += i.dt;
         } else if range > self.last_range + 1.0 {
@@ -538,6 +629,7 @@ impl Atc {
         self.pilot(format!("{station}, {cs}, {range} miles {dir}, {intent}"));
         self.away = false;
         self.closing = 0.0;
+        self.field = None;
         if !b.open {
             self.closed.push(b.id);
             match self.nearest(i) {
@@ -555,6 +647,7 @@ impl Atc {
                         false,
                     );
                     self.divert = Some(d.id);
+                    self.field = Some(d.id);
                     // On the way to the new field: the next approach there is a recovery.
                     self.away = true;
                 }
@@ -939,6 +1032,15 @@ impl Atc {
 }
 
 /// The aircraft is on final for `e`: in front of it, near the centreline, lined up and low.
+/// On runway end `e`'s runway (between its far end and a little past its threshold), within
+/// `off` (metres off its centreline, degrees off its heading) of lined up for a takeoff on it.
+fn lined_up(e: &RunwayEnd, i: &AtcInput, off: (f64, f64)) -> bool {
+    let (along, lateral) = e.along_lateral(i.pos);
+    lateral.abs() < off.0
+        && (-5000.0..400.0).contains(&along)
+        && angle_diff(e.heading(), i.heading).abs() < off.1
+}
+
 fn on_final(e: &RunwayEnd, i: &AtcInput) -> bool {
     let (along, lateral) = e.along_lateral(i.pos);
     (200.0..4500.0).contains(&along)
@@ -1130,6 +1232,10 @@ fn control(
     let ifr = weather.as_ref().is_some_and(|w| instrument_conditions(&w.weather));
     let land = waypoints.as_ref().map_or(3, |w| w.land_index());
     let homeward = waypoints.as_ref().is_some_and(|w| w.current == land && !w.points.is_empty());
+    let landing = waypoints
+        .as_ref()
+        .and_then(|w| w.points.get(land))
+        .map(|p| DVec2::new(p.east * WU, p.north * WU));
     let (h, ..) = a.euler();
     let input = AtcInput {
         dt: time.delta_secs(),
@@ -1152,6 +1258,7 @@ fn control(
         vis_km: weather.as_ref().map_or(10, |w| w.weather.vis_km),
         ceiling_ft: weather.as_ref().and_then(|w| ceiling(&w.weather)),
         homeward,
+        landing,
         hold: tts.busy(),
         bases: &state.bases,
         traffic: &traffic,
@@ -1373,6 +1480,7 @@ mod tests {
         ifr: bool,
         knots: f32,
         wind: (f64, f64, f64),
+        landing: Option<DVec2>,
     }
 
     impl Flight {
@@ -1391,6 +1499,7 @@ mod tests {
                 ifr: false,
                 knots: 0.0,
                 wind: (0.0, 0.0, 0.0),
+                landing: None,
             }
         }
 
@@ -1416,6 +1525,7 @@ mod tests {
                     vis_km: 6,
                     ceiling_ft: Some(2440),
                     homeward: false,
+                    landing: self.landing,
                     hold: false,
                     bases: &self.bases,
                     traffic: &self.traffic,
@@ -1450,6 +1560,30 @@ mod tests {
         f.run(3.0);
         assert!(f.said("radar contact, climb as filed"));
         assert_eq!(f.atc.phase, Phase::Enroute);
+    }
+
+    #[test]
+    fn an_apron_start_taxies_to_the_runway_into_the_wind() {
+        let mut f = Flight::new(vec![field(true)]);
+        // On the apron east of the runway, facing it; the wind from the south.
+        f.pos = DVec2::new(200.0, 0.0);
+        f.heading = 270.0;
+        f.wind = (180.0, 12.0, 12.0);
+        f.run(5.0);
+        assert!(f.said("Gutersloh Ground, Nighthawk 1-1, ready to taxi"), "{:?}", f.calls);
+        assert!(f.said("taxi to runway 18, wind 180 at 12"), "{:?}", f.calls);
+        assert!(!f.said("cleared for takeoff"));
+        // Taxiing: nothing more until lined up on the runway.
+        f.heading = 0.0;
+        f.knots = 10.0;
+        f.run(10.0);
+        assert!(!f.said("ready for departure"), "{:?}", f.calls);
+        f.knots = 0.0;
+        f.pos = DVec2::new(2.0, 600.0);
+        f.heading = 182.0;
+        f.run(5.0);
+        assert!(f.said("ready for departure, runway 18"), "{:?}", f.calls);
+        assert!(f.said("runway 18, cleared for takeoff"));
     }
 
     #[test]
@@ -1625,6 +1759,48 @@ mod tests {
         assert!(t.said("fly heading 180"), "{:?}", t.calls);
         t.run(250.0);
         assert!(t.said("inbound"), "{:?}", t.calls);
+    }
+
+    /// Passing another friendly field on the way home says nothing: only the landing
+    /// waypoint's field calls the pilot up.
+    #[test]
+    fn only_the_planned_field_calls() {
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        // Coming home from the far side of Gutersloh, towards Wildenrath.
+        f.fly(DVec2::new(-30_000.0, 0.0), 3000.0, 90.0, 400.0);
+        f.run(100.0);
+        assert!(!f.said("inbound"), "{:?}", f.calls);
+        // Over Gutersloh and on: still quiet until Wildenrath is near.
+        f.run(180.0);
+        assert!(f.said("Wildenrath Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert!(!f.calls.iter().any(|c| c.from.starts_with("Gutersloh")), "{:?}", f.calls);
+        assert_eq!(f.atc.base, Some(9));
+    }
+
+    /// The radio menu's approach request works a nearby field that is not the planned one.
+    #[test]
+    fn approach_request_works_another_field() {
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        f.fly(DVec2::new(0.0, -30_000.0), 2000.0, 0.0, 300.0);
+        f.run(20.0);
+        assert!(!f.said("inbound"), "{:?}", f.calls);
+        f.atc.request = Some(AtcRequest::Approach);
+        f.run(5.0);
+        assert!(f.said("Gutersloh Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert!(f.said("expect overhead runway 36"), "{:?}", f.calls);
+        // From afar: vectors, then the recovery there once close.
+        let mut f = Flight::new(vec![field(true), other()]);
+        f.landing = Some(other().pos);
+        f.fly(DVec2::new(0.0, -80_000.0), 15000.0, 0.0, 400.0);
+        f.run(3.0);
+        f.atc.request = Some(AtcRequest::Approach);
+        f.run(5.0);
+        assert!(f.said("request vectors"), "{:?}", f.calls);
+        f.run(250.0);
+        assert!(f.said("Gutersloh Approach, Nighthawk 1-1"), "{:?}", f.calls);
+        assert_eq!(f.atc.base, Some(5));
     }
 
     /// The weather check: wind, visibility and ceiling at the field.

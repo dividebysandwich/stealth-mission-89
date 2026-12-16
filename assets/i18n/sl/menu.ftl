@@ -565,6 +565,10 @@ menu-load = NALOŽI
         Letite naprej od mesta shranjevanja
 menu-fly = LETI
     .facts = Vzletite na misijo iz briefinga
+menu-lined-up = ZAČETEK NA STEZI
+    .facts =
+        Vklopljeno: začnete na stezi, pripravljeni za vzlet
+        Izklopljeno: začnete na ploščadi in voznite do steze; krilni piloti vozijo za vami
 menu-fly-vr = LETI V VR
     .facts =
         Ponovno zažene igro v očalih VR

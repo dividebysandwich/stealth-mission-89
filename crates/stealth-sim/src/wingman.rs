@@ -135,12 +135,17 @@ pub enum WingPhase {
     Landing,
     /// Stopped after the landing.
     Parked,
+    /// On the apron with its lead (started there), taxiing out behind him.
+    Taxi,
 }
 
 impl WingPhase {
     /// It flies its lead's track ([`crate::wing_ground`]), not as the AI flies.
     pub fn on_track(self) -> bool {
-        matches!(self, WingPhase::Takeoff | WingPhase::Landing | WingPhase::Parked)
+        matches!(
+            self,
+            WingPhase::Takeoff | WingPhase::Landing | WingPhase::Parked | WingPhase::Taxi
+        )
     }
 }
 
@@ -842,7 +847,7 @@ impl Sim {
             w.lead_down = if away || (pilot.on_ground && !with_him) { w.lead_down + 1 } else { 0 };
             if w.lead_down > LEAD_DOWN_SECS * fs && w.order != WingOrder::Rtb {
                 let low = u.alt <= self.ground_z(u.x, u.y) + 20;
-                let down = matches!(w.phase, WingPhase::Takeoff | WingPhase::Parked)
+                let down = matches!(w.phase, WingPhase::Takeoff | WingPhase::Parked | WingPhase::Taxi)
                     || (w.phase == WingPhase::Landing && low)
                     || (w.phase == WingPhase::Catapult && u.flags & fflags::TAKEOFF != 0);
                 if down {
@@ -863,7 +868,7 @@ impl Sim {
             }
             // With its lead on the ground and in the circuit.
             match w.phase {
-                WingPhase::Takeoff | WingPhase::Landing | WingPhase::Parked => {
+                WingPhase::Takeoff | WingPhase::Landing | WingPhase::Parked | WingPhase::Taxi => {
                     self.fly_track(i);
                     continue;
                 }

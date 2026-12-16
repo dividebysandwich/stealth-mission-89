@@ -263,7 +263,8 @@ impl Server {
                 }
                 return Vec::new();
             }
-            (ToServer::TakeMission { offer, base, aircraft, stores, wingmen }, Some(p)) => {
+            (ToServer::TakeMission { offer, base, aircraft, stores, wingmen, apron }, Some(p)) => {
+                host.set_apron_start(p, apron);
                 host.take_mission(sim, p, offer, base, aircraft, stores).and_then(|mut ev| {
                     if wingmen > 0 {
                         ev.extend(host.take_wingmen(sim, p, aircraft, wingmen)?);

@@ -565,6 +565,10 @@ menu-load = LADDA
         Flyg vidare från där de sparades
 menu-fly = FLYG
     .facts = Starta på det briefade uppdraget
+menu-lined-up = BÖRJA PÅ BANAN
+    .facts =
+        På: du börjar på banan, redo för start
+        Av: du börjar på plattan och taxar ut till banan; dina rotekamrater taxar efter dig
 menu-fly-vr = FLYG I VR
     .facts =
         Startar om spelet i VR-headsetet

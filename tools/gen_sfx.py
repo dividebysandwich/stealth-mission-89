@@ -26,6 +26,8 @@
 - sfx_20_eject: the canopy charge, the seat's rocket and the wind blast fading.
 - sfx_31_bay_doors: the weapon bay doors' actuators, ending in a clunk.
 - sfx_32_error_buzz: a short buzzer.
+- sfx_33_kill_confirm: the player's weapon destroyed something (the hit feedback option): two
+  quick soft avionics bips, rising.
 - objective_complete: a mission objective achieved: a chime, two rising notes.
 - radio_click: a radio call (air traffic control): the key's click, a breath of static in a
   narrow radio band and the squelch's tail.
@@ -417,6 +419,13 @@ def bay_doors():
     return fades(0.15 * motor + 0.25 * flow + 1.0 * stop)
 
 
+def kill_confirm():
+    t = 0.2
+    bip = lambda hz: (np.sin(2 * np.pi * hz * seconds(0.055))
+                      + 0.15 * np.sin(4 * np.pi * hz * seconds(0.055))) * env(0.055, 0.003, 0.03, 0.02)
+    return fades(at(t, 0.0, bip(1320)) + at(t, 0.08, bip(1760)), 0.002, 0.03)
+
+
 def error_buzz():
     t = 0.35
     return fades(buzz(t, 140, 9) * env(t, 0.003, 1.0), 0.003, 0.02)
@@ -427,6 +436,7 @@ if __name__ == "__main__":
 
     wanted = sys.argv[1:]
     radio = {"radio_click.flac": (radio_click, -27.0)}
+    chimes = {"sfx_33_kill_confirm.flac": (kill_confirm, -24.0)}
     m230 = {"cannon30_loop.flac": (m230_loop, -14.0), "cannon30_tail.flac": (m230_tail, -21.0)}
     guns = {
         "tank_gun.flac": (lambda: tank_gun(False), -13.0),
@@ -437,7 +447,7 @@ if __name__ == "__main__":
     }
     if wanted:
         for name in wanted:
-            make, level = {**guns, **radio, **m230}[name]
+            make, level = {**guns, **radio, **m230, **chimes}[name]
             write(name, make(), level)
         sys.exit(0)
     loop, tail = cannon_loop(), cannon_tail()
@@ -458,7 +468,7 @@ if __name__ == "__main__":
     write("sfx_31_bay_doors.flac", bay_doors(), -20.0)
     write("sfx_32_error_buzz.flac", error_buzz(), -28.0)
     write("objective_complete.flac", objective_complete(), -18.0)
-    for name, (make, level) in radio.items():
+    for name, (make, level) in {**radio, **chimes}.items():
         write(name, make(), level)
     for name, (make, level) in guns.items():
         write(name, make(), level)

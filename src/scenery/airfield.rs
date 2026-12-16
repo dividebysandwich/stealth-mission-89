@@ -21,6 +21,8 @@ const TAXI: u8 = 0xEC;
 /// Depth of the building row behind an apron (metres), on the apron's concrete.
 const BEHIND_APRON: f64 = 50.0;
 const PAD: u8 = 0xEB;
+/// Apron parking spots this far apart (metres).
+const PARKING_STEP: f64 = 45.0;
 const MARKING: u8 = 0xC8;
 const STRUCTURE: u8 = 0xE8;
 /// Light colours (below 0xA0: no haze, the same in every palette of the day).
@@ -132,6 +134,32 @@ pub fn papi_sites(a: &Airfield) -> Vec<PapiSite> {
             PapiSite { aim, toward: ax.u * p.end, half_width: outer * 1.1 + 10.0, friendly: true }
         })
         .collect()
+}
+
+/// Where an aircraft standing at `from` (ground metres, an apron spot) taxies to take off from
+/// this field's runway: straight ahead onto the parallel taxiway, along it to the nearer runway
+/// end, onto the runway and lined up on its centreline (without a taxiway: straight to that
+/// end); with the unit direction of the take-off.
+pub fn taxi_route(a: &Airfield, from: DVec2) -> (Vec<DVec2>, DVec2) {
+    let ax = Axes::new(&a.runway);
+    let end = a.runway.half_len - 30.0;
+    let u = (from - ax.c).dot(ax.u);
+    let toward = if u >= 0.0 { 1.0 } else { -1.0 };
+    let mut pts = Vec::new();
+    // The parallel taxiway: its runway end connectors first and last.
+    if let Some(t) = a.taxiways.first().filter(|t| t.pts.len() >= 4) {
+        let n = t.pts.len();
+        let vt = (t.pts[1] - ax.c).dot(ax.v);
+        pts.push(ax.at(u.clamp(-end, end), vt));
+        if toward > 0.0 {
+            pts.extend([t.pts[n - 2], t.pts[n - 1]]);
+        } else {
+            pts.extend([t.pts[1], t.pts[0]]);
+        }
+    }
+    pts.push(ax.at(toward * end, 0.0));
+    pts.push(ax.at(toward * (end - 80.0), 0.0));
+    (pts, -ax.u * toward)
 }
 
 /// Runway coordinates -> ground metres.
@@ -278,9 +306,14 @@ pub fn plan(rw: &Runway, ground: &Ground, seed: u64) -> Airfield {
             ax.at(uc, s * (v0 + depth - 5.0)),
             ax.at(u1 - 70.0, s * (v0 + depth - 5.0)),
         ];
-        // A row across the middle of the apron, clear of the helipad, facing the runway.
-        a.parking = (0..4)
-            .map(|k| (ax.at(u0 + 50.0 + k as f64 * 45.0, s * (v0 + depth * 0.5)), -ax.v * s))
+        // A row across the middle of the apron, clear of the helipad, facing the runway: as
+        // many as fit (the base traffic, a four-ship taxiing out and more).
+        let spots = (((len - 100.0) / PARKING_STEP).floor() as usize + 1).clamp(4, 8);
+        a.parking = (0..spots)
+            .map(|k| {
+                let u = u0 + 50.0 + k as f64 * PARKING_STEP;
+                (ax.at(u, s * (v0 + depth * 0.5)), -ax.v * s)
+            })
             .collect();
     }
 
@@ -454,7 +487,7 @@ fn side_parking(a: &mut Airfield, ax: &Axes, ground: &Ground, sides: &[(f64, f64
         ax.at(u0, s * (v0 + depth)),
     ]);
     a.parking = (0..4)
-        .map(|k| (ax.at(u0 + 32.5 + k as f64 * 45.0, s * (v0 + depth * 0.5)), -ax.v * s))
+        .map(|k| (ax.at(u0 + 32.5 + k as f64 * PARKING_STEP, s * (v0 + depth * 0.5)), -ax.v * s))
         .collect();
 }
 

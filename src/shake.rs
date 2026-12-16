@@ -122,6 +122,7 @@ fn shake(
     manning: Option<Res<crate::station::Manning>>,
     aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
     wake: Option<Res<crate::trails::WakeTurbulence>>,
+    jolt: Option<ResMut<crate::kill_feedback::Jolt>>,
     mut head: Query<&mut Transform, (With<HeadAnchor>, Without<EyeCamera>)>,
     mut cam: Query<&mut Transform, (With<EyeCamera>, Without<HeadAnchor>)>,
     mut roots: Query<&mut Transform, (With<CockpitRoot>, Without<HeadAnchor>, Without<EyeCamera>)>,
@@ -144,6 +145,10 @@ fn shake(
     let s = &mut *shake;
     s.t += dt;
     s.trauma = (s.trauma - DECAY * dt).max(0.0);
+    // The player's kill (the hit feedback option): a small jolt, however far off it was.
+    if let Some(mut j) = jolt {
+        s.trauma += std::mem::take(&mut j.shake);
+    }
     let mut held = 0.0f32;
     if let Some(c) = combat.as_deref() {
         let me: DVec3 = pos.0;

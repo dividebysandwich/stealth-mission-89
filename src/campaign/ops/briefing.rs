@@ -238,10 +238,15 @@ pub(super) fn briefing(
             let edge = egui::Stroke::new(2.0, crate::menu::FRAME);
             ui.painter().rect_filled(top, 0.0, BG);
             ui.painter().hline(top.x_range(), top.bottom() - 1.0, edge);
+            // Lined up on the runway, or on the apron to taxi out (not on a carrier's deck nor
+            // a forward pad).
+            let field = crate::mission::has_apron(&m, b.base as usize);
+            let mut apron = c.apron_start;
             ui.scope_builder(egui::UiBuilder::new().max_rect(top), |ui| {
-                (back, take_off) = top_bar(ui, c, &o, &mut b, room);
+                (back, take_off) = top_bar(ui, c, &o, &mut b, room, field.then_some(&mut apron));
                 take_off |= route_take_off;
             });
+            c.apron_start = apron;
             ui.painter().rect_filled(strip, 0.0, BG.gamma_multiply(0.94));
             ui.painter().hline(strip.x_range(), strip.bottom() - 1.0, edge);
             ui.scope_builder(
@@ -392,6 +397,7 @@ pub(super) fn briefing(
             loadout: b.loadout.clone(),
             route: b.route.clone(),
             wingmen: c.wingmen,
+            apron: c.apron_start,
         });
         return;
     }
@@ -402,13 +408,15 @@ pub(super) fn briefing(
     }
 }
 
-/// The top bar: BACK, the mission, the steps, TAKE OFF. Returns (back, take off) pressed.
+/// The top bar: BACK, the mission, the steps, TAKE OFF (and the START LINED UP switch beside
+/// it at an airfield: `apron`). Returns (back, take off) pressed.
 fn top_bar(
     ui: &mut egui::Ui,
     c: &ActiveCampaign,
     o: &stealth_campaign::MissionOffer,
     b: &mut Briefing,
     room: shell::Room,
+    apron: Option<&mut bool>,
 ) -> (bool, bool) {
     let mut back = false;
     let mut take_off = false;
@@ -480,6 +488,9 @@ fn top_bar(
                 .min_size(egui::vec2(180.0, 50.0));
             let r = ui.add(button);
             take_off = r.clicked();
+            if let Some(apron) = apron {
+                crate::menu::lined_up_switch(ui, apron);
+            }
             if c.state().outcome.is_none() {
                 ui.add(egui::Spinner::new().color(GREEN)).on_hover_text(t!("ops-running"));
             }

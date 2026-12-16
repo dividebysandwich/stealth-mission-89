@@ -797,6 +797,10 @@ impl Sim {
             .filter(|&(x, y, _)| ((x >> 5) - o.x).abs() < 0x100 && ((y >> 5) - o.y).abs() < 0x100)
             .collect();
         spots.sort_by_key(|&(x, y, _)| ((x >> 5) - o.x).pow(2) + ((y >> 5) - o.y).pow(2));
+        // Not where a pilot (starting on the apron) or his wingmen stand.
+        spots.retain(|&(x, y, _)| {
+            !self.spot_taken(crate::apron::spot_metres(x, y), None, &[t0, t1, t2, t3])
+        });
         // The second up half a circuit after the first.
         let wait = (CIRCUIT_S / 2 * self.fs).min(0x7FFF);
         for (k, spec, rest) in [(t0, s1, 0), (t1, s2, wait)] {
@@ -869,7 +873,7 @@ impl Sim {
                     && f.flags & fflags::EXISTS != 0
                     && (f.wx - x).abs() < 0x40
                     && (f.wy - y).abs() < 0x40
-            })
+            }) || self.spot_taken(crate::apron::spot_metres(x, y), None, &[i])
         };
         let free = spots.iter().skip(2).copied().find(|&(x, y, _)| !taken(x, y));
         let u = &mut self.flights[i];

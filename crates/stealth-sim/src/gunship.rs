@@ -593,13 +593,17 @@ impl Sim {
             self.gun_effect(o)
         };
         // A 40 mm shell wears the target down as a cannon round does.
-        if effect * 6 / (self.diff + 2) > d
-            && (howitzer || self.wear_object(o, crate::cannon::BOFORS_PUNCH))
-        {
+        if effect * 6 / (self.diff + 2) <= d {
+            return;
+        }
+        if howitzer || self.wear_object(o, crate::cannon::BOFORS_PUNCH) {
             self.destroy_ground(o);
             let n = self.place_name(o as usize);
             self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));
             self.emit(SimEvent::Explosion { x: tx, y: ty, alt: 0, kind: 0x10 });
+        } else {
+            // Struck, not yet destroyed: sparks where it stands.
+            self.emit(SimEvent::Explosion { x: tx, y: ty, alt: 0, kind: -1 });
         }
     }
 }

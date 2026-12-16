@@ -565,6 +565,10 @@ menu-load = ÎNCARCĂ
         Continuați zborul de unde au fost salvate
 menu-fly = ZBOARĂ
     .facts = Decolați în misiunea din briefing
+menu-lined-up = START PE PISTĂ
+    .facts =
+        Pornit: începi pe pistă, gata de decolare
+        Oprit: începi pe platformă și rulezi până la pistă; coechipierii rulează în urma ta
 menu-fly-vr = ZBOARĂ ÎN VR
     .facts =
         Repornește jocul în casca VR

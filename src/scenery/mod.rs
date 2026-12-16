@@ -543,7 +543,11 @@ fn build_scenery(
     // `--write-helipads`: save the airfields' helipads and runways for the simulation (its
     // resupply helicopters lift off there, and hook their crates beside the runways) and quit.
     if std::env::args().any(|a| a == "--write-helipads") {
-        for (ext, ron) in [("helipads", helipads_ron(&fields)), ("runways", runways_ron(&fields))] {
+        for (ext, ron) in [
+            ("helipads", helipads_ron(&fields)),
+            ("runways", runways_ron(&fields)),
+            ("parking", parking_ron(&fields)),
+        ] {
             let path = stealth_host::assets::asset(&format!("theaters/{}.{ext}", theater.id));
             match std::fs::write(&path, ron) {
                 Ok(()) => info!("{ext} written to {}", path.display()),
@@ -573,6 +577,33 @@ fn build_scenery(
         structures: vec![],
         hills_gen: 0,
     });
+}
+
+impl Scenery {
+    /// The taxi route from `from` (ground metres) to a take-off from the nearest airfield's
+    /// runway, and the take-off's direction (`airfield::taxi_route`); none without a field
+    /// within 3 km.
+    pub fn taxi_route(&self, from: DVec2) -> Option<(Vec<DVec2>, DVec2)> {
+        self.airfields
+            .iter()
+            .map(|a| (a, a.runway.c.distance(from)))
+            .filter(|(_, d)| *d < 3000.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(a, _)| airfield::taxi_route(a, from))
+    }
+
+    /// The aircraft at `at` (ground metres) heading `heading` (rad from north) stands on a
+    /// runway, lined up with it (within 20 degrees).
+    pub fn on_runway_lined_up(&self, at: DVec2, heading: f64) -> bool {
+        let fwd = DVec2::new(heading.sin(), heading.cos());
+        self.airfields.iter().any(|a| {
+            let r = &a.runway;
+            let rel = at - r.c;
+            rel.dot(r.axis).abs() <= r.half_len
+                && rel.dot(r.axis.perp()).abs() <= r.half_width
+                && fwd.dot(r.axis).abs() > 0.94
+        })
+    }
 }
 
 /// The airfields' helipads as the simulation reads them (`TheaterTiles::read_helipads`): a RON
@@ -612,6 +643,19 @@ fn runways_ron(fields: &[airfield::Airfield]) -> String {
         })
         .collect();
     format!("[\n{}]\n", runways.concat())
+}
+
+/// The airfields' apron parking spots as the simulation reads them
+/// (`TheaterTiles::read_parking`): a RON list of `stealth_sim::Parking`, metres east and
+/// north, `dir` the way a parked aircraft faces.
+fn parking_ron(fields: &[airfield::Airfield]) -> String {
+    let p = |v: DVec2| format!("({:.3}, {:.3})", v.x, v.y);
+    let spots: Vec<String> = fields
+        .iter()
+        .flat_map(|a| &a.parking)
+        .map(|&(at, dir)| format!("    (at: {}, dir: {}),\n", p(at), p(dir)))
+        .collect();
+    format!("[\n{}]\n", spots.concat())
 }
 
 /// The theater's scenery layout: its ground, the town and road network (with a style) and the

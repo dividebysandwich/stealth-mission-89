@@ -1674,7 +1674,8 @@ pub(super) fn step(
         // A carrier's deck tilts with the sea, the aircraft with it.
         let (sp, sr) = deck_slope(a);
         let new_pitch = new_pitch.clamp(ground_pitch(ae) + sp, MAX_GROUND_PITCH + sp);
-        // Nosewheel steering by the rudder, else the stick; less authority with speed.
+        // Nosewheel steering by the rudder, else the stick; less authority with speed, and
+        // none standing still (it turns only as it rolls).
         let steer = if launch.is_some() {
             0.0
         } else if rudder != 0.0 {
@@ -1682,7 +1683,8 @@ pub(super) fn step(
         } else {
             roll_stick
         };
-        let yaw_rate = steer * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6);
+        let yaw_rate =
+            steer * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6).min(super::taxi_yaw_limit(along));
         a.orientation = Aircraft::from_euler(heading + yaw_rate * dt, new_pitch, sr);
         // Lift off once the lift and the nozzles' thrust exceed the weight.
         let climb = ((n_lift * new_pitch.cos() + thrust * thrust_dir.y - 1.0) * G).max(0.0) * dt;

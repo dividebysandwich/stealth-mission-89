@@ -1230,7 +1230,14 @@ pub(super) fn update_displays(
         match panel_copies.iter().find(|(_, c)| c.0 == side) {
             Some((e, _)) => {
                 if let Ok(mut t) = texes.get_mut(e) {
-                    t.canvas = canvas;
+                    if (t.canvas.pw(), t.canvas.ph()) == (canvas.pw(), canvas.ph()) {
+                        t.canvas = canvas;
+                    } else {
+                        // A copy of another size (made on the frame a campaign sortie's
+                        // cockpit replaced the one before, from its screen): a texture of the
+                        // new size, the old one too small for the page.
+                        *t = CanvasTexture::new(canvas, &mut images, transparent);
+                    }
                     t.transparent = transparent;
                     t.backdrop = backdrop;
                     t.dirty = true;

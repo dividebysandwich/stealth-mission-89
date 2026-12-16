@@ -160,6 +160,13 @@ pub fn clean_text(s: &str) -> String {
     s.chars().filter(|&c| !('\u{80}'..='\u{9f}').contains(&c) && c != '\r').collect()
 }
 
+/// Base object `b` of the mission's world is an airfield with an apron (not a carrier, not a
+/// forward arming and refuelling point): a flight from it may start on the apron.
+pub fn has_apron(m: &Mission, b: usize) -> bool {
+    use stealth_mission::world::flags;
+    m.world.objects.get(b).is_some_and(|o| o.flags & (flags::CARRIER | flags::FARP) == 0)
+}
+
 /// Per-theater runway direction, exported in assets/sim/tables.ron.
 pub fn start_pose(m: &Mission, start_dir: &[i16]) -> StartPose {
     let t = start_dir.get(m.settings.theater).copied().unwrap_or(1) as f64;

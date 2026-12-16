@@ -119,6 +119,10 @@ fn moved_tiles(t: &TheaterTiles) -> TheaterTiles {
         r.c.0 += de;
         r.c.1 += dn;
     }
+    for p in &mut t.parking {
+        p.at.0 += de;
+        p.at.1 += dn;
+    }
     if !t.relief.cells().is_empty() {
         // The cells that are not flat keep their order, so the fine surface follows as it is.
         let bytes = t.relief.bytes();

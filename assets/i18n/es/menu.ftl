@@ -565,6 +565,10 @@ menu-load = CARGAR
         Reanudar el vuelo donde se guardó
 menu-fly = VOLAR
     .facts = Despegar para la misión del briefing
+menu-lined-up = SALIDA EN PISTA
+    .facts =
+        Sí: empiezas en la pista, listo para despegar
+        No: empiezas en la plataforma y rodas hasta la pista; tus puntos ruedan detrás de ti
 menu-fly-vr = VOLAR EN VR
     .facts =
         Reinicia el juego en el visor VR

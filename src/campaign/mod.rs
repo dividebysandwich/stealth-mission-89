@@ -193,6 +193,8 @@ pub enum Action {
         route: Option<PlannedRoute>,
         /// How many AI wingmen come along.
         wingmen: u8,
+        /// The sortie starts on the apron (taxiing out), not lined up on the runway.
+        apron: bool,
     },
     OrderInsertion {
         place: PlaceId,
@@ -353,6 +355,9 @@ pub struct ActiveCampaign {
     /// How many AI wingmen come along on the sorties taken (the briefing's choice; the
     /// setting).
     pub wingmen: u8,
+    /// The sorties taken start on the apron, taxiing out (the briefing's choice; the
+    /// setting).
+    pub apron_start: bool,
     /// A quick air defence mission (the single mission screen's), never saved.
     pub quick: Option<quick::Quick>,
     /// The pilot roster's totals of the other campaigns (the game's own roster alone and as a
@@ -454,6 +459,7 @@ impl ActiveCampaign {
             take_loadout: None,
             take_route: None,
             wingmen: 0,
+            apron_start: false,
             quick: None,
             earlier: Vec::new(),
         }
@@ -702,6 +708,7 @@ fn begin(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     c.aircraft = airframe_of(s.settings.aircraft);
     c.retro = s.settings.aircraft == crate::aircraft::AircraftKind::F117Retro;
     c.wingmen = s.settings.wingmen;
+    c.apron_start = s.settings.apron_start;
     match c.role {
         Role::Client => s.combat.sim.make_mirror(c.me.0),
         Role::Local | Role::Host => {
@@ -960,6 +967,7 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
                     loadout,
                     route: None,
                     wingmen,
+                    apron: c.apron_start,
                 });
             }
         }
@@ -1509,7 +1517,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
     }
     for a in std::mem::take(&mut c.actions) {
         let result = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen, apron } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1517,6 +1525,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
+                host.set_apron_start(me, apron);
                 host.take_mission(sim, me, offer, base, aircraft, Some(stores)).and_then(
                     |mut ev| {
                         if wingmen > 0 {
@@ -1610,7 +1619,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
     };
     for a in std::mem::take(&mut c.actions) {
         let msg = match a {
-            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen } => {
+            Action::TakeMission { offer, base, aircraft, loadout, route, wingmen, apron } => {
                 let stores = Stores {
                     stations: loadout.stations(),
                     select: 0,
@@ -1618,7 +1627,14 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
                 };
                 c.take_loadout = Some(loadout);
                 c.take_route = route;
-                ToServer::TakeMission { offer, base, aircraft, stores: Some(stores), wingmen }
+                ToServer::TakeMission {
+                    offer,
+                    base,
+                    aircraft,
+                    stores: Some(stores),
+                    wingmen,
+                    apron,
+                }
             }
             Action::OrderInsertion { place } => ToServer::OrderInsertion { place },
             Action::RequestSupport { offer } => ToServer::RequestSupport { offer },
@@ -1992,6 +2008,7 @@ fn leave(
         // The menu keeps the campaign's aircraft choice, not the parked F-117A.
         settings.aircraft = c.kind();
         settings.wingmen = c.wingmen;
+        settings.apron_start = c.apron_start;
         // (SAVE & EXIT saved it with the aircraft in the air already.)
         match combat.as_deref() {
             Some(combat) => c.save(Some(&combat.sim)),

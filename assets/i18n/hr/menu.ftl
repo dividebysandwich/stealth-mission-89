@@ -565,6 +565,10 @@ menu-load = UČITAJ
         Nastavite let od mjesta spremanja
 menu-fly = LETI
     .facts = Poletite na misiju iz briefinga
+menu-lined-up = POČETAK NA STAZI
+    .facts =
+        Uključeno: počinjete na stazi, spremni za polijetanje
+        Isključeno: počinjete na stajanci i voznite do staze; pratitelji voze za vama
 menu-fly-vr = LETI U VR-U
     .facts =
         Ponovno pokreće igru u VR headsetu

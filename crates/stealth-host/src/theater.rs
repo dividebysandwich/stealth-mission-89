@@ -12,6 +12,7 @@ pub fn load_tiles(code: &str) -> Result<TheaterTiles> {
     tiles.hills = hills(code);
     tiles.helipads = helipads(code);
     tiles.runways = runways(code);
+    tiles.parking = parking(code);
     Ok(tiles)
 }
 
@@ -23,6 +24,11 @@ pub fn helipads(code: &str) -> Vec<(i32, i32)> {
 /// A theater's runways (`assets/theaters/<code>.runways`; none without one).
 pub fn runways(code: &str) -> Vec<stealth_sim::Runway> {
     TheaterTiles::read_runways(|name| crate::assets::read(name.trim_start_matches("../")), code)
+}
+
+/// A theater's apron parking spots (`assets/theaters/<code>.parking`; none without one).
+pub fn parking(code: &str) -> Vec<stealth_sim::Parking> {
+    TheaterTiles::read_parking(|name| crate::assets::read(name.trim_start_matches("../")), code)
 }
 
 /// A theater's relief (`assets/theaters/<code>.relief`; flat without one).

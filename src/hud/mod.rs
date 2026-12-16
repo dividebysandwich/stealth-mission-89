@@ -278,6 +278,32 @@ impl Waypoints {
     }
 }
 
+/// What the player's own weapon just destroyed, marked on the HUD for a moment
+/// (`KILL_MARK_SECS`): its direction (aircraft frame), whether it was an aircraft, seconds
+/// since.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KillCue {
+    pub dir: Vec3,
+    pub air: bool,
+    pub age: f32,
+}
+
+/// Seconds the HUD marks a kill, and flashes the box round it.
+pub const KILL_MARK_SECS: f32 = 2.0;
+pub const KILL_FLASH_SECS: f32 = 1.2;
+
+impl KillCue {
+    /// Its word: SPLASH for an aircraft, KILL for the ground.
+    pub fn word(&self) -> &'static str {
+        if self.air { "SPLASH" } else { "KILL" }
+    }
+
+    /// The box round it shows (flashing at 4 Hz while it is new).
+    pub fn box_on(&self) -> bool {
+        self.age < KILL_FLASH_SECS && (self.age * 8.0) as i32 % 2 == 0
+    }
+}
+
 /// Weapon cues over the 3D view, in 320x200 screen pixels; filled by
 /// the combat simulation.
 #[derive(Resource, Debug, Clone, Default)]
@@ -293,6 +319,8 @@ pub struct HudCues {
     /// The same cues as directions from the eye (aircraft frame: x right, y up, -z forward),
     /// for the high-resolution HUD; also set when off the HUD.
     pub target_dir: Option<Vec3>,
+    /// The player's last kill, for a moment.
+    pub kill: Option<KillCue>,
     pub ccip_dir: Option<Vec3>,
     pub diamond_dir: Option<Vec3>,
     /// Lock valid and target in range (the LOCK oval and its red state).

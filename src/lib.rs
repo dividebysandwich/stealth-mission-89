@@ -44,6 +44,8 @@ mod crew_landing;
 mod crew_orders;
 mod crew_takeoff;
 mod crew_wso;
+mod kill_calls;
+mod kill_feedback;
 mod csar_view;
 mod debrief;
 #[cfg(not(target_arch = "wasm32"))]
@@ -495,6 +497,8 @@ pub fn run() {
             crew_chatter::CrewChatterPlugin,
             crew_orders::CrewOrdersPlugin,
             crew_wso::CrewWsoPlugin,
+            kill_calls::KillCallsPlugin,
+            kill_feedback::KillFeedbackPlugin,
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,

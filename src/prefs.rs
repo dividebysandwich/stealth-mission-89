@@ -74,6 +74,8 @@ pub struct Prefs {
     /// The old switch (one wingman), read from older files.
     #[serde(skip_serializing)]
     pub wingman: bool,
+    /// Missions start on the apron (taxiing out), not lined up on the runway.
+    pub apron_start: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
@@ -159,6 +161,7 @@ pub struct Prefs {
     pub ui_scale: f32,
     pub radio_ducking: f32,
     pub kill_cam: bool,
+    pub hit_feedback: bool,
 }
 
 const VR_SCALE_VERSION: u32 = 2;
@@ -197,6 +200,7 @@ impl Default for Prefs {
             tacview: false,
             wingmen: 0,
             wingman: false,
+            apron_start: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
@@ -268,6 +272,7 @@ impl Default for Prefs {
             ui_scale: 1.0,
             radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
             kill_cam: false,
+            hit_feedback: true,
         }
     }
 }
@@ -348,6 +353,7 @@ impl Prefs {
             tacview: s.tacview,
             wingmen: s.wingmen,
             wingman: false,
+            apron_start: s.apron_start,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
@@ -417,6 +423,7 @@ impl Prefs {
             ui_scale: s.ui_scale,
             radio_ducking: s.radio_ducking,
             kill_cam: s.kill_cam,
+            hit_feedback: s.hit_feedback,
         }
     }
 
@@ -459,6 +466,7 @@ impl Prefs {
         s.realistic_damage |= self.realistic_damage;
         s.tacview |= self.tacview;
         s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
+        s.apron_start |= self.apron_start;
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
@@ -533,6 +541,7 @@ impl Prefs {
         s.ui_scale = self.ui_scale.clamp(*scales.start(), *scales.end());
         s.radio_ducking = self.radio_ducking.clamp(0.0, 1.0);
         s.kill_cam |= self.kill_cam;
+        s.hit_feedback &= self.hit_feedback;
         if !std::env::args().any(|a| a == "--effects") {
             s.effects = self.effects;
         }
@@ -592,6 +601,7 @@ impl Prefs {
         self.tacview = s.tacview;
         self.wingmen = s.wingmen;
         self.wingman = false;
+        self.apron_start = s.apron_start;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;
@@ -618,6 +628,7 @@ impl Prefs {
         self.ui_scale = s.ui_scale;
         self.radio_ducking = s.radio_ducking;
         self.kill_cam = s.kill_cam;
+        self.hit_feedback = s.hit_feedback;
     }
 
     /// The OPTIONS menus' settings of `s`, to compare.

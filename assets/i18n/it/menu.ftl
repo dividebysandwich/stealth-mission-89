@@ -565,6 +565,10 @@ menu-load = CARICARE
         Riprendere il volo da dove è stato salvato
 menu-fly = VOLARE
     .facts = Decollare per la missione del briefing
+menu-lined-up = PARTENZA IN PISTA
+    .facts =
+        Sì: inizi in pista, pronto al decollo
+        No: inizi sul piazzale e rulli fino alla pista; i tuoi gregari rullano dietro di te
 menu-fly-vr = VOLARE IN VR
     .facts =
         Riavvia il gioco nel visore VR

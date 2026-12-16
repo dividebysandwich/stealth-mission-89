@@ -1024,6 +1024,10 @@ pub struct SimOptions {
     /// The aircraft is the Typhoon: seen as one by the other pilots.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub typhoon: bool,
+    /// The player starts on an apron spot of his base and taxies out (else lined up on the
+    /// runway), his wingmen beside him ([`crate::apron`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apron_start: bool,
     /// Realistic weapon damage: a missile hit can destroy the aircraft
     /// outright, damages more systems, starts fires more often (a fire burns out or the aircraft
     /// explodes) and damaged control surfaces put the aircraft out of trim.
@@ -1088,6 +1092,7 @@ impl Default for SimOptions {
             lightning: false,
             rafale: false,
             typhoon: false,
+            apron_start: false,
             realistic_damage: false,
             realistic_guidance: false,
             realistic_ai_flight: false,

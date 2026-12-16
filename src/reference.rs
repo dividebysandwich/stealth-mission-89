@@ -1032,7 +1032,11 @@ fn update(
     time: Res<Time<Real>>,
     children: Query<&Children>,
     meshes: Query<Option<&RenderLayers>, With<Mesh3d>>,
-    bounds: Query<(&Aabb, &GlobalTransform, &InheritedVisibility)>,
+    // (Not the afterburner plumes trailing behind.)
+    bounds: Query<
+        (&Aabb, &GlobalTransform, &InheritedVisibility),
+        Without<MeshMaterial3d<crate::afterburner_flame::FlameMaterial>>,
+    >,
     roots: Query<&GlobalTransform, With<ReferenceModel>>,
     mut cams: Query<(&mut Transform, &mut Projection), With<ReferenceCamera>>,
     mut patches: Query<&mut Transform, (With<Patch>, Without<ReferenceCamera>)>,

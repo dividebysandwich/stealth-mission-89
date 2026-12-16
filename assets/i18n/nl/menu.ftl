@@ -566,6 +566,10 @@ menu-load = LADEN
         Vlieg verder vanaf waar ze zijn opgeslagen
 menu-fly = VLIEGEN
     .facts = Opstijgen voor de gebriefde missie
+menu-lined-up = START OP DE BAAN
+    .facts =
+        Aan: je begint op de baan, klaar voor de start
+        Uit: je begint op het platform en taxiet naar de baan; je wingmen taxiën achter je aan
 menu-fly-vr = VLIEGEN IN VR
     .facts =
         Start het spel opnieuw in de VR-headset

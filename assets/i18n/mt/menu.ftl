@@ -565,6 +565,10 @@ menu-load = ILLOADJA
         Kompli minn fejn inħażnu
 menu-fly = ITIR
     .facts = Itlaq fuq il-missjoni tal-briefing
+menu-lined-up = IBDA FUQ IR-RUNWAY
+    .facts =
+        Mixgħul: tibda fuq ir-runway, lest biex titlaq
+        Mitfi: tibda fuq l-apron u tieħu t-taxi sar-runway; il-wingmen tiegħek jiġu warajk
 menu-fly-vr = ITIR F'VR
     .facts =
         Jerġa' jibda l-logħba fil-headset VR

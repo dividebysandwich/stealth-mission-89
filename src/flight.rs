@@ -89,6 +89,15 @@ const MAX_BANK_GEE: f32 = 9.0 * 16.0;
 /// One knot in the flight models' world units per second (velocity units are knots * 27, and
 /// a speed of `velocity / 16` wu/s).
 pub const KNOT_WU: f32 = 27.0 / 16.0;
+/// The tightest turn (radius, m) nosewheel steering makes on the ground: the aircraft turns
+/// about its wheels only as it rolls, never on the spot.
+const TAXI_TURN_RADIUS_M: f32 = 12.0;
+
+/// The fastest a rolling aircraft turns on its wheels (rad/s) at ground speed `wu_s` (world
+/// units a second): none standing still.
+pub(crate) fn taxi_yaw_limit(wu_s: f32) -> f32 {
+    wu_s.abs() * crate::world::WU as f32 / TAXI_TURN_RADIUS_M
+}
 
 impl SimTables {
     pub fn load() -> Self {
@@ -1473,8 +1482,10 @@ fn step_one(
         let rudder = controls.yaw.clamp(-1.0, 1.0);
         yaw += rudder * 1820.0;
         if !air {
-            // Nosewheel steering: by the stick (classic), or by the rudder.
+            // Nosewheel steering: by the stick (classic), or by the rudder; only as it rolls.
             yaw = if rudder != 0.0 { rudder * 8064.0 } else { roll_input * 64.0 };
+            let most = to_bam(taxi_yaw_limit(a.velocity / 16.0));
+            yaw = yaw.clamp(-most, most);
             roll_input = 0.0;
             if a.knots() < cs || launch.is_some() {
                 pitch_input = 0.0;

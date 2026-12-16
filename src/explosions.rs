@@ -168,6 +168,11 @@ pub enum Blast {
     GunHit,
     /// Missile or gun kill of an aircraft or ground target.
     Kill,
+    /// A ground target destroyed, as big as what it was (`Wreck`).
+    Destroyed(Wreck),
+    /// A wreck's secondary explosion (`size`: the fireball's radius, m): its ammunition or
+    /// fuel cooking off after the kill.
+    Secondary(f32),
     /// Bomb or drone impact.
     Bomb,
     /// Aircraft crash, the wreck hitting the ground.
@@ -201,6 +206,100 @@ pub enum Blast {
 pub const FLAK: i32 = -2;
 /// The KS-19's bigger one.
 pub const HEAVY_FLAK: i32 = -3;
+/// Strikes after which a ground object gun rounds wear down trails smoke, and seconds after
+/// its last strike it goes on smoking.
+const WORN_STRIKES: u8 = 3;
+const WORN_SECS: f32 = 90.0;
+
+/// Explosion kinds of a ground target's destruction by what it was (`Wreck::kind`; not sim
+/// kinds): this one and the five below it.
+const WRECK_KIND: i32 = -100;
+
+/// What a destroyed ground target was: how big its blast is and what follows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wreck {
+    /// A vehicle, a parked aircraft, a small boat.
+    Vehicle,
+    /// A radar or missile site's radar.
+    Site,
+    /// A building, a bridge, a plant: anything else.
+    Structure,
+    /// Ammunition, missiles, a supply dump: it goes up in many bangs.
+    Ammo,
+    /// Fuel and oil: a rolling fireball.
+    Fuel,
+    /// A ship.
+    Ship,
+}
+
+impl Wreck {
+    const ALL: [Wreck; 6] =
+        [Wreck::Vehicle, Wreck::Site, Wreck::Structure, Wreck::Ammo, Wreck::Fuel, Wreck::Ship];
+
+    /// What an object of this role (else of this type name, `vehicle`: a vehicle's) was.
+    pub fn of(role: Option<stealth_mission::Role>, vehicle: bool) -> Self {
+        use stealth_mission::Role::*;
+        match role {
+            Some(Refinery | TankFarm | OilRig | PumpingStation | ChemicalPlant) => Wreck::Fuel,
+            Some(SupplyDump | SupplyDepot | SamMissile | ScudLauncher | MobileScud | SsMissile) => {
+                Wreck::Ammo
+            }
+            Some(Carrier | Frigate | CargoShip | MissileSub | MissileBoat) => Wreck::Ship,
+            Some(SamRadar | MobileSam | EarlyWarningRadar) => Wreck::Site,
+            Some(Armour | ParkedAircraft | PatrolBoat | FishingBoat) => Wreck::Vehicle,
+            Some(_) => Wreck::Structure,
+            None if vehicle => Wreck::Vehicle,
+            None => Wreck::Structure,
+        }
+    }
+
+    /// Its explosion kind (`Combat::explosions`).
+    pub fn kind(self) -> i32 {
+        WRECK_KIND - Wreck::ALL.iter().position(|&w| w == self).unwrap_or(0) as i32
+    }
+
+    fn from_kind(kind: i32) -> Option<Self> {
+        Wreck::ALL.get(usize::try_from(WRECK_KIND - kind).ok()?).copied()
+    }
+
+    /// Big enough for a blast heard far off (`ShellBurst`'s 105 mm boom).
+    pub fn boom(self) -> bool {
+        !matches!(self, Wreck::Vehicle | Wreck::Site)
+    }
+
+    /// Its secondary explosions after the kill: seconds after it, where (m east and south of
+    /// it), how big (fireball radius, m). Ammunition goes up in several, fuel and ships in a
+    /// few, a site's missiles or a vehicle's ammunition (half the time) in one, a building now
+    /// and then. From `seed` (the wreck's place), so every player sees the same.
+    fn secondaries(self, seed: u32) -> Vec<(f32, Vec2, f32)> {
+        let mut x = seed.wrapping_mul(0x9E37_79B9) | 1;
+        let mut rnd = move || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x >> 8) as f32 / 16_777_216.0
+        };
+        let ((n_lo, n_more), (t0, t1), (s0, s1), spread) = match self {
+            Wreck::Ammo => ((3, 3), (0.8, 8.0), (8.0, 14.0), 18.0),
+            Wreck::Fuel => ((1, 2), (1.5, 6.0), (14.0, 20.0), 22.0),
+            Wreck::Ship => ((2, 2), (2.0, 10.0), (10.0, 16.0), 30.0),
+            Wreck::Site => ((1, 0), (1.0, 4.0), (6.0, 9.0), 8.0),
+            Wreck::Vehicle => ((0, 2), (1.5, 5.0), (5.0, 8.0), 2.0),
+            Wreck::Structure => ((0, 0), (1.0, 5.0), (8.0, 12.0), 12.0),
+        };
+        let mut n = n_lo + (rnd() * n_more as f32) as usize;
+        if self == Wreck::Structure && rnd() < 0.3 {
+            n = 1;
+        }
+        (0..n)
+            .map(|_| {
+                let t = t0 + (t1 - t0) * rnd();
+                let at = Vec2::new(rnd() * 2.0 - 1.0, rnd() * 2.0 - 1.0) * spread;
+                (t, at, s0 + (s1 - s0) * rnd())
+            })
+            .collect()
+    }
+}
 
 impl Blast {
     /// The simulation's explosion kind (`SimEvent::Explosion`).
@@ -211,7 +310,7 @@ impl Blast {
             -6 => Blast::Bomb,
             FLAK => Blast::Flak,
             HEAVY_FLAK => Blast::HeavyFlak,
-            _ => Blast::Crash,
+            k => Wreck::from_kind(k).map_or(Blast::Crash, Blast::Destroyed),
         }
     }
 }
@@ -279,6 +378,9 @@ enum PuffLook {
     Dust,
     /// Darker earth thrown up by a heavy round.
     Dirt,
+    /// A spark of a high energy blast's shower: a small white-hot point cooling through yellow
+    /// to orange as it falls.
+    Ember,
 }
 
 struct Puff {
@@ -340,6 +442,18 @@ impl Puff {
                 self.opacity * fade_in * (1.0 - smooth(0.4, 1.0, t)),
                 0.0,
             ),
+            PuffLook::Ember => {
+                let stops = [
+                    (0.0, Vec3::new(9.0, 8.5, 7.0)),
+                    (0.25, Vec3::new(6.5, 4.6, 1.2)),
+                    (0.65, Vec3::new(4.0, 1.4, 0.2)),
+                    (1.0, Vec3::new(1.2, 0.25, 0.04)),
+                ];
+                // A little flicker as it tumbles.
+                let flicker = 0.75 + 0.25 * (self.age * 37.0 + self.seed * 50.0).sin();
+                let a = self.opacity * fade_in * (1.0 - smooth(0.7, 1.0, t)) * flicker;
+                (gradient(&stops, t), a, 1.0)
+            }
         }
     }
 }
@@ -392,6 +506,12 @@ struct Particles {
     /// emitter point and the puffs owed (smoke, fire).
     trails: std::collections::HashMap<Option<u8>, (DVec3, (f32, f32))>,
     rng: u32,
+    /// Wrecks' secondary explosions to come: seconds until each, where (Bevy world), whether
+    /// on the ground, its size (`Blast::Secondary`).
+    secondaries: Vec<(f32, DVec3, bool, f32)>,
+    /// Ground objects gun rounds struck and did not destroy (map units): strikes, seconds
+    /// since the last, seconds to their next puff of smoke once hurt (`WORN_STRIKES`).
+    worn: std::collections::HashMap<(i32, i32), (u8, f32, f32)>,
 }
 
 impl Particles {
@@ -555,8 +675,12 @@ fn spawn_blasts(
     scenery: Option<Res<crate::scenery::Scenery>>,
     theater: Option<Res<crate::world::Theater>>,
     mut scorch: ResMut<crate::scorch::Scorch>,
+    mut booms: MessageWriter<crate::sound::ShellBurst>,
+    (origin, eye): (Res<FloatingOrigin>, Query<&GlobalTransform, With<crate::camera::EyeCamera>>),
 ) {
     let p = &mut *p;
+    // The eye (Bevy world), for how far off a gun hit is.
+    let eye = eye.single().ok().map(|t| origin.origin + t.translation().as_dvec3());
     if p.rng == 0 {
         p.rng = 0x9E37_79B9 ^ (time.elapsed_secs() * 1000.0) as u32;
     }
@@ -577,7 +701,31 @@ fn spawn_blasts(
         if ground {
             pos.y = ground_y;
         }
-        blasts.push((pos, Blast::from_kind(kind), ground));
+        let blast = Blast::from_kind(kind);
+        // Gun rounds wearing an object down; destroyed, its fire takes over.
+        match blast {
+            Blast::GunHit if alt <= 0 => {
+                let w = p.worn.entry((x, y)).or_insert((0, 0.0, 0.0));
+                w.0 = w.0.saturating_add(1);
+                w.1 = 0.0;
+            }
+            Blast::Kill | Blast::Destroyed(_) => {
+                p.worn.remove(&(x, y));
+            }
+            _ => {}
+        }
+        // A wreck's secondaries to come, the same for everyone (from where it was).
+        if let Blast::Destroyed(w) = blast {
+            let seed = (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663);
+            for (t, at, size) in w.secondaries(seed) {
+                let mut q = pos + DVec3::new(at.x as f64, 0.0, at.y as f64);
+                if ground {
+                    q.y = hill(q);
+                }
+                p.secondaries.push((t, q, ground, size));
+            }
+        }
+        blasts.push((pos, blast, ground));
     }
     // Rounds strike the hills or a mountain's side.
     let relief = combat.sim.relief();
@@ -586,13 +734,23 @@ fn spawn_blasts(
         let ground = hill(p).max(relief.surface_m(x, y));
         blasts.push((p + DVec3::Y * ground, Blast::Strike(calibre), true));
     }
+    // Secondaries going off now.
+    let dt_blast = time.delta_secs();
+    p.secondaries.retain_mut(|(t, at, ground, size)| {
+        *t -= dt_blast;
+        if *t > 0.0 {
+            return true;
+        }
+        blasts.push((*at, Blast::Secondary(*size), *ground));
+        false
+    });
     for b in std::mem::take(&mut ex.breakups) {
         breakup(&mut commands, p, &mut materials, &palette.globals, b);
     }
     for (pos, blast, ground) in blasts {
         // What it leaves on the ground (water takes none).
         let mark = match blast {
-            Blast::Kill => Some(crate::scorch::Mark::Burn),
+            Blast::Kill | Blast::Destroyed(_) => Some(crate::scorch::Mark::Burn),
             Blast::Bomb => Some(crate::scorch::Mark::Crater),
             Blast::Crash => Some(crate::scorch::Mark::Crash),
             Blast::Strike(Calibre::Mm105) => Some(crate::scorch::Mark::Shell),
@@ -603,6 +761,51 @@ fn spawn_blasts(
         {
             scorch.add(pos, mark);
         }
+        // A big target's blast: the heavy boom over the simulation's explosion sound.
+        if let Blast::Destroyed(w) = blast
+            && w.boom()
+        {
+            booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
+        }
+        // A gun round striking a target on the ground: a dark puff and a flash big enough to
+        // be seen from afar (as large as a few pixels wherever the eye is).
+        if blast == Blast::GunHit
+            && ground
+            && let Some(eye) = eye
+        {
+            let far = (pos.distance(eye) as f32 / 250.0).clamp(1.0, 8.0);
+            let life = p.range(2.0, 3.0);
+            let shade = p.range(0.05, 0.2);
+            p.puff(
+                pos + DVec3::Y,
+                Vec3::Y * 2.0,
+                life,
+                (1.2 * far, 3.5 * far),
+                PuffLook::Smoke(shade),
+                0.5,
+                0.6,
+                0.8,
+            );
+            p.puff(
+                pos + DVec3::Y * 0.5,
+                Vec3::ZERO,
+                0.12,
+                (2.0 * far, 3.0 * far),
+                PuffLook::GunFlash,
+                0.0,
+                0.0,
+                1.0,
+            );
+        }
+        // A wreck hitting the ground: the simulation makes no sound of it (a heavy boom).
+        if blast == Blast::Crash {
+            booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
+        }
+        // A secondary's bang: a heavy one's boom, else a sharp crack.
+        if let Blast::Secondary(size) = blast {
+            let calibre = if size >= 12.0 { Calibre::Mm105 } else { Calibre::Mm40 };
+            booms.write(crate::sound::ShellBurst { at: pos, calibre });
+        }
         if let Blast::Strike(calibre) = blast {
             let surface = scenery.as_ref().map_or(crate::scenery::Surface::Land, |s| {
                 s.surface(bevy::math::DVec2::new(pos.x, -pos.z))
@@ -611,6 +814,29 @@ fn spawn_blasts(
             continue;
         }
         spawn_blast(&mut commands, p, &mut materials, &palette.globals, pos, blast, ground);
+    }
+
+    // Objects hurt by gun rounds trail thin smoke for a while.
+    let dt_worn = time.delta_secs();
+    let mut smoking = Vec::new();
+    p.worn.retain(|&(x, y), (n, since, clock)| {
+        *since += dt_worn;
+        if *n >= WORN_STRIKES {
+            *clock -= dt_worn;
+            if *clock <= 0.0 {
+                *clock = 0.35;
+                smoking.push((x, y));
+            }
+        }
+        *since < WORN_SECS
+    });
+    for (x, y) in smoking {
+        let mut at = map_point(x as f64 + 0.5, y as f64 + 0.5, 0.0);
+        at.y = hill(at) + 2.0;
+        let shade = p.range(0.15, 0.4);
+        let life = p.range(4.0, 6.0);
+        let v = Vec3::Y * p.range(1.5, 3.0) + p.dir(0.0) * 0.4;
+        p.puff(at, v, life, (1.5, 6.0), PuffLook::Smoke(shade), 0.3, 1.0, 0.55);
     }
 
     // Sim smoke slots: each live slot emits a rising dark puff every so often.
@@ -1155,6 +1381,36 @@ fn spawn_chunk(
     });
 }
 
+/// Embers of a high energy blast's spark shower: how many (none for a small one).
+fn shower_count(blast: Blast) -> usize {
+    match blast {
+        Blast::Bomb => 60,
+        Blast::Crash => 55,
+        Blast::Destroyed(Wreck::Ammo) => 120,
+        Blast::Destroyed(Wreck::Ship) => 80,
+        Blast::Destroyed(Wreck::Structure) => 55,
+        Blast::Destroyed(Wreck::Fuel) => 40,
+        Blast::Secondary(size) => (size * 2.5) as usize,
+        _ => 0,
+    }
+}
+
+/// A shower of `n` bright sparks thrown out of a blast of radius `r` m at `at` (Bevy world):
+/// glowing points on ballistic arcs (up and out on the ground), born over its first moment,
+/// cooling as they fall.
+fn spark_shower(p: &mut Particles, at: DVec3, r: f32, n: usize, ground: bool) {
+    let up = if ground { 0.55 } else { 0.0 };
+    for _ in 0..n {
+        let v = p.dir(up) * p.range(r * 1.5, r * 4.5);
+        let life = p.range(1.2, 3.2);
+        let s = p.range(2.2, 3.6) * (r / 20.0).sqrt();
+        p.puff(at, v, life, (s, s * 0.35), PuffLook::Ember, 0.35, -9.8, 1.0);
+        // Born over the blast's first 0.3 s: a crackle, not one burst.
+        let last = p.puffs.len() - 1;
+        p.puffs[last].age = -p.range(0.0, 0.3);
+    }
+}
+
 /// One blast's particles. `ground`: on the ground (debris and dust thrown up, not around).
 #[allow(clippy::too_many_arguments)]
 fn spawn_blast(
@@ -1168,8 +1424,17 @@ fn spawn_blast(
 ) {
     // (fireball radius, fireball puffs, sparks, debris, smoke puffs, flash light strength)
     let (r, fire, sparks, debris, smoke, light) = match blast {
-        Blast::GunHit => (0.0, 0, 5, 0, 1, 0.0),
+        Blast::GunHit => (0.0, 0, 9, 0, 1, 0.0),
         Blast::Kill => (14.0, 9, 28, 14, 7, 2.5),
+        Blast::Destroyed(w) => match w {
+            Wreck::Vehicle => (12.0, 8, 26, 16, 7, 2.2),
+            Wreck::Site => (16.0, 10, 30, 20, 9, 2.8),
+            Wreck::Structure => (20.0, 12, 30, 28, 12, 3.0),
+            Wreck::Ammo => (22.0, 14, 64, 30, 12, 3.5),
+            Wreck::Fuel => (32.0, 20, 24, 12, 18, 4.5),
+            Wreck::Ship => (26.0, 16, 36, 26, 14, 4.0),
+        },
+        Blast::Secondary(size) => (size, 6, 14, 6, 4, 1.8),
         Blast::Bomb => (22.0, 12, 34, 22, 10, 3.0),
         Blast::Crash => (30.0, 16, 40, 30, 14, 3.5),
         Blast::Flak | Blast::HeavyFlak => (0.0, 0, 0, 0, 0, 0.0),
@@ -1273,6 +1538,33 @@ fn spawn_blast(
         let life = p.range(0.7, 1.3) * (r / 20.0).sqrt();
         let s = p.range(0.45, 0.75) * r;
         p.puff(centre + o.as_dvec3(), v, life, (s * 0.4, s * 1.1), PuffLook::Fire, 3.5, 3.0, 0.95);
+    }
+    // High energy blasts throw a shower of bright sparks.
+    let shower = shower_count(blast);
+    if shower > 0 {
+        spark_shower(p, centre, r, shower, ground);
+    }
+    // Fuel: a fireball rolling up into a column, black smoke boiling after it.
+    if blast == Blast::Destroyed(Wreck::Fuel) {
+        for i in 0..12 {
+            let o =
+                DVec3::new(p.range(-0.3, 0.3) as f64, 0.0, p.range(-0.3, 0.3) as f64) * r as f64;
+            let v = Vec3::Y * p.range(r * 1.0, r * 1.6) + p.dir(0.0) * r * 0.1;
+            let s = p.range(0.6, 0.9) * r;
+            let life = p.range(2.0, 3.0);
+            p.puff(centre + o, v, life, (s * 0.5, s * 1.5), PuffLook::Fire, 0.7, 3.0, 0.95);
+            let last = p.puffs.len() - 1;
+            p.puffs[last].age = -0.08 * i as f32;
+        }
+        for i in 0..10 {
+            let v = Vec3::Y * p.range(r * 0.35, r * 0.6) + p.dir(0.0) * r * 0.08;
+            let s = p.range(0.7, 1.0) * r;
+            let shade = p.range(0.0, 0.08);
+            let life = p.range(9.0, 14.0);
+            p.puff(centre, v, life, (s * 0.6, s * 2.4), PuffLook::Smoke(shade), 0.6, 1.0, 0.85);
+            let last = p.puffs.len() - 1;
+            p.puffs[last].age = -0.6 - 0.12 * i as f32;
+        }
     }
     // Sparks: fast, thin, falling streaks.
     for _ in 0..sparks {
@@ -2100,5 +2392,40 @@ fn sea_plume(p: &mut Particles, pos: DVec3, height: f32) {
         let life = p.range(2.0, 3.5);
         let s = p.range(0.8, 1.6) * width;
         p.puff(pos + DVec3::Y * 0.3, v, life, (s, s * 2.0), PuffLook::Smoke(0.95), 0.6, 0.0, 0.7);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wreck_kinds_round_trip() {
+        for w in Wreck::ALL {
+            assert_eq!(Blast::from_kind(w.kind()), Blast::Destroyed(w));
+        }
+        assert_eq!(Blast::from_kind(0x10), Blast::Kill);
+        assert_eq!(Blast::from_kind(FLAK), Blast::Flak);
+    }
+
+    /// Everyone sees the same secondaries for the same wreck; ammunition goes up in several,
+    /// a site in one, after the kill and near it.
+    #[test]
+    fn secondaries_follow_the_wreck() {
+        for seed in [1, 77, 123_456, u32::MAX] {
+            assert_eq!(Wreck::Ammo.secondaries(seed), Wreck::Ammo.secondaries(seed));
+            let ammo = Wreck::Ammo.secondaries(seed);
+            assert!((3..=5).contains(&ammo.len()), "{ammo:?}");
+            assert_eq!(Wreck::Site.secondaries(seed).len(), 1);
+            assert!(Wreck::Vehicle.secondaries(seed).len() <= 1);
+            for (t, at, size) in ammo {
+                assert!((0.8..=8.0).contains(&t) && at.abs().max_element() <= 18.0);
+                assert!((8.0..=14.0).contains(&size));
+            }
+        }
+        assert_ne!(Wreck::Ammo.secondaries(1), Wreck::Ammo.secondaries(2));
+        // Some vehicles cook off, some do not.
+        let cooked = (0..100).filter(|&s| !Wreck::Vehicle.secondaries(s).is_empty()).count();
+        assert!((20..80).contains(&cooked), "{cooked}");
     }
 }

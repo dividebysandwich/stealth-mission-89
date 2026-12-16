@@ -178,6 +178,11 @@ pub struct Combat {
     /// What this player's own weapons destroyed since the kill camera last looked
     /// (`camera::kill_cam`).
     pub own_kills: Vec<Victim>,
+    /// The same since the kill calls last looked (`kill_calls`).
+    pub kill_feed: Vec<Victim>,
+    /// Where the player's last kill was (world units: east, north, altitude), whether an
+    /// aircraft, and when (wall clock s; None until `publish` sees it): marked on the HUD.
+    kill_mark: Option<KillMark>,
     /// Map position of the falling wreck (it burns where it lands).
     wreck: Option<(i32, i32)>,
     /// Number of sim frames run this frame.
@@ -191,8 +196,12 @@ pub struct Combat {
     pub observing: bool,
     /// The stores the flight started with (stations, the selected one), for a rearm.
     start_loadout: (Vec<(i32, i32)>, usize),
-    /// Names of the mission world (object type names).
+    /// Names of the mission world (object type names) and their target roles.
     names: Vec<String>,
+    roles: Vec<Option<stealth_mission::Role>>,
+    /// Ground targets destroyed in this frame's steps (map units) and what they were: their
+    /// kill explosions are as big (`explosions::Wreck`).
+    wrecks: Vec<(i32, i32, crate::explosions::Wreck)>,
     log: bool,
     /// The flight so far, for the debrief and the Tacview export.
     pub record: crate::recorder::FlightRecord,
@@ -205,6 +214,14 @@ pub struct Kill {
     pub x: i32,
     pub y: i32,
     pub vehicle: bool,
+}
+
+/// Where the player's last kill was, for the HUD's mark (`HudCues::kill`).
+#[derive(Debug, Clone, Copy)]
+struct KillMark {
+    at: (f64, f64, f64),
+    air: bool,
+    since: Option<f64>,
 }
 
 /// Something this player's weapon destroyed.
@@ -477,6 +494,7 @@ fn start_combat(
             realistic_ai_flight: settings.realistic_ai_flight,
             air_defence: settings.air_defence,
             classic_terrain: !settings.realistic_terrain,
+            apron_start: settings.apron_start,
             ..default()
         },
     };
@@ -542,6 +560,7 @@ fn start_combat(
         route.anchors(),
     );
     let names = shape_names(&m.world);
+    let roles = m.world.roles.clone();
     commands.insert_resource(Combat {
         prior_tiles,
         campaign_events: Vec::new(),
@@ -581,6 +600,8 @@ fn start_combat(
         ai_missiles_seen: 0,
         kills: Vec::new(),
         own_kills: Vec::new(),
+        kill_feed: Vec::new(),
+        kill_mark: None,
         wreck: None,
         steps: 0,
         sim_waypoint: 0,
@@ -590,6 +611,8 @@ fn start_combat(
         observing: false,
         start_loadout,
         names,
+        roles,
+        wrecks: Vec::new(),
         log: std::env::args().any(|a| a == "--log-flight" || a == "--log-sim"),
         record: default(),
     });
@@ -606,6 +629,23 @@ impl Combat {
     /// ones (`Commands::iff`).
     pub fn interrogate(&mut self) {
         self.pending.iff = true;
+    }
+
+    /// What a victim of the player's weapon was: an aircraft's type, a ground object's type
+    /// (else its place), a ground unit's system.
+    pub fn victim_name(&self, v: Victim) -> String {
+        let sim = &self.sim;
+        match v {
+            Victim::Flight(u) => sim.flights().get(u).map_or(String::new(), |f| sim.aircraft_name(f.spec)),
+            Victim::Object(o) => {
+                let kind = sim.objects().get(o).and_then(|ob| self.names.get((ob.shape & 0x7F) as usize));
+                match kind.filter(|k| !k.is_empty()) {
+                    Some(k) => k.clone(),
+                    None => sim.place_name(o),
+                }
+            }
+            Victim::Unit(k) => sim.units().get(k).map_or("", |u| u.kind.name()).to_string(),
+        }
     }
 
     /// Drops the locks at the next simulation frame (the targeting pod's snowplow).
@@ -1061,6 +1101,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
     } = p;
     let combat = &mut *combat;
     combat.explosions.clear();
+    combat.wrecks.clear();
     combat.round_impacts.clear();
     combat.ground_shots.clear();
     combat.sfw_fx.clear();
@@ -1730,6 +1771,13 @@ fn publish(
     let dt = out.time.delta_secs();
     let wall = out.time.elapsed_secs_f64();
     zone.ease(dt);
+    // The last kill's mark: from now, for its moment.
+    if let Some(m) = combat.kill_mark.as_mut() {
+        let since = *m.since.get_or_insert(wall);
+        if wall - since > crate::hud::KILL_MARK_SECS as f64 {
+            combat.kill_mark = None;
+        }
+    }
     // A radar in standby adds nothing to the friendly side's air picture.
     let radar_off = out.mfd.modern && out.mfd.av.radar_off();
     // A radar jet's picture of the enemy's jamming fighters: only inside a radar's burn-through.
@@ -2286,6 +2334,13 @@ fn publish(
         .sidearm_seeker()
         .filter(|_| cockpit)
         .map(|[e, n, u]| a.orientation.inverse() * Vec3::new(e as f32, u as f32, -n as f32));
+    // The last kill, marked where it was.
+    new_cues.kill = combat.kill_mark.filter(|_| cockpit).and_then(|m| {
+        let (e, n, alt) = m.at;
+        let dir = direction_cockpit(&a, pos, eye, e, n, alt)?;
+        let age = (wall - m.since.unwrap_or(wall)) as f32;
+        Some(crate::hud::KillCue { dir, air: m.air, age })
+    });
     let spec = groups.get(cur).map_or(0, |&(w, _)| {
         data.weapons[(w.max(0) as usize).min(data.weapons.len() - 1)].spec as i32
     });
@@ -2309,6 +2364,8 @@ fn publish(
             .position(|s| g > 2 && s.object == g as i32 && matches!(s.mission_type, 1..=3 | 9))
             .filter(|_| !mfd.modern)
             .map(|k| if k == 0 { MissionTarget::Primary } else { MissionTarget::Secondary });
+        // (The scratch object 0, a tile's or a designated point, says nothing.)
+        info.destroyed = g > 0 && ob.flags & oflags::DESTROYED != 0;
         info.range_km = Some(t.range as f32 * 32.0 * WU as f32 / 1000.0);
         info.bearing = Some(((t.bearing as u16) as u32 * 360 / 65536) as i32);
         info.zoom = camera_zoom(t.range) + 1;
@@ -3223,6 +3280,9 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
             a.autopilot_alt = 0.0;
         }
         SimEvent::Explosion { x, y, alt, kind } => {
+            // A ground target's kill: as big as what it was.
+            let wreck = combat.wrecks.iter().find(|w| (w.0, w.1) == (x, y)).map(|w| w.2);
+            let kind = wreck.filter(|_| kind == 0x10).map_or(kind, |w| w.kind());
             combat.explosions.push((x, y, alt, kind));
             // Crashed aircraft leave a burning wreck.
             if kind == -16 {
@@ -3313,20 +3373,31 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::GroundDestroyed { object, by, .. } => {
             if by == Some(combat.sim.pilot_id()) {
                 combat.own_kills.push(Victim::Object(object));
+                combat.kill_feed.push(Victim::Object(object));
+                if let Some(o) = combat.sim.objects().get(object) {
+                    let (e, n) = map_wu(o.x, o.y);
+                    combat.kill_mark = Some(KillMark { at: (e, n, 0.0), air: false, since: None });
+                }
             }
             if let Some(o) = combat.sim.objects().get(object) {
-                let name = combat.names.get((o.shape & 0x7F) as usize).map_or("", |n| n.as_str());
-                combat.kills.push(Kill {
-                    x: o.x,
-                    y: o.y,
-                    vehicle: object != 0 && is_vehicle(name),
-                });
+                let slot = (o.shape & 0x7F) as usize;
+                let name = combat.names.get(slot).map_or("", |n| n.as_str());
+                let vehicle = object != 0 && is_vehicle(name);
+                combat.kills.push(Kill { x: o.x, y: o.y, vehicle });
+                let role = combat.roles.get(slot).copied().flatten();
+                let wreck = crate::explosions::Wreck::of(role, is_vehicle(name));
+                combat.wrecks.push((o.x, o.y, wreck));
             }
         }
         // Aircraft on the ground burn at once, airborne ones where the wreck lands.
         SimEvent::AircraftDestroyed { unit, by, .. } => {
             if by == Some(combat.sim.pilot_id()) {
                 combat.own_kills.push(Victim::Flight(unit));
+                combat.kill_feed.push(Victim::Flight(unit));
+                if let Some(u) = combat.sim.flights().get(unit) {
+                    let at = unit_position(None, u, 1.0);
+                    combat.kill_mark = Some(KillMark { at, air: u.alt > 8, since: None });
+                }
             }
             if let Some(u) = combat.sim.flights().get(unit).filter(|u| u.alt <= 8 && u.x != 0) {
                 combat.kills.push(Kill { x: u.x, y: u.y, vehicle: true });
@@ -3334,6 +3405,12 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         }
         SimEvent::AaaDestroyed { unit, by } if by == Some(combat.sim.pilot_id()) => {
             combat.own_kills.push(Victim::Unit(unit));
+            combat.kill_feed.push(Victim::Unit(unit));
+            if let Some(u) = combat.sim.units().get(unit) {
+                let (x, y) = u.map_xy();
+                let at = (x * 32.0, (0x8000 as f64 - y) * 32.0, 0.0);
+                combat.kill_mark = Some(KillMark { at, air: false, since: None });
+            }
         }
         SimEvent::MissionEnd(e) => {
             combat.end = Some(end_info(&combat.sim, Some(e)));

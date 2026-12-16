@@ -565,6 +565,10 @@ menu-load = LATAA
         Jatka siitä, mihin ne tallennettiin
 menu-fly = LENNÄ
     .facts = Lähde lentoon tehtävänannon mukaiseen tehtävään
+menu-lined-up = ALOITA KIITOTIELTÄ
+    .facts =
+        Päällä: aloitat kiitotieltä lentoonlähtövalmiina
+        Pois: aloitat asematasolta ja rullaat kiitotielle; siipimiehet rullaavat perässäsi
 menu-fly-vr = LENNÄ VR:SSÄ
     .facts =
         Käynnistää pelin uudelleen VR-laseissa

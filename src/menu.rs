@@ -407,6 +407,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
+        (settings.apron_start, "--apron-start"),
     ] {
         if on {
             cmd.arg(flag);
@@ -1444,6 +1445,15 @@ fn length_options(ui: &mut egui::Ui, length: &mut Length) {
     dropdown(ui, "length", length, options);
 }
 
+/// START LINED UP: the aircraft starts on the runway (on), else on the apron to taxi out to it
+/// (`Settings::apron_start`).
+pub(crate) fn lined_up_switch(ui: &mut egui::Ui, apron: &mut bool) -> egui::Response {
+    let mut lined_up = !*apron;
+    let r = crate::campaign::shell::switch(ui, &mut lined_up, &t!("menu-lined-up"));
+    *apron = !lined_up;
+    facts(r, t_lines!("menu-lined-up.facts"))
+}
+
 /// The most AI wingmen a player takes along (a four-ship).
 pub(crate) fn max_wingmen() -> u8 {
     stealth_sim::wingman::MAX_WINGMEN
@@ -2375,6 +2385,14 @@ pub(crate) fn menu_ui(
                             let fly = ui
                                 .add_enabled(can_fly, big_button(label).icon(icon::FLY).primary());
                             let fly = facts(fly, about).clicked();
+                            // Lined up on the runway, or on the apron (an airfield's start).
+                            let field = station.is_none()
+                                && matches!(&state.mission, Some(Ok(m))
+                                    if crate::mission::has_apron(m, m.takeoff.object_index.max(0) as usize));
+                            if field {
+                                ui.add_space(8.0);
+                                lined_up_switch(ui, &mut settings.apron_start);
+                            }
                             // A quick air defence mission: a campaign of its own at the console.
                             if fly && let Some(q) = station {
                                 let code = THEATERS[state.theater].0;

@@ -842,6 +842,8 @@ pub struct TrackCam {
     pub bearing: Option<i32>,
     /// Zoom step + 1, shown as "4X" (0 = hidden).
     pub zoom: u8,
+    /// The target it holds is destroyed: said under its name.
+    pub destroyed: bool,
 }
 
 /// Which of the mission's two targets the tracking camera looks at.
@@ -866,6 +868,7 @@ impl TrackCam {
     pub fn lines(&self) -> impl Iterator<Item = &str> {
         let name = self.name.iter().map(String::as_str).filter(|l| !l.is_empty());
         name.chain(self.mission_target.map(MissionTarget::label))
+            .chain(self.destroyed.then_some("DESTROYED"))
     }
 }
 
@@ -3057,7 +3060,8 @@ mod tests {
         assert_eq!((c.get(114, 75), c.get(129, 105), c.get(114, 90)), (7, 7, 0));
     }
 
-    /// The mission target is said under the name, whatever lines the name has.
+    /// The mission target is said under the name, whatever lines the name has, and then
+    /// whether it is destroyed.
     #[test]
     fn camera_lines() {
         let mut cam = TrackCam { name: ["ANDIMESHK".into(), "ARMY HQ".into()], ..default() };
@@ -3067,6 +3071,8 @@ mod tests {
         cam.name[1].clear();
         cam.mission_target = Some(MissionTarget::Secondary);
         assert!(cam.lines().eq(["ANDIMESHK", "SECONDARY TARGET"]));
+        cam.destroyed = true;
+        assert!(cam.lines().eq(["ANDIMESHK", "SECONDARY TARGET", "DESTROYED"]));
     }
 
     /// Squares nested by their width touch: no pixel row between the grey and the green.

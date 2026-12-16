@@ -565,6 +565,10 @@ menu-load = WCZYTAĆ
         Kontynuacja lotu od miejsca zapisu
 menu-fly = LECIEĆ
     .facts = Start do misji z odprawy
+menu-lined-up = START NA PASIE
+    .facts =
+        Wł.: zaczynasz na pasie, gotowy do startu
+        Wył.: zaczynasz na płycie postojowej i kołujesz na pas; skrzydłowi kołują za tobą
 menu-fly-vr = LECIEĆ W VR
     .facts =
         Uruchamia grę ponownie w goglach VR

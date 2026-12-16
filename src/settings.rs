@@ -112,6 +112,9 @@ pub struct Settings {
     /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
     /// and campaign missions).
     pub wingmen: u8,
+    /// `--apron-start`: the aircraft starts on the apron and taxies out to the runway (else
+    /// lined up on it; single, career and campaign missions).
+    pub apron_start: bool,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).
     pub tacview_real_time: bool,
@@ -216,6 +219,9 @@ pub struct Settings {
     pub radio_ducking: f32,
     /// After this player's weapon destroys something, a few seconds of it (`camera::KillCam`).
     pub kill_cam: bool,
+    /// The gamey kill cues: a confirmation chime, the kill list, the stick's, the VR
+    /// controllers' and the gamepad's jolt (`kill_feedback`).
+    pub hit_feedback: bool,
 }
 
 /// The menus' size range (`Settings::ui_scale`).
@@ -542,6 +548,7 @@ impl Settings {
                 .and_then(|n| n.parse::<u8>().ok())
                 .unwrap_or(has("--wingman") as u8)
                 .min(stealth_sim::wingman::MAX_WINGMEN),
+            apron_start: has("--apron-start"),
             tacview_real_time: has("--tacview-real-time"),
             tacview_address: get(&a, "--tacview-address")
                 .and_then(|s| crate::tacview_real_time::parse_address(&s))
@@ -608,6 +615,7 @@ impl Settings {
             ui_scale: 1.0,
             radio_ducking: crate::sound::DEFAULT_RADIO_DUCKING,
             kill_cam: a.iter().any(|x| x == "--kill-cam"),
+            hit_feedback: !has("--no-hit-feedback"),
         }
     }
 }

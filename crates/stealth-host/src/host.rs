@@ -120,6 +120,9 @@ pub struct Host {
     pub(crate) dry: Vec<stealth_sim::ground::DryArea>,
     pub(crate) grid_timer: f64,
     pub(crate) grid_due: bool,
+    /// The players whose sorties start on the apron (they taxi out), not lined up on the
+    /// runway.
+    apron: Vec<PlayerId>,
 }
 
 impl Host {
@@ -174,6 +177,16 @@ impl Host {
             dry: Vec::new(),
             grid_timer: 0.0,
             grid_due: true,
+            apron: Vec::new(),
+        }
+    }
+
+    /// Player `player`'s next sorties start on the apron of their base (`on`), else lined up on
+    /// the runway.
+    pub fn set_apron_start(&mut self, player: PlayerId, on: bool) {
+        self.apron.retain(|&p| p != player);
+        if on {
+            self.apron.push(player);
         }
     }
 
@@ -1424,6 +1437,14 @@ impl Host {
                         // On a carrier: a free catapult.
                         let (x, y, heading, catapult) = sim.catapult_start(base, player.0);
                         start = PlayerState { x, y, heading: heading as u16, catapult, ..start };
+                    } else if let Some(st) = self
+                        .apron
+                        .contains(player)
+                        .then(|| sim.apron_start_at(base, player.0))
+                        .flatten()
+                    {
+                        // On a free apron spot, to taxi out.
+                        start = PlayerState { x: st.x, y: st.y, heading: st.heading, ..start };
                     } else {
                         start = formation_place(sim, player.0, &start);
                     }

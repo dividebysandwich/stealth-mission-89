@@ -1400,11 +1400,17 @@ impl Sim {
                 self.gun_effect(o) * 6 / (self.diff + 2) > d
                     && self.rng.random(crate::cannon::STRIKE_ODDS) == 0
             };
-            if struck && self.wear_object(o, crate::cannon::punch(&self.pl)) {
+            if !struck {
+                return;
+            }
+            if self.wear_object(o, crate::cannon::punch(&self.pl)) {
                 self.destroy_ground(o);
                 let n = self.place_name(o as usize);
                 self.msg(text!("sim-destroyed-gunfire", target = n.to_string()));
                 self.emit(SimEvent::Explosion { x: tx, y: ty, alt: 0, kind: 0x10 });
+            } else {
+                // Struck, not yet destroyed: sparks where it stands.
+                self.emit(SimEvent::Explosion { x: tx, y: ty, alt: 0, kind: -1 });
             }
         }
     }

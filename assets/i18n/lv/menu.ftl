@@ -565,6 +565,10 @@ menu-load = IELĀDĒT
         Turpiniet lidojumu no saglabāšanas vietas
 menu-fly = LIDOT
     .facts = Pacelties brīfingā noteiktajai misijai
+menu-lined-up = SĀKT UZ SKREJCEĻA
+    .facts =
+        Ieslēgts: sākat uz skrejceļa, gatavi pacelties
+        Izslēgts: sākat uz perona un rulējat uz skrejceļu; pārinieki rulē jums aiz muguras
 menu-fly-vr = LIDOT VR
     .facts =
         Restartē spēli VR austiņās

@@ -125,6 +125,18 @@ pub struct TheaterTiles {
     /// The airfields' runways (`assets/theaters/<code>.runways`, read beside the tiles).
     #[serde(skip)]
     pub runways: Vec<Runway>,
+    /// The airfields' apron parking spots (`assets/theaters/<code>.parking`, read beside the
+    /// tiles).
+    #[serde(skip)]
+    pub parking: Vec<Parking>,
+}
+
+/// An apron parking spot as the scenery lays it out (metres east, north) and the direction an
+/// aircraft parked there faces (unit vector east, north: towards the runway).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Parking {
+    pub at: (f64, f64),
+    pub dir: (f64, f64),
 }
 
 /// An airfield's runway as the scenery lays it out (metres east, north): its middle, its
@@ -225,6 +237,7 @@ impl SimData {
                 t.hills = TheaterTiles::read_hills(&read, code);
                 t.helipads = TheaterTiles::read_helipads(&read, code);
                 t.runways = TheaterTiles::read_runways(&read, code);
+                t.parking = TheaterTiles::read_parking(&read, code);
                 Ok(t)
             })
             .collect::<Result<_>>()?;
@@ -329,6 +342,7 @@ impl TheaterTiles {
             hills: Default::default(),
             helipads: Vec::new(),
             runways: Vec::new(),
+            parking: Vec::new(),
         }
     }
 
@@ -368,6 +382,16 @@ impl TheaterTiles {
     /// made by the game (`--write-helipads`); none without one.
     pub fn read_runways(read: impl Fn(&str) -> Result<Vec<u8>>, code: &str) -> Vec<Runway> {
         let name = format!("../theaters/{}.runways", code.to_ascii_lowercase());
+        read(&name)
+            .ok()
+            .and_then(|b| ron::from_str(std::str::from_utf8(&b).ok()?).ok())
+            .unwrap_or_default()
+    }
+
+    /// A theater's apron parking spots (`theaters/<code>.parking` through `read`, from
+    /// `assets/sim`): a list made by the game (`--write-helipads`); none without one.
+    pub fn read_parking(read: impl Fn(&str) -> Result<Vec<u8>>, code: &str) -> Vec<Parking> {
+        let name = format!("../theaters/{}.parking", code.to_ascii_lowercase());
         read(&name)
             .ok()
             .and_then(|b| ron::from_str(std::str::from_utf8(&b).ok()?).ok())

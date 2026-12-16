@@ -11,7 +11,7 @@
 //! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
 //! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
-//! lock does), `press=Gear` pushes the 3D-cockpit control bound to that action
+//! lock does), `lock=primary` / `lock=secondary` the mission's target object, `press=Gear` pushes the 3D-cockpit control bound to that action
 //! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
 //! F-14 control, `tomcat::Key`) and `osb=r2`
 //! pushes an MFD bezel button (`l` / `r` / `t`: the left, right or third MFD; 0..4 along the
@@ -77,6 +77,9 @@ enum Step {
     Talk(bool),
     /// Locks another player's aircraft by pilot id (`lockpilot=1`).
     LockPilot(u8),
+    /// Locks the mission's primary (0) or secondary (1) target object (`lock=primary`,
+    /// `lock=secondary`), as a display lock does.
+    LockTarget(u8),
     /// Pushes an MFD bezel button (`osb=r2`).
     Osb(crate::mfd::MfdSide, u8),
     /// Pushes a bezel button of the player's MFD panel (`posb=1:6`: MFD1's button 6, numbered
@@ -133,6 +136,9 @@ struct Axes {
     magnify: Option<f32>,
     talk: bool,
     lock_pilot: Option<u8>,
+    /// The mission target to lock, and when (the HUD's GND mode first: entering it drops the
+    /// ground lock).
+    lock_target: Option<(u8, f32)>,
     osb: Option<(crate::mfd::MfdSide, u8)>,
     panel_osb: Option<(u8, u8)>,
     touch: Option<Vec2>,
@@ -168,6 +174,12 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::Talk(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("lockpilot=") {
         Step::LockPilot(x.parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("lock=") {
+        Step::LockTarget(match x {
+            "primary" => 0,
+            "secondary" => 1,
+            _ => return None,
+        })
     } else if let Some(x) = what.strip_prefix("osb=") {
         let side = match x.get(..1)? {
             "l" => crate::mfd::MfdSide::Left,
@@ -296,6 +308,7 @@ fn apply(
         Step::ViewZoom(z) => axes.magnify = Some(*z),
         Step::Talk(t) => axes.talk = *t,
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
+        Step::LockTarget(k) => axes.lock_target = Some((*k, f32::NAN)),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
         Step::PanelOsb(panel, n) => axes.panel_osb = Some((*panel, *n)),
         Step::Touch(uv) => axes.touch = Some(*uv),
@@ -457,6 +470,18 @@ fn run_script(
         hud.mode = crate::hud::HudMode::Air;
         locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Pilot(k)));
     }
+    if let Some((k, at)) = script.axes.lock_target {
+        if at.is_nan() {
+            hud.mode = crate::hud::HudMode::Gnd;
+            script.axes.lock_target = Some((k, a.time + 0.5));
+        } else if a.time >= at {
+            script.axes.lock_target = None;
+            let object = combat.as_ref().map(|c| c.sim.target_slots()[k as usize].object);
+            if let Some(o) = object.and_then(|o| usize::try_from(o).ok()) {
+                locks.write(crate::avionics::LockRequest(crate::mfd::ContactRef::Object(o)));
+            }
+        }
+    }
     if let Some(uv) = script.axes.touch.take() {
         pcd_taps.write(crate::f35::pcd::PcdTouch { uv });
     }
@@ -514,6 +539,7 @@ fn step_name(s: &Step) -> String {
         Step::ViewZoom(z) => format!("zoom={z}"),
         Step::Talk(t) => format!("talk={}", *t as u8),
         Step::LockPilot(k) => format!("lockpilot={k}"),
+        Step::LockTarget(k) => format!("lock={}", if *k == 0 { "primary" } else { "secondary" }),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),
         Step::PanelOsb(panel, n) => format!("posb={}:{n}", panel + 1),
         Step::Touch(uv) => format!("touch={}/{}", uv.x, uv.y),

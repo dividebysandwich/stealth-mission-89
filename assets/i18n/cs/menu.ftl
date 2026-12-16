@@ -565,6 +565,10 @@ menu-load = NAČÍST
         Pokračujte odtud, kde byly uloženy
 menu-fly = LETĚT
     .facts = Vzlétnout na zadanou misi
+menu-lined-up = START NA DRÁZE
+    .facts =
+        Zapnuto: začnete na dráze, připraveni ke vzletu
+        Vypnuto: začnete na odbavovací ploše a pojíždíte na dráhu; wingmani pojíždějí za vámi
 menu-fly-vr = LETĚT VE VR
     .facts =
         Restartuje hru v headsetu VR

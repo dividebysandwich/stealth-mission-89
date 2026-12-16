@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 110;
+pub const PROTOCOL: u16 = 111;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -46,6 +46,9 @@ pub enum ToServer {
         /// How many AI wingmen of his aircraft come along (0-3).
         #[serde(default)]
         wingmen: u8,
+        /// He starts on the apron and taxies out (else lined up on the runway).
+        #[serde(default)]
+        apron: bool,
     },
     OrderInsertion {
         place: PlaceId,

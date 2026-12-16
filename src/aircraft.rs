@@ -1814,17 +1814,157 @@ static AC130: AircraftSpec = AircraftSpec {
     flight: FlightConstants::c130,
 };
 
-/// Where an aircraft's contrails start (aircraft frame, m): the C-5's and the AC-130's four
-/// engines, else either side of its exhaust.
-pub fn contrail_emitters(kind: AircraftKind) -> Vec<Vec3> {
+/// The F-117A's exhaust slots: the middle of each, along the foot of the rear deck's wall
+/// (tools/models/f117.py `EXHAUST_S`, `EXHAUST_X`; the slot runs from 0.6 to 2.3 m out).
+const F117_EXITS: [Vec3; 2] =
+    [Vec3::new(-1.45, F117_LIFT + 0.57, 5.3), Vec3::new(1.45, F117_LIFT + 0.57, 5.3)];
+/// The A-10's two engines' exits high on the rear fuselage (tools/models/aircraft.py
+/// `A10_ENGINE`, the nacelles end at y -5.02).
+const A10_EXITS: [Vec3; 2] = [a10_point(-1.44, -5.02, 0.80), a10_point(1.44, -5.02, 0.80)];
+/// The A-6's tailpipes' exits on the fuselage's sides (tools/models/aircraft.py `A6_EXHAUST`).
+const A6_EXITS: [Vec3; 2] = [a6_point(-0.77, 9.30, -0.27), a6_point(0.77, 9.30, -0.27)];
+/// The AV-8B's hot rear nozzles' exits pointing aft (`_part3`, `_part4`).
+const HARRIER_EXITS: [Vec3; 2] =
+    [harrier_point(-0.94, -1.05, -0.28), harrier_point(0.94, -1.05, -0.28)];
+
+/// Where a flown aircraft's engines exhaust (aircraft frame, m): the afterburning jets' nozzles,
+/// the others' exits; none for the helicopters.
+pub fn engine_exits(kind: AircraftKind) -> &'static [Vec3] {
     match kind {
-        AircraftKind::C5 => C5_EXITS.to_vec(),
-        AircraftKind::AC130 => C130_EXITS.to_vec(),
-        _ => {
-            let e = kind.spec().exhaust;
-            vec![e - Vec3::X * 3.0, e + Vec3::X * 3.0]
-        }
+        AircraftKind::C5 => &C5_EXITS,
+        AircraftKind::AC130 => &C130_EXITS,
+        AircraftKind::F117 | AircraftKind::F117Retro => &F117_EXITS,
+        AircraftKind::A10 => &A10_EXITS,
+        AircraftKind::A6 => &A6_EXITS,
+        AircraftKind::AV8B => &HARRIER_EXITS,
+        _ => kind.spec().nozzles,
     }
+}
+
+/// Where an aircraft's contrails start (aircraft frame, m): behind each engine.
+pub fn contrail_emitters(kind: AircraftKind) -> Vec<Vec3> {
+    engine_exits(kind).to_vec()
+}
+
+/// Mirrored pairs of engine exits (model frame, m: x right, y up, z aft).
+const fn pair(x: f32, y: f32, z: f32) -> [Vec3; 2] {
+    [Vec3::new(-x, y, z), Vec3::new(x, y, z)]
+}
+const fn pairs(a: [Vec3; 2], b: [Vec3; 2]) -> [Vec3; 4] {
+    [b[0], a[0], a[1], b[1]]
+}
+const fn single(y: f32, z: f32) -> [Vec3; 1] {
+    [Vec3::new(0.0, y, z)]
+}
+
+/// The engine exits of the models only the AI flies (model frame, m), measured on the models
+/// (tools/models/aircraft.py: their nozzles' `_exhaust` exits and afterburner flames).
+fn ai_engine_exits(model: i32) -> &'static [Vec3] {
+    match model {
+        // MiG-25.
+        0 => &const { pair(0.95, 0.10, 9.80) },
+        // MiG-19.
+        2 => &const { pair(0.29, 0.07, 5.21) },
+        // F/A-18D and C.
+        3 | 26 => &const { pair(0.55, 0.10, 7.85) },
+        // Il-28.
+        4 => &const { pair(3.0, 0.10, 3.18) },
+        // An-72: over the wing.
+        6 => &const { pair(3.2, 2.25, 0.92) },
+        // MiG-23.
+        7 => &const { single(0.15, 8.10) },
+        // A-50 (and the E-767 drawn as one).
+        9 => &const { pairs(pair(8.8, 0.6, 1.8), pair(15.5, 0.6, 6.3)) },
+        // Yak-38: the lift/cruise engine's nozzles on the fuselage's sides.
+        13 => &const { pair(1.15, -0.3, 2.0) },
+        // Tu-95: the turboprops' nacelles.
+        14 => &const { pairs(pair(6.8, 0.27, 8.04), pair(13.6, 0.73, 12.48)) },
+        // MiG-29.
+        16 => &const { pair(0.94, -0.22, 7.02) },
+        // Su-22.
+        17 => &const { single(0.58, 8.10) },
+        // MiG-17.
+        18 => &const { single(0.15, 5.36) },
+        // Mirage F1.
+        19 => &const { single(0.15, 7.80) },
+        // F-5.
+        20 => &const { pair(0.38, 0.05, 7.05) },
+        // F-15C.
+        21 => &const { pair(0.69, 0.22, 8.06) },
+        // Su-27.
+        22 => &const { pair(1.18, -0.17, 8.89) },
+        // MiG-21.
+        28 => &const { single(0.43, 6.0) },
+        // Su-24.
+        31 => &const { pair(0.62, -0.05, 10.05) },
+        // Su-25.
+        33 => &const { pair(0.90, -0.05, 4.60) },
+        // Su-35, Su-33, Su-30.
+        38 => &const { pair(1.18, -0.17, 8.35) },
+        39 => &const { pair(1.18, -0.17, 9.28) },
+        40 => &const { pair(1.18, -0.17, 8.79) },
+        _ => &[],
+    }
+}
+
+/// Where an aircraft model's engines exhaust, its contrails' start (model frame, m, round the
+/// model's origin): a flyable type's as it has them, the AI-only models' from their table; none
+/// for helicopters, drones and missiles.
+pub fn model_engine_exits(model: i32) -> impl Iterator<Item = Vec3> {
+    let flown = AircraftKind::ALL.into_iter().find(|k| k.spec().model_number() == model);
+    let (exits, lift) = match flown {
+        Some(k) => (engine_exits(k), k.spec().model_lift),
+        None => (ai_engine_exits(model), 0.0),
+    };
+    exits.iter().map(move |&p| p - Vec3::Y * lift)
+}
+
+/// The wingtips (aircraft frame, m) of a flown jet, where their vortices trail from: the tips'
+/// trailing edges as the models have them (a wingtip rail's or pod's end); a swing wing's (0
+/// forward .. 1 back) turned back about its pivot. None for helicopters.
+pub fn wingtips(kind: AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
+    use AircraftKind::*;
+    let spec = kind.spec();
+    // The right tip (model frame), and a swing wing's pivot (x, z), with the wing forward.
+    let (tip, pivot) = match kind {
+        F117 | F117Retro => (Vec3::new(6.6, 0.27, 6.2), None),
+        // The launch rail's end.
+        F16 => (Vec3::new(4.8, 0.0, 3.2), None),
+        F22 => (Vec3::new(6.78, -0.31, 4.2), None),
+        // The launch rail's end, the Growler's pod's.
+        FA18E => (Vec3::new(6.6, 0.38, 4.0), None),
+        EA18G => (Vec3::new(6.8, 0.42, 4.6), None),
+        // The drooped tips.
+        A10 => (Vec3::new(8.7, 0.25, 1.35), None),
+        A6 => (Vec3::new(8.1, 0.38, 1.05), None),
+        AV8B => (Vec3::new(4.49, 0.08, 1.95), None),
+        // The outer panels' tips (12 degrees of dihedral).
+        F4E => (Vec3::new(5.87, 0.42, 4.6), None),
+        // The raked tips.
+        F15E => (Vec3::new(6.5, 0.58, 4.25), None),
+        F35C => (Vec3::new(6.55, 0.06, 3.85), None),
+        // The launch rail's end, the wingtip pod's.
+        Rafale => (Vec3::new(5.1, -0.36, 5.6), None),
+        Typhoon => (Vec3::new(5.4, -0.31, 5.5), None),
+        // The outer wings' pivots (`_part1`).
+        F14 => (Vec3::new(9.66, 0.62, 4.55), Some((2.345, 1.951))),
+        Tornado => (Vec3::new(6.95, 0.30, 3.0), Some((1.55, 0.365))),
+        F111 => (Vec3::new(9.5, 1.05, 4.05), Some((1.764, 1.375))),
+        // The high wings.
+        C5 => (Vec3::new(34.0, 0.29, 4.7), None),
+        AC130 => (Vec3::new(20.2, 2.33, -0.8), None),
+        UH60 | MH60R | AH1Z | AH64 | RAH66 | OH58 | CH47 => return None,
+    };
+    let mut tip = tip;
+    if let (Some((px, pz)), Some(w)) = (pivot, spec.flight().aero.swing_wing) {
+        // The model turns the right wing's tip aft (+z) about up.
+        let (s, c) = ((w.back - w.forward) * sweep.clamp(0.0, 1.0)).sin_cos();
+        let (dx, dz) = (tip.x - px, tip.z - pz);
+        tip.x = px + dx * c - dz * s;
+        tip.z = pz + dx * s + dz * c;
+    }
+    let tip = tip + Vec3::Y * spec.model_lift;
+    Some([Vec3::new(-tip.x, tip.y, tip.z), tip])
 }
 
 impl AircraftKind {
@@ -2544,5 +2684,161 @@ mod tests {
         let (r, _) = wing_slot_values(1.0, w.forward, w.back);
         let angle = (r as f32) / 65536.0 * 360.0;
         assert!((angle - 48.9).abs() < 0.1, "{angle}");
+    }
+
+    /// The vertices of every model of a shipped aircraft file as drawn at LOD 0 with its parts
+    /// at rest (swing wings forward), by model number (model frame, m): the airframe, without
+    /// what its state slots show.
+    fn model_vertices(stem: &str) -> Vec<(i32, Vec<Vec3>)> {
+        let data = std::fs::read(crate::asset_path::asset(&format!("models/{stem}.glb"))).unwrap();
+        let len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        let j: serde_json::Value = serde_json::from_slice(&data[20..20 + len]).unwrap();
+        let bin = &data[20 + len + 8..];
+        let f = |v: &serde_json::Value, k: usize, d: f32| {
+            v.get(k).map_or(d, |x| x.as_f64().unwrap() as f32)
+        };
+        let local = |n: &serde_json::Value| {
+            let t = &n["translation"];
+            let r = &n["rotation"];
+            let s = &n["scale"];
+            Mat4::from_scale_rotation_translation(
+                Vec3::new(f(s, 0, 1.0), f(s, 1, 1.0), f(s, 2, 1.0)),
+                Quat::from_xyzw(f(r, 0, 0.0), f(r, 1, 0.0), f(r, 2, 0.0), f(r, 3, 1.0)),
+                Vec3::new(f(t, 0, 0.0), f(t, 1, 0.0), f(t, 2, 0.0)),
+            )
+        };
+        fn walk(
+            j: &serde_json::Value,
+            bin: &[u8],
+            i: usize,
+            m: Mat4,
+            local: &dyn Fn(&serde_json::Value) -> Mat4,
+            out: &mut Vec<Vec3>,
+        ) {
+            let n = &j["nodes"][i];
+            if let Some(mesh) = n["mesh"].as_u64() {
+                for p in j["meshes"][mesh as usize]["primitives"].as_array().unwrap() {
+                    let acc =
+                        &j["accessors"][p["attributes"]["POSITION"].as_u64().unwrap() as usize];
+                    assert_eq!(acc["componentType"], 5126);
+                    let view = &j["bufferViews"][acc["bufferView"].as_u64().unwrap() as usize];
+                    let start = view["byteOffset"].as_u64().unwrap_or(0) as usize
+                        + acc["byteOffset"].as_u64().unwrap_or(0) as usize;
+                    for k in 0..acc["count"].as_u64().unwrap() as usize {
+                        let at = |c: usize| {
+                            let o = start + 12 * k + 4 * c;
+                            f32::from_le_bytes(bin[o..o + 4].try_into().unwrap())
+                        };
+                        out.push(m.transform_point3(Vec3::new(at(0), at(1), at(2))) / 16.384);
+                    }
+                }
+            }
+            for c in n["children"].as_array().into_iter().flatten() {
+                let c = c.as_u64().unwrap() as usize;
+                // Not what a state slot shows (flames, gear, lights) nor the glowing exits.
+                let name = j["nodes"][c]["name"].as_str().unwrap_or_default();
+                let state = name.rsplit('_').next().is_some_and(|w| {
+                    w.starts_with('s') && w[1..].starts_with(|c: char| c.is_ascii_digit())
+                });
+                if state || name.ends_with("_exhaust") {
+                    continue;
+                }
+                walk(j, bin, c, m * local(&j["nodes"][c]), local, out);
+            }
+        }
+        let mut models = vec![];
+        for (i, n) in j["nodes"].as_array().unwrap().iter().enumerate() {
+            let name = n["name"].as_str().unwrap_or_default();
+            let Some(num) = name.strip_prefix("aircraft_").and_then(|s| s.strip_suffix("_lod0"))
+            else {
+                continue;
+            };
+            let mut v = vec![];
+            walk(&j, bin, i, Mat4::IDENTITY, &local, &mut v);
+            models.push((num.parse().unwrap(), v));
+        }
+        models
+    }
+
+    fn nearest(v: &[Vec3], p: Vec3) -> f32 {
+        v.iter().map(|q| q.distance(p)).fold(f32::MAX, f32::min)
+    }
+
+    /// Every jet's and transport's contrails start at its engines: each exit on its model
+    /// (within a nozzle's radius of its vertices), at its tail end, mirrored; every
+    /// fixed-wing model has them.
+    #[test]
+    fn contrails_start_at_the_engines() {
+        let helicopters: Vec<i32> = AircraftKind::ALL
+            .iter()
+            .filter(|k| k.spec().helicopter)
+            .map(|k| k.spec().model_number())
+            .collect();
+        let mut checked = 0;
+        for stem in ["aircraft_blue", "aircraft_red"] {
+            for (model, v) in model_vertices(stem) {
+                let exits: Vec<Vec3> = model_engine_exits(model).collect();
+                if helicopters.contains(&model) {
+                    assert!(exits.is_empty(), "helicopter {model}");
+                    continue;
+                }
+                assert!(!exits.is_empty(), "model {model} has no engine exits");
+                let x_sum: f32 = exits.iter().map(|e| e.x).sum();
+                assert!(x_sum.abs() < 1e-3, "model {model}: exits not mirrored");
+                for &e in &exits {
+                    let d = nearest(&v, e);
+                    assert!(d < 0.75, "model {model}: exit {e} is {d} m off the model");
+                    // Clear air behind it (not inside a nacelle or a wing), but for the
+                    // AC-130's exhausts on its nacelles' flanks.
+                    let behind = v.iter().find(|p| {
+                        model != 76
+                            && (p.x - e.x).abs() < 0.1
+                            && (p.y - e.y).abs() < 0.1
+                            && (0.05..1.5).contains(&(p.z - e.z))
+                    });
+                    assert!(behind.is_none(), "model {model}: exit {e} in front of {behind:?}");
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 35, "{checked}");
+        // The player's are the same.
+        for kind in AircraftKind::ALL {
+            let model: Vec<Vec3> = model_engine_exits(kind.spec().model_number()).collect();
+            let flown: Vec<Vec3> = contrail_emitters(kind)
+                .iter()
+                .map(|&e| e - Vec3::Y * kind.spec().model_lift)
+                .collect();
+            assert_eq!(model, flown, "{kind:?}");
+        }
+    }
+
+    /// The wingtip vortices start at the tips: on each jet's model, as far out as its wing
+    /// (its rails and pods) reaches; a swing wing's turn aft and in about the pivot as it
+    /// sweeps.
+    #[test]
+    fn vortices_start_at_the_wingtips() {
+        let mut models = model_vertices("aircraft_blue");
+        models.extend(model_vertices("aircraft_red"));
+        for kind in AircraftKind::ALL {
+            let spec = kind.spec();
+            let Some([l, r]) = wingtips(kind, 0.0) else {
+                assert!(spec.helicopter, "{kind:?}");
+                continue;
+            };
+            assert_eq!(l, Vec3::new(-r.x, r.y, r.z));
+            let (_, v) = models.iter().find(|(m, _)| *m == spec.model_number()).unwrap();
+            let tip = r - Vec3::Y * spec.model_lift;
+            let d = nearest(v, tip);
+            assert!(d < 0.3, "{kind:?}: tip {tip} is {d} m off the model");
+            // Nothing but the navigation light's dot further out than 0.4 m.
+            let span = v.iter().map(|p| p.x).fold(f32::MIN, f32::max);
+            assert!(span - tip.x < 0.4, "{kind:?}: tip at {} of {span}", tip.x);
+            if spec.swing_wing {
+                let [_, back] = wingtips(kind, 1.0).unwrap();
+                assert!(back.z > r.z + 2.0 && back.x < r.x - 2.0, "{kind:?}: {r} -> {back}");
+                assert_eq!(back.y, r.y);
+            }
+        }
     }
 }

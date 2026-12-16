@@ -565,6 +565,10 @@ menu-load = LAADI
         Jätka sealt, kus need salvestati
 menu-fly = LENDA
     .facts = Tõuse õhku briifitud missioonil
+menu-lined-up = ALUSTA RAJAL
+    .facts =
+        Sees: alustad rajal stardivalmis
+        Väljas: alustad perroonil ja ruleerid rajale; tiivamehed ruleerivad sinu järel
 menu-fly-vr = LENDA VR-IS
     .facts =
         Taaskäivitab mängu VR-peakomplektis
