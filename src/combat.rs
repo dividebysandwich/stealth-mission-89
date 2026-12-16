@@ -178,6 +178,8 @@ pub struct Combat {
     /// What this player's own weapons destroyed since the kill camera last looked
     /// (`camera::kill_cam`).
     pub own_kills: Vec<Victim>,
+    /// The same since the kill calls last looked (`kill_calls`).
+    pub kill_feed: Vec<Victim>,
     /// Map position of the falling wreck (it burns where it lands).
     wreck: Option<(i32, i32)>,
     /// Number of sim frames run this frame.
@@ -582,6 +584,7 @@ fn start_combat(
         ai_missiles_seen: 0,
         kills: Vec::new(),
         own_kills: Vec::new(),
+        kill_feed: Vec::new(),
         wreck: None,
         steps: 0,
         sim_waypoint: 0,
@@ -3311,6 +3314,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::GroundDestroyed { object, by, .. } => {
             if by == Some(combat.sim.pilot_id()) {
                 combat.own_kills.push(Victim::Object(object));
+                combat.kill_feed.push(Victim::Object(object));
             }
             if let Some(o) = combat.sim.objects().get(object) {
                 let name = combat.names.get((o.shape & 0x7F) as usize).map_or("", |n| n.as_str());
@@ -3325,6 +3329,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::AircraftDestroyed { unit, by, .. } => {
             if by == Some(combat.sim.pilot_id()) {
                 combat.own_kills.push(Victim::Flight(unit));
+                combat.kill_feed.push(Victim::Flight(unit));
             }
             if let Some(u) = combat.sim.flights().get(unit).filter(|u| u.alt <= 8 && u.x != 0) {
                 combat.kills.push(Kill { x: u.x, y: u.y, vehicle: true });
@@ -3332,6 +3337,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         }
         SimEvent::AaaDestroyed { unit, by } if by == Some(combat.sim.pilot_id()) => {
             combat.own_kills.push(Victim::Unit(unit));
+            combat.kill_feed.push(Victim::Unit(unit));
         }
         SimEvent::MissionEnd(e) => {
             combat.end = Some(end_info(&combat.sim, Some(e)));

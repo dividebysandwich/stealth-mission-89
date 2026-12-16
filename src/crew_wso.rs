@@ -426,7 +426,10 @@ fn work(
             Some(Target::Mission(k)) => done[k as usize],
             _ => false,
         };
-        if !said {
+        // (One call a kill: the kill calls may have made it, `kill_calls`.)
+        if !said
+            && chatter.may(crate::kill_calls::CREW_KILL_TOPIC, crate::kill_calls::CREW_KILL_EVERY)
+        {
             let id = if air { "crew-say-splash" } else { "crew-say-threat-destroyed" };
             chatter.crew(&name, t(id));
         }

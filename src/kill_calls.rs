@@ -5,10 +5,14 @@
 //!   sounds 0x29 / 0x2A, which have no sample): said by the AI pilot when the player is in his
 //!   back seat (a back-seater says it himself, `crew_wso`), else by the wingman, else by the
 //!   AWACS.
+//! - **Anything else the player's weapons destroy**: the AI crewman on the intercom ("Splash
+//!   one", "Good hits"), once in a while, so a cluster bomb's pass or a gun's spray makes one
+//!   call.
 
 use bevy::prelude::*;
 use stealth_i18n::tf;
 
+use crate::combat::Victim;
 use crate::crew_orders::Role;
 use crate::settings::AppState;
 use crate::sound::PlaySound;
@@ -17,8 +21,27 @@ pub struct KillCallsPlugin;
 
 impl Plugin for KillCallsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, objective_calls.run_if(in_state(AppState::Flight)));
+        app.init_resource::<KillCalls>()
+            .add_systems(
+                Update,
+                (objective_calls, own_kill_calls).run_if(in_state(AppState::Flight)),
+            )
+            .add_systems(OnExit(AppState::Flight), |mut k: ResMut<KillCalls>| {
+                *k = KillCalls::default()
+            });
     }
+}
+
+/// The topic of the crew's kill calls (`Chatter::may`): shared with the back-seater's own call
+/// on the target he was told to engage (`crew_wso`), so one kill makes one call.
+pub const CREW_KILL_TOPIC: &str = "crew-kill";
+/// Seconds between the crew's kill calls.
+pub const CREW_KILL_EVERY: f64 = 6.0;
+
+/// The kill calls' state: how many were made (to vary the words).
+#[derive(Resource, Default)]
+struct KillCalls {
+    made: u32,
 }
 
 /// The simulation's delayed "primary / secondary target destroyed" cues.
@@ -82,6 +105,53 @@ fn objective_calls(
     }
 }
 
+/// Whether a victim is one of the mission's targets (its own call: `objective_calls`,
+/// `crew_wso`).
+fn mission_target(slots: &[stealth_sim::TargetSlot; 2], victim: Victim) -> bool {
+    match victim {
+        Victim::Object(i) => slots.iter().any(|t| t.object >= 0 && t.object as usize == i),
+        // The aircraft to shoot down is flight unit 0.
+        Victim::Flight(0) => slots.iter().any(|t| (5..=8).contains(&t.mission_type)),
+        _ => false,
+    }
+}
+
+/// The crew's words for a kill: varied from one to the next.
+fn crew_line(air: bool, made: u32) -> &'static str {
+    match (air, made % 2) {
+        (true, 0) => "crew-say-splash",
+        (true, _) => "crew-say-good-kill",
+        (false, 0) => "crew-say-good-hits",
+        (false, _) => "crew-say-threat-destroyed",
+    }
+}
+
+/// The player's own kills called by the crewman.
+#[allow(clippy::too_many_arguments)]
+fn own_kill_calls(
+    combat: Option<ResMut<crate::combat::Combat>>,
+    settings: Res<crate::settings::Settings>,
+    manning: Option<Res<crate::station::Manning>>,
+    mut chatter: ResMut<crate::crew_chatter::Chatter>,
+    mut state: ResMut<KillCalls>,
+) {
+    let Some(mut combat) = combat else { return };
+    let feed = std::mem::take(&mut combat.kill_feed);
+    let sim = &combat.sim;
+    let slots = sim.target_slots();
+    let others: Vec<Victim> = feed.into_iter().filter(|&v| !mission_target(&slots, v)).collect();
+    if !others.is_empty() {
+        let air = others.iter().any(|v| matches!(v, Victim::Flight(_)));
+        let crew = crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), sim);
+        if let Some(role) = crew
+            && chatter.may(CREW_KILL_TOPIC, CREW_KILL_EVERY)
+        {
+            chatter.crew(&role.name(), tf!(crew_line(air, state.made)).to_string());
+            state.made += 1;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,5 +163,29 @@ mod tests {
         assert_eq!(objective_caller(Some(Role::Pilot), true), Some(Caller::Crew(Role::Pilot)));
         assert_eq!(objective_caller(None, true), Some(Caller::Wing));
         assert_eq!(objective_caller(None, false), Some(Caller::Awacs));
+    }
+
+    #[test]
+    fn mission_targets_have_their_own_calls() {
+        let slot = |mission_type, object| stealth_sim::TargetSlot {
+            mission_type,
+            object,
+            ..Default::default()
+        };
+        let slots = [slot(2, 9), slot(1, -1)];
+        assert!(mission_target(&slots, Victim::Object(9)));
+        assert!(!mission_target(&slots, Victim::Object(10)));
+        assert!(!mission_target(&slots, Victim::Flight(0)));
+        let air = [slot(6, -1), slot(2, 4)];
+        assert!(mission_target(&air, Victim::Flight(0)));
+        assert!(!mission_target(&air, Victim::Flight(3)));
+        assert!(!mission_target(&air, Victim::Unit(4)));
+    }
+
+    #[test]
+    fn kill_calls_vary() {
+        assert_ne!(crew_line(true, 0), crew_line(true, 1));
+        assert_ne!(crew_line(false, 0), crew_line(false, 1));
+        assert_eq!(crew_line(false, 2), crew_line(false, 0));
     }
 }
