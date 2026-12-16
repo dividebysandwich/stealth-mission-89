@@ -168,6 +168,9 @@ fn overlay(c: &mut Canvas, atlas: &Canvas, fonts: &Fonts, f: &HudFrame, col: u8,
         c.set(x, y, col);
     }
     weapon_cues(c, f, col);
+    if let Some(k) = f.cues.kill {
+        kill_mark(c, fonts, f, &k, col);
+    }
     if let Some((loc, gs)) = f.ils {
         ils_cross(c, f, loc, gs, col);
     }
@@ -240,6 +243,24 @@ fn target_box(c: &mut Canvas, x: i32, y: i32, size: i32, oval: bool, red: bool, 
         let grow = if red { 3 } else { 7 };
         ellipse(c, x, y, hw + grow, hh + grow - 1, col);
     }
+}
+
+/// The player's kill: a cross over where it was, a box flashing round it while new, and
+/// SPLASH (an aircraft) or KILL over it; off the HUD only the word, under the message line.
+fn kill_mark(c: &mut Canvas, fonts: &Fonts, f: &HudFrame, k: &super::KillCue, col: u8) {
+    let word = k.word().as_bytes();
+    let Some((x, y)) = project(f, k.dir) else {
+        // Off the HUD: only the word, under the message line (and the recon line).
+        let y = if f.cues.recon.is_some() { 36 } else { 28 };
+        fonts.text(c, 160 - 2 * word.len() as i32, y, word, col);
+        return;
+    };
+    c.line(x - 4, y - 4, x + 4, y + 4, col);
+    c.line(x - 4, y + 4, x + 4, y - 4, col);
+    if k.box_on() {
+        frame_box(c, x - 6, y - 5, x + 6, y + 5, col);
+    }
+    fonts.text(c, x - 2 * word.len() as i32, y - 12, word, col);
 }
 
 /// Screen point of a direction in the aircraft frame, as `combat::project_cockpit` and moved

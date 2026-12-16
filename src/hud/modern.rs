@@ -145,6 +145,28 @@ pub(super) fn cross_out(c: &mut Canvas, q: Vec2, r: f32) {
     c.stroke(q + Vec2::new(-k, k), q + Vec2::new(k, -k), THIN, INK);
 }
 
+/// The player's kill: a cross over where it was, a box flashing round it while new, and
+/// SPLASH (an aircraft) or KILL over it; off the field only the word, under the message
+/// lines.
+pub(super) fn kill_mark(c: &mut Canvas, f: &HudFrame, k: &super::KillCue) {
+    const R: f32 = 22.0;
+    let Some((q, off)) = kept_in_field(k.dir, f, R) else { return };
+    if off {
+        // (Under the message and status lines: at the field's edge it would sit on the flight
+        // path marker.)
+        text(c, CX, 183.0, k.word(), Align::Centre);
+        return;
+    }
+    let x = R * 0.75;
+    c.stroke(q + Vec2::new(-x, -x), q + Vec2::new(x, x), PEN, INK);
+    c.stroke(q + Vec2::new(-x, x), q + Vec2::new(x, -x), PEN, INK);
+    if k.box_on() {
+        c.frame(q - Vec2::splat(R), q + Vec2::splat(R), PEN, INK);
+    }
+    // (Above: the lock box's range readout goes under it.)
+    text(c, q.x, q.y - R - 18.0, k.word(), Align::Centre);
+}
+
 /// The steerpoint diamond (direction in the aircraft frame); off the field it waits at the
 /// field's edge in the steerpoint's direction, crossed out.
 pub(super) fn steerpoint_cue(c: &mut Canvas, d: Vec3, f: &HudFrame) {
@@ -338,6 +360,9 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     }
     gun_sight(c, f);
     rocket_sight(c, f);
+    if let Some(k) = f.cues.kill {
+        kill_mark(c, f, &k);
+    }
     if let Some((loc, gs)) = f.ils {
         ils_bars(c, fpm, h, down, loc, gs);
     }
@@ -1269,6 +1294,32 @@ mod tests {
     }
 
     /// Sidearms selected in AG: the seeker's circle where it looks, its size the seeker's view.
+    #[test]
+    fn marks_the_kill_and_flashes_its_box() {
+        let ink = |f: &HudFrame, p: Vec2, r: f32| {
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            draw(&mut c, f);
+            (0..HEIGHT)
+                .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                .filter(|&(x, y)| (x as f32 - p.x).abs() < r && (y as f32 - p.y).abs() < r)
+                .filter(|&(x, y)| c.px[y * WIDTH + x] != 0)
+                .count()
+        };
+        for mode in [HudMode::Nav, HudMode::Air, HudMode::Gnd] {
+            let mut f = frame(mode);
+            let d = Vec3::new(-0.12, 0.08, -1.0);
+            let p = project(d, f.scale).unwrap();
+            let without = ink(&f, p, 26.0);
+            let kill = super::super::KillCue { dir: d, air: true, age: 0.0 };
+            f.cues.kill = Some(kill);
+            let flashing = ink(&f, p, 26.0);
+            f.cues.kill = Some(super::super::KillCue { age: 1.5, ..kill });
+            let steady = ink(&f, p, 26.0);
+            assert!(steady > without + 40, "{mode:?} {without} {steady}");
+            assert!(flashing > steady + 80, "{mode:?} {steady} {flashing}");
+        }
+    }
+
     #[test]
     fn draws_the_sidearm_seeker_circle() {
         let ink = |f: &HudFrame, x0: f32, x1: f32| {
