@@ -208,6 +208,7 @@ fn drive(
     manning: Option<Res<crate::station::Manning>>,
     aircraft: Query<&Aircraft, With<Player>>,
     wake: Option<Res<crate::trails::WakeTurbulence>>,
+    jolt: Option<Res<crate::kill_feedback::Jolt>>,
 ) {
     if ffb.worker.is_none() {
         return;
@@ -238,7 +239,8 @@ fn drive(
         buffet: crate::shake::stall_buffet(a).max(2.0 * wake.map_or(0.0, |w| w.0)),
         heli: k.is_some_and(|k| k.heli.is_some()),
         gun,
-        kick: feel.kick,
+        // A kill's jolt (the hit feedback option) kicks as a touchdown does.
+        kick: feel.kick.max(jolt.map_or(0.0, |j| j.strength())),
     });
     if paused {
         (f.shake, f.shake_hz) = (0.0, 0.0);
