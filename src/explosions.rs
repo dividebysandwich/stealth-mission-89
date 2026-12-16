@@ -337,6 +337,9 @@ enum PuffLook {
     Dust,
     /// Darker earth thrown up by a heavy round.
     Dirt,
+    /// A spark of a high energy blast's shower: a small white-hot point cooling through yellow
+    /// to orange as it falls.
+    Ember,
 }
 
 struct Puff {
@@ -398,6 +401,18 @@ impl Puff {
                 self.opacity * fade_in * (1.0 - smooth(0.4, 1.0, t)),
                 0.0,
             ),
+            PuffLook::Ember => {
+                let stops = [
+                    (0.0, Vec3::new(9.0, 8.5, 7.0)),
+                    (0.25, Vec3::new(6.5, 4.6, 1.2)),
+                    (0.65, Vec3::new(4.0, 1.4, 0.2)),
+                    (1.0, Vec3::new(1.2, 0.25, 0.04)),
+                ];
+                // A little flicker as it tumbles.
+                let flicker = 0.75 + 0.25 * (self.age * 37.0 + self.seed * 50.0).sin();
+                let a = self.opacity * fade_in * (1.0 - smooth(0.7, 1.0, t)) * flicker;
+                (gradient(&stops, t), a, 1.0)
+            }
         }
     }
 }
@@ -1220,6 +1235,35 @@ fn spawn_chunk(
     });
 }
 
+/// Embers of a high energy blast's spark shower: how many (none for a small one).
+fn shower_count(blast: Blast) -> usize {
+    match blast {
+        Blast::Bomb => 60,
+        Blast::Crash => 55,
+        Blast::Destroyed(Wreck::Ammo) => 120,
+        Blast::Destroyed(Wreck::Ship) => 80,
+        Blast::Destroyed(Wreck::Structure) => 55,
+        Blast::Destroyed(Wreck::Fuel) => 40,
+        _ => 0,
+    }
+}
+
+/// A shower of `n` bright sparks thrown out of a blast of radius `r` m at `at` (Bevy world):
+/// glowing points on ballistic arcs (up and out on the ground), born over its first moment,
+/// cooling as they fall.
+fn spark_shower(p: &mut Particles, at: DVec3, r: f32, n: usize, ground: bool) {
+    let up = if ground { 0.55 } else { 0.0 };
+    for _ in 0..n {
+        let v = p.dir(up) * p.range(r * 1.5, r * 4.5);
+        let life = p.range(1.2, 3.2);
+        let s = p.range(2.2, 3.6) * (r / 20.0).sqrt();
+        p.puff(at, v, life, (s, s * 0.35), PuffLook::Ember, 0.35, -9.8, 1.0);
+        // Born over the blast's first 0.3 s: a crackle, not one burst.
+        let last = p.puffs.len() - 1;
+        p.puffs[last].age = -p.range(0.0, 0.3);
+    }
+}
+
 /// One blast's particles. `ground`: on the ground (debris and dust thrown up, not around).
 #[allow(clippy::too_many_arguments)]
 fn spawn_blast(
@@ -1346,6 +1390,11 @@ fn spawn_blast(
         let life = p.range(0.7, 1.3) * (r / 20.0).sqrt();
         let s = p.range(0.45, 0.75) * r;
         p.puff(centre + o.as_dvec3(), v, life, (s * 0.4, s * 1.1), PuffLook::Fire, 3.5, 3.0, 0.95);
+    }
+    // High energy blasts throw a shower of bright sparks.
+    let shower = shower_count(blast);
+    if shower > 0 {
+        spark_shower(p, centre, r, shower, ground);
     }
     // Fuel: a fireball rolling up into a column, black smoke boiling after it.
     if blast == Blast::Destroyed(Wreck::Fuel) {
