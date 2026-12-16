@@ -196,8 +196,12 @@ pub struct Combat {
     pub observing: bool,
     /// The stores the flight started with (stations, the selected one), for a rearm.
     start_loadout: (Vec<(i32, i32)>, usize),
-    /// Names of the mission world (object type names).
+    /// Names of the mission world (object type names) and their target roles.
     names: Vec<String>,
+    roles: Vec<Option<stealth_mission::Role>>,
+    /// Ground targets destroyed in this frame's steps (map units) and what they were: their
+    /// kill explosions are as big (`explosions::Wreck`).
+    wrecks: Vec<(i32, i32, crate::explosions::Wreck)>,
     log: bool,
     /// The flight so far, for the debrief and the Tacview export.
     pub record: crate::recorder::FlightRecord,
@@ -556,6 +560,7 @@ fn start_combat(
         route.anchors(),
     );
     let names = shape_names(&m.world);
+    let roles = m.world.roles.clone();
     commands.insert_resource(Combat {
         prior_tiles,
         campaign_events: Vec::new(),
@@ -606,6 +611,8 @@ fn start_combat(
         observing: false,
         start_loadout,
         names,
+        roles,
+        wrecks: Vec::new(),
         log: std::env::args().any(|a| a == "--log-flight" || a == "--log-sim"),
         record: default(),
     });
@@ -1074,6 +1081,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
     } = p;
     let combat = &mut *combat;
     combat.explosions.clear();
+    combat.wrecks.clear();
     combat.round_impacts.clear();
     combat.ground_shots.clear();
     combat.sfw_fx.clear();
@@ -3252,6 +3260,9 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
             a.autopilot_alt = 0.0;
         }
         SimEvent::Explosion { x, y, alt, kind } => {
+            // A ground target's kill: as big as what it was.
+            let wreck = combat.wrecks.iter().find(|w| (w.0, w.1) == (x, y)).map(|w| w.2);
+            let kind = wreck.filter(|_| kind == 0x10).map_or(kind, |w| w.kind());
             combat.explosions.push((x, y, alt, kind));
             // Crashed aircraft leave a burning wreck.
             if kind == -16 {
@@ -3349,12 +3360,13 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
                 }
             }
             if let Some(o) = combat.sim.objects().get(object) {
-                let name = combat.names.get((o.shape & 0x7F) as usize).map_or("", |n| n.as_str());
-                combat.kills.push(Kill {
-                    x: o.x,
-                    y: o.y,
-                    vehicle: object != 0 && is_vehicle(name),
-                });
+                let slot = (o.shape & 0x7F) as usize;
+                let name = combat.names.get(slot).map_or("", |n| n.as_str());
+                let vehicle = object != 0 && is_vehicle(name);
+                combat.kills.push(Kill { x: o.x, y: o.y, vehicle });
+                let role = combat.roles.get(slot).copied().flatten();
+                let wreck = crate::explosions::Wreck::of(role, is_vehicle(name));
+                combat.wrecks.push((o.x, o.y, wreck));
             }
         }
         // Aircraft on the ground burn at once, airborne ones where the wreck lands.

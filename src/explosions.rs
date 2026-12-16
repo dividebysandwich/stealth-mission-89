@@ -168,6 +168,8 @@ pub enum Blast {
     GunHit,
     /// Missile or gun kill of an aircraft or ground target.
     Kill,
+    /// A ground target destroyed, as big as what it was (`Wreck`).
+    Destroyed(Wreck),
     /// Bomb or drone impact.
     Bomb,
     /// Aircraft crash, the wreck hitting the ground.
@@ -201,6 +203,62 @@ pub enum Blast {
 pub const FLAK: i32 = -2;
 /// The KS-19's bigger one.
 pub const HEAVY_FLAK: i32 = -3;
+/// Explosion kinds of a ground target's destruction by what it was (`Wreck::kind`; not sim
+/// kinds): this one and the five below it.
+const WRECK_KIND: i32 = -100;
+
+/// What a destroyed ground target was: how big its blast is and what follows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wreck {
+    /// A vehicle, a parked aircraft, a small boat.
+    Vehicle,
+    /// A radar or missile site's radar.
+    Site,
+    /// A building, a bridge, a plant: anything else.
+    Structure,
+    /// Ammunition, missiles, a supply dump: it goes up in many bangs.
+    Ammo,
+    /// Fuel and oil: a rolling fireball.
+    Fuel,
+    /// A ship.
+    Ship,
+}
+
+impl Wreck {
+    const ALL: [Wreck; 6] =
+        [Wreck::Vehicle, Wreck::Site, Wreck::Structure, Wreck::Ammo, Wreck::Fuel, Wreck::Ship];
+
+    /// What an object of this role (else of this type name, `vehicle`: a vehicle's) was.
+    pub fn of(role: Option<stealth_mission::Role>, vehicle: bool) -> Self {
+        use stealth_mission::Role::*;
+        match role {
+            Some(Refinery | TankFarm | OilRig | PumpingStation | ChemicalPlant) => Wreck::Fuel,
+            Some(SupplyDump | SupplyDepot | SamMissile | ScudLauncher | MobileScud | SsMissile) => {
+                Wreck::Ammo
+            }
+            Some(Carrier | Frigate | CargoShip | MissileSub | MissileBoat) => Wreck::Ship,
+            Some(SamRadar | MobileSam | EarlyWarningRadar) => Wreck::Site,
+            Some(Armour | ParkedAircraft | PatrolBoat | FishingBoat) => Wreck::Vehicle,
+            Some(_) => Wreck::Structure,
+            None if vehicle => Wreck::Vehicle,
+            None => Wreck::Structure,
+        }
+    }
+
+    /// Its explosion kind (`Combat::explosions`).
+    pub fn kind(self) -> i32 {
+        WRECK_KIND - Wreck::ALL.iter().position(|&w| w == self).unwrap_or(0) as i32
+    }
+
+    fn from_kind(kind: i32) -> Option<Self> {
+        Wreck::ALL.get(usize::try_from(WRECK_KIND - kind).ok()?).copied()
+    }
+
+    /// Big enough for a blast heard far off (`ShellBurst`'s 105 mm boom).
+    pub fn boom(self) -> bool {
+        !matches!(self, Wreck::Vehicle | Wreck::Site)
+    }
+}
 
 impl Blast {
     /// The simulation's explosion kind (`SimEvent::Explosion`).
@@ -211,7 +269,7 @@ impl Blast {
             -6 => Blast::Bomb,
             FLAK => Blast::Flak,
             HEAVY_FLAK => Blast::HeavyFlak,
-            _ => Blast::Crash,
+            k => Wreck::from_kind(k).map_or(Blast::Crash, Blast::Destroyed),
         }
     }
 }
@@ -555,6 +613,7 @@ fn spawn_blasts(
     scenery: Option<Res<crate::scenery::Scenery>>,
     theater: Option<Res<crate::world::Theater>>,
     mut scorch: ResMut<crate::scorch::Scorch>,
+    mut booms: MessageWriter<crate::sound::ShellBurst>,
 ) {
     let p = &mut *p;
     if p.rng == 0 {
@@ -592,7 +651,7 @@ fn spawn_blasts(
     for (pos, blast, ground) in blasts {
         // What it leaves on the ground (water takes none).
         let mark = match blast {
-            Blast::Kill => Some(crate::scorch::Mark::Burn),
+            Blast::Kill | Blast::Destroyed(_) => Some(crate::scorch::Mark::Burn),
             Blast::Bomb => Some(crate::scorch::Mark::Crater),
             Blast::Crash => Some(crate::scorch::Mark::Crash),
             Blast::Strike(Calibre::Mm105) => Some(crate::scorch::Mark::Shell),
@@ -602,6 +661,12 @@ fn spawn_blasts(
             && ground
         {
             scorch.add(pos, mark);
+        }
+        // A big target's blast: the heavy boom over the simulation's explosion sound.
+        if let Blast::Destroyed(w) = blast
+            && w.boom()
+        {
+            booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
         }
         if let Blast::Strike(calibre) = blast {
             let surface = scenery.as_ref().map_or(crate::scenery::Surface::Land, |s| {
@@ -1170,6 +1235,14 @@ fn spawn_blast(
     let (r, fire, sparks, debris, smoke, light) = match blast {
         Blast::GunHit => (0.0, 0, 5, 0, 1, 0.0),
         Blast::Kill => (14.0, 9, 28, 14, 7, 2.5),
+        Blast::Destroyed(w) => match w {
+            Wreck::Vehicle => (12.0, 8, 26, 16, 7, 2.2),
+            Wreck::Site => (16.0, 10, 30, 20, 9, 2.8),
+            Wreck::Structure => (20.0, 12, 30, 28, 12, 3.0),
+            Wreck::Ammo => (22.0, 14, 64, 30, 12, 3.5),
+            Wreck::Fuel => (32.0, 20, 24, 12, 18, 4.5),
+            Wreck::Ship => (26.0, 16, 36, 26, 14, 4.0),
+        },
         Blast::Bomb => (22.0, 12, 34, 22, 10, 3.0),
         Blast::Crash => (30.0, 16, 40, 30, 14, 3.5),
         Blast::Flak | Blast::HeavyFlak => (0.0, 0, 0, 0, 0, 0.0),
@@ -1273,6 +1346,28 @@ fn spawn_blast(
         let life = p.range(0.7, 1.3) * (r / 20.0).sqrt();
         let s = p.range(0.45, 0.75) * r;
         p.puff(centre + o.as_dvec3(), v, life, (s * 0.4, s * 1.1), PuffLook::Fire, 3.5, 3.0, 0.95);
+    }
+    // Fuel: a fireball rolling up into a column, black smoke boiling after it.
+    if blast == Blast::Destroyed(Wreck::Fuel) {
+        for i in 0..12 {
+            let o =
+                DVec3::new(p.range(-0.3, 0.3) as f64, 0.0, p.range(-0.3, 0.3) as f64) * r as f64;
+            let v = Vec3::Y * p.range(r * 1.0, r * 1.6) + p.dir(0.0) * r * 0.1;
+            let s = p.range(0.6, 0.9) * r;
+            let life = p.range(2.0, 3.0);
+            p.puff(centre + o, v, life, (s * 0.5, s * 1.5), PuffLook::Fire, 0.7, 3.0, 0.95);
+            let last = p.puffs.len() - 1;
+            p.puffs[last].age = -0.08 * i as f32;
+        }
+        for i in 0..10 {
+            let v = Vec3::Y * p.range(r * 0.35, r * 0.6) + p.dir(0.0) * r * 0.08;
+            let s = p.range(0.7, 1.0) * r;
+            let shade = p.range(0.0, 0.08);
+            let life = p.range(9.0, 14.0);
+            p.puff(centre, v, life, (s * 0.6, s * 2.4), PuffLook::Smoke(shade), 0.6, 1.0, 0.85);
+            let last = p.puffs.len() - 1;
+            p.puffs[last].age = -0.6 - 0.12 * i as f32;
+        }
     }
     // Sparks: fast, thin, falling streaks.
     for _ in 0..sparks {
