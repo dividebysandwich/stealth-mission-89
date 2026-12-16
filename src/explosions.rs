@@ -170,6 +170,9 @@ pub enum Blast {
     Kill,
     /// A ground target destroyed, as big as what it was (`Wreck`).
     Destroyed(Wreck),
+    /// A wreck's secondary explosion (`size`: the fireball's radius, m): its ammunition or
+    /// fuel cooking off after the kill.
+    Secondary(f32),
     /// Bomb or drone impact.
     Bomb,
     /// Aircraft crash, the wreck hitting the ground.
@@ -257,6 +260,39 @@ impl Wreck {
     /// Big enough for a blast heard far off (`ShellBurst`'s 105 mm boom).
     pub fn boom(self) -> bool {
         !matches!(self, Wreck::Vehicle | Wreck::Site)
+    }
+
+    /// Its secondary explosions after the kill: seconds after it, where (m east and south of
+    /// it), how big (fireball radius, m). Ammunition goes up in several, fuel and ships in a
+    /// few, a site's missiles or a vehicle's ammunition (half the time) in one, a building now
+    /// and then. From `seed` (the wreck's place), so every player sees the same.
+    fn secondaries(self, seed: u32) -> Vec<(f32, Vec2, f32)> {
+        let mut x = seed.wrapping_mul(0x9E37_79B9) | 1;
+        let mut rnd = move || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x >> 8) as f32 / 16_777_216.0
+        };
+        let ((n_lo, n_more), (t0, t1), (s0, s1), spread) = match self {
+            Wreck::Ammo => ((3, 3), (0.8, 8.0), (8.0, 14.0), 18.0),
+            Wreck::Fuel => ((1, 2), (1.5, 6.0), (14.0, 20.0), 22.0),
+            Wreck::Ship => ((2, 2), (2.0, 10.0), (10.0, 16.0), 30.0),
+            Wreck::Site => ((1, 0), (1.0, 4.0), (6.0, 9.0), 8.0),
+            Wreck::Vehicle => ((0, 2), (1.5, 5.0), (5.0, 8.0), 2.0),
+            Wreck::Structure => ((0, 0), (1.0, 5.0), (8.0, 12.0), 12.0),
+        };
+        let mut n = n_lo + (rnd() * n_more as f32) as usize;
+        if self == Wreck::Structure && rnd() < 0.3 {
+            n = 1;
+        }
+        (0..n)
+            .map(|_| {
+                let t = t0 + (t1 - t0) * rnd();
+                let at = Vec2::new(rnd() * 2.0 - 1.0, rnd() * 2.0 - 1.0) * spread;
+                (t, at, s0 + (s1 - s0) * rnd())
+            })
+            .collect()
     }
 }
 
@@ -465,6 +501,9 @@ struct Particles {
     /// emitter point and the puffs owed (smoke, fire).
     trails: std::collections::HashMap<Option<u8>, (DVec3, (f32, f32))>,
     rng: u32,
+    /// Wrecks' secondary explosions to come: seconds until each, where (Bevy world), whether
+    /// on the ground, its size (`Blast::Secondary`).
+    secondaries: Vec<(f32, DVec3, bool, f32)>,
 }
 
 impl Particles {
@@ -651,7 +690,19 @@ fn spawn_blasts(
         if ground {
             pos.y = ground_y;
         }
-        blasts.push((pos, Blast::from_kind(kind), ground));
+        let blast = Blast::from_kind(kind);
+        // A wreck's secondaries to come, the same for everyone (from where it was).
+        if let Blast::Destroyed(w) = blast {
+            let seed = (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663);
+            for (t, at, size) in w.secondaries(seed) {
+                let mut q = pos + DVec3::new(at.x as f64, 0.0, at.y as f64);
+                if ground {
+                    q.y = hill(q);
+                }
+                p.secondaries.push((t, q, ground, size));
+            }
+        }
+        blasts.push((pos, blast, ground));
     }
     // Rounds strike the hills or a mountain's side.
     let relief = combat.sim.relief();
@@ -660,6 +711,16 @@ fn spawn_blasts(
         let ground = hill(p).max(relief.surface_m(x, y));
         blasts.push((p + DVec3::Y * ground, Blast::Strike(calibre), true));
     }
+    // Secondaries going off now.
+    let dt_blast = time.delta_secs();
+    p.secondaries.retain_mut(|(t, at, ground, size)| {
+        *t -= dt_blast;
+        if *t > 0.0 {
+            return true;
+        }
+        blasts.push((*at, Blast::Secondary(*size), *ground));
+        false
+    });
     for b in std::mem::take(&mut ex.breakups) {
         breakup(&mut commands, p, &mut materials, &palette.globals, b);
     }
@@ -682,6 +743,11 @@ fn spawn_blasts(
             && w.boom()
         {
             booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
+        }
+        // A secondary's bang: a heavy one's boom, else a sharp crack.
+        if let Blast::Secondary(size) = blast {
+            let calibre = if size >= 12.0 { Calibre::Mm105 } else { Calibre::Mm40 };
+            booms.write(crate::sound::ShellBurst { at: pos, calibre });
         }
         if let Blast::Strike(calibre) = blast {
             let surface = scenery.as_ref().map_or(crate::scenery::Surface::Land, |s| {
@@ -1244,6 +1310,7 @@ fn shower_count(blast: Blast) -> usize {
         Blast::Destroyed(Wreck::Ship) => 80,
         Blast::Destroyed(Wreck::Structure) => 55,
         Blast::Destroyed(Wreck::Fuel) => 40,
+        Blast::Secondary(size) => (size * 2.5) as usize,
         _ => 0,
     }
 }
@@ -1287,6 +1354,7 @@ fn spawn_blast(
             Wreck::Fuel => (32.0, 20, 24, 12, 18, 4.5),
             Wreck::Ship => (26.0, 16, 36, 26, 14, 4.0),
         },
+        Blast::Secondary(size) => (size, 6, 14, 6, 4, 1.8),
         Blast::Bomb => (22.0, 12, 34, 22, 10, 3.0),
         Blast::Crash => (30.0, 16, 40, 30, 14, 3.5),
         Blast::Flak | Blast::HeavyFlak => (0.0, 0, 0, 0, 0, 0.0),
@@ -2244,5 +2312,40 @@ fn sea_plume(p: &mut Particles, pos: DVec3, height: f32) {
         let life = p.range(2.0, 3.5);
         let s = p.range(0.8, 1.6) * width;
         p.puff(pos + DVec3::Y * 0.3, v, life, (s, s * 2.0), PuffLook::Smoke(0.95), 0.6, 0.0, 0.7);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wreck_kinds_round_trip() {
+        for w in Wreck::ALL {
+            assert_eq!(Blast::from_kind(w.kind()), Blast::Destroyed(w));
+        }
+        assert_eq!(Blast::from_kind(0x10), Blast::Kill);
+        assert_eq!(Blast::from_kind(FLAK), Blast::Flak);
+    }
+
+    /// Everyone sees the same secondaries for the same wreck; ammunition goes up in several,
+    /// a site in one, after the kill and near it.
+    #[test]
+    fn secondaries_follow_the_wreck() {
+        for seed in [1, 77, 123_456, u32::MAX] {
+            assert_eq!(Wreck::Ammo.secondaries(seed), Wreck::Ammo.secondaries(seed));
+            let ammo = Wreck::Ammo.secondaries(seed);
+            assert!((3..=5).contains(&ammo.len()), "{ammo:?}");
+            assert_eq!(Wreck::Site.secondaries(seed).len(), 1);
+            assert!(Wreck::Vehicle.secondaries(seed).len() <= 1);
+            for (t, at, size) in ammo {
+                assert!((0.8..=8.0).contains(&t) && at.abs().max_element() <= 18.0);
+                assert!((8.0..=14.0).contains(&size));
+            }
+        }
+        assert_ne!(Wreck::Ammo.secondaries(1), Wreck::Ammo.secondaries(2));
+        // Some vehicles cook off, some do not.
+        let cooked = (0..100).filter(|&s| !Wreck::Vehicle.secondaries(s).is_empty()).count();
+        assert!((20..80).contains(&cooked), "{cooked}");
     }
 }
