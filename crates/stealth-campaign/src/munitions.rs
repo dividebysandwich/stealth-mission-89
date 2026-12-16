@@ -813,6 +813,40 @@ impl CampaignState {
             .map(|(o, _, _)| o)
     }
 
+    /// After loading a save from before a munition was added: every base its side holds gets
+    /// it in full, as if the war had started with it (not 0 until a cargo flight brings some).
+    /// The war's first tick writes every munition of a side into each airfield's stock, so one
+    /// no stock of that side has ever held is new.
+    pub(crate) fn stock_new_munitions(&mut self) {
+        if !self.munitions_on() || self.stocks.is_empty() {
+            return;
+        }
+        for side in [Side::Blue, Side::Red] {
+            let new: Vec<Munition> = Munition::of_side(side)
+                .iter()
+                .copied()
+                .filter(|m| {
+                    !self.stocks.values().any(|s| s.side == Some(side) && s.counts.contains_key(m))
+                })
+                .collect();
+            if new.is_empty() {
+                continue;
+            }
+            let bases: Vec<ObjectId> = self
+                .stocks
+                .iter()
+                .filter(|&(&b, s)| s.side == Some(side) && self.owner(b) == Some(side))
+                .map(|(&b, _)| b)
+                .collect();
+            for &m in &new {
+                for &b in &bases {
+                    let full = self.full_stock(b, m);
+                    self.stocks.get_mut(&b).expect("stock").counts.insert(m, full);
+                }
+            }
+        }
+    }
+
     /// Every tick: stocks for the airfields (full at the start, empty for a new owner), the
     /// production bases picked and making munitions, cargo flights scheduled and launched.
     pub(crate) fn run_munitions(&mut self, dt: f64, ev: &mut Vec<CampaignEvent>) {

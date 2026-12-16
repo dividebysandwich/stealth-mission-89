@@ -40,9 +40,9 @@ mod protect;
 mod quick;
 mod record;
 mod resupply;
-mod roster;
 pub mod rng;
 mod roads;
+mod roster;
 mod sead;
 mod state;
 mod supply;
@@ -753,6 +753,8 @@ impl CampaignState {
         if self.start == StartBalance::default() {
             self.start = self.measure_start();
         }
+        // Munitions added since the save: in stock everywhere, as at the war's start.
+        self.stock_new_munitions();
         let lead = self.clock + tuning::INSERTION_LEAD;
         for ins in &mut self.insertions {
             if ins.state == InsertionState::Enroute && kept(&ins.helicopters) {

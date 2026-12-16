@@ -4001,6 +4001,40 @@ fn a_cargo_flight_saved_in_the_air_takes_off_again_with_its_load() {
 }
 
 #[test]
+fn a_save_from_before_a_munition_was_added_stocks_it_up_on_load() {
+    let mut c = ai_campaign();
+    let b = other_base(&c, Side::Blue);
+    run_out(&mut c, b, Munition::Harm);
+    let red = other_base(&c, Side::Red);
+    // The save knew neither the Meteor nor the Iskander.
+    let mut v = serde_json::to_value(&c).unwrap();
+    for s in v["stocks"].as_object_mut().unwrap().values_mut() {
+        let counts = s["counts"].as_object_mut().unwrap();
+        counts.remove("Meteor");
+        counts.remove("Iskander");
+    }
+    let mut old: CampaignState = serde_json::from_value(v).unwrap();
+    assert_eq!(old.available(b, Munition::Meteor), 0);
+    old.after_load();
+    for (&base, s) in &old.stocks {
+        if s.side == Some(Side::Blue) {
+            assert_eq!(s.count(Munition::Meteor), Munition::Meteor.full() as u32, "{base}");
+        } else {
+            assert_eq!(
+                s.count(Munition::Iskander),
+                old.full_stock(base, Munition::Iskander) as u32
+            );
+        }
+    }
+    assert!(old.stocks[&red].counts.contains_key(&Munition::Iskander));
+    // What the save had is left as it was, and loading again changes nothing.
+    assert_eq!(old.available(b, Munition::Harm), 0);
+    run_out(&mut old, b, Munition::Meteor);
+    old.after_load();
+    assert_eq!(old.available(b, Munition::Meteor), 0);
+}
+
+#[test]
 fn an_empty_base_falls_back_to_the_next_munition() {
     let mut c = ai_campaign();
     let b = other_base(&c, Side::Blue);
