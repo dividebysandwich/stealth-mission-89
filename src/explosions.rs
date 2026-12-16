@@ -206,6 +206,11 @@ pub enum Blast {
 pub const FLAK: i32 = -2;
 /// The KS-19's bigger one.
 pub const HEAVY_FLAK: i32 = -3;
+/// Strikes after which a ground object gun rounds wear down trails smoke, and seconds after
+/// its last strike it goes on smoking.
+const WORN_STRIKES: u8 = 3;
+const WORN_SECS: f32 = 90.0;
+
 /// Explosion kinds of a ground target's destruction by what it was (`Wreck::kind`; not sim
 /// kinds): this one and the five below it.
 const WRECK_KIND: i32 = -100;
@@ -504,6 +509,9 @@ struct Particles {
     /// Wrecks' secondary explosions to come: seconds until each, where (Bevy world), whether
     /// on the ground, its size (`Blast::Secondary`).
     secondaries: Vec<(f32, DVec3, bool, f32)>,
+    /// Ground objects gun rounds struck and did not destroy (map units): strikes, seconds
+    /// since the last, seconds to their next puff of smoke once hurt (`WORN_STRIKES`).
+    worn: std::collections::HashMap<(i32, i32), (u8, f32, f32)>,
 }
 
 impl Particles {
@@ -668,8 +676,11 @@ fn spawn_blasts(
     theater: Option<Res<crate::world::Theater>>,
     mut scorch: ResMut<crate::scorch::Scorch>,
     mut booms: MessageWriter<crate::sound::ShellBurst>,
+    (origin, eye): (Res<FloatingOrigin>, Query<&GlobalTransform, With<crate::camera::EyeCamera>>),
 ) {
     let p = &mut *p;
+    // The eye (Bevy world), for how far off a gun hit is.
+    let eye = eye.single().ok().map(|t| origin.origin + t.translation().as_dvec3());
     if p.rng == 0 {
         p.rng = 0x9E37_79B9 ^ (time.elapsed_secs() * 1000.0) as u32;
     }
@@ -691,6 +702,18 @@ fn spawn_blasts(
             pos.y = ground_y;
         }
         let blast = Blast::from_kind(kind);
+        // Gun rounds wearing an object down; destroyed, its fire takes over.
+        match blast {
+            Blast::GunHit if alt <= 0 => {
+                let w = p.worn.entry((x, y)).or_insert((0, 0.0, 0.0));
+                w.0 = w.0.saturating_add(1);
+                w.1 = 0.0;
+            }
+            Blast::Kill | Blast::Destroyed(_) => {
+                p.worn.remove(&(x, y));
+            }
+            _ => {}
+        }
         // A wreck's secondaries to come, the same for everyone (from where it was).
         if let Blast::Destroyed(w) = blast {
             let seed = (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663);
@@ -744,6 +767,36 @@ fn spawn_blasts(
         {
             booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
         }
+        // A gun round striking a target on the ground: a dark puff and a flash big enough to
+        // be seen from afar (as large as a few pixels wherever the eye is).
+        if blast == Blast::GunHit
+            && ground
+            && let Some(eye) = eye
+        {
+            let far = (pos.distance(eye) as f32 / 250.0).clamp(1.0, 8.0);
+            let life = p.range(2.0, 3.0);
+            let shade = p.range(0.05, 0.2);
+            p.puff(
+                pos + DVec3::Y,
+                Vec3::Y * 2.0,
+                life,
+                (1.2 * far, 3.5 * far),
+                PuffLook::Smoke(shade),
+                0.5,
+                0.6,
+                0.8,
+            );
+            p.puff(
+                pos + DVec3::Y * 0.5,
+                Vec3::ZERO,
+                0.12,
+                (2.0 * far, 3.0 * far),
+                PuffLook::GunFlash,
+                0.0,
+                0.0,
+                1.0,
+            );
+        }
         // A secondary's bang: a heavy one's boom, else a sharp crack.
         if let Blast::Secondary(size) = blast {
             let calibre = if size >= 12.0 { Calibre::Mm105 } else { Calibre::Mm40 };
@@ -757,6 +810,29 @@ fn spawn_blasts(
             continue;
         }
         spawn_blast(&mut commands, p, &mut materials, &palette.globals, pos, blast, ground);
+    }
+
+    // Objects hurt by gun rounds trail thin smoke for a while.
+    let dt_worn = time.delta_secs();
+    let mut smoking = Vec::new();
+    p.worn.retain(|&(x, y), (n, since, clock)| {
+        *since += dt_worn;
+        if *n >= WORN_STRIKES {
+            *clock -= dt_worn;
+            if *clock <= 0.0 {
+                *clock = 0.35;
+                smoking.push((x, y));
+            }
+        }
+        *since < WORN_SECS
+    });
+    for (x, y) in smoking {
+        let mut at = map_point(x as f64 + 0.5, y as f64 + 0.5, 0.0);
+        at.y = hill(at) + 2.0;
+        let shade = p.range(0.15, 0.4);
+        let life = p.range(4.0, 6.0);
+        let v = Vec3::Y * p.range(1.5, 3.0) + p.dir(0.0) * 0.4;
+        p.puff(at, v, life, (1.5, 6.0), PuffLook::Smoke(shade), 0.3, 1.0, 0.55);
     }
 
     // Sim smoke slots: each live slot emits a rising dark puff every so often.
@@ -1344,7 +1420,7 @@ fn spawn_blast(
 ) {
     // (fireball radius, fireball puffs, sparks, debris, smoke puffs, flash light strength)
     let (r, fire, sparks, debris, smoke, light) = match blast {
-        Blast::GunHit => (0.0, 0, 5, 0, 1, 0.0),
+        Blast::GunHit => (0.0, 0, 9, 0, 1, 0.0),
         Blast::Kill => (14.0, 9, 28, 14, 7, 2.5),
         Blast::Destroyed(w) => match w {
             Wreck::Vehicle => (12.0, 8, 26, 16, 7, 2.2),
