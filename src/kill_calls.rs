@@ -6,8 +6,10 @@
 //!   back seat (a back-seater says it himself, `crew_wso`), else by the wingman, else by the
 //!   AWACS.
 //! - **Anything else the player's weapons destroy**: the AI crewman on the intercom ("Splash
-//!   one", "Good hits"), once in a while, so a cluster bomb's pass or a gun's spray makes one
-//!   call.
+//!   one", "Good hits"), the wingman on the radio for an aircraft (for something on the ground
+//!   too when there is no crewman to say it), and the AWACS a moment after an aircraft falls,
+//!   with whether the picture is clean. Each once in a while, so a cluster bomb's pass or a
+//!   gun's spray makes one call.
 
 use bevy::prelude::*;
 use stealth_i18n::tf;
@@ -35,13 +37,20 @@ impl Plugin for KillCallsPlugin {
 /// The topic of the crew's kill calls (`Chatter::may`): shared with the back-seater's own call
 /// on the target he was told to engage (`crew_wso`), so one kill makes one call.
 pub const CREW_KILL_TOPIC: &str = "crew-kill";
-/// Seconds between the crew's kill calls.
+/// Seconds between the crew's kill calls, the wingman's (for an aircraft, for the ground), and
+/// the AWACS's.
 pub const CREW_KILL_EVERY: f64 = 6.0;
+const WING_AIR_EVERY: f64 = 10.0;
+const WING_GROUND_EVERY: f64 = 20.0;
+const AWACS_EVERY: f64 = 20.0;
+/// Seconds from an aircraft's fall to the AWACS's call (it sees the track go).
+const AWACS_DELAY: f32 = 3.0;
 
-/// The kill calls' state: how many were made (to vary the words).
+/// The kill calls' state: how many were made (to vary the words), the AWACS's call to come.
 #[derive(Resource, Default)]
 struct KillCalls {
     made: u32,
+    awacs_in: Option<f32>,
 }
 
 /// The simulation's delayed "primary / secondary target destroyed" cues.
@@ -126,18 +135,26 @@ fn crew_line(air: bool, made: u32) -> &'static str {
     }
 }
 
-/// The player's own kills called by the crewman.
+/// The player's own kills called: by the crewman, the wingman, the AWACS.
 #[allow(clippy::too_many_arguments)]
 fn own_kill_calls(
+    time: Res<Time>,
     combat: Option<ResMut<crate::combat::Combat>>,
     settings: Res<crate::settings::Settings>,
     manning: Option<Res<crate::station::Manning>>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
+    mut atc: Option<ResMut<crate::atc::AtcState>>,
+    mut msgs: ResMut<crate::hud::HudMessages>,
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
     mut state: ResMut<KillCalls>,
 ) {
     let Some(mut combat) = combat else { return };
     let feed = std::mem::take(&mut combat.kill_feed);
     let sim = &combat.sim;
+    let me = sim.active_pilot();
+    if feed.iter().any(|v| matches!(v, Victim::Flight(_))) {
+        state.awacs_in = Some(AWACS_DELAY);
+    }
     let slots = sim.target_slots();
     let others: Vec<Victim> = feed.into_iter().filter(|&v| !mission_target(&slots, v)).collect();
     if !others.is_empty() {
@@ -149,6 +166,34 @@ fn own_kill_calls(
             chatter.crew(&role.name(), tf!(crew_line(air, state.made)).to_string());
             state.made += 1;
         }
+        if sim.wingman_of(me).is_some() {
+            let call = if air {
+                chatter.may("wing-kill-air", WING_AIR_EVERY).then_some("wing-say-splash")
+            } else if crew.is_none() {
+                chatter.may("wing-kill-ground", WING_GROUND_EVERY).then_some("wing-say-good-hits")
+            } else {
+                None
+            };
+            if let Some(id) = call {
+                chatter.wing(tf!("radio-wing-callsign"), tf!(id).to_string());
+            }
+        }
+    }
+    // The AWACS, once the track has gone from its picture.
+    let Some(left) = state.awacs_in.map(|t| t - time.delta_secs()) else { return };
+    state.awacs_in = (left > 0.0).then_some(left);
+    if left > 0.0 || !chatter.may("awacs-splash", AWACS_EVERY) {
+        return;
+    }
+    let (e, n) = sim.pilot_ground_m(me);
+    let clean =
+        crate::awacs::groups(&sim.awacs_contacts(), bevy::math::DVec2::new(e, n)).is_empty();
+    let me_cs = crate::radio_menu::own_callsign(atc.as_deref(), &settings, campaign.as_deref(), me);
+    let station = crate::awacs::station(sim);
+    let text = crate::awacs::splash(station, &me_cs, clean);
+    info!("AWACS {text}");
+    if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone(), None)) {
+        msgs.show(text);
     }
 }
 

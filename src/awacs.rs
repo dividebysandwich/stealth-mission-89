@@ -218,6 +218,16 @@ pub fn target_destroyed(station: &str, me: &str, primary: bool) -> String {
     format!("{me}, {station}, good effect, {which} target destroyed")
 }
 
+/// The AWACS seeing the player's kill go from its picture (`clean`: no hostile group left in
+/// its reach).
+pub fn splash(station: &str, me: &str, clean: bool) -> String {
+    if clean {
+        format!("{me}, {station}, splash one, picture clean")
+    } else {
+        format!("{me}, {station}, copy splash one")
+    }
+}
+
 /// The AWACS's answer to a call for help: `aircraft` the fighters' type name, `base` the
 /// field a scramble takes off from and its distance (metres) from the pilot.
 pub fn reinforce_reply(
