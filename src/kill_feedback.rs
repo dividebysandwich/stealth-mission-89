@@ -1,6 +1,8 @@
 //! The gamey kill cues (the hit feedback option, `Settings::hit_feedback`, on by default):
 //! when the player's weapon destroys something,
 //!
+//! - a soft two-note chime at once (`sfx_33_kill_confirm`, tools/gen_sfx.py), however far off
+//!   the target: the system's confirmation, before the blast is heard;
 //! - a line on the message panel (`player_notices`) with what it was and how many of its kind
 //!   so far, SPLASH for an aircraft, KILL for the ground.
 //!
@@ -28,6 +30,8 @@ impl Plugin for KillFeedbackPlugin {
     }
 }
 
+/// The kill chime's sound id (`sfx_33_kill_confirm.flac`).
+pub const KILL_CHIME: u8 = 0x21;
 /// Lines a frame's kills put on the panel at most (a cluster bomb's pass: the rest in the
 /// tally).
 const MAX_LINES: usize = 3;
@@ -53,6 +57,7 @@ fn feedback(
     settings: Res<crate::settings::Settings>,
     combat: Option<Res<crate::combat::Combat>>,
     mut state: ResMut<KillFeedback>,
+    mut sounds: MessageWriter<crate::sound::PlaySound>,
     mut notices: ResMut<crate::player_notices::PlayerNotices>,
 ) {
     let kills: Vec<Victim> = kills.read().map(|k| k.0).collect();
@@ -84,6 +89,7 @@ fn feedback(
     for l in said.into_iter().take(MAX_LINES).rev() {
         notices.push(l);
     }
+    sounds.write(crate::sound::PlaySound { id: KILL_CHIME, priority: 2 });
 }
 
 #[cfg(test)]
