@@ -157,7 +157,8 @@ Testing and screenshots
                                (default 8 km, 2000 ft, 350 kt)
   --start-chase <k[,m[,kt]]>   start in the air behind drone k (default 300 m, 250 kt)
   --stage-cam <mode[,dist,height]>
-                               staged camera: front, behind, side, high, missile, drone
+                               staged camera: front, behind, side, high, missile, drone,
+                               target (the primary)
   --damage <bits,hits>         start damaged
   --strike <ground|cloud>      a frozen lightning strike early in the flight
   --flak <m>                   a flak burst that far ahead every 1.5 s
