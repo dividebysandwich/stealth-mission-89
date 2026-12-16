@@ -797,6 +797,10 @@ fn spawn_blasts(
                 1.0,
             );
         }
+        // A wreck hitting the ground: the simulation makes no sound of it (a heavy boom).
+        if blast == Blast::Crash {
+            booms.write(crate::sound::ShellBurst { at: pos, calibre: Calibre::Mm105 });
+        }
         // A secondary's bang: a heavy one's boom, else a sharp crack.
         if let Blast::Secondary(size) = blast {
             let calibre = if size >= 12.0 { Calibre::Mm105 } else { Calibre::Mm40 };
