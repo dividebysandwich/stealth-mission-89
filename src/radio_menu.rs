@@ -258,7 +258,7 @@ fn lines(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<S
 }
 
 /// The pilot's callsign on the radio.
-fn own_callsign(
+pub(crate) fn own_callsign(
     atc: Option<&crate::atc::AtcState>,
     settings: &crate::settings::Settings,
     campaign: Option<&crate::campaign::ActiveCampaign>,

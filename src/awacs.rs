@@ -212,6 +212,12 @@ pub fn nearest_base(bases: &[crate::atc::Base], own: DVec2, station: &str, me: &
     }
 }
 
+/// The AWACS confirming the mission's primary (or secondary) target destroyed.
+pub fn target_destroyed(station: &str, me: &str, primary: bool) -> String {
+    let which = if primary { "primary" } else { "secondary" };
+    format!("{me}, {station}, good effect, {which} target destroyed")
+}
+
 /// The AWACS's answer to a call for help: `aircraft` the fighters' type name, `base` the
 /// field a scramble takes off from and its distance (metres) from the pilot.
 pub fn reinforce_reply(
