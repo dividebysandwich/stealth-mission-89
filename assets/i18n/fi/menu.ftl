@@ -440,6 +440,13 @@ menu-crash-protection = Törmäyssuoja
         Nostaa koneen automaattisesti lähellä maata (teline sisällä)
         Maakosketus ja törmäykset eivät ole kohtalokkaita
         Pois: maahan voi aina osua
+menu-tutorial = Interaktiivinen opastus
+    .facts =
+        Vaihe vaiheelta lentoonlähdöstä laskeutumiseen, millä tahansa alueella ja tehtävässä
+        Nuoli osoittaa seuraavaksi käytettävää ohjaamon osaa, joka vilkkuu sinisenä
+        Laatikko kertoo, mitä tehdä ja millä näppäimillä
+        Vinkki: kytke törmäyssuoja päälle ja valitse kokemattomat vastustajat
+        Vain yksittäiset tehtävät
 menu-tacview-export = Vienti
     .facts =
         Tallentaa jokaisen lennon Tacview-tallenteeksi (.acmi)

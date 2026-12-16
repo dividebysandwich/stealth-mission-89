@@ -192,7 +192,7 @@ mouse on an option for a short description.
 | **Mission** | *Era*: the theater's own, or the **Vietnam era** (1960-1975), the **Cold War** (1976-1999) or **today** (2000-2030): only the theaters fought in that era are listed, the enemy flies and fields that era's aircraft and air defences, and you choose from the aircraft and stores of the time unless you tick *Any aircraft* (chapter 12.13). *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). *Mission length*: Short, Medium or Long: how far the targets are from your bases and from each other, and so how long the route's legs and the whole flight are (about half, the usual, or one and a half times the usual distance; a free flight's legs are half or twice as long). A helicopter's targets move nearer or farther the same way, as far as the theater's front allows. |
 | **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Clouds block optical seekers and eyes on both sides; radar sees through them. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
 | **Vehicle** | The aircraft of chapter 3. The **F-117A** flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120, no carrier operations); the **Retro F-117** is the classic game's, in the classic cockpit with four bays, the gun and air-to-air missiles. |
-| **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. |
+| **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. *Interactive tutorial* (chapter 4): single missions only, also in the in-flight menu. |
 
 | Button | Function |
 |---|---|
@@ -1981,6 +1981,65 @@ has a keyboard equivalent (Appendix A). Rest the mouse on a button, display, ins
 light and a **tooltip** names it, says what it does and shows its keys; parts hidden behind the
 stick, the throttle or the glare shield can't be pointed at.
 
+**Interactive tutorial.** With *Interactive tutorial* on (the single mission screen's
+*Simulation* group or the in-flight menu), any single mission in any theater is flown step by step,
+from the takeoff to the stop after landing: a box says what to do next and which keys do it, an
+arrow points at the button, display or lever to use, which blinks blue (on a touchscreen, the
+Rafale's or the F-35C's, the arrow points at the key to touch). When the view does not
+show it, the arrow waits at the edge of the window on its side. In the VR headset the box is a
+screen in the cockpit, ahead and to the right just above the line of sight, and the arrow points at
+the part from where it stands; both show over the cockpit. The lesson follows the
+mission's story: the takeoff (rotating at the aircraft's own speed, from a carrier's catapult,
+which fires at full power only, or the AV-8B's vertical takeoff on its nozzles); then, the autopilot flying (hands off before eyes down), the
+flight plan (the map, the route on it and the waypoint list: distance and time to each
+waypoint; on the DOS era map the route shows with the waypoint page up, so after the list), the tactical
+page and its zoom, the orders, and the store they call for (the one on board that does the most
+against that target: a Harpoon against a ship, a HARM against a radar, a Durandal against a
+runway, the air-to-air missile that locks the farthest against an aircraft, the camera for a
+photo, the supplies for a drop). Each display is shown once in the flight: the flight plan's and
+the tactical page only on a cruise long enough (more than 60 km to go), else on the way to the
+next objective or home; the orders before the first target, however short the way.
+Time acceleration is offered for a longer cruise (more than 100 km to go); getting near with it
+on, the lesson asks for normal time, the farther out the faster time runs (60 km out with ACCEL,
+75 km at ACCEL x2, 90 km at ACCEL x3). The lesson never acts for you: every step is yours. The
+cruise follows the route on the map (the DOS era map draws it with the waypoint page up). About
+50 km out, the autopilot still on, the threats on the tactical page and the target camera
+ahead. About 30 km out, getting ready for the attack (these distances grow with a missile that
+locks on from farther than 30 km: the AMRAAM, the Phoenix, the Harpoon, the HARM): slower (about 400 knots,
+for a run on the ground), the HUD's attack mode (with a radar it shows its own display), the
+lock; about 15 km out, the target locked, the autopilot off (it would turn to the next waypoint
+about 8 km out); about 10 km out, or as soon as the missile reaches the target from where you
+are (in its launch zone: a Harpoon, a Phoenix, an AMRAAM fire from far out), the run: the bay (when the store waits behind its doors; the
+C-5's ramp), the shot, or the landing the objective asks for; then on to the next objective, and at last the way
+home and the landing (to a runway the ILS, then the autopilot off; on a carrier the meatball,
+and the wire stops the aircraft: no flare, no brakes; the AV-8B slows down on its nozzles to a
+hover and sets down vertically). Dangers and threats come first while they last: a
+stall (nose down, power up), a missile locked on the aircraft (chaff against a radar-guided one, flares against an infrared one, then
+evading and a decoy, chapter 7.6), a radar tracking the aircraft (a decoy or the ECM, then
+descend, slow down, wings level, bay shut: chapter 7.1); a countermeasure is asked for until one
+that works against the threat is used (chaff, ECM or a decoy against a radar, flares, the IR
+jammer or a decoy against an infrared missile); a fire on board and low fuel are said for a few seconds when they
+begin. Evading with the stick takes the autopilot off, so the lesson
+asks for it again afterwards; with the autopilot damaged it says to fly by hand. A step ends however it is done (a click, a key, the
+joystick), and shows again when it is undone (the bay shut, the lock lost, the store spent);
+the steps follow the aircraft (jet or helicopter, bomb bay or pylons) and the avionics (DOS era
+pages or F-16 style formats), and name where the seat shows the steering, the lock and the cues
+(the HUD, else the helmet display, else the back seat's displays). In the other seat (the in-flight menu's **GUNNER'S SEAT**) the AI
+pilot takes off, flies, evades and lands: the lesson leaves out the flying and keeps the
+displays, the lock and the shot, says what the pilot does (his bomb run with free-fall and
+laser-guided bombs, his attack on a locked aircraft) and which radio menu crew orders send him
+home or lower; back in the pilot's seat it goes on with the pilot's steps not yet done. The
+AC-130 has its own attack: the pod on the column (CZ, then slewed onto a vehicle), a left-hand
+orbit round it until the guns bear, then the side guns; at its gunner's console the AI pilot
+flies there and orbits, and the lesson asks for the pod, then the guns. A submarine hunt
+(the MH-60R, chapter 14) has its own steps too: from the pilot's seat the MAD (the bird down,
+low crossing runs over the datum until a pass marks the submarine) and the torpedo over the
+mark; at the sensor operator's console, the AI flying, a BT buoy for the layer, the DIFARs round
+the datum, the submarine marked on two of them, then the torpedo's program and release. Without
+MFDs (the A-6, the F-14) the pages' steps are left out. The box speaks the game's language (OPTIONS),
+the cockpit's labels and the aviation terms staying English. Career sorties, the campaign and multiplayer games fly without it
+(the in-flight menu's entry is greyed out).
+
 With head or eye tracking (chapter 1.4) the view follows your head; **Home** recentres it. In VR
 you simply look around, and press the cockpit's buttons with a fingertip. The right controller's
 menu button opens the in-flight menu (and backs out of it like Esc); the left one recentres the
@@ -2178,7 +2237,7 @@ back a page; on the first page they close the menu.
 
 | Page | Entries |
 |---|---|
-| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
+| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Interactive tutorial* (single missions only), *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
 | Graphics | *Shaders*, *Shadows*, *Point lights*, *Time of day*, *Anti-aliasing*, *Sun and moon* (with the classic time of day), *Auto scenery detail* (in VR), *Scenery distance* and *City-light distance* (7–30 km, left / right or the < > arrows). |
 | Effects | The effect switches of OPTIONS > GRAPHICS: shake, flashes, barrage, night lighting, NVG, snow, mist, cloud shadows, sunbeams, vapour, night sky; VGA colours, scanlines and pixelize. |
 | Display | *Fullscreen*, *Vertical sync* and *Frame rate limit* (desktop, not in VR). |

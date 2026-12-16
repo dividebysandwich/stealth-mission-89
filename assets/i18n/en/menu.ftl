@@ -440,6 +440,13 @@ menu-crash-protection = Crash protection
         Pulls up automatically near the ground (gear up)
         Ground contact and collisions are not fatal
         Off: the ground can always be hit
+menu-tutorial = Interactive tutorial
+    .facts =
+        Step by step from the takeoff to the landing, in any theater and mission
+        An arrow points at the cockpit part to use next, which blinks blue
+        A box says what to do and which keys do it
+        Tip: turn on crash protection and choose green opponents
+        Single missions only
 menu-tacview-export = Export
     .facts =
         Saves each flight as a Tacview recording (.acmi)

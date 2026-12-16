@@ -440,6 +440,13 @@ menu-crash-protection = Ochrana pred nárazom
         Pri zemi automaticky vyberie (podvozok zasunutý)
         Dotyk so zemou a zrážky nie sú smrteľné
         Vyp: do zeme sa dá vždy naraziť
+menu-tutorial = Interaktívny návod
+    .facts =
+        Krok za krokom od vzletu po pristátie, na každom bojisku a v každej misii
+        Šípka ukazuje na ďalší ovládací prvok kokpitu, ktorý modro bliká
+        Rámček hovorí, čo urobiť a ktorými klávesmi
+        Tip: zapnite ochranu proti havárii a zvoľte neskúsených protivníkov
+        Len samostatné misie
 menu-tacview-export = Export
     .facts =
         Uloží každý let ako záznam Tacview (.acmi)

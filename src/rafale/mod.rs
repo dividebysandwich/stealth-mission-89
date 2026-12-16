@@ -192,6 +192,53 @@ mod tests {
         RafaleTouch { screen, uv: Vec2::new(u, v) }
     }
 
+    /// The tutorial's arrow on the touchscreens: a menu key's spot does its effect, from any
+    /// page within the pages' count of taps (its page key's spot, then its own); a tab's spot
+    /// brings its page up; the autopilot display's engage key engages it.
+    #[test]
+    fn the_tutorial_spots_do_their_effects() {
+        let mut av = crate::avionics::AvionicsState::default();
+        av.aircraft = crate::aircraft::AircraftKind::Rafale;
+        av.rafale_start();
+        let wanted = [
+            Effect::Action(Action::NextWaypoint),
+            Effect::Action(Action::HudNav),
+            Effect::Action(Action::Decoy),
+            Effect::Action(Action::SelectWeapon),
+            Effect::Mfd(MfdCmd::Flir),
+        ];
+        for effect in wanted {
+            for start in 0..3u8 {
+                let mut page = start;
+                let done = (0..3).any(|_| {
+                    let at =
+                        small::menu_key_for(effect, page).expect("a key") / small::menu_units();
+                    match touch(tap(Screen::Menu, at.x, at.y), &av, 11, page) {
+                        Some(Effect::MenuPage(p)) => {
+                            page = p;
+                            false
+                        }
+                        e => e == Some(effect),
+                    }
+                });
+                assert!(done, "{effect:?} from page {start}");
+            }
+        }
+        assert_eq!(small::menu_key_for(Effect::Action(Action::Chaff), 0), None);
+        for f in [Format::Sms, Format::Hsi, Format::Tgp] {
+            let at = pages::tab_centre(f).expect("a tab") / pages::LATERAL_UNITS;
+            assert_eq!(
+                touch(tap(Screen::Left, at.x, at.y), &av, 11, 0),
+                Some(Effect::Format(MfdSide::Left, f))
+            );
+        }
+        let at = small::ap_engage_key() / small::ap_units();
+        assert_eq!(
+            touch(tap(Screen::Autopilot, at.x, at.y), &av, 11, 0),
+            Some(Effect::Action(Action::Autopilot))
+        );
+    }
+
     /// The lateral displays' tabs bring up their pages, HLD sends the page to the head-level
     /// display; on the weapons page a touch on a store selects its station, one on the gun's
     /// box the gun, elsewhere a touch makes the page the sensor of interest.

@@ -440,6 +440,13 @@ menu-crash-protection = Aizsardzība pret avārijām
         Automātiski paceļas tuvu zemei (šasija ievilkta)
         Saskare ar zemi un sadursmes nav letālas
         Izslēgta: zemei vienmēr var trāpīt
+menu-tutorial = Interaktīvā apmācība
+    .facts =
+        Soli pa solim no pacelšanās līdz nolaišanās brīdim, jebkurā reģionā un misijā
+        Bulta rāda nākamo izmantojamo kabīnes daļu, kas mirgo zilā krāsā
+        Lodziņš saka, kas jādara un ar kuriem taustiņiem
+        Padoms: ieslēdziet avārijas aizsardzību un izvēlieties nepieredzējušus pretiniekus
+        Tikai atsevišķas misijas
 menu-tacview-export = Eksports
     .facts =
         Saglabā katru lidojumu kā Tacview ierakstu (.acmi)

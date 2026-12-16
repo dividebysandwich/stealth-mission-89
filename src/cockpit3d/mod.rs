@@ -14,7 +14,7 @@
 //! highlights them) and pressed with the trigger, clicked with the mouse on the desktop, or by scripts (`press=Gear`).
 //! The stick and throttle are grabbed with the VR controllers (`levers`). On the desktop the
 //! mouse points at the nearest part under the cursor (`pick`), and resting on one shows its
-//! tooltip (`tooltips`).
+//! tooltip (`tooltips`). The interactive tutorial points at the part to press next (`tutorial`).
 //!
 //! VR input arrives through `Hands` (filled by the XR module, in the cockpit frame).
 
@@ -40,6 +40,7 @@ mod rafale_layout;
 pub mod scene;
 mod shading;
 pub mod tooltips;
+mod tutorial;
 mod typhoon_layout;
 
 pub use instruments::SceneAircraft;
@@ -98,13 +99,16 @@ impl Plugin for Cockpit3dPlugin {
         .init_resource::<levers::CockpitAnchors>()
         .init_resource::<pick::Shapes>()
         .init_resource::<tooltips::TipAnchor>()
+        .init_resource::<tutorial::Tutorial>()
+        .init_resource::<tutorial::Headset>()
         .add_message::<PressControl>()
         .add_message::<physical::PanelOsb>()
         .add_message::<ConsoleButton>()
         .add_message::<ScreenClick>()
+        .add_message::<controls::TipClick>()
         .add_message::<ScreenDrag>()
         .add_systems(Startup, (setup_materials, initial_look, model::load_models))
-        .add_systems(OnEnter(AppState::Flight), tooltips::spawn_box)
+        .add_systems(OnEnter(AppState::Flight), (tooltips::spawn_box, tutorial::spawn_overlay))
         .add_systems(PostUpdate, hud_glass::ink_depth)
         .add_systems(Update, occlusion::advance)
         // The instruments' faces are made from their picture once it has loaded: the menu's
@@ -141,6 +145,10 @@ impl Plugin for Cockpit3dPlugin {
                 pick::forget_shapes,
                 tooltips::hover,
                 tooltips::place_screen,
+                tutorial::advance,
+                tutorial::glow,
+                tutorial::show,
+                tutorial::place_vr,
                 controls::console_panel,
                 hud_glass::switch_colour,
             )

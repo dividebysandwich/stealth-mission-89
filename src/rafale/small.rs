@@ -160,6 +160,25 @@ fn key_rect(k: usize) -> (Vec2, Vec2) {
 /// The touch menu's rows' height (units): three of keys, the clock's.
 const KEY_H: f32 = 25.0;
 
+/// The touch menu key doing `effect` (the tutorial's arrow): its middle (units) on page `page`
+/// when it has one, else the middle of that page's key turning to the next page that has.
+pub fn menu_key_for(effect: Effect, page: u8) -> Option<Vec2> {
+    let on = |p: u8| page_keys(p).iter().position(|k| k.effect() == Some(effect));
+    let mid = |k: usize| {
+        let (a, b) = key_rect(k);
+        (a + b) / 2.0
+    };
+    if let Some(k) = on(page) {
+        return Some(mid(k));
+    }
+    (0..PAGES.len() as u8).any(|p| on(p).is_some()).then(|| mid(8))
+}
+
+/// The middle of the autopilot display's engage key (units).
+pub fn ap_engage_key() -> Vec2 {
+    ap_key(0).0
+}
+
 /// The key at a point of the touch menu (units) on page `page`.
 pub fn menu_key_at(at: Vec2, page: u8) -> Option<MenuKey> {
     (0..9).find_map(|k| {

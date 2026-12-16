@@ -440,6 +440,13 @@ menu-crash-protection = Protezione anti-schianto
         Richiamata automatica vicino al suolo (carrello retratto)
         Contatti con il suolo e collisioni non sono fatali
         Disattivata: il suolo si può sempre colpire
+menu-tutorial = Tutorial interattivo
+    .facts =
+        Passo dopo passo dal decollo all'atterraggio, in ogni teatro e missione
+        Una freccia indica il comando della cabina da usare, che lampeggia in blu
+        Un riquadro dice cosa fare e con quali tasti
+        Consiglio: attiva la protezione dagli schianti e scegli nemici inesperti
+        Solo missioni singole
 menu-tacview-export = Esportazione
     .facts =
         Salva ogni volo come registrazione Tacview (.acmi)

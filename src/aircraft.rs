@@ -1980,6 +1980,11 @@ impl AircraftKind {
         self == AircraftKind::AC130
     }
 
+    /// Its crew has ejection seats: not the helicopters, the C-5 nor the AC-130.
+    pub fn ejection_seat(self) -> bool {
+        !self.spec().helicopter && self != AircraftKind::C5 && !self.spectre()
+    }
+
     /// The AH-64: an attack helicopter with a gunner's front cockpit.
     pub fn apache(self) -> bool {
         self == AircraftKind::AH64

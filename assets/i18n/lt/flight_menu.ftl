@@ -42,6 +42,7 @@ fm-avionics = AVIONIKA
 fm-auto-trim = AUTOM. TRIM
 fm-keep-time-accel = IŠLAIKYTI SPARTINIMĄ
 fm-tooltips = PAAIŠKINIMAI
+fm-tutorial = INTERAKTYVUS MOKOMASIS
 fm-kill-cam = PATAIKYMO KAMERA
 fm-player-labels = ŽAIDĖJŲ VARDAI
 fm-label-size = VARDŲ DYDIS

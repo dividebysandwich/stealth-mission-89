@@ -42,6 +42,7 @@ fm-avionics = AVIONIK
 fm-auto-trim = AUTO TRIM
 fm-keep-time-accel = BEHOLD ACCELERATION
 fm-tooltips = TOOLTIPS
+fm-tutorial = INTERAKTIV GUIDE
 fm-kill-cam = NEDSKYDNINGSKAMERA
 fm-player-labels = SPILLERNAVNE
 fm-label-size = NAVNESTØRRELSE

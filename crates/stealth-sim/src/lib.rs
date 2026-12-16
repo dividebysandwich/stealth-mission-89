@@ -1585,6 +1585,18 @@ impl Sim {
         (&self.pl.bays, self.pl.cur_bay)
     }
 
+    /// Weapon `w` leaves only with the bay doors (the C-5's ramp) open: a station holding it is
+    /// behind doors (not the pylons', which stand open, nor the F-35C's wing pylons').
+    pub fn behind_doors(&self, w: i32) -> bool {
+        !self.pl.doors_always_open()
+            && self
+                .pl
+                .bays
+                .iter()
+                .enumerate()
+                .any(|(k, &(b, n))| b == w && n > 0 && self.pl.behind_doors(k))
+    }
+
     /// The weapons carried (weapon index, rounds on all stations), in station order, and the
     /// selected one's index in this list (None: nothing carried, the gun or only tanks).
     pub fn weapon_groups(&self) -> (Vec<(i32, i32)>, Option<usize>) {

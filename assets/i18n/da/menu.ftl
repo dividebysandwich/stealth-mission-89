@@ -440,6 +440,13 @@ menu-crash-protection = Havariværn
         Trækker automatisk op nær jorden (understel oppe)
         Jordkontakt og kollisioner er ikke dødelige
         Fra: jorden kan altid ramles
+menu-tutorial = Interaktiv guide
+    .facts =
+        Trin for trin fra start til landing, i alle områder og missioner
+        En pil peger på den cockpitdel, der skal bruges, og den blinker blåt
+        En boks siger, hvad du skal gøre, og med hvilke taster
+        Tip: slå nedstyrtningsbeskyttelse til og vælg uøvede modstandere
+        Kun enkeltmissioner
 menu-tacview-export = Eksport
     .facts =
         Gemmer hver flyvning som en Tacview-optagelse (.acmi)

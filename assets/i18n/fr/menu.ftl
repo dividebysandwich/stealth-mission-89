@@ -440,6 +440,13 @@ menu-crash-protection = Protection anti-crash
         Redresse automatiquement près du sol (train rentré)
         Les contacts avec le sol et les collisions ne sont pas fatals
         Désactivée : le sol peut toujours être percuté
+menu-tutorial = Tutoriel interactif
+    .facts =
+        Pas à pas du décollage à l'atterrissage, sur tout théâtre et toute mission
+        Une flèche montre l'élément du cockpit à utiliser, qui clignote en bleu
+        Un encadré dit quoi faire et avec quelles touches
+        Conseil : activez la protection anti-crash et choisissez des adversaires novices
+        Missions simples uniquement
 menu-tacview-export = Export
     .facts =
         Enregistre chaque vol au format Tacview (.acmi)

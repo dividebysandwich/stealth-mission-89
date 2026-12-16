@@ -440,6 +440,13 @@ menu-crash-protection = Kraschskydd
         Rättar upp automatiskt nära marken (med infällt landningsställ)
         Markkontakt och kollisioner är inte dödliga
         Av: marken kan alltid träffas
+menu-tutorial = Interaktiv handledning
+    .facts =
+        Steg för steg från start till landning, i alla områden och uppdrag
+        En pil pekar på cockpitdelen som ska användas, och den blinkar blått
+        En ruta säger vad du ska göra och med vilka tangenter
+        Tips: slå på krasch-skydd och välj ovana motståndare
+        Endast enskilda uppdrag
 menu-tacview-export = Export
     .facts =
         Sparar varje flygning som en Tacview-inspelning (.acmi)

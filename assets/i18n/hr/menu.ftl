@@ -440,6 +440,13 @@ menu-crash-protection = Zaštita od sudara
         Automatski izvlači blizu tla (podvozje uvučeno)
         Dodir s tlom i sudari nisu smrtonosni
         Isključeno: u tlo se uvijek može udariti
+menu-tutorial = Interaktivni vodič
+    .facts =
+        Korak po korak od polijetanja do slijetanja, na svakom bojištu i u svakoj misiji
+        Strelica pokazuje sljedeći dio kokpita, koji plavo treperi
+        Okvir kaže što učiniti i kojim tipkama
+        Savjet: uključite zaštitu od rušenja i odaberite neiskusne protivnike
+        Samo pojedinačne misije
 menu-tacview-export = Izvoz
     .facts =
         Sprema svaki let kao Tacview snimku (.acmi)

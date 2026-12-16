@@ -440,6 +440,13 @@ menu-crash-protection = Protección anticolisión
         Recupera automáticamente cerca del suelo (tren arriba)
         Los contactos con el suelo y las colisiones no son mortales
         Desactivada: siempre se puede chocar contra el suelo
+menu-tutorial = Tutorial interactivo
+    .facts =
+        Paso a paso del despegue al aterrizaje, en cualquier teatro y misión
+        Una flecha señala la parte de la cabina que usar, que parpadea en azul
+        Un recuadro dice qué hacer y con qué teclas
+        Consejo: activa la protección contra choques y elige enemigos novatos
+        Solo misiones sueltas
 menu-tacview-export = Exportar
     .facts =
         Guarda cada vuelo como grabación de Tacview (.acmi)

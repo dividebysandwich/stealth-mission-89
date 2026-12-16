@@ -440,6 +440,13 @@ menu-crash-protection = Protecție la impact
         Redresează automat aproape de sol (tren retras)
         Contactul cu solul și coliziunile nu sunt fatale
         Oprită: solul poate fi mereu lovit
+menu-tutorial = Tutorial interactiv
+    .facts =
+        Pas cu pas de la decolare la aterizare, în orice teatru și misiune
+        O săgeată arată partea din carlingă de folosit, care clipește albastru
+        O casetă spune ce să faci și cu ce taste
+        Sfat: activează protecția la prăbușire și alege adversari începători
+        Doar misiuni individuale
 menu-tacview-export = Export
     .facts =
         Salvează fiecare zbor ca înregistrare Tacview (.acmi)

@@ -440,6 +440,13 @@ menu-crash-protection = Kokkupõrkekaitse
         Tõmbab maa lähedal automaatselt üles (telik sees)
         Maapinna puudutus ja kokkupõrked pole saatuslikud
         Väljas: maapinda saab alati tabada
+menu-tutorial = Interaktiivne õpetus
+    .facts =
+        Samm-sammult õhkutõusust maandumiseni, igas piirkonnas ja missioonis
+        Nool näitab järgmisena kasutatavat kokpiti osa, mis vilgub siniselt
+        Kast ütleb, mida teha ja milliste klahvidega
+        Nõuanne: lülita sisse kokkupõrkekaitse ja vali algajad vastased
+        Ainult üksikmissioonid
 menu-tacview-export = Eksport
     .facts =
         Salvestab iga lennu Tacview salvestisena (.acmi)

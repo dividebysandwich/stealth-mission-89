@@ -440,6 +440,13 @@ menu-crash-protection = Ochrona przed rozbiciem
         Automatycznie wyprowadza w pobliżu ziemi (podwozie schowane)
         Kontakt z ziemią i kolizje nie są śmiertelne
         Wył.: w ziemię zawsze można uderzyć
+menu-tutorial = Interaktywny poradnik
+    .facts =
+        Krok po kroku od startu do lądowania, na każdym teatrze i w każdej misji
+        Strzałka wskazuje element kokpitu do użycia, który miga na niebiesko
+        Ramka mówi, co zrobić i którymi klawiszami
+        Wskazówka: włącz ochronę przed rozbiciem i wybierz niedoświadczonych przeciwników
+        Tylko pojedyncze misje
 menu-tacview-export = Eksport
     .facts =
         Zapisuje każdy lot jako nagranie Tacview (.acmi)

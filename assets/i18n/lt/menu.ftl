@@ -440,6 +440,13 @@ menu-crash-protection = Apsauga nuo sudužimo
         Prie žemės automatiškai pakyla (važiuoklė įtraukta)
         Susidūrimas su žeme ir kitais objektais nėra mirtinas
         Išjungta: į žemę visada galima rėžtis
+menu-tutorial = Interaktyvus mokomasis
+    .facts =
+        Žingsnis po žingsnio nuo pakilimo iki nusileidimo, bet kuriame regione ir misijoje
+        Rodyklė rodo kitą naudotiną kabinos dalį, kuri mirksi mėlynai
+        Langelis nurodo, ką daryti ir kokiais klavišais
+        Patarimas: įjunkite apsaugą nuo sudužimo ir pasirinkite nepatyrusius priešininkus
+        Tik pavienės misijos
 menu-tacview-export = Eksportas
     .facts =
         Išsaugo kiekvieną skrydį kaip Tacview įrašą (.acmi)

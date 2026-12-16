@@ -81,6 +81,16 @@ fn row(top: bool) -> Vec<(&'static str, Tab)> {
     }
 }
 
+/// The middle of the tab bringing format `f` up (lateral display units); None: no tab.
+pub fn tab_centre(f: Format) -> Option<Vec2> {
+    [true, false].into_iter().find_map(|top| {
+        let tabs = row(top);
+        let k = tabs.iter().position(|&(_, t)| t == Tab::Page(f))?;
+        let (a, b) = tab_rect(k, tabs.len(), top);
+        Some((a + b) / 2.0)
+    })
+}
+
 /// The tab at a point of a lateral display (`LATERAL_UNITS`).
 pub fn tab_at(at: Vec2) -> Option<Tab> {
     for top in [true, false] {

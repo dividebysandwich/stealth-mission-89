@@ -440,6 +440,13 @@ menu-crash-protection = Proteksi tabrakan
         Menarik naik otomatis di dekat tanah (roda pendarat naik)
         Menyentuh tanah dan bertabrakan tidak fatal
         Nonaktif: tanah selalu bisa tertabrak
+menu-tutorial = Tutorial interaktif
+    .facts =
+        Langkah demi langkah dari lepas landas hingga mendarat, di medan dan misi apa pun
+        Panah menunjuk bagian kokpit yang dipakai berikutnya, yang berkedip biru
+        Kotak memberi tahu apa yang dilakukan dan dengan tombol apa
+        Tips: nyalakan perlindungan tabrakan dan pilih lawan pemula
+        Hanya misi tunggal
 menu-tacview-export = Ekspor
     .facts =
         Menyimpan setiap penerbangan sebagai rekaman Tacview (.acmi)
