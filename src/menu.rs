@@ -2056,6 +2056,10 @@ pub(crate) fn menu_ui(
     }
     if state.dirty {
         state.dirty = false;
+        // The mission's options before: other options (its era, length, defences) give the
+        // same seed other targets and stores.
+        let before =
+            state.mission.as_ref().and_then(|m| m.as_ref().ok()).map(|m| m.settings.clone());
         let pilot = state.career.as_deref().and_then(crate::career::Pilot::load);
         if let Some(p) = pilot {
             // Career: the tour's next sortie, on targets that still stand.
@@ -2108,6 +2112,12 @@ pub(crate) fn menu_ui(
             .as_ref()
             .and_then(|m| m.as_ref().ok())
             .map(crate::mission::PlannedRoute::of);
+        // The stores planned for the mission before fit this one only if it is the same
+        // mission: a photograph needs the camera, another era its own weapons.
+        let after = state.mission.as_ref().and_then(|m| m.as_ref().ok()).map(|m| &m.settings);
+        if before.as_ref() != after {
+            state.loadout = None;
+        }
     }
     // The briefed stores, on the aircraft flown.
     if let Some(Ok(m)) = &state.mission

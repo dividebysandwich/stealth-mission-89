@@ -1154,7 +1154,8 @@ const TIP: [u8; 2] = [0, 1];
 const WING_MID: [u8; 20] =
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, HELLFIRE, CBU105, JSOW, MALD];
 const WING_INNER: [u8; 13] = [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17];
-const F16_INNER: [u8; 16] = [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, HELLFIRE, CBU105, JSOW];
+const F16_INNER: [u8; 17] =
+    [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, HELLFIRE, CBU105, JSOW];
 const CENTRE: [u8; 3] = [16, 17, 18];
 /// Three Hellfires on a wing pylon's triple ejector rack (BRU-42).
 const TER_HELLFIRES: [(u8, u8); 1] = [(HELLFIRE, 3)];
@@ -2898,9 +2899,12 @@ impl PlannedLoadout {
                 let intruder = aircraft == AircraftKind::A6;
                 let a10 = aircraft == AircraftKind::A10;
                 let harrier = aircraft == AircraftKind::AV8B;
-                // The mission's camera or cargo first: its station must not be blocked.
+                // The mission's camera or cargo first: its station must not be blocked. (On the
+                // F-16 the camera before the cargo: the camera has only the centreline, the
+                // cargo the inner wing pylons too.)
+                let f16 = aircraft == AircraftKind::F16;
                 let mut briefed: Vec<u8> = briefed.collect();
-                briefed.sort_by_key(|w| !matches!(w, 16 | 18));
+                briefed.sort_by_key(|&w| (!matches!(w, 16 | 18), f16 && w == 18));
                 // What this aircraft cannot carry at all: the nearest weapon it can, for the
                 // same target.
                 let carried: Vec<u8> =
@@ -2956,7 +2960,8 @@ impl PlannedLoadout {
                         1 if tornado => &[0],
                         1 => &[1, 0, 2],
                         16 | 18 if tornado => &[2],
-                        16 | 18 => &[4],
+                        16 => &[4],
+                        18 => &[4, 3],
                         17 if tornado => &[1],
                         17 => &[4, 3],
                         _ if tornado => &[2, 3, 1],
@@ -3685,6 +3690,39 @@ mod tests {
             let pods = lo.stores.iter().filter(|s| **s == Some(16)).count();
             assert_eq!(pods, 1, "{aircraft:?} {:?}", lo.stores);
         }
+    }
+
+    /// A drop with a photograph to take: the F-16 carries the camera on its centreline and the
+    /// cargo on its inner wing pylons; a drop alone the cargo on its centreline.
+    #[test]
+    fn the_f16_carries_the_camera_and_the_cargo() {
+        let data = crate::mission::MissionData::load().expect("mission data");
+        let briefed = |m: &Mission, w: u8| {
+            m.loadout.bays.iter().take(m.loadout.usable_bays).any(|b| b.weapon as u8 == w)
+        };
+        let missions: Vec<Mission> = (1..200)
+            .filter_map(|seed| {
+                let s = crate::mission::settings(
+                    1,
+                    1,
+                    stealth_mission::MissionKind::Strike,
+                    1,
+                    false,
+                    None,
+                    None,
+                );
+                crate::mission::generate(&data, &s, seed).ok()
+            })
+            .filter(|m| briefed(m, 18) && !out_of_stock(m, 16))
+            .collect();
+        let both = missions.iter().find(|m| briefed(m, 16)).expect("a drop with a photograph");
+        let lo = PlannedLoadout::of(both, AircraftKind::F16);
+        assert_eq!(lo.stores[4], Some(16), "{:?}", lo.stores);
+        assert_eq!((lo.stores[3], lo.stores[5]), (Some(18), Some(18)), "{:?}", lo.stores);
+        let drop = missions.iter().find(|m| !briefed(m, 16)).expect("a drop alone");
+        let lo = PlannedLoadout::of(drop, AircraftKind::F16);
+        assert_eq!(lo.stores[4], Some(18), "{:?}", lo.stores);
+        assert_eq!(lo.stores.iter().filter(|s| **s == Some(18)).count(), 1, "{:?}", lo.stores);
     }
 
     /// Stores flown that differ from the briefed ones come again on the next mission of the kind
