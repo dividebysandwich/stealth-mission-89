@@ -1052,7 +1052,7 @@ fn spawn_cockpit(
         settings.classic_hud,
         settings.local_lights,
         settings.hires_displays(),
-        settings.hud_scale(),
+        settings.hud_glass_scale(),
         &mut meshes,
         &mut materials,
         &mut hud_materials,

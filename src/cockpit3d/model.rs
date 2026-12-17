@@ -177,7 +177,7 @@ pub(super) struct Spawner<'a> {
     pub local_lights: bool,
     /// High-resolution MFD canvases.
     pub hires: bool,
-    /// Modern HUD scale (`AircraftSpec::hud_scale`).
+    /// The HUD glass canvas's scale (`Settings::hud_glass_scale`).
     pub hud_scale: f32,
     pub meshes: &'a mut Assets<Mesh>,
     pub materials: &'a mut Assets<CockpitMaterial>,

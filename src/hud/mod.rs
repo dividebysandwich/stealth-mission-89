@@ -48,7 +48,8 @@ pub const CY: i32 = 52;
 
 /// How much smaller the classic HUD is drawn on the combiner glass than at full 320x200 size
 /// (focal length factor) at the modern HUD's `scale`: it fits the F-16's small combiner and the VR
-/// symbology size as the modern HUD does.
+/// symbology size as the modern HUD does. Given `Settings::classic_hud_scale`, which shrinks it
+/// further on a combiner too small for it.
 pub fn classic_zoom(scale: f32) -> f32 {
     scale / modern::SCALE
 }
@@ -691,6 +692,8 @@ fn advance_waypoints(
 pub struct HudFrame {
     /// Modern HUD: canvas pixels per unit of the tangent plane (`modern`).
     pub scale: f32,
+    /// Classic HUD: the scale its zoom follows (`classic_zoom`, `Settings::classic_hud_scale`).
+    pub classic_scale: f32,
     /// Modern HUD: the canvas row its field reaches down to, the combiner glass's lower edge
     /// (`modern::field`); None: the F-117A's.
     pub field_bottom: Option<f32>,
@@ -915,6 +918,7 @@ impl HudParams<'_, '_> {
             ils,
             tomcat,
             scale: self.settings.hud_scale(),
+            classic_scale: self.settings.classic_hud_scale(),
             field_bottom: self.anchors.as_ref().and_then(|a| a.hud_glass_bottom).and_then(|p| {
                 modern::glass_row(p - self.settings.seat_offset(), self.settings.hud_scale())
             }),

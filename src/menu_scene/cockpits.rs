@@ -414,6 +414,7 @@ pub fn hud_frame(
     let speed = vel.length();
     crate::hud::HudFrame {
         scale: s.hud_scale(),
+        classic_scale: s.classic_hud_scale(),
         state: crate::hud::HudState { mode, ..Default::default() },
         knots: (speed * 1.944) as i32,
         alt: (alt * 3.281) as i32,

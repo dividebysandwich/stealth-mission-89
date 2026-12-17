@@ -105,7 +105,7 @@ fn overlay(c: &mut Canvas, atlas: &Canvas, fonts: &Fonts, f: &HudFrame, col: u8,
     if st.mode == HudMode::Air || f.gun_selected {
         // Gun sight, colour 15 (with the gun selected, also outside AIR
         // and at the pipper).
-        let k = super::classic_zoom(f.scale);
+        let k = super::classic_zoom(f.classic_scale);
         let x = CX + ((f.gun_lead.0 as f32 * k) as i32 >> 4);
         let y = CY + ((f.gun_lead.1 as f32 * k) as i32 >> 4);
         if x > 10 && x < 309 && y > 8 && y < 86 {
@@ -270,7 +270,7 @@ fn project(f: &HudFrame, d: Vec3) -> Option<(i32, i32)> {
     if z < 1e-3 {
         return None;
     }
-    let k = super::classic_zoom(f.scale) * crate::cockpit::FOCAL / z;
+    let k = super::classic_zoom(f.classic_scale) * crate::cockpit::FOCAL / z;
     let (x, y) =
         (CX + (k * d.x).round() as i32, CY - (k * crate::cockpit::VSCALE * d.y).round() as i32);
     ((4..316).contains(&x) && (4..87).contains(&y)).then_some((x, y))
@@ -300,13 +300,13 @@ fn weapon_cues(c: &mut Canvas, f: &HudFrame, col: u8) {
     let cues = &f.cues;
     // Cues projected at the classic focal length, moved out as the glass shrinks the HUD so
     // they stay on what they mark.
-    let k = super::classic_zoom(f.scale);
+    let k = super::classic_zoom(f.classic_scale);
     let at = |(x, y): (i32, i32)| {
         (CX + ((x - CX) as f32 * k).round() as i32, CY + ((y - CY) as f32 * k).round() as i32)
     };
     // The Sidearm's seeker circle, where it looks (the boresight, or the helmet sight).
     if let Some((x, y)) = cues.sidearm_seeker.and_then(|d| project(f, d)) {
-        let r = super::classic_zoom(f.scale)
+        let r = super::classic_zoom(f.classic_scale)
             * crate::cockpit::FOCAL
             * (stealth_sim::HELMET_SEEKER as f32).tan();
         ellipse(c, x, y, r.round() as i32, (r * crate::cockpit::VSCALE).round() as i32, col);
