@@ -544,6 +544,16 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
             let title = if legend.is_empty() { "UFC".to_string() } else { format!("UFC {legend}") };
             (title, t!(PanelKey::tip(k)).to_string())
         }
+        // An F-16 ICP control: its legend and what it does.
+        // (A knob that turns back: how, on a line of its own.)
+        Effect::Viper(k) => {
+            let legend = PanelKey::label(k).replace('\n', " ");
+            let mut detail = t!(PanelKey::tip(k)).to_string();
+            if k.back().is_some() {
+                detail = format!("{detail}\n{}", t!("tip-knob-back"));
+            }
+            (format!("ICP {legend}"), detail)
+        }
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
         // The A-10C's clock buttons: the legend and what it does.
@@ -771,7 +781,7 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         // The F-4E's lights and counters (some without a tooltip).
         Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
         Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
-        Elem::Phantom(..) | Elem::PhantomPlate(..) => return None,
+        Elem::Phantom(..) | Elem::PhantomPlate(..) | Elem::ViperPlate(..) => return None,
         // The A-10C's clock (the time of day), the countermeasures set control's windows and
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.
@@ -949,8 +959,13 @@ fn join_keys(groups: impl IntoIterator<Item = Vec<String>>) -> String {
     }
 }
 
-/// The text broken into lines of at most `LINE_CHARS` (at spaces; a longer word on its own).
+/// The text broken into lines of at most `LINE_CHARS` (at spaces; a longer word on its own),
+/// its own line breaks kept.
 fn wrap(text: &str) -> String {
+    text.split('\n').map(wrap_line).collect::<Vec<_>>().join("\n")
+}
+
+fn wrap_line(text: &str) -> String {
     let mut out = String::new();
     let mut len = 0;
     for word in text.split(' ').filter(|w| !w.is_empty()) {

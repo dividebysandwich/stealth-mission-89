@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR trukdytuvas
 action-ecm = ECM
 action-decoy = Spąstas
+action-cmds-dispense = Atsakomųjų priemonių programa (F-16 CMS)
 action-gear = Važiuoklė
 action-autopilot = Autopilotas
 action-bay-doors = Ginklų skyriaus durys

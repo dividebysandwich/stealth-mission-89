@@ -562,6 +562,10 @@ menu-lined-up = SĀKT UZ SKREJCEĻA
     .facts =
         Ieslēgts: sākat uz skrejceļa, gatavi pacelties
         Izslēgts: sākat uz perona un rulējat uz skrejceļu; pārinieki rulē jums aiz muguras
+menu-cold-start = AUKSTĀ IEDARBINĀŠANA
+    .facts =
+        Ieslēgts: F-16 uz perona sāk ar izslēgtu avioniku: ieslēdziet to un izlīdziniet INS
+        Izslēgts: viss ieslēgts un izlīdzināts
 menu-fly-vr = LIDOT VR
     .facts =
         Restartē spēli VR austiņās

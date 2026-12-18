@@ -748,7 +748,10 @@ fn collect_commands(
     mut mfd: Option<ResMut<crate::mfd::MfdState>>,
     stores: Res<crate::hud::Stores>,
     mut jettison: MessageReader<JettisonStations>,
+    gates: Option<Res<crate::viper::power::Gates>>,
 ) {
+    // The F-16's stores need its mission computer and stations powered (`viper::power`).
+    let release = gates.as_ref().is_none_or(|g| g.release);
     // The helicopters, the C-5 and the AC-130 have no ejection seats.
     let no_seat = settings.aircraft.spec().helicopter
         || settings.aircraft == crate::aircraft::AircraftKind::C5
@@ -826,6 +829,7 @@ fn collect_commands(
                     _ => msgs.show(tf!("hud-jett-select")),
                 }
             }
+            Action::FireWeapon if !release => {}
             Action::FireWeapon => c.fire = true,
             // In another's aircraft its dispensers are his (`gunner::send_aim`).
             Action::Flare | Action::Chaff

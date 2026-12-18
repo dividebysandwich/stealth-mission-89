@@ -562,6 +562,10 @@ menu-lined-up = TOSAIGH AR AN RÚIDBHEALACH
     .facts =
         Air: tosaíonn tú ar an rúidbhealach, réidh le héirí de thalamh
         As: tosaíonn tú ar an aprún agus tacsálann tú go dtí an rúidbhealach; tacsálann do sciathánaithe i do dhiaidh
+menu-cold-start = TOSÚ FUAR
+    .facts =
+        Air: tosaíonn F-16 ar an aprún lena avianach múchta: cuir ar siúl í agus ailínigh an INS
+        As: gach rud ar siúl agus ailínithe
 menu-fly-vr = EITIL I VR
     .facts =
         Atosaíonn an cluiche sa cheannsraith VR

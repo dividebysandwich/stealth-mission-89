@@ -2642,7 +2642,7 @@ pub fn draw_hsi_page(p: &MfdParams, c: &mut Canvas, fonts: &Fonts) {
     let bearing = steer.map(|w| compass(w - own));
     let from = match wps.current {
         0 => None,
-        i => wps.points.get(i - 1).map(|w| DVec2::new(w.east, w.north)),
+        i => wps.nav_point(i - 1).map(|w| DVec2::new(w.east, w.north)),
     };
     let course_dir = steer.zip(from).map(|(w, f)| w - f).filter(|d| d.length() > 1.0);
     let course = course_dir.map(compass).or(bearing);
@@ -3141,7 +3141,8 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
         }
         d.length() <= r && d.y < 0.0 && d.x.abs() <= -d.y * half.tan()
     };
-    for (i, w) in p.waypoints.points.iter().enumerate() {
+    for i in 0..p.waypoints.points.len() {
+        let Some(w) = p.waypoints.nav_point(i) else { continue };
         let q = view.to_screen(w.east, w.north);
         if !in_scope(q) {
             continue;
@@ -3456,8 +3457,10 @@ pub(crate) fn hsd_picture(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     }
     // Route: the steerpoints as small squares, the current one ringed, and a leg from the
     // aircraft to the current one so the route shows with every steerpoint out of range.
-    let wps: Vec<Vec2> =
-        p.waypoints.points.iter().map(|w| view.to_screen(w.east, w.north)).collect();
+    let wps: Vec<Vec2> = (0..p.waypoints.points.len())
+        .filter_map(|i| p.waypoints.nav_point(i))
+        .map(|w| view.to_screen(w.east, w.north))
+        .collect();
     if let Some(&q) = wps.get(p.waypoints.current) {
         c.stroke(o, q, 1.0, WHITE);
     }
@@ -4259,10 +4262,21 @@ pub(crate) fn update_pod(
     mut designate: MessageWriter<PodDesignate>,
     mut track: MessageWriter<PodTrack>,
     mut locks: MessageWriter<LockRequest>,
-    (waypoints, theater): (Res<crate::hud::Waypoints>, Option<Res<crate::world::Theater>>),
+    (waypoints, theater, gates): (
+        Res<crate::hud::Waypoints>,
+        Option<Res<crate::world::Theater>>,
+        Option<Res<crate::viper::power::Gates>>,
+    ),
 ) {
     if crate::f117::active(&settings) {
         actions.clear();
+        return;
+    }
+    // The F-16's pod unpowered (`viper::power`): no line of sight.
+    if gates.as_ref().is_some_and(|g| !g.tgp) {
+        actions.clear();
+        state.av.tgp.los = None;
+        state.av.tgp.los_ground = None;
         return;
     }
     let (mut lock, mut clear, mut to_helmet) = (false, false, false);

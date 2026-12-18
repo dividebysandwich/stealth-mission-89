@@ -90,7 +90,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if style.x > 0.5 {
         // Modern: ink coverage (a one-channel texture, linear filtered: in r, alpha 1).
         let core = c.r;
-        let a = select(0.0, clamp(core * 1.2, 0.0, 1.0), inside);
+        // (Dimmed below brightness 1 the ink fades out too: at 0 it is off.)
+        let a = select(0.0, clamp(core * 1.2, 0.0, 1.0), inside) * clamp(style.y, 0.0, 1.0);
         if a <= 0.01 {
             if tint.a <= 0.0 {
                 discard;
@@ -110,7 +111,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             under = vec4<f32>(textureSampleLevel(video_texture, video_sampler, v / vsize, 0.0).rgb, 1.0);
         }
     }
-    let a = select(0.0, c.a, inside);
+    let a = select(0.0, c.a, inside) * clamp(style.y, 0.0, 1.0);
     if a <= 0.01 {
         if under.a <= 0.0 {
             discard;

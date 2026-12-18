@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR zavaró
 action-ecm = ECM
 action-decoy = Csalétek
+action-cmds-dispense = Zavarótöltet-program (F-16 CMS)
 action-gear = Futómű
 action-autopilot = Robotpilóta
 action-bay-doors = Fegyverterem-ajtók

@@ -150,7 +150,8 @@ impl Plugin for Cockpit3dPlugin {
         .add_systems(
             PreUpdate,
             (
-                (mouse_look, controls::interact, levers::grab_levers)
+                // (A right click on a knob turns it back, not the head: `interact` first.)
+                (controls::interact, mouse_look, levers::grab_levers)
                     .chain()
                     .after(crate::input::InputSystemsSet)
                     .after(HandsUpdate)
@@ -164,6 +165,7 @@ impl Plugin for Cockpit3dPlugin {
             (
                 set_projection,
                 displays::restyle_hud,
+                displays::hud_intensity.after(displays::restyle_hud),
                 hud_glass::recolour,
                 displays::update_displays,
                 physical::publish.after(displays::update_displays),

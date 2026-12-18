@@ -236,6 +236,8 @@ pub enum Effect {
     Ifei(crate::ifei::Key),
     /// A key of the Typhoon's cockpit (`typhoon::keys`): an MHDD's or one round the panel.
     Typhoon(crate::typhoon::Key),
+    /// A control of the F-16's integrated control panel (`viper`).
+    Viper(crate::viper::Key),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -344,6 +346,9 @@ pub enum Elem {
     Ifei(crate::ifei::Face),
     /// A Typhoon key's dot-matrix face (`typhoon::keys`).
     Typhoon(crate::typhoon::Key),
+    /// An F-16 panel's whole plate with its engraved legends (`viper::plates`), its switches
+    /// and knobs standing on it.
+    ViperPlate(crate::viper::plates::Plate),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -3788,14 +3793,17 @@ impl PanelLayout {
 
     /// The F-16C's panel (millimetres, x right and y down, unfolded), after the Block 50's:
     /// - The centre column (|x| <= 85): the up-front controls on a pedestal under the HUD
-    ///   (y < -46): the round override buttons on top (COM1 = volume, MENU = menu, A-A, A-G),
-    ///   the keypad with its page labels (T-ILS, STPT, TIME and MARK work) and the declutter
-    ///   and NVG keys; under it the airspeed indicator, attitude indicator and altimeter, then
+    ///   (y < -46): the integrated control panel (`viper`): the round override buttons on top
+    ///   (COM1, COM2, IFF, LIST, A-A, A-G), the keypad with its priority functions, RCL and
+    ///   ENTR, WX and the FLIR's controls right of it, the increment/decrement rocker, the data
+    ///   control switch and the drift cut-out switch under it, the four thumbwheels at its
+    ///   edges; under it the airspeed indicator, attitude indicator and altimeter, then
     ///   the AOA indicator, HSI and vertical velocity indicator, and the clock under the HSI.
     /// - The wings (85 < |x| <= 335): the MFDs in wells; top left the flap, brake and
     ///   autopilot caps, the threat lights with the master caution and stall light, and the
-    ///   RWR scope next to the centre; top right the data entry display with the oil and
-    ///   nozzle gauges right of it; RPM, FTIT and fuel down the right edge.
+    ///   RWR scope next to the centre; top right the data entry display (the game's declutter,
+    ///   NVG, helmet and menu keys under it) with the oil and nozzle gauges right of it; RPM,
+    ///   FTIT and fuel down the right edge.
     /// - The advisory light panel on the right console ahead of the stick (600 <= x < 1100,
     ///   centred on x 700, y 0); the countermeasure panel on the right slope from the console
     ///   up to the panel (x >= 1100, centred on x 1200; y grows down the slope). The left slope
@@ -3814,13 +3822,14 @@ impl PanelLayout {
         // the keys right of it (black on grey).
         const OVERRIDE: (u8, u8) = (5, 7);
         const KEY: (u8, u8) = (5, 14);
+        use crate::viper::Key as V;
         for (k, (label, cap)) in [
-            ("COM1", Some(E::Action(Action::Volume))),
-            ("COM2", None),
-            ("IFF", None),
-            ("MENU", Some(E::Action(Action::Menu))),
-            ("A-A", Some(E::HudMode(1))),
-            ("A-G", Some(E::HudMode(2))),
+            ("COM1", Some(E::Viper(V::Com1))),
+            ("COM2", Some(E::Viper(V::Com2))),
+            ("IFF", Some(E::Viper(V::Iff))),
+            ("LIST", Some(E::Viper(V::List))),
+            ("A-A", Some(E::Viper(V::AA))),
+            ("A-G", Some(E::Viper(V::AG))),
         ]
         .into_iter()
         .enumerate()
@@ -3832,48 +3841,124 @@ impl PanelLayout {
                 _ => put(Elem::Label(label, OVERRIDE.0, OVERRIDE.1), r, cap, true),
             }
         }
-        const KEYS: [(&str, Option<Effect>); 12] = [
-            ("1\nT-ILS", Some(E::Action(Action::Ils))),
-            ("2\nALOW", None),
-            ("3", None),
-            ("4\nSTPT", Some(E::Action(Action::SelectWaypoint))),
-            ("5\nCRUS", None),
-            ("6\nTIME", Some(E::TimeToggle)),
-            ("7\nMARK", Some(E::Action(Action::DesignateTarget))),
-            ("8\nFIX", None),
-            ("9\nA-CAL", None),
-            ("RCL", None),
-            ("0\nM-SEL", None),
-            ("ENTR", None),
+        // The keypad as on the ICP: three columns of figures, RCL and ENTR at the ends of the
+        // first two rows and 0 (M-SEL) at the end of the third.
+        const KEYS: [(&str, V); 12] = [
+            ("1\nT-ILS", V::Digit(1)),
+            ("2\nALOW", V::Digit(2)),
+            ("3", V::Digit(3)),
+            ("RCL", V::Rcl),
+            ("4\nSTPT", V::Digit(4)),
+            ("5\nCRUS", V::Digit(5)),
+            ("6\nTIME", V::Digit(6)),
+            ("ENTR", V::Entr),
+            ("7\nMARK", V::Digit(7)),
+            ("8\nFIX", V::Digit(8)),
+            ("9\nA-CAL", V::Digit(9)),
+            ("0\nM-SEL", V::Digit(0)),
         ];
-        for (k, (label, cap)) in KEYS.into_iter().enumerate() {
+        for (k, (label, key)) in KEYS.into_iter().enumerate() {
             put(
                 Elem::Label(label, KEY.0, KEY.1),
-                rect(-63.0 + 24.0 * (k % 3) as f32, -132.0 + 20.0 * (k / 3) as f32, 22.0, 16.0),
-                cap,
+                rect(-62.0 + 24.0 * (k % 4) as f32, -134.0 + 18.0 * (k / 4) as f32, 22.0, 16.0),
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        // Right of it: WX, the FLIR's rocker and its GAIN/LVL/AUTO switch.
+        put(
+            Elem::Label("WX", KEY.0, KEY.1),
+            rect(40.0, -134.0, 16.0, 14.0),
+            Some(E::Viper(V::Wx)),
+            true,
+        );
+        for (arrow, y, key) in [(Arrow::Up, -114.0, V::FlirUp), (Arrow::Down, -104.0, V::FlirDn)] {
+            put(
+                Elem::Arrow(arrow, KEY.0, KEY.1),
+                rect(41.0, y, 14.0, 9.0),
+                Some(E::Viper(key)),
                 false,
             );
         }
         put(
-            Elem::Label("DCLT", KEY.0, KEY.1),
-            rect(15.0, -132.0, 20.0, 16.0),
-            Some(E::Action(Action::HudDeclutter)),
+            Elem::Label("GAIN\nLVL\nAUTO", 47, 38),
+            rect(40.0, -90.0, 16.0, 22.0),
+            Some(E::Viper(V::FlirGla)),
+            false,
+        );
+        // Under it: the increment/decrement rocker, the data control switch (RTN left, SEQ
+        // right, up and down round its stem) and the drift cut-out switch (WARN RESET below its
+        // lever).
+        for (arrow, y, key) in [(Arrow::Up, -80.0, V::IncUp), (Arrow::Down, -68.0, V::IncDn)] {
+            put(
+                Elem::Arrow(arrow, KEY.0, KEY.1),
+                rect(-62.0, y, 16.0, 10.0),
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        for (label, x, key) in [("RTN", -38.0, V::DcsRtn), ("SEQ", -6.0, V::DcsSeq)] {
+            put(
+                Elem::Label(label, KEY.0, KEY.1),
+                rect(x, -69.0, 14.0, 9.0),
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        for (arrow, y, key) in [(Arrow::Up, -81.0, V::DcsUp), (Arrow::Down, -57.0, V::DcsDn)] {
+            put(
+                Elem::Arrow(arrow, KEY.0, KEY.1),
+                rect(-20.0, y, 10.0, 9.0),
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        put(
+            Elem::Label("DRIFT C/O\n\nNORM", 47, 38),
+            rect(14.0, -80.0, 22.0, 16.0),
+            Some(E::Viper(V::DriftCo)),
             false,
         );
         put(
-            Elem::Label("NVG", KEY.0, KEY.1),
-            rect(15.0, -112.0, 20.0, 16.0),
-            Some(E::Action(Action::Nvg)),
+            Elem::Label("WARN\nRESET", KEY.0, KEY.1),
+            rect(15.0, -62.0, 20.0, 12.0),
+            Some(E::Viper(V::WarnReset)),
             false,
         );
-        // The helmet display's mode in the weather key's place (`hmd::HmdMode`).
-        put(
-            Elem::Lamp(Hmd, Some("HMCS")),
-            rect(15.0, -92.0, 20.0, 16.0),
-            Some(E::Action(Action::HmdMode)),
-            false,
-        );
-        put(Elem::Label("FLIR", KEY.0, KEY.1), rect(15.0, -72.0, 20.0, 16.0), None, false);
+        // The thumbwheels at the edges (SYM and BRT left, RET DEPR and CONT right): rolled up
+        // by their upper halves, down by their lower ones.
+        for (u, v, up, down) in [
+            (-77.0, -118.0, V::Sym(true), V::Sym(false)),
+            (-77.0, -84.0, V::Brt(true), V::Brt(false)),
+            (77.0, -118.0, V::RetDepr(true), V::RetDepr(false)),
+            (77.0, -84.0, V::Cont(true), V::Cont(false)),
+        ] {
+            put(
+                Elem::Label("", 0, 0),
+                rect(u - 5.0, v - 10.0, 10.0, 10.0),
+                Some(E::Viper(up)),
+                false,
+            );
+            put(Elem::Label("", 0, 0), rect(u - 5.0, v, 10.0, 10.0), Some(E::Viper(down)), false);
+        }
+        // The game's own keys under the data entry display: the HUD's declutter, the night
+        // vision goggles, the helmet display's mode (`hmd::HmdMode`) and the menu.
+        for (k, (elem, action)) in [
+            (Elem::Label("DCLT", KEY.0, KEY.1), Action::HudDeclutter),
+            (Elem::Label("NVG", KEY.0, KEY.1), Action::Nvg),
+            (Elem::Lamp(Hmd, Some("HMCS")), Action::HmdMode),
+            (Elem::Label("MENU", KEY.0, KEY.1), Action::Menu),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            put(
+                elem,
+                rect(96.0 + 30.0 * k as f32, -92.0, 26.0, 14.0),
+                Some(E::Action(action)),
+                false,
+            );
+        }
         // Flight instruments as in the F-16C: the airspeed indicator and the altimeter side by
         // side under the up-front controls, full size (3"), the attitude indicator under them
         // with the AOA and vertical velocity tapes either side of it, the HSI under it.
@@ -4007,6 +4092,75 @@ impl PanelLayout {
             Some(E::Action(Action::IrJammer)),
             false,
         );
+        // The PRGM knob under them: the program the CMS switch runs (`viper::cmds`).
+        put(
+            Elem::Label("PRGM", 47, 38),
+            rect(1230.0, 50.0, 20.0, 20.0),
+            Some(E::Viper(V::CmdsPrgm(true))),
+            true,
+        );
+
+        // The right console's flat top aft of the stick, read looking down at it (layout x
+        // >= 2000 grows aft from 2280, layout y inboard from the console's middle; the
+        // panels' tops outboard): the SNSR PWR panel (the chin hardpoints, the fire control
+        // radar, the radar altimeter) with the helmet's symbology knob, and aft of it the
+        // AVIONICS POWER panel as built (`viper::plates`: its legends on the plate, toggle
+        // switches and pointer knobs on it). The knobs turn clockwise, back with a right click.
+        use crate::cockpit3d::PanelKey;
+        const LEGEND: (u8, u8) = (47, 38);
+        put(
+            Elem::Label("SNSR PWR", LEGEND.0, LEGEND.1),
+            rect(2196.0, -70.0, 72.0, 8.0),
+            None,
+            false,
+        );
+        for (k, key) in [V::HdptL, V::HdptR, V::Fcr, V::RdrAlt].into_iter().enumerate() {
+            let r = rect(2194.0 + 19.0 * k as f32, -58.0, 17.0, 28.0);
+            put(
+                Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
+                r,
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        put(
+            Elem::Label("HMCS", LEGEND.0, LEGEND.1),
+            rect(2219.0, -6.0, 26.0, 26.0),
+            Some(E::Viper(V::HmcsInt(true))),
+            true,
+        );
+        use crate::viper::plates::{self, Plate};
+        let (px, py) = (AVIONICS_POWER.0, AVIONICS_POWER.1);
+        put(
+            Elem::ViperPlate(Plate::AvionicsPower),
+            rect(px, py, plates::SIZE.0, plates::SIZE.1),
+            None,
+            false,
+        );
+        // A toggle's place round its bushing, a knob's round its skirt.
+        let toggle = |x: f32, y: f32| rect(px + x - 6.0, py + y - 8.0, 12.0, 16.0);
+        let toggles = [V::Mmc, V::StSta, V::Mfd, V::Ufc, V::Map]
+            .into_iter()
+            .zip(plates::TOP_ROW.map(|x| (x, plates::TOP_Y)))
+            .chain([V::Gps, V::Dl].into_iter().zip(plates::LOW_ROW.map(|x| (x, plates::LOW_Y))));
+        for (key, (x, y)) in toggles {
+            put(
+                Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
+                toggle(x, y),
+                Some(E::Viper(key)),
+                false,
+            );
+        }
+        for (key, knob) in [(V::Ins(true), &plates::INS), (V::Mids(true), &plates::MIDS)] {
+            let d = knob.size;
+            let r = rect(px + knob.at.0 - d / 2.0, py + knob.at.1 - d / 2.0, d, d);
+            put(
+                Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
+                r,
+                Some(E::Viper(key)),
+                true,
+            );
+        }
 
         // The HIRES canvas' shape (231x180), 130 mm wide.
         let (w, h) = (130.0, 130.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
@@ -4035,6 +4189,9 @@ impl PanelLayout {
 
 /// Width of the data entry display on the F-16 and F-117A panels (mm); its height keeps its canvas' shape.
 const DED_W: f32 = 120.0;
+/// The F-16's AVIONICS POWER plate's top left on the right console (`viper::plates::SIZE`
+/// across; layout x aft, y inboard).
+const AVIONICS_POWER: (f32, f32) = (2280.0, -57.5);
 /// The data entry display's canvas: 24 columns of 5 lines of the flight font at
 /// `DED_SCALE`, with margins.
 pub const DED_COLS: i32 = 24;
@@ -4124,14 +4281,14 @@ mod tests {
     }
 
     /// Faces and caps do not overlap each other or the screens (an F-4E knob stands on its own
-    /// legend plate).
+    /// legend plate, the F-16's AVIONICS POWER switches and knobs on theirs).
     #[test]
     fn no_overlaps() {
         for l in all() {
             let mut rects: Vec<PxRect> = l
                 .items
                 .iter()
-                .filter(|p| !matches!(p.elem, Elem::PhantomPlate(_)))
+                .filter(|p| !matches!(p.elem, Elem::PhantomPlate(_) | Elem::ViperPlate(_)))
                 .map(|p| p.rect)
                 .collect();
             rects.push(l.adi);

@@ -562,6 +562,10 @@ menu-lined-up = INDULÁS A PÁLYÁRÓL
     .facts =
         Be: a futópályán kezdesz, felszállásra készen
         Ki: a forgalmi előtéren kezdesz és kigurulsz a pályára; a kísérők mögötted gurulnak
+menu-cold-start = HIDEGINDÍTÁS
+    .facts =
+        Be: az előtéren álló F-16 kikapcsolt avionikával indul: kapcsold be és állítsd be az INS-t
+        Ki: minden bekapcsolva és beállítva
 menu-fly-vr = REPÜLÉS VR-BAN
     .facts =
         Újraindítja a játékot a VR headsetben

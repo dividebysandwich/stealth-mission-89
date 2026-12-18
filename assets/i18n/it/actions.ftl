@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = Disturbatore IR
 action-ecm = ECM
 action-decoy = Esca
+action-cmds-dispense = Programma contromisure (CMS dell'F-16)
 action-gear = Carrello
 action-autopilot = Pilota automatico
 action-bay-doors = Portelloni dei vani

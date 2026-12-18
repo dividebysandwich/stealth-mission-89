@@ -159,6 +159,7 @@ pub fn target_name(t: ButtonTarget) -> String {
         ButtonTarget::Osb(panel, n) => {
             stealth_i18n::t!("kg-osb-target", mfd = panel as u32 + 1, osb = n as u32).to_string()
         }
+        ButtonTarget::Viper(k) => k.binding_name(),
     }
 }
 
@@ -172,6 +173,9 @@ pub enum ButtonTarget {
     /// it is mounted: `cockpit3d::physical`) and the button (1..=20, numbered clockwise from the
     /// top left one like the real ones).
     Osb(u8, u8),
+    /// A control of the F-16's integrated control panel or power panels (`viper`), pressed as
+    /// its cockpit cap is (a physical ICP's buttons, keys).
+    Viper(crate::viper::Key),
 }
 
 /// A device input usable as a button: a real button, or an axis (hat, slider) pushed past half
@@ -588,6 +592,8 @@ pub struct InputConfig {
     pub cleared_defaults: Vec<Slot>,
     /// Force feedback strength on an FFB base (`ffb`): 0 off .. 1 full.
     pub ffb_strength: f32,
+    /// A WinWing ViperAce ICP plugged in shows the F-16's DED (`viper::ded_device`).
+    pub icp_ded: bool,
     /// Mapping version (`migrate`); files from before the versions read 0.
     #[serde(default)]
     pub version: u32,
@@ -605,8 +611,9 @@ pub struct InputConfig {
 /// display mode key (H). 16: the HUD colour key (Shift + H). 17: the padlock and fly-by view keys
 /// (Shift + P, Shift + F12). 18: the cursor slew keys, fixed before (the keypad). 19: the radar
 /// antenna elevation keys (Alt + PageUp / PageDown). 20: the wing sweep keys (Alt + G / F / H).
-/// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I).
-const VERSION: u32 = 22;
+/// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I). 23: the countermeasures
+/// program key (Shift + 1).
+const VERSION: u32 = 23;
 
 impl Default for InputConfig {
     fn default() -> Self {
@@ -621,6 +628,7 @@ impl Default for InputConfig {
             device_defaults: true,
             cleared_defaults: Vec::new(),
             ffb_strength: 0.8,
+            icp_ded: true,
             version: VERSION,
         }
     }
@@ -1085,7 +1093,7 @@ fn assign_keys(devices: &mut HashMap<DeviceId, Device>) {
 
 /// The USB product name of a HID device, from its descriptor.
 #[cfg(windows)]
-mod windows_hid {
+pub(crate) mod windows_hid {
     use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
         DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, SP_DEVICE_INTERFACE_DATA,
         SP_DEVICE_INTERFACE_DETAIL_DATA_W, SetupDiDestroyDeviceInfoList,
@@ -1098,6 +1106,87 @@ mod windows_hid {
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
+
+    /// The device paths (NUL-terminated UTF-16) of the present HID interfaces with these
+    /// vendor and product ids (`viper::ded_device` writes to the ViperAce ICP's).
+    pub fn paths(vendor: u16, product: u16) -> Vec<Vec<u16>> {
+        // SAFETY: as `product`: SetupAPI and HID calls on structures sized and initialised as
+        // the API asks; the list and each handle are released before returning.
+        unsafe {
+            let mut guid = std::mem::zeroed();
+            HidD_GetHidGuid(&mut guid);
+            let set = SetupDiGetClassDevsW(
+                &guid,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                DIGCF_PRESENT | DIGCF_DEVICEINTERFACE,
+            );
+            if set == -1 {
+                return Vec::new();
+            }
+            let mut out = Vec::new();
+            let mut i = 0;
+            loop {
+                let mut iface: SP_DEVICE_INTERFACE_DATA = std::mem::zeroed();
+                iface.cbSize = size_of::<SP_DEVICE_INTERFACE_DATA>() as u32;
+                if SetupDiEnumDeviceInterfaces(set, std::ptr::null(), &guid, i, &mut iface) == 0 {
+                    break;
+                }
+                i += 1;
+                let mut size = 0;
+                SetupDiGetDeviceInterfaceDetailW(
+                    set,
+                    &iface,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut size,
+                    std::ptr::null_mut(),
+                );
+                let mut buf = vec![0u32; (size as usize).div_ceil(4).max(2)];
+                let detail = buf.as_mut_ptr() as *mut SP_DEVICE_INTERFACE_DETAIL_DATA_W;
+                (*detail).cbSize = size_of::<SP_DEVICE_INTERFACE_DETAIL_DATA_W>() as u32;
+                if SetupDiGetDeviceInterfaceDetailW(
+                    set,
+                    &iface,
+                    detail,
+                    size,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == 0
+                {
+                    continue;
+                }
+                let path = std::ptr::addr_of!((*detail).DevicePath) as *const u16;
+                let handle = CreateFileW(
+                    path,
+                    0,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    std::ptr::null_mut(),
+                );
+                if handle == INVALID_HANDLE_VALUE {
+                    continue;
+                }
+                let mut attrs: HIDD_ATTRIBUTES = std::mem::zeroed();
+                attrs.Size = size_of::<HIDD_ATTRIBUTES>() as u32;
+                if HidD_GetAttributes(handle, &mut attrs)
+                    && attrs.VendorID == vendor
+                    && attrs.ProductID == product
+                {
+                    let mut len = 0;
+                    while *path.add(len) != 0 {
+                        len += 1;
+                    }
+                    out.push(std::slice::from_raw_parts(path, len + 1).to_vec());
+                }
+                CloseHandle(handle);
+            }
+            SetupDiDestroyDeviceInfoList(set);
+            out
+        }
+    }
 
     /// The product string of the first present HID interface with these vendor and product ids.
     pub fn product(vendor: u16, product: u16) -> Option<String> {
@@ -1641,6 +1730,12 @@ pub fn hold_button(
         ButtonTarget::Osb(panel, n) => {
             if pressed && !console {
                 controls.osb.push((panel, n));
+            }
+            return;
+        }
+        ButtonTarget::Viper(k) => {
+            if pressed && !console {
+                controls.icp.push(k);
             }
             return;
         }

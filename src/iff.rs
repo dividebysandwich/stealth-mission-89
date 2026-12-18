@@ -145,10 +145,12 @@ fn keys(
     tomcat: Option<ResMut<crate::tomcat::TomcatPanel>>,
     mut msgs: ResMut<crate::hud::HudMessages>,
     mut combat: Option<ResMut<crate::combat::Combat>>,
+    gates: Option<Res<crate::viper::power::Gates>>,
 ) {
     let f14 = settings.aircraft == crate::aircraft::AircraftKind::F14;
     let active = !f14 && mfd.modern && mfd.av.radar;
-    let datalink = settings.aircraft.datalink();
+    // (The F-16's needs its MIDS terminal on, `viper::power`.)
+    let datalink = settings.aircraft.datalink() && gates.as_ref().is_none_or(|g| g.datalink);
     let truth = f14 || !mfd.modern;
     if (iff.active, iff.datalink, iff.truth) != (active, datalink, truth) {
         (iff.active, iff.datalink, iff.truth) = (active, datalink, truth);

@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-störsändare
 action-ecm = ECM
 action-decoy = Skenmål
+action-cmds-dispense = Motmedelsprogram (F-16 CMS)
 action-gear = Landningsställ
 action-autopilot = Autopilot
 action-bay-doors = Vapenutrymmets luckor

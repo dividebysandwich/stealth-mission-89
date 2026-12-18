@@ -1346,6 +1346,10 @@ mod tests {
                 if let Some(sweep) = control.and_then(Effect::knob_sweep) {
                     face["sweep"] = serde_json::json!(sweep);
                 }
+                // A knob mounted turned (its middle position not straight up).
+                if let Some(mount) = control.and_then(Effect::knob_mount) {
+                    face["mount"] = serde_json::json!(mount);
+                }
                 // A 3D instrument from the library in its place (`instruments`).
                 if let Some(model) = super::super::instruments::face_model(style, *face_key) {
                     face["instrument"] = serde_json::json!(model);
@@ -1775,9 +1779,15 @@ mod tests {
             extras.iter().any(|x| x["control"] == "Action(MasterCaution)"),
             "{name}: master caution button"
         );
-        let keys: Vec<String> = atlas_faces(&PanelLayout::for_style(style))
+        let layout = PanelLayout::for_style(style);
+        // (A thumbwheel's halves have no face: the wheel's drum is the model's; nor have a
+        // plate's toggles and pointer knobs.)
+        let faceless = |i: usize| super::super::displays::faceless(&layout, i);
+        let keys: Vec<String> = atlas_faces(&layout)
             .iter()
-            .map(|(f, _)| format!("{f:?}"))
+            .enumerate()
+            .filter(|&(i, _)| !faceless(i))
+            .map(|(_, (f, _))| format!("{f:?}"))
             .collect();
         for x in extras {
             if let Some(c) = x["control"].as_str() {

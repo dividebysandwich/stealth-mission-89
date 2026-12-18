@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = Bruiaj IR
 action-ecm = ECM
 action-decoy = Momeală
+action-cmds-dispense = Program de contramăsuri (CMS F-16)
 action-gear = Tren de aterizare
 action-autopilot = Pilot automat
 action-bay-doors = Uși compartiment armament

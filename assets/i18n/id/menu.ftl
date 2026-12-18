@@ -562,6 +562,10 @@ menu-lined-up = MULAI DI LANDASAN
     .facts =
         Aktif: Anda mulai di landasan, siap lepas landas
         Nonaktif: Anda mulai di apron dan taxi ke landasan; wingman Anda taxi di belakang Anda
+menu-cold-start = MULAI DINGIN
+    .facts =
+        Aktif: F-16 di apron mulai dengan avionik mati: nyalakan dan sejajarkan INS
+        Nonaktif: semua menyala dan sejajar
 menu-fly-vr = TERBANG DALAM VR
     .facts =
         Memulai ulang game di headset VR

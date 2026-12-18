@@ -74,6 +74,22 @@ pub struct HudState {
     pub max_gees: i32,
     /// Bombing mode: CCRP (release on the target with the button held) instead of CCIP.
     pub ccrp: bool,
+    /// The F-16's DRIFT C/O: the flight path marker held in the middle across (`viper`).
+    pub drift_cutout: bool,
+    /// The F-16's altitude advisory (`viper`): the radar altitude floor shown under the radar
+    /// altitude (ft), and its warning flashing until WARN RESET.
+    pub alow: Option<u32>,
+    pub alow_warn: bool,
+    /// The F-16's mission computer is down: the HUD shows only the standby reticle, depressed
+    /// this many mils (`viper`).
+    pub standby_reticle: Option<u16>,
+    /// The F-16's radar altimeter is off or in standby: no radar altitude (`viper`).
+    pub radalt_off: bool,
+    /// The F-16's INS aligning and ready to navigate: ALIGN, flashing once fully aligned
+    /// (`viper::ins`).
+    pub align: Option<bool>,
+    /// The F-16's helmet being aligned: the HUD's reference cross on the boresight.
+    pub hmcs_cross: bool,
 }
 
 /// Main HUD colour and second colour (pitch ladder).
@@ -221,6 +237,19 @@ pub struct Waypoints {
     /// Of those, the ones a buoy is dropped at: reached within `DROP_REACH`, inside the drop's
     /// own radius, so the aircraft does not turn away before the buoy goes.
     pub drop_points: Vec<usize>,
+    /// A markpoint flown to instead of the route's point (the F-16's steerpoints 26-30,
+    /// `viper`): stepping the steerpoint goes back to the route.
+    pub mark: Option<Waypoint>,
+    /// The markpoint's number (26-30), shown on the HUD while it is flown to.
+    pub mark_number: usize,
+    /// The route's points are not stepped on as they are reached (the F-16's MAN sequencing).
+    pub manual: bool,
+    /// The F-16's INS position error (world units east, north: where it thinks it is less
+    /// where it is, `viper::ins`): every point is flown to and shown where the INS puts it,
+    /// this much off its place.
+    pub nav_error: (f64, f64),
+    /// The F-16's INS does not navigate (unaligned, off, ATT): no point to fly to.
+    pub nav_lost: bool,
 }
 
 /// Map units within which a tactical waypoint is reached (1 km).
@@ -246,6 +275,11 @@ impl Waypoints {
             editing: false,
             tactical: 0,
             drop_points: Vec::new(),
+            mark: None,
+            mark_number: 0,
+            manual: false,
+            nav_error: (0.0, 0.0),
+            nav_lost: false,
         }
     }
 
@@ -263,8 +297,22 @@ impl Waypoints {
         i.min(self.points.len().saturating_sub(1))
     }
 
+    /// The point flown to: a markpoint selected, else the route's current point (where the
+    /// INS puts it; none while it does not navigate).
     pub fn target(&self) -> Option<Waypoint> {
-        self.points.get(self.current).copied()
+        if self.nav_lost {
+            return None;
+        }
+        self.mark.or_else(|| self.points.get(self.current).copied()).map(|w| self.shifted(w))
+    }
+
+    /// Route point `i` where the INS puts it.
+    pub fn nav_point(&self, i: usize) -> Option<Waypoint> {
+        self.points.get(i).map(|&w| self.shifted(w))
+    }
+
+    fn shifted(&self, w: Waypoint) -> Waypoint {
+        Waypoint { east: w.east - self.nav_error.0, north: w.north - self.nav_error.1 }
     }
 }
 
@@ -570,9 +618,13 @@ fn hud_keys(
             // the combat simulation.
             Action::SelectWaypoint => wps.editing = false,
             Action::ChangeWaypoint => wps.editing = true,
+            // From a markpoint stepping goes back to the route's point.
+            Action::LastWaypoint if wps.mark.is_some() => wps.mark = None,
+            Action::NextWaypoint if wps.mark.is_some() => wps.mark = None,
             Action::LastWaypoint if n > 0 => wps.current = (wps.current + n - 1) % n,
             Action::NextWaypoint if n > 0 => wps.current = (wps.current + 1) % n,
             Action::ResetWaypoint if n > 0 => {
+                wps.mark = None;
                 if wps.initial.len() == n {
                     wps.points = wps.initial.clone();
                 }
@@ -660,6 +712,13 @@ fn advance_waypoints(
 ) {
     let Ok((pos, mut a)) = q.single_mut() else { return };
     let Some(wp) = wps.target() else { return };
+    // A markpoint flown to is never passed: only the bearing to it.
+    if wps.mark.is_some() {
+        if a.orbit.is_none() {
+            a.waypoint_bearing = waypoint_bearing(pos, wp) as f32;
+        }
+        return;
+    }
     let (x, y) = map_units(pos);
     let (dx, dy) =
         ((wp.east / 32.0) as i64 - x as i64, (0x8000 - (wp.north / 32.0) as i32 - y) as i64);
@@ -673,7 +732,7 @@ fn advance_waypoints(
         if !wps.passed[reached] {
             wps.passed[reached] = true;
             msg.show(stealth_i18n::tf!("hud-waypoint-reached", waypoint = reached + 1));
-            if reached + 1 < point_count {
+            if reached + 1 < point_count && !wps.manual {
                 wps.current = reached + 1;
                 wps.mission_current = wps.current;
             }
@@ -889,8 +948,14 @@ impl HudParams<'_, '_> {
             let km = (d.x.hypot(d.z) / 1000.0) as f32;
             // Time to go at the speed over the ground.
             let ms = a.ground_knots() * 0.5144;
+            // (A markpoint flown to by its own number.)
+            let n = if self.waypoints.mark.is_some() {
+                self.waypoints.mark_number
+            } else {
+                self.waypoints.current
+            };
             (
-                (self.waypoints.current, km, if ms > 1.0 { km * 1000.0 / ms } else { 0.0 }),
+                (n, km, if ms > 1.0 { km * 1000.0 / ms } else { 0.0 }),
                 d.as_vec3(),
             )
         });
@@ -963,7 +1028,11 @@ impl HudParams<'_, '_> {
             path_dir: path,
             mach: knots * 1.6878 / sound,
             aoa: (-body.y).atan2(-body.z).to_degrees(),
-            radar_alt: (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0),
+            radar_alt: if self.state.radalt_off {
+                f32::MAX
+            } else {
+                (a.altitude - a.radar_ground.unwrap_or(0.0).max(a.ground_altitude)).max(0.0)
+            },
             terrain_following: a.terrain_following(),
             steerpoint: steer.map(|s| s.0),
             steerpoint_dir: steer.map(|s| s.1),

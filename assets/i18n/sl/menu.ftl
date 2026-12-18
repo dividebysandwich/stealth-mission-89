@@ -562,6 +562,10 @@ menu-lined-up = ZAČETEK NA STEZI
     .facts =
         Vklopljeno: začnete na stezi, pripravljeni za vzlet
         Izklopljeno: začnete na ploščadi in voznite do steze; krilni piloti vozijo za vami
+menu-cold-start = HLADEN ZAGON
+    .facts =
+        Vklop: F-16 na ploščadi začne z izklopljeno avioniko: vklopite jo in poravnajte INS
+        Izklop: vse vklopljeno in poravnano
 menu-fly-vr = LETI V VR
     .facts =
         Ponovno zažene igro v očalih VR

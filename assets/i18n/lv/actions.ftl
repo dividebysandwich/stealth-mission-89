@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR traucētājs
 action-ecm = ECM
 action-decoy = Mānekļi
+action-cmds-dispense = Pretpasākumu programma (F-16 CMS)
 action-gear = Šasija
 action-autopilot = Autopilots
 action-bay-doors = Ieroču nodalījuma durvis

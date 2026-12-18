@@ -33,6 +33,9 @@ pub struct InputDialog {
     capture: Option<Capture>,
     /// ASSIGN PANEL: waiting for a button of that MFD panel (`panels::assign`).
     assign: Option<(usize, Capture)>,
+    /// ASSIGN ICP: waiting for the F-16 ICP's control `panels::ICP_KEYS[k]`
+    /// (`panels::icp_found`).
+    icp_assign: Option<(usize, Capture)>,
     status: Option<String>,
     /// What is on disk, to save only real changes.
     saved: Option<InputConfig>,
@@ -150,8 +153,10 @@ impl Binding {
             Binding::Button(ButtonTarget::Action(a)) | Binding::Key(ButtonTarget::Action(a)) => {
                 action_name(a)
             }
-            Binding::Button(t @ ButtonTarget::Osb(..))
-            | Binding::Key(t @ ButtonTarget::Osb(..)) => crate::hotas::target_name(t),
+            Binding::Button(t @ (ButtonTarget::Osb(..) | ButtonTarget::Viper(_)))
+            | Binding::Key(t @ (ButtonTarget::Osb(..) | ButtonTarget::Viper(_))) => {
+                crate::hotas::target_name(t)
+            }
         }
     }
 }
@@ -867,6 +872,19 @@ pub fn show(
         }
         ctx.request_repaint();
     }
+    // ASSIGN ICP: each of the ICP's controls in turn (Esc stops).
+    if let Some((k, cap)) = &mut dialog.icp_assign {
+        let k = *k;
+        if escape {
+            dialog.icp_assign = None;
+            dialog.status = None;
+        } else if let Some((device, found)) =
+            cap.poll(hotas.devices(), ctx.input(|i| i.time), &mut dialog.spikes)
+        {
+            panels::icp_found(dialog, config, hotas, k, &device, found);
+        }
+        ctx.request_repaint();
+    }
     dialog.jump_to_pressed(ctx, config, hotas, keys);
 
     let value = |control| {
@@ -908,6 +926,7 @@ pub fn show(
                 if ui.selectable_value(&mut dialog.panels, panels, text).changed() {
                     dialog.capture = None;
                     dialog.assign = None;
+                    dialog.icp_assign = None;
                     dialog.status = None;
                 }
             }

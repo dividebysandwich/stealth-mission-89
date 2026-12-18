@@ -108,6 +108,7 @@ pub(super) fn page(
         Some(text) => ui.colored_label(AMBER, text),
         None => ui.label(egui::RichText::new(t!("input-panel-buttons-help")).color(DIM)),
     };
+    icp_section(ui, dialog, config, hotas);
     // Each panel's screen shows its number while the page is open.
     if let Some(numbers) = screens.numbers.as_deref_mut() {
         numbers.0 = true;
@@ -352,6 +353,118 @@ fn bezel(
             clear(config, target);
         }
     }
+}
+
+/// The F-16 ICP's controls ASSIGN ICP asks for, in the panel's order: the override buttons,
+/// the keypad row by row, WX and the FLIR rocker, the data control switch, the increment /
+/// decrement rocker, the drift cut-out switch and WARN RESET. (Its wheels and the FLIR switch
+/// are bound one by one, if the device has them as buttons.)
+pub(super) const ICP_KEYS: [crate::viper::Key; 33] = {
+    use crate::viper::Key as K;
+    [
+        K::Com1,
+        K::Com2,
+        K::Iff,
+        K::List,
+        K::AA,
+        K::AG,
+        K::Digit(1),
+        K::Digit(2),
+        K::Digit(3),
+        K::Rcl,
+        K::Digit(4),
+        K::Digit(5),
+        K::Digit(6),
+        K::Entr,
+        K::Digit(7),
+        K::Digit(8),
+        K::Digit(9),
+        K::Digit(0),
+        K::Wx,
+        K::FlirUp,
+        K::FlirDn,
+        K::DcsUp,
+        K::DcsDn,
+        K::DcsRtn,
+        K::DcsSeq,
+        K::IncUp,
+        K::IncDn,
+        K::DriftCo,
+        K::WarnReset,
+        K::Sym(true),
+        K::Sym(false),
+        K::RetDepr(true),
+        K::RetDepr(false),
+    ]
+};
+
+/// ASSIGN ICP from control `k` on: waiting for its button.
+fn ask_icp(dialog: &mut InputDialog, hotas: &Hotas, k: usize) {
+    let key = ICP_KEYS[k];
+    let what = Binding::Button(ButtonTarget::Viper(key));
+    dialog.status = Some(t!("input-icp-press", key = key.binding_name()).to_string());
+    dialog.icp_assign = Some((k, Capture::new(what, hotas.devices())));
+}
+
+/// The button ASSIGN ICP found for control `k`: bound to it; then the next control.
+pub(super) fn icp_found(
+    dialog: &mut InputDialog,
+    config: &mut InputConfig,
+    hotas: &Hotas,
+    k: usize,
+    device: &str,
+    found: Found,
+) {
+    if let Found::Button(source) = found {
+        let key = ICP_KEYS[k];
+        let before = config.clone();
+        config.bind_button(ButtonTarget::Viper(key), device.to_string(), source);
+        info!("input binding: {} <- {device}: {}", key.binding_name(), source.label());
+        dialog.undo = Some((before, config.clone()));
+    }
+    next_icp(dialog, hotas, k);
+}
+
+/// The next control after `k`, or done.
+fn next_icp(dialog: &mut InputDialog, hotas: &Hotas, k: usize) {
+    if k + 1 < ICP_KEYS.len() {
+        ask_icp(dialog, hotas, k + 1);
+    } else {
+        dialog.icp_assign = None;
+        dialog.status = Some(t!("input-icp-done").to_string());
+    }
+}
+
+/// The ICP's section: its DED on a WinWing ViperAce ICP, ASSIGN ICP (SKIP leaves a control
+/// unbound).
+fn icp_section(
+    ui: &mut egui::Ui,
+    dialog: &mut InputDialog,
+    config: &mut InputConfig,
+    hotas: &Hotas,
+) {
+    ui.add_space(12.0);
+    ui.label(egui::RichText::new("F-16 ICP").color(AMBER).strong());
+    ui.checkbox(&mut config.icp_ded, t!("input-icp-ded"));
+    ui.horizontal(|ui| {
+        match dialog.icp_assign.as_ref().map(|a| a.0) {
+            None => {
+                if ui.add(big_button(t!("input-icp-assign"))).clicked() {
+                    dialog.capture = None;
+                    dialog.assign = None;
+                    ask_icp(dialog, hotas, 0);
+                }
+            }
+            Some(k) => {
+                if ui.add(big_button(t!("input-icp-skip"))).clicked() {
+                    next_icp(dialog, hotas, k);
+                }
+            }
+        }
+        let bound =
+            ICP_KEYS.iter().filter(|&&k| config.button(ButtonTarget::Viper(k)).is_some()).count();
+        ui.label(egui::RichText::new(format!("{bound}/{}", ICP_KEYS.len())).color(DIM));
+    });
 }
 
 #[cfg(test)]

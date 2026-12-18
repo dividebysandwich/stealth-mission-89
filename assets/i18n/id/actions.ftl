@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR jammer
 action-ecm = ECM
 action-decoy = Umpan
+action-cmds-dispense = Program penangkal (CMS F-16)
 action-gear = Roda pendarat
 action-autopilot = Autopilot
 action-bay-doors = Pintu bay

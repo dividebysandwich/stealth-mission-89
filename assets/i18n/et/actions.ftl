@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-jammer
 action-ecm = ECM
 action-decoy = Peibutis
+action-cmds-dispense = Vastumeetmete programm (F-16 CMS)
 action-gear = Telik
 action-autopilot = Autopiloot
 action-bay-doors = Relvaruumi uksed

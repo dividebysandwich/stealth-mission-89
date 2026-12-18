@@ -562,6 +562,10 @@ menu-lined-up = DÉPART ALIGNÉ
     .facts =
         Oui : vous commencez sur la piste, prêt au décollage
         Non : vous commencez sur l'aire de stationnement et roulez jusqu'à la piste ; vos ailiers roulent derrière vous
+menu-cold-start = DÉMARRAGE À FROID
+    .facts =
+        Activé : un F-16 au parking démarre avionique éteinte : la mettre sous tension et aligner l'INS
+        Désactivé : tout est allumé et aligné
 menu-fly-vr = VOLER EN VR
     .facts =
         Relance le jeu dans le casque VR

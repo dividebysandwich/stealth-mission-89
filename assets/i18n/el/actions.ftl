@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR jammer
 action-ecm = ECM
 action-decoy = Παραπλανητικός στόχος
+action-cmds-dispense = Πρόγραμμα αντιμέτρων (F-16 CMS)
 action-gear = Σύστημα προσγείωσης
 action-autopilot = Αυτόματος πιλότος
 action-bay-doors = Θύρες θαλάμου οπλισμού

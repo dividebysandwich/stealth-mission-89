@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR rušička
 action-ecm = ECM
 action-decoy = Návnada
+action-cmds-dispense = Program protiopatření (F-16 CMS)
 action-gear = Podvozek
 action-autopilot = Autopilot
 action-bay-doors = Dveře šachet

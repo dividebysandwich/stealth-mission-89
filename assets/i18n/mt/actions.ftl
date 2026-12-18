@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = Jammer tal-IR
 action-ecm = Ecm
 action-decoy = Decoy
+action-cmds-dispense = Programm ta' kontromiżuri (CMS tal-F-16)
 action-gear = Gear tal-inżul
 action-autopilot = Pilota awtomatiku
 action-bay-doors = Bibien tal-kompartiment

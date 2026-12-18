@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-Störsender
 action-ecm = ECM
 action-decoy = Täuschkörper
+action-cmds-dispense = Täuschkörperprogramm (F-16 CMS)
 action-gear = Fahrwerk
 action-autopilot = Autopilot
 action-bay-doors = Waffenschachttüren

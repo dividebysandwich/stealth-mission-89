@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = 红外干扰器
 action-ecm = ECM
 action-decoy = 诱饵
+action-cmds-dispense = 干扰物程序（F-16 CMS）
 action-gear = 起落架
 action-autopilot = 自动驾驶
 action-bay-doors = 弹舱门

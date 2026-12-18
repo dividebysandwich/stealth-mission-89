@@ -94,6 +94,9 @@ pub enum Action {
     IrJammer,
     Ecm,
     Decoy,
+    /// The F-16's CMS switch forward: the countermeasures program the PRGM knob picks
+    /// (`viper::cmds`).
+    CmdsDispense,
     Gear,
     Autopilot,
     /// Helicopters: auto-hover (at most 30 kt), holding the heading, the altitude and the spot.
@@ -457,6 +460,9 @@ pub struct FlightControls {
     /// The bezel buttons of the player's own MFD panels pressed this frame: (panel 0..4, button
     /// 1..=20) (`hotas::ButtonTarget::Osb`, `cockpit3d::physical`).
     pub osb: Vec<(u8, u8)>,
+    /// The F-16's ICP and power panel controls pressed this frame on a device or by a key
+    /// (`hotas::ButtonTarget::Viper`, pressed as their cockpit caps in `cockpit3d::controls`).
+    pub icp: Vec<crate::viper::Key>,
 }
 
 /// Modifier held with a key (Alt wins over Shift).
@@ -527,6 +533,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::Digit3, IrJammer),
         (None, K::Digit4, Ecm),
         (None, K::Digit5, Decoy),
+        (Shift, K::Digit1, CmdsDispense),
         (Alt, K::KeyJ, JettisonSelect),
         (Shift, K::KeyJ, EmergencyJettison),
         (None, K::KeyI, Iff),
@@ -683,6 +690,7 @@ fn read_keyboard(
 ) {
     let mods = held_mods(&keys);
     controls.osb.clear();
+    controls.icp.clear();
     // The free view's movement keys move it, not the aircraft (with Alt they still do).
     let free = view.is_some_and(|v| v.view == crate::camera::View::Free) && mods != Mods::Alt;
     let camera_key = |k: KeyCode| free && crate::camera::FREE_KEYS.contains(&k);
@@ -691,6 +699,13 @@ fn read_keyboard(
         if let crate::hotas::ButtonTarget::Osb(panel, n) = m.target {
             if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
                 controls.osb.push((panel, n));
+            }
+            continue;
+        }
+        // A key bound to an F-16 ICP control.
+        if let crate::hotas::ButtonTarget::Viper(k) = m.target {
+            if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
+                controls.icp.push(k);
             }
             continue;
         }

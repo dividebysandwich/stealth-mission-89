@@ -562,6 +562,10 @@ menu-lined-up = START NA DRÁZE
     .facts =
         Zapnuto: začnete na dráze, připraveni ke vzletu
         Vypnuto: začnete na odbavovací ploše a pojíždíte na dráhu; wingmani pojíždějí za vámi
+menu-cold-start = STUDENÝ START
+    .facts =
+        Zap.: F-16 na stojánce začíná s vypnutou avionikou: zapněte ji a srovnejte INS
+        Vyp.: vše zapnuto a srovnáno
 menu-fly-vr = LETĚT VE VR
     .facts =
         Restartuje hru v headsetu VR

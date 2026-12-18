@@ -408,6 +408,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
         (settings.apron_start, "--apron-start"),
+        (settings.cold_start, "--cold-start"),
     ] {
         if on {
             cmd.arg(flag);
@@ -1454,6 +1455,13 @@ pub(crate) fn lined_up_switch(ui: &mut egui::Ui, apron: &mut bool) -> egui::Resp
     facts(r, t_lines!("menu-lined-up.facts"))
 }
 
+/// COLD START: an F-16 on the apron starts with its avionics off and its INS to align
+/// (`Settings::cold_start`, `viper`).
+pub(crate) fn cold_start_switch(ui: &mut egui::Ui, cold: &mut bool) -> egui::Response {
+    let r = crate::campaign::shell::switch(ui, cold, &t!("menu-cold-start"));
+    facts(r, t_lines!("menu-cold-start.facts"))
+}
+
 /// The most AI wingmen a player takes along (a four-ship).
 pub(crate) fn max_wingmen() -> u8 {
     stealth_sim::wingman::MAX_WINGMEN
@@ -2390,6 +2398,13 @@ pub(crate) fn menu_ui(
                             if field {
                                 ui.add_space(8.0);
                                 lined_up_switch(ui, &mut settings.apron_start);
+                                // An F-16 on the apron: its avionics off to start up.
+                                if settings.apron_start
+                                    && settings.aircraft == crate::aircraft::AircraftKind::F16
+                                {
+                                    ui.add_space(8.0);
+                                    cold_start_switch(ui, &mut settings.cold_start);
+                                }
                             }
                             // A quick air defence mission: a campaign of its own at the console.
                             if fly && let Some(q) = station {

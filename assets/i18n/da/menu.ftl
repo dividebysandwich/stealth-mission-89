@@ -562,6 +562,10 @@ menu-lined-up = START PÅ BANEN
     .facts =
         Til: du starter på banen, klar til afgang
         Fra: du starter på forpladsen og taxier ud til banen; dine wingmen taxier efter dig
+menu-cold-start = KOLDSTART
+    .facts =
+        Til: en F-16 på forpladsen starter med avionikken slukket: tænd den og opret INS'en
+        Fra: alt tændt og opretet
 menu-fly-vr = FLYV I VR
     .facts =
         Genstarter spillet i VR-headsettet

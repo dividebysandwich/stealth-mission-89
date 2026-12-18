@@ -96,6 +96,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[Flare]), "kg-flare"),
                 (Actions(&[Chaff]), "kg-chaff"),
                 (Actions(&[Decoy]), "kg-decoy"),
+                (Actions(&[CmdsDispense]), "kg-cmds"),
                 (Actions(&[IrJammer]), "kg-ir-jammer"),
                 (Actions(&[Ecm]), "kg-ecm"),
                 (Actions(&[RwrPriority]), "kg-rwr-priority"),
@@ -196,6 +197,11 @@ pub fn groups() -> Vec<(&'static str, Vec<ButtonTarget>)> {
                 .collect();
             (t!(title), targets)
         })
+        // The F-16's ICP and power panels (the bindings dialog's; not the key guide's).
+        .chain(std::iter::once((
+            t!("kg-section-icp"),
+            crate::viper::Key::ALL.into_iter().map(ButtonTarget::Viper).collect(),
+        )))
         .collect()
 }
 
@@ -246,7 +252,9 @@ pub fn lines(config: &InputConfig, vr: bool) -> Vec<Line> {
                         ts!("kg-vr-radio").to_string()
                     }
                     ButtonTarget::Action(a) => crate::cockpit3d::tooltips::action_text(a).0,
-                    t @ ButtonTarget::Osb(..) => crate::hotas::target_name(t),
+                    t @ (ButtonTarget::Osb(..) | ButtonTarget::Viper(_)) => {
+                        crate::hotas::target_name(t)
+                    }
                 };
                 out.push(Line::Row(keys, what, true));
             }

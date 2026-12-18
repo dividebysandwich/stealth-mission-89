@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = Ir jammer
 action-ecm = Ecm
 action-decoy = Decoy
+action-cmds-dispense = Countermeasures program (F-16 CMS)
 action-gear = Gear
 action-autopilot = Autopilot
 action-bay-doors = Bay doors

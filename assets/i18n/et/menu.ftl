@@ -562,6 +562,10 @@ menu-lined-up = ALUSTA RAJAL
     .facts =
         Sees: alustad rajal stardivalmis
         Väljas: alustad perroonil ja ruleerid rajale; tiivamehed ruleerivad sinu järel
+menu-cold-start = KÜLMKÄIVITUS
+    .facts =
+        Sees: perroonil seisev F-16 alustab väljalülitatud avioonikaga: lülita see sisse ja joonda INS
+        Väljas: kõik sees ja joondatud
 menu-fly-vr = LENDA VR-IS
     .facts =
         Taaskäivitab mängu VR-peakomplektis

@@ -43,7 +43,8 @@ const ATLAS: usize = 512;
 /// The instrument atlas's height (texels): twice the width in the OH-58D's, the MH-60R's and the
 /// F/A-18E's cockpits, whose four MFDs' bezel buttons (and the F/A-18E's soft keys) don't fit
 /// the square one and in the F-117A's modern one; three times in the A-6's (the whole panel
-/// in either seat) and the F-4E's; twice in the F-14's (its many round instruments and lit buttons).
+/// in either seat) and the F-4E's; twice in the F-14's (its many round instruments and lit
+/// buttons) and the F-16's (its power panel's plate).
 fn atlas_rows(style: PanelStyle) -> usize {
     match style {
         PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r | PanelStyle::Fa18e => 2 * ATLAS,
@@ -52,6 +53,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         // The A-6's many round instruments, pushbuttons and legends.
         PanelStyle::A6 | PanelStyle::A6Bn => 3 * ATLAS,
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
+        // The F-16's AVIONICS POWER plate, engraved finer than the rest (`viper::plates`).
+        PanelStyle::F16 => 2 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.
@@ -196,6 +199,14 @@ fn pack(sizes: &[(i32, i32)], rows: usize) -> Vec<[i32; 4]> {
     out
 }
 
+/// Layout item `i` is a control with no face of its own in the model: a thumbwheel's half (the
+/// wheel's drum is the model's), a toggle switch or pointer knob on a panel plate (their
+/// legends engraved on it).
+pub(super) fn faceless(layout: &PanelLayout, i: usize) -> bool {
+    let kind = layout.items.get(i).and_then(|p| p.cap).and_then(|e| e.panel_kind());
+    matches!(kind, Some("wheel" | "toggle" | "pointer"))
+}
+
 /// Atlas size of a face: `k` texels per layout unit (the classic panel keeps its tall 320x200
 /// pixels).
 fn texels(r: &PxRect, k: i32) -> (i32, i32) {
@@ -291,11 +302,16 @@ pub(super) fn panel_materials(
     let k = atlas_scale(layout.style);
     let rows = atlas_rows(layout.style);
     // A 3D instrument's face takes no room (`super::instruments`).
+    // Nor does a control with no face; a panel's plate takes more texels than the panel's (its
+    // small engraving).
     let sizes: Vec<(i32, i32)> = faces
         .iter()
-        .map(|(f, r)| {
-            if super::instruments::face_model(layout.style, *f).is_some() {
+        .enumerate()
+        .map(|(i, (f, r))| {
+            if super::instruments::face_model(layout.style, *f).is_some() || faceless(layout, i) {
                 (0, 0)
+            } else if let Face::Item(Elem::ViperPlate(_)) = f {
+                texels(r, crate::viper::plates::TEXELS)
             } else {
                 texels(r, k)
             }
@@ -770,6 +786,28 @@ fn hud_canvas(
     (tex, proj, style)
 }
 
+/// The F-16's HUD glass at its SYM wheel's intensity (`viper`; fully down: off).
+pub(super) fn hud_intensity(
+    settings: Res<crate::settings::Settings>,
+    icp: Res<crate::viper::icp::Icp>,
+    mut materials: ResMut<Assets<HudGlassMaterial>>,
+    q: Query<(&CanvasRole, &MeshMaterial3d<HudGlassMaterial>)>,
+) {
+    if settings.aircraft != crate::aircraft::AircraftKind::F16 {
+        return;
+    }
+    for (role, mat) in &q {
+        if *role != CanvasRole::Hud {
+            continue;
+        }
+        if materials.get(&mat.0).is_some_and(|m| m.style.y != icp.sym)
+            && let Some(mut m) = materials.get_mut(&mat.0)
+        {
+            m.style.y = icp.sym;
+        }
+    }
+}
+
 /// Switches the HUD canvas between the classic and the modern HUD when the setting changes.
 pub(super) fn restyle_hud(
     settings: Res<crate::settings::Settings>,
@@ -942,6 +980,19 @@ pub(super) fn update_displays(
                     CanvasRole::Third => MfdSide::Third,
                     _ => MfdSide::Fourth,
                 };
+                // The F-16's MFDs unpowered: dark; just switched on, their test (`viper`).
+                let power = &d.panel.icp.power;
+                if settings.aircraft == crate::aircraft::AircraftKind::F16 && !power.mfds_ready() {
+                    tex.transparent = false;
+                    tex.canvas.clear(crate::avionics::BLACK);
+                    if power.mfd_bit() {
+                        let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
+                        let x = w / 2 - fonts.width(b"MFD TEST") * 3 / 2;
+                        fonts.text_scaled(&mut tex.canvas, x, h / 2 - 8, b"MFD TEST", 10, 3);
+                    }
+                    tex.dirty = true;
+                    continue;
+                }
                 // (The F-4E's scope: the pod's picture through its tube only.)
                 tex.transparent = if side == MfdSide::Left && d.mfd.state.av.bare {
                     crate::phantom::dscg::see_through(&d.mfd)
@@ -1295,6 +1346,7 @@ pub(super) fn update_displays(
                 | Elem::Tomcat(_)
                 | Elem::Phantom(_)
                 | Elem::PhantomPlate(_)
+                | Elem::ViperPlate(_)
                 | Elem::Label(..),
             ) => true,
             Face::Button(id, _) => !lit[id as usize],
@@ -1501,6 +1553,10 @@ pub(super) fn update_displays(
             }
             Face::Item(Elem::PhantomPlate(key)) => {
                 crate::phantom::draw_plate(c, r, key, k);
+                inked
+            }
+            Face::Item(Elem::ViperPlate(plate)) => {
+                crate::viper::plates::draw(c, r, plate);
                 inked
             }
             Face::Item(Elem::PhantomLight(light)) => {

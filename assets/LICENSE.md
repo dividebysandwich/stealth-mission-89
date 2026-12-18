@@ -36,5 +36,9 @@ These are not covered by either licence above:
 | The Rafale's cockpit and stores: in `assets-src/blend/rafale.blend` (and the cockpit's), the `aircraft_201` to `aircraft_204` stores (MICA IR, MICA EM, AASM Hammer, tank) in `assets/models/aircraft.glb` and `assets/models/cockpit_rafale.glb` | ["Rafale Fighter Jet"](https://sketchfab.com/3d-models/rafale-fighter-jet-f012d19259b44bca82dda214aee7a53f) by ALI1388; decimated, recoloured to the game's palette (`tools/models/rafale_source.py`, `tools/models/stores.py`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The ambient birds: `assets/models/birds.glb` | "Bird flying animation" by [megam969](https://sketchfab.com/megam969); its flapping and gliding poses baked into separate models, recoloured to the game's palette from its texture (`tools/models/birds.py`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+The WinWing ViperAce ICP's display protocol in `src/viper/ded_device.rs` follows the
+[DedSharp](https://github.com/broosa/DedSharp) project by Byron Roosa (MIT licence); the
+game's code is its own.
+
 The Piper voices offered by the spoken air traffic control are not part of the game. They are
 downloaded on request, and the voice dialog shows each voice's licence and credit.

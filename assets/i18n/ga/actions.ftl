@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = Brúchtóir IR
 action-ecm = ECM
 action-decoy = Mealladh
+action-cmds-dispense = Clár frithbheart (CMS an F-16)
 action-gear = Trealamh tuirlingthe
 action-autopilot = Uathphíolóta
 action-bay-doors = Doirse chlós na n-arm

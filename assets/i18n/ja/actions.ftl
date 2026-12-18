@@ -15,6 +15,7 @@ action-chaff = チャフ
 action-ir-jammer = IRジャマー
 action-ecm = ECM
 action-decoy = デコイ
+action-cmds-dispense = 妨害手段プログラム（F-16 CMS）
 action-gear = 降着装置
 action-autopilot = オートパイロット
 action-bay-doors = 兵装ベイ扉

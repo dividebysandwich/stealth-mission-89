@@ -14,6 +14,7 @@ action-chaff = 채프
 action-ir-jammer = IR 재머
 action-ecm = ECM
 action-decoy = 디코이
+action-cmds-dispense = 대응책 프로그램(F-16 CMS)
 action-gear = 기어
 action-autopilot = 오토파일럿
 action-bay-doors = 베이 도어

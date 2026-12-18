@@ -188,6 +188,7 @@ mod tts;
 mod typhoon;
 mod vapour_cone;
 mod viewer;
+mod viper;
 mod voice;
 #[cfg(not(target_arch = "wasm32"))]
 mod voice_dialog;
@@ -435,7 +436,7 @@ pub fn run() {
             intruder::IntruderPlugin,
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
-            strike_eagle::StrikeEaglePlugin,
+            (strike_eagle::StrikeEaglePlugin, viper::ViperPlugin),
             ifei::IfeiPlugin,
             f35::F35Plugin,
             tornado::TornadoPlugin,

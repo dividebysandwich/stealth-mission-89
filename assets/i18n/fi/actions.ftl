@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-häirintälaite
 action-ecm = ECM
 action-decoy = Harhamaali
+action-cmds-dispense = Vastatoimiohjelma (F-16 CMS)
 action-gear = Laskuteline
 action-autopilot = Autopilotti
 action-bay-doors = Asekuilun luukut

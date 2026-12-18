@@ -124,6 +124,7 @@ impl Effect {
             | Effect::Tomcat(_)
             | Effect::Phantom(_)
             | Effect::StrikeEagle(_)
+            | Effect::Viper(_)
             | Effect::A10Clock(_)
             | Effect::Ifei(_) => {
                 return None;
@@ -150,19 +151,38 @@ impl Effect {
     pub fn knob_sweep(self) -> Option<f32> {
         match self {
             Effect::Phantom(k) => k.sweep(),
+            Effect::Viper(k) => k.sweep(),
+            _ => None,
+        }
+    }
+
+    /// A knob's middle position's angle (rad clockwise from up) where it is not straight up:
+    /// the model's knob mounted turned so (the F-16's INS knob).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn knob_mount(self) -> Option<f32> {
+        match self {
+            Effect::Viper(k) => k.mount().filter(|&a| a != 0.0),
+            _ => None,
+        }
+    }
+
+    /// The control turning this knob back (anticlockwise), if it has one.
+    pub fn back(self) -> Option<Effect> {
+        match self {
+            Effect::Viper(k) => k.back().map(Effect::Viper),
             _ => None,
         }
     }
 
     /// A panel control's kind, as its model has it (the A-6's and the F-14's controls; the
     /// layout files' tests write it).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn panel_kind(self) -> Option<&'static str> {
         match self {
             Effect::Intruder(k) => Some(PanelKey::kind(k)),
             Effect::Tomcat(k) => Some(PanelKey::kind(k)),
             Effect::Phantom(k) => Some(PanelKey::kind(k)),
             Effect::StrikeEagle(k) => Some(PanelKey::kind(k)),
+            Effect::Viper(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -254,14 +274,16 @@ impl Control {
     /// face, metres), `height` (face above the origin) and `travel` (press depth).
     pub(super) fn from_model(extras: &serde_json::Value) -> Option<Self> {
         let kind = match extras["kind"].as_str()? {
-            "cap" => Kind::Cap,
+            // (A thumbwheel's half: a cap with no face of its own, the wheel's drum beside it.)
+            "cap" | "wheel" => Kind::Cap,
             "osb" => Kind::Osb,
             "side" => Kind::Side,
             "gear" => Kind::GearLever,
             "eject" => Kind::EjectHandle,
             "twist" => Kind::Twist,
-            "switch" => Kind::Switch,
-            "knob" => Kind::Knob,
+            // (A toggle switch, a pointer knob: their legends on the panel's plate.)
+            "switch" | "toggle" => Kind::Switch,
+            "knob" | "pointer" => Kind::Knob,
             "lamp" => Kind::Lamp,
             _ => return None,
         };
@@ -340,6 +362,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Tomcat", [key]) => Effect::Tomcat(crate::tomcat::Key::parse(key)?),
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
         ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
+        ("Viper", [key]) => Effect::Viper(crate::viper::Key::parse(key)?),
         ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
         ("Ifei", [key]) => Effect::Ifei(crate::ifei::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
@@ -448,6 +471,9 @@ pub(super) struct Fire<'w, 's> {
     /// The F-15E's up-front control (this seat's).
     ufc: ResMut<'w, crate::strike_eagle::ufc::Ufc>,
     ufc_keys: MessageReader<'w, 's, crate::strike_eagle::ufc::PressKey>,
+    /// The F-16's integrated control panel.
+    icp: ResMut<'w, crate::viper::icp::Icp>,
+    icp_keys: MessageReader<'w, 's, crate::viper::PressKey>,
     /// The A-10C's digital clock, timed by the game's clock.
     a10_clock: ResMut<'w, crate::warthog::Clock>,
     /// The F/A-18E's integrated fuel/engine indicator, and the flown aircraft (its own bingo
@@ -528,6 +554,14 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.ufc, key);
                 self.out(out);
             }
+            // The F-16's master mode buttons: A-A or A-G, again back to NAV (A-G again switches
+            // CCIP and CCRP).
+            Effect::Viper(crate::viper::Key::AA) => self.fire(Effect::HudMode(1)),
+            Effect::Viper(crate::viper::Key::AG) => self.fire(Effect::HudMode(2)),
+            Effect::Viper(key) => {
+                let out = PanelKeys::press(&mut *self.icp, key);
+                self.out(out);
+            }
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
@@ -582,6 +616,7 @@ impl Fire<'_, '_> {
             Effect::Tomcat(k) => Some(shown(&*self.tomcat, k)),
             Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
             Effect::StrikeEagle(k) => Some(shown(&*self.ufc, k)),
+            Effect::Viper(k) => Some(shown(&*self.icp, k)),
             _ => None,
         }
     }
@@ -602,13 +637,17 @@ pub(super) fn interact(
     mut was_touching: Local<[Option<Entity>; 2]>,
     mut fire: Fire,
     mut presses: MessageReader<PressControl>,
-    pointer: Res<crate::input::FlightControls>,
+    mut pointer: ResMut<crate::input::FlightControls>,
     mut picker: Picker,
     menu: Res<crate::flight_menu::FlightMenu>,
     hide: Option<Res<crate::camera::HideOwnAircraft>>,
     screens: Query<&super::displays::ConsoleCanvas>,
     mut clicks: MessageWriter<ScreenClick>,
-    (mut drags, mut dragging): (MessageWriter<ScreenDrag>, Local<Dragging>),
+    (mut drags, mut dragging, mut turning_back): (
+        MessageWriter<ScreenDrag>,
+        Local<Dragging>,
+        Local<bool>,
+    ),
     (roles, mut pcd_taps, mut rafale_taps, settings): (
         Query<&super::displays::CanvasRole>,
         MessageWriter<crate::f35::pcd::PcdTouch>,
@@ -683,6 +722,9 @@ pub(super) fn interact(
         .chain(fire.ufc_keys.read().map(|k| Effect::StrikeEagle(k.0)))
         .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
         .chain(fire.typhoon_keys.read().map(|k| Effect::Typhoon(k.0)))
+        .chain(fire.icp_keys.read().map(|k| Effect::Viper(k.0)))
+        // (Bound to a device button or a key: `hotas::ButtonTarget::Viper`.)
+        .chain(pointer.icp.iter().map(|&k| Effect::Viper(k)))
         .collect();
     for effect in keys {
         if let Some((_, mut c, _)) = controls.iter_mut().find(|(_, c, _)| c.effect == effect) {
@@ -692,6 +734,34 @@ pub(super) fn interact(
     }
     let cockpit_view =
         matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear);
+
+    // The mouse-look button (the right one) pressed on a knob turns it back (anticlockwise)
+    // instead of looking: no mouse look until it is let go (`mouse_look` runs after this).
+    if !pointer.mouse_look {
+        *turning_back = false;
+    }
+    if cockpit_view
+        && pointer.mouse_look_pressed
+        && let Some(ray) = picker.cursor_ray()
+    {
+        let picked = {
+            let all: Vec<_> = controls.iter().collect();
+            picker.pick(ray, &all, usable)
+        };
+        if let Some(Pointed::Control(e)) = picked
+            && let Ok((_, mut c, _)) = controls.get_mut(e)
+            && usable(&c)
+            && let Some(back) = c.effect.back()
+        {
+            c.click = CLICK_SECONDS;
+            fire.fire(back);
+            *turning_back = true;
+        }
+    }
+    if *turning_back {
+        pointer.mouse_look = false;
+        pointer.mouse_look_pressed = false;
+    }
 
     // Mouse click (`Action::ClickControl`): the control under the cursor, unless something in front
     // hides it (in VR the cursor on the desktop mirror).
@@ -862,6 +932,15 @@ pub(super) fn interact(
                 hand.haptic = hand.haptic.max(0.6);
                 c.click = CLICK_SECONDS;
                 fire.fire(c.effect);
+            }
+            // The thumbstick pushed left turns a knob back (taken: not its mapped action too).
+            if hand.just_pressed(super::BUTTON_STICK_LEFT)
+                && let Some(back) = c.effect.back()
+            {
+                hand.haptic = hand.haptic.max(0.6);
+                hand.prev_buttons |= super::BUTTON_STICK_LEFT;
+                c.click = CLICK_SECONDS;
+                fire.fire(back);
             }
             if hand.trigger > 0.7 {
                 c.depth = c.travel;

@@ -76,6 +76,9 @@ pub struct Prefs {
     pub wingman: bool,
     /// Missions start on the apron (taxiing out), not lined up on the runway.
     pub apron_start: bool,
+    /// An F-16 on the apron starts with its avionics off.
+    #[serde(default)]
+    pub cold_start: bool,
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
@@ -200,6 +203,7 @@ impl Default for Prefs {
             wingmen: 0,
             wingman: false,
             apron_start: false,
+            cold_start: false,
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
@@ -352,6 +356,7 @@ impl Prefs {
             wingmen: s.wingmen,
             wingman: false,
             apron_start: s.apron_start,
+            cold_start: s.cold_start,
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
@@ -464,6 +469,7 @@ impl Prefs {
         s.tacview |= self.tacview;
         s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
         s.apron_start |= self.apron_start;
+        s.cold_start |= self.cold_start;
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
@@ -597,6 +603,7 @@ impl Prefs {
         self.wingmen = s.wingmen;
         self.wingman = false;
         self.apron_start = s.apron_start;
+        self.cold_start = s.cold_start;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
         self.tracking_mouse_look = s.tracking_mouse_look;

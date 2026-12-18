@@ -1,7 +1,7 @@
 {
   "faces": [
     {
-      "control": "Action(Volume)",
+      "control": "Viper(Com1)",
       "key": "Item(Label(\"COM1\", 5, 7))",
       "kind": "cap",
       "rect": [
@@ -13,9 +13,9 @@
       "round": true
     },
     {
-      "control": null,
+      "control": "Viper(Com2)",
       "key": "Item(Label(\"COM2\", 5, 7))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
         -45.0,
         -157.0,
@@ -25,9 +25,9 @@
       "round": true
     },
     {
-      "control": null,
+      "control": "Viper(Iff)",
       "key": "Item(Label(\"IFF\", 5, 7))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
         -21.0,
         -157.0,
@@ -37,8 +37,8 @@
       "round": true
     },
     {
-      "control": "Action(Menu)",
-      "key": "Item(Label(\"MENU\", 5, 7))",
+      "control": "Viper(List)",
+      "key": "Item(Label(\"LIST\", 5, 7))",
       "kind": "cap",
       "rect": [
         3.0,
@@ -49,7 +49,7 @@
       "round": true
     },
     {
-      "control": "HudMode(1)",
+      "control": "Viper(AA)",
       "key": "Button(Air, Some(\"A-A\"))",
       "kind": "cap",
       "rect": [
@@ -61,7 +61,7 @@
       "round": true
     },
     {
-      "control": "HudMode(2)",
+      "control": "Viper(AG)",
       "key": "Button(Gnd, Some(\"A-G\"))",
       "kind": "cap",
       "rect": [
@@ -73,146 +73,386 @@
       "round": true
     },
     {
-      "control": "Action(Ils)",
+      "control": "Viper(Digit(1))",
       "key": "Item(Label(\"1\\nT-ILS\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -63.0,
-        -132.0,
+        -62.0,
+        -134.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
+      "control": "Viper(Digit(2))",
       "key": "Item(Label(\"2\\nALOW\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -39.0,
-        -132.0,
+        -38.0,
+        -134.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
+      "control": "Viper(Digit(3))",
       "key": "Item(Label(\"3\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -15.0,
-        -132.0,
+        -14.0,
+        -134.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": "Action(SelectWaypoint)",
+      "control": "Viper(Rcl)",
+      "key": "Item(Label(\"RCL\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        10.0,
+        -134.0,
+        22.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Digit(4))",
       "key": "Item(Label(\"4\\nSTPT\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -63.0,
-        -112.0,
+        -62.0,
+        -116.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
+      "control": "Viper(Digit(5))",
       "key": "Item(Label(\"5\\nCRUS\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -39.0,
-        -112.0,
+        -38.0,
+        -116.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": "TimeToggle",
+      "control": "Viper(Digit(6))",
       "key": "Item(Label(\"6\\nTIME\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -15.0,
-        -112.0,
+        -14.0,
+        -116.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": "Action(DesignateTarget)",
+      "control": "Viper(Entr)",
+      "key": "Item(Label(\"ENTR\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        10.0,
+        -116.0,
+        22.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Digit(7))",
       "key": "Item(Label(\"7\\nMARK\", 5, 14))",
       "kind": "cap",
       "rect": [
-        -63.0,
-        -92.0,
+        -62.0,
+        -98.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
+      "control": "Viper(Digit(8))",
       "key": "Item(Label(\"8\\nFIX\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -39.0,
-        -92.0,
+        -38.0,
+        -98.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
+      "control": "Viper(Digit(9))",
       "key": "Item(Label(\"9\\nA-CAL\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -15.0,
-        -92.0,
+        -14.0,
+        -98.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
-      "key": "Item(Label(\"RCL\", 5, 14))",
-      "kind": null,
-      "rect": [
-        -63.0,
-        -72.0,
-        22.0,
-        16.0
-      ],
-      "round": false
-    },
-    {
-      "control": null,
+      "control": "Viper(Digit(0))",
       "key": "Item(Label(\"0\\nM-SEL\", 5, 14))",
-      "kind": null,
+      "kind": "cap",
       "rect": [
-        -39.0,
-        -72.0,
+        10.0,
+        -98.0,
         22.0,
         16.0
       ],
       "round": false
     },
     {
-      "control": null,
-      "key": "Item(Label(\"ENTR\", 5, 14))",
-      "kind": null,
+      "control": "Viper(Wx)",
+      "key": "Item(Label(\"WX\", 5, 14))",
+      "kind": "cap",
       "rect": [
-        -15.0,
-        -72.0,
+        40.0,
+        -134.0,
+        16.0,
+        14.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Viper(FlirUp)",
+      "key": "Item(Arrow(Up, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        41.0,
+        -114.0,
+        14.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(FlirDn)",
+      "key": "Item(Arrow(Down, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        41.0,
+        -104.0,
+        14.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(FlirGla)",
+      "key": "Item(Label(\"GAIN\\nLVL\\nAUTO\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        40.0,
+        -90.0,
+        16.0,
+        22.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(IncUp)",
+      "key": "Item(Arrow(Up, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -62.0,
+        -80.0,
+        16.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(IncDn)",
+      "key": "Item(Arrow(Down, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -62.0,
+        -68.0,
+        16.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(DcsRtn)",
+      "key": "Item(Label(\"RTN\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -38.0,
+        -69.0,
+        14.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(DcsSeq)",
+      "key": "Item(Label(\"SEQ\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -6.0,
+        -69.0,
+        14.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(DcsUp)",
+      "key": "Item(Arrow(Up, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -20.0,
+        -81.0,
+        10.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(DcsDn)",
+      "key": "Item(Arrow(Down, 5, 14))",
+      "kind": "cap",
+      "rect": [
+        -20.0,
+        -57.0,
+        10.0,
+        9.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(DriftCo)",
+      "key": "Item(Label(\"DRIFT C/O\\n\\nNORM\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        14.0,
+        -80.0,
         22.0,
         16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(WarnReset)",
+      "key": "Item(Label(\"WARN\\nRESET\", 5, 14))",
+      "kind": "cap",
+      "rect": [
+        15.0,
+        -62.0,
+        20.0,
+        12.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Sym(true))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        -82.0,
+        -128.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Sym(false))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        -82.0,
+        -118.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Brt(true))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        -82.0,
+        -94.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Brt(false))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        -82.0,
+        -84.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(RetDepr(true))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        72.0,
+        -128.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(RetDepr(false))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        72.0,
+        -118.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Cont(true))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        72.0,
+        -94.0,
+        10.0,
+        10.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Cont(false))",
+      "key": "Item(Label(\"\", 0, 0))",
+      "kind": "wheel",
+      "rect": [
+        72.0,
+        -84.0,
+        10.0,
+        10.0
       ],
       "round": false
     },
@@ -221,10 +461,10 @@
       "key": "Item(Label(\"DCLT\", 5, 14))",
       "kind": "cap",
       "rect": [
-        15.0,
-        -132.0,
-        20.0,
-        16.0
+        96.0,
+        -92.0,
+        26.0,
+        14.0
       ],
       "round": false
     },
@@ -233,10 +473,10 @@
       "key": "Item(Label(\"NVG\", 5, 14))",
       "kind": "cap",
       "rect": [
-        15.0,
-        -112.0,
-        20.0,
-        16.0
+        126.0,
+        -92.0,
+        26.0,
+        14.0
       ],
       "round": false
     },
@@ -245,22 +485,22 @@
       "key": "Button(Hmd, Some(\"HMCS\"))",
       "kind": "cap",
       "rect": [
-        15.0,
+        156.0,
         -92.0,
-        20.0,
-        16.0
+        26.0,
+        14.0
       ],
       "round": false
     },
     {
-      "control": null,
-      "key": "Item(Label(\"FLIR\", 5, 14))",
-      "kind": null,
+      "control": "Action(Menu)",
+      "key": "Item(Label(\"MENU\", 5, 14))",
+      "kind": "cap",
       "rect": [
-        15.0,
-        -72.0,
-        20.0,
-        16.0
+        186.0,
+        -92.0,
+        26.0,
+        14.0
       ],
       "round": false
     },
@@ -897,6 +1137,213 @@
         13.0
       ],
       "round": false
+    },
+    {
+      "control": "Viper(CmdsPrgm(true))",
+      "key": "Item(Label(\"PRGM\", 47, 38))",
+      "kind": "knob",
+      "rect": [
+        1230.0,
+        50.0,
+        20.0,
+        20.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(Label(\"SNSR PWR\", 47, 38))",
+      "kind": null,
+      "rect": [
+        2196.0,
+        -70.0,
+        72.0,
+        8.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HdptL)",
+      "key": "Item(Label(\"LEFT\\nHDPT\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        2194.0,
+        -58.0,
+        17.0,
+        28.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HdptR)",
+      "key": "Item(Label(\"RIGHT\\nHDPT\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        2213.0,
+        -58.0,
+        17.0,
+        28.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Fcr)",
+      "key": "Item(Label(\"FCR\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        2232.0,
+        -58.0,
+        17.0,
+        28.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(RdrAlt)",
+      "key": "Item(Label(\"RDR\\nALT\", 47, 38))",
+      "kind": "switch",
+      "rect": [
+        2251.0,
+        -58.0,
+        17.0,
+        28.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HmcsInt(true))",
+      "key": "Item(Label(\"HMCS\", 47, 38))",
+      "kind": "knob",
+      "rect": [
+        2219.0,
+        -6.0,
+        26.0,
+        26.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(ViperPlate(AvionicsPower))",
+      "kind": null,
+      "rect": [
+        2280.0,
+        -57.5,
+        146.0,
+        95.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Mmc)",
+      "key": "Item(Label(\"MMC\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2296.199951171875,
+        -41.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(StSta)",
+      "key": "Item(Label(\"ST\\nSTA\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2321.60009765625,
+        -41.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Mfd)",
+      "key": "Item(Label(\"MFD\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2347.0,
+        -41.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Ufc)",
+      "key": "Item(Label(\"UFC\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2372.39990234375,
+        -41.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Map)",
+      "key": "Item(Label(\"MAP\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2397.800048828125,
+        -41.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Gps)",
+      "key": "Item(Label(\"GPS\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2337.5,
+        -10.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Dl)",
+      "key": "Item(Label(\"DL\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        2362.89990234375,
+        -10.5,
+        12.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(Ins(true))",
+      "key": "Item(Label(\"INS\", 47, 38))",
+      "kind": "pointer",
+      "mount": 0.27925267815589905,
+      "rect": [
+        2306.0,
+        5.0,
+        24.0,
+        24.0
+      ],
+      "round": true,
+      "sweep": 4.607669830322266
+    },
+    {
+      "control": "Viper(Mids(true))",
+      "key": "Item(Label(\"MIDS\\nLVT\", 47, 38))",
+      "kind": "pointer",
+      "rect": [
+        2384.5,
+        8.5,
+        22.0,
+        22.0
+      ],
+      "round": true,
+      "sweep": 1.5707963705062866
     },
     {
       "control": "Osb(Left, 0)",

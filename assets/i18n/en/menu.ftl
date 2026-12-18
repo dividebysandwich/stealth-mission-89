@@ -573,6 +573,10 @@ menu-lined-up = START LINED UP
     .facts =
         On: start on the runway, ready for takeoff
         Off: start on the apron and taxi out to the runway; your wingmen taxi behind you
+menu-cold-start = COLD START
+    .facts =
+        On: an F-16 on the apron starts with its avionics off: power them up and align the INS
+        Off: everything on and aligned
 menu-fly-vr = FLY IN VR
     .facts =
         Restarts the game in the VR headset

@@ -52,7 +52,10 @@ pub struct HmdPlugin;
 impl Plugin for HmdPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Boarded>()
-            .add_systems(Update, (switch_mode, attach).chain().run_if(in_state(AppState::Flight)))
+            .add_systems(
+                Update,
+                (switch_mode, attach, hmcs_align).chain().run_if(in_state(AppState::Flight)),
+            )
             .add_systems(OnExit(AppState::Flight), (despawn, |mut b: ResMut<Boarded>| b.0 = None))
             .add_systems(
                 PostUpdate,
@@ -138,8 +141,20 @@ fn switch_mode(
     mut settings: ResMut<Settings>,
     mut msg: ResMut<HudMessages>,
     mut boarded: ResMut<Boarded>,
+    mut icp: ResMut<crate::viper::icp::Icp>,
 ) {
     let hmd = settings.aircraft.spec().hmd;
+    // The F-16's: its symbology knob, off or back on (the DED's HMCS page has its settings).
+    if settings.aircraft == crate::aircraft::AircraftKind::F16 {
+        for ActionEvent(a) in actions.read() {
+            if *a == Action::HmdMode {
+                let p = &mut icp.power;
+                p.hmcs = if p.hmcs == 0 { 4 } else { 0 };
+                msg.show(if p.hmcs == 0 { "HMCS OFF" } else { "HMCS ON" });
+            }
+        }
+        return;
+    }
     if boarded.0 != Some(settings.aircraft) {
         boarded.0 = Some(settings.aircraft);
         if hmd == Hmd::Hmds && settings.hmd_mode == HmdMode::Off {
@@ -186,10 +201,14 @@ fn attach(
     manning: Option<Res<crate::station::Manning>>,
     eyes: Eyes,
     heads: Heads,
-    mut visors: Query<(Entity, Option<&ChildOf>, &mut Visibility), With<Visor>>,
+    mut visors: Query<
+        (Entity, Option<&ChildOf>, &mut Visibility, &MeshMaterial3d<HmdMaterial>),
+        With<Visor>,
+    >,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<HmdMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    icp: Res<crate::viper::icp::Icp>,
 ) {
     let head = head_camera(&eyes, &heads).filter(|_| settings.aircraft.spec().hmd != Hmd::None);
     let Some(head) = head else {
@@ -200,15 +219,25 @@ fn attach(
     };
     // Not at a console (the AC-130 gunner's, the MH-60R sensor operator's, an air defence
     // unit's): the helmet display is the pilot's seat's (and a gunner's cockpit's).
+    // The F-16's HMCS by its symbology knob (powered by the mission computer, `viper`),
+    // the others' by the mode.
+    let f16 = settings.aircraft == crate::aircraft::AircraftKind::F16;
+    let intensity = if f16 { icp.power.hmcs_intensity() } else { 1.0 };
+    let on = if f16 { intensity > 0.0 } else { settings.hmd_mode != HmdMode::Off };
     let shown =
         matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear)
-            && settings.hmd_mode != HmdMode::Off
+            && on
             && !manning.is_some_and(|m| m.console());
-    if let Some((e, parent, mut vis)) = visors.iter_mut().next() {
+    if let Some((e, parent, mut vis, mat)) = visors.iter_mut().next() {
         if parent.map(|p| p.parent()) != Some(head) {
             commands.entity(head).add_child(e);
         }
         vis.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+        if materials.get(&mat.0).is_some_and(|m| m.style.y != intensity)
+            && let Some(mut m) = materials.get_mut(&mat.0)
+        {
+            m.style.y = intensity;
+        }
         return;
     }
     let tex = CanvasTexture::coverage(Canvas::new(WIDTH, HEIGHT), &mut images);
@@ -295,6 +324,9 @@ pub(crate) fn draw_scene(
 ) {
     let frame = Frame {
         to_head: head.inverse(),
+        declutter: 1,
+        threats: Vec::new(),
+        align: None,
         aircraft,
         reticle: true,
         sight: Some(head * Vec3::NEG_Z),
@@ -398,6 +430,7 @@ fn draw(
     meshes: Res<Assets<Mesh>>,
     mut blank: Local<bool>,
     hud: crate::hud::HudParams,
+    (icp, emitters): (Res<crate::viper::icp::Icp>, Res<crate::rwr::Emitters>),
 ) {
     let Ok((parent, mut tex, vis)) = visors.single_mut() else { return };
     if *vis == Visibility::Hidden {
@@ -408,8 +441,11 @@ fn draw(
     };
     let head = head.compute_transform();
     let tex = &mut *tex;
-    // Auto: blank while the line of sight passes through the HUD glass (the HUD shows there).
-    let over_hud = settings.hmd_mode == HmdMode::Auto
+    let f16 = settings.aircraft == crate::aircraft::AircraftKind::F16;
+    // Auto (the F-16's HUD BLNK): blank while the line of sight passes through the HUD glass
+    // (the HUD shows there).
+    let auto = if f16 { icp.hud_blnk } else { settings.hmd_mode == HmdMode::Auto };
+    let over_hud = auto
         && glass.iter().any(|(g, mesh)| {
             meshes.get(&mesh.0).is_some_and(|m| {
                 let to_glass = g.affine().inverse();
@@ -418,7 +454,13 @@ fn draw(
                 ray_hits_mesh(m, o, d)
             })
         });
-    if over_hud {
+    // The F-16's CKPT BLNK: blank while the line of sight is on the cockpit (below the glare
+    // shield ahead, the canopy sill aside); neither blanks while the helmet is aligned.
+    let look = a.orientation.inverse() * (head.rotation * Vec3::NEG_Z);
+    use crate::viper::icp::AlignStage;
+    let aligning = f16 && !matches!(icp.hmcs.stage, AlignStage::Idle | AlignStage::Done);
+    let in_cockpit = f16 && icp.ckpt_blnk && !aligning && looks_into_cockpit(look);
+    if over_hud && !aligning || in_cockpit {
         if !*blank {
             tex.canvas.px.fill(0);
             tex.dirty = true;
@@ -429,6 +471,8 @@ fn draw(
     *blank = false;
     let head = head.rotation;
     tex.canvas.px.fill(0);
+    // The F-16's helmet as aligned to the aircraft: every symbol off by its misalignment.
+    let misalign = if f16 { icp.hmcs.rotation() } else { Quat::IDENTITY };
     let full = settings.aircraft.spec().hmd.full();
     // The F-35's virtual HUD: the HUD's symbols where the nose is (the speed and altitude
     // boxes the visor carries step aside while they are in view).
@@ -449,8 +493,32 @@ fn draw(
             Some(((p - pos.0).as_vec3().try_normalize()?, i, i == waypoints.current))
         })
         .collect();
+    // The RWR's threats on the F-16's helmet (RWR DSPLY): their symbols in their directions.
+    let threats = if f16 && icp.rwr_dsply {
+        let (oe, on, _) = crate::world::bevy_to_wu(pos.0);
+        emitters
+            .list
+            .iter()
+            .filter_map(|t| {
+                let wu = crate::world::WU;
+                let (de, dn) = ((t.east - oe) * wu, (t.north - on) * wu);
+                // A site on the ground lies under the horizon by the aircraft's height.
+                let down = if t.air { 0.0 } else { a.altitude as f64 * 0.3048 };
+                Vec3::new(de as f32, -down as f32, -dn as f32)
+                    .try_normalize()
+                    .map(|d| (d, t.label.clone()))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let align =
+        aligning.then(|| (icp.hmcs.stage, a.orientation * Vec3::NEG_Z, a.orientation * Vec3::Y));
     let frame = Frame {
-        to_head: head.inverse(),
+        to_head: misalign * head.inverse(),
+        declutter: if f16 { icp.declutter } else { 1 },
+        threats,
+        align,
         aircraft: a.orientation,
         reticle: full,
         sight: mfd.av.helmet,
@@ -518,6 +586,13 @@ fn draw(
 struct Frame {
     /// World to head frame.
     to_head: Quat,
+    /// The F-16's declutter level (1 everything; 2 no readouts; 3 neither the horizon nor the
+    /// route).
+    declutter: u8,
+    /// The RWR's threats (world direction, symbol).
+    threats: Vec<(Vec3, String)>,
+    /// The F-16's helmet alignment under way: its step, the aircraft's nose and up (world).
+    align: Option<(crate::viper::icp::AlignStage, Vec3, Vec3)>,
     /// The aircraft's attitude (the cues are in its frame).
     aircraft: Quat,
     /// The line of sight reticle (not on the HMCS).
@@ -563,8 +638,40 @@ fn draw_visor(c: &mut Canvas, f: &Frame) {
     if let Some(p) = f.seeker.and_then(|d| project(f.to_head * d)) {
         c.ring(p, stealth_sim::HELMET_SEEKER.tan() as f32 * SCALE, THIN, INK);
     }
-    horizon(c, f.to_head);
-    for &(d, i, current) in &f.waypoints {
+    // The helmet's alignment: its cross on the visor's middle (coarse), the aircraft's
+    // boresight cross as the helmet has it (fine), with its vertical line (roll).
+    if let Some((stage, nose, up)) = f.align {
+        use crate::viper::icp::AlignStage as S;
+        let arm = 30.0;
+        let at = match stage {
+            S::Coarse => Some(Vec2::new(CX, CY)),
+            _ => project(f.to_head * nose),
+        };
+        if let Some(p) = at {
+            c.stroke(p - Vec2::X * arm, p + Vec2::X * arm, PEN, INK);
+            c.stroke(p - Vec2::Y * arm, p + Vec2::Y * arm, PEN, INK);
+            if stage == S::Roll
+                && let (Some(a), Some(b)) = (
+                    project(f.to_head * (nose + up * 0.12)),
+                    project(f.to_head * (nose - up * 0.12)),
+                )
+            {
+                c.stroke(a, b, THIN, INK);
+            }
+            let word = if stage == S::Coarse { "READY" } else { "FA" };
+            stroke_text_at(c, p.x, p.y + 60.0, word, TEXT, PEN * 0.85, INK, Align::Centre);
+        }
+        return;
+    }
+    for (d, label) in &f.threats {
+        if let Some(p) = project(f.to_head * *d).filter(|&p| on_visor(p)) {
+            stroke_text_at(c, p.x, p.y, label, TEXT, PEN * 0.85, INK, Align::Centre);
+        }
+    }
+    if f.declutter < 3 {
+        horizon(c, f.to_head);
+    }
+    for &(d, i, current) in f.waypoints.iter().filter(|_| f.declutter < 3) {
         let d = f.to_head * d;
         let Some(p) = project(d).filter(|&p| on_visor(p)) else {
             // The steerpoint off the visor waits on a circle inside the readouts in its
@@ -650,13 +757,63 @@ fn draw_visor(c: &mut Canvas, f: &Frame) {
         Vec2::new(CX - READOUT_SLACK, MARGIN + 20.0),
         Vec2::new(CX + READOUT_SLACK, HEIGHT as f32 - MARGIN - 20.0),
     );
-    if !f.readouts {
+    if !f.readouts || f.declutter >= 2 {
         return;
     }
     let speed = format!("{}", f.knots.round() as i32);
     crate::hud::modern::boxed(c, at.x - READOUT, at.y, &speed, 3, Align::Left);
     let alt = crate::hud::modern::altitude_text(f.alt);
     crate::hud::modern::boxed(c, at.x + READOUT, at.y, &alt, 6, Align::Right);
+}
+
+/// The line of sight (aircraft frame) is on the cockpit: below the glare shield ahead (some 11
+/// degrees down), the canopy sill aside (some 50 degrees down abeam and behind).
+fn looks_into_cockpit(look: Vec3) -> bool {
+    let az = look.x.atan2(-look.z);
+    let el = look.y.clamp(-1.0, 1.0).asin();
+    let side = if az.cos() < 0.0 { 1.0 } else { az.sin().abs() };
+    el < (-11.0 - 39.0 * side).to_radians()
+}
+
+/// The F-16's HMCS alignment (the DED's HMCS ALIGN page): the coarse step taken where the head
+/// looks (the pilot looking at the HUD's cross: what is left is how far off it), the fine
+/// steps moved with the cursor slew.
+#[allow(clippy::too_many_arguments)]
+fn hmcs_align(
+    settings: Res<Settings>,
+    mut icp: ResMut<crate::viper::icp::Icp>,
+    controls: Res<crate::input::FlightControls>,
+    time: Res<Time>,
+    eyes: Eyes,
+    heads: Heads,
+    transforms: Query<&GlobalTransform>,
+    aircraft: Query<&Aircraft, With<Player>>,
+) {
+    use crate::viper::icp::AlignStage as S;
+    if settings.aircraft != crate::aircraft::AircraftKind::F16 {
+        return;
+    }
+    // Degrees a second the slew moves the fine alignment.
+    const RATE: f32 = 1.0;
+    let step = RATE.to_radians() * time.delta_secs();
+    let slew = controls.slew;
+    match icp.hmcs.stage {
+        S::AzEl if slew != Vec2::ZERO => {
+            icp.hmcs.error.x += slew.x * step;
+            icp.hmcs.error.y += slew.y * step;
+        }
+        S::Roll if slew.x != 0.0 => icp.hmcs.error.z += slew.x * step,
+        _ => {}
+    }
+    if icp.hmcs.capture {
+        icp.hmcs.capture = false;
+        let head = head_camera(&eyes, &heads).and_then(|e| transforms.get(e).ok());
+        if let (Some(head), Ok(a)) = (head, aircraft.single()) {
+            let look = a.orientation.inverse() * (head.rotation() * Vec3::NEG_Z);
+            icp.hmcs.error.x = look.x.atan2(-look.z);
+            icp.hmcs.error.y = look.y.clamp(-1.0, 1.0).asin();
+        }
+    }
 }
 
 /// The virtual HUD's symbols are drawn while the nose is within this cosine of the line of
@@ -761,6 +918,9 @@ mod tests {
     fn frame(head: Quat) -> Frame {
         Frame {
             to_head: head.inverse(),
+            declutter: 1,
+            threats: Vec::new(),
+            align: None,
             aircraft: Quat::IDENTITY,
             reticle: true,
             sight: None,

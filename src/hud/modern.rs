@@ -225,6 +225,11 @@ pub(super) fn euler(f: &HudFrame) -> (f32, f32, f32) {
 pub fn draw(c: &mut Canvas, f: &HudFrame) {
     c.reset_clip();
     let st = &f.state;
+    // The F-16's mission computer down: only the standby reticle, at its depression.
+    if let Some(mils) = st.standby_reticle {
+        standby_reticle(c, f.scale, mils);
+        return;
+    }
     let inv = f.orientation.inverse();
     let (h, down) = horizon_axes(f);
 
@@ -234,6 +239,9 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     let jet_borne = f.vtol.is_some_and(|v| v.nozzle > HOVER_NOZZLE);
     let hover = (f.heli.is_some() || jet_borne) && f.knots < HOVER_KNOTS;
     let fpm_raw = if hover { Some(Vec2::new(CX, CY)) } else { project(inv * f.path_dir, f.scale) };
+    // The drift cut-out holds it in the middle across: only its climb or dive shows.
+    let fpm_raw =
+        if st.drift_cutout && !hover { fpm_raw.map(|p| Vec2::new(CX, p.y)) } else { fpm_raw };
     let fld = field(f);
     let fpm = fpm_raw.map_or(Vec2::new(CX, fld.1.y), |p| p.clamp(fld.0, fld.1));
     let caged = fpm_raw.is_none_or(|p| !inside(fld, p));
@@ -555,6 +563,18 @@ pub(crate) fn altitude_text(alt: f32) -> String {
     if a >= 1000 { format!("{},{:03}", a / 1000, a % 1000) } else { a.to_string() }
 }
 
+/// The standby reticle: a 50 mil ring with a centre dot and four ticks, `mils` under the
+/// boresight (the ICP's RET DEPR wheel).
+pub(super) fn standby_reticle(c: &mut Canvas, scale: f32, mils: u16) {
+    let centre = Vec2::new(CX, CY + mils as f32 / 1000.0 * scale);
+    let r = 0.05 * scale;
+    c.ring(centre, r, THIN, INK);
+    c.ring(centre, 1.5, PEN, INK);
+    for d in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+        c.polyline(&[centre + d * r, centre + d * (r + 0.015 * scale)], THIN, INK);
+    }
+}
+
 /// Altitude scale (right): 0.2 pixels per foot, ticks every 100 ft, labels every 500 ft
 /// ("12,5" = 12,500), the boxed readout and the radar altitude below it when low, "TF" under
 /// that while the autopilot follows the terrain.
@@ -596,6 +616,25 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
             &format!("R {:05}", (f.radar_alt / 10.0).round() as i32 * 10),
             Align::Right,
         );
+    }
+    // The F-16's helmet being aligned: the reference cross on the boresight.
+    if f.state.hmcs_cross {
+        let o = Vec2::new(CX, CY);
+        c.stroke(o - Vec2::X * 40.0, o + Vec2::X * 40.0, PEN, INK);
+        c.stroke(o - Vec2::Y * 40.0, o + Vec2::Y * 40.0, PEN, INK);
+    }
+    // The F-16's INS ready to navigate while it aligns: ALIGN under the boresight, flashing
+    // once fully aligned.
+    if let Some(flash) = f.state.align
+        && (!flash || f.blink)
+    {
+        text(c, CX, CY + 150.0, "ALIGN", Align::Centre);
+    }
+    // The F-16's altitude advisory floor under it, flashing while it warns.
+    if let Some(cara) = f.state.alow
+        && (!f.state.alow_warn || f.blink)
+    {
+        small(c, x - 22.0, CY + 54.0, &format!("AL {cara}"), Align::Right);
     }
     // Terrain following under it.
     if f.terrain_following {

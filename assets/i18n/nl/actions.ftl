@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-jammer
 action-ecm = ECM
 action-decoy = Lokvogel
+action-cmds-dispense = Tegenmaatregelprogramma (F-16 CMS)
 action-gear = Landingsgestel
 action-autopilot = Automatische piloot
 action-bay-doors = Bomschachtdeuren

@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = ІЧ-глушник
 action-ecm = ECM
 action-decoy = Хибна ціль
+action-cmds-dispense = Програма контрзаходів (F-16 CMS)
 action-gear = Шасі
 action-autopilot = Автопілот
 action-bay-doors = Стулки відсіків

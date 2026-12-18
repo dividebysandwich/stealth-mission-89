@@ -14,6 +14,7 @@ action-chaff = Chaff
 action-ir-jammer = Zakłócacz IR
 action-ecm = ECM
 action-decoy = Wabik
+action-cmds-dispense = Program środków przeciwdziałania (F-16 CMS)
 action-gear = Podwozie
 action-autopilot = Autopilot
 action-bay-doors = Drzwi komór uzbrojenia

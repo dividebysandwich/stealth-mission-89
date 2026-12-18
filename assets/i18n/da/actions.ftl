@@ -15,6 +15,7 @@ action-chaff = Chaff
 action-ir-jammer = IR-jammer
 action-ecm = ECM
 action-decoy = Lokkemiddel
+action-cmds-dispense = Modforanstaltningsprogram (F-16 CMS)
 action-gear = Understel
 action-autopilot = Autopilot
 action-bay-doors = Skaktdøre

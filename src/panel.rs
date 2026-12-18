@@ -839,16 +839,20 @@ pub struct PanelParams<'w, 's> {
     pub ufc: Res<'w, crate::strike_eagle::ufc::Ufc>,
     /// The F/A-18E's and EA-18G's integrated fuel/engine indicator (its bingo fuel).
     pub ifei: Res<'w, crate::ifei::Ifei>,
+    /// The F-16's data entry display's page and its ICP's settings (`viper`; its bingo fuel).
+    pub ded: Res<'w, crate::viper::DedScreen>,
+    pub icp: Res<'w, crate::viper::icp::Icp>,
 }
 
 impl PanelParams<'_, '_> {
     /// The flown aircraft's bingo fuel (lbs), below which the low-fuel light blinks: the
-    /// IFEI's setting in the Super Hornets.
+    /// IFEI's setting in the Super Hornets, the DED's BINGO page's in the F-16.
     pub fn bingo(&self) -> f32 {
         use crate::aircraft::AircraftKind as K;
         let own = self.settings.aircraft.spec().flight().bingo;
         match self.settings.aircraft {
             K::FA18E | K::EA18G => self.ifei.bingo.unwrap_or(own),
+            K::F16 => self.icp.bingo.unwrap_or(own),
             _ => own,
         }
     }
@@ -1072,6 +1076,19 @@ impl PanelParams<'_, '_> {
             return;
         }
         const AMBER: u8 = 18;
+        // The F-16's: its ICP's page (the flight's, else the REFERENCE window's preview: the
+        // CNI page as set up).
+        if settings.aircraft == crate::aircraft::AircraftKind::F16 {
+            let preview;
+            let ded = if self.settings.aircraft == crate::aircraft::AircraftKind::F16 {
+                &self.ded.0
+            } else {
+                preview = crate::viper::pages::render(&default(), &default());
+                &preview
+            };
+            crate::viper::ded::draw(c, fonts, ded, 4, 4, DED_SCALE, AMBER, 5);
+            return;
+        }
         // The F/A-18E's scratchpad (and the EA-18G's back seat's) is on the up-front
         // controller's green touchscreen.
         let green = matches!(settings.cockpit().0, PanelStyle::Fa18e | PanelStyle::Ea18gEwo);

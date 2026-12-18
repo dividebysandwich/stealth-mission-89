@@ -83,8 +83,23 @@ UP = Vector((0.0, math.sin(PANEL_TILT), math.cos(PANEL_TILT)))
 NORMAL = Vector((0.0, -math.cos(PANEL_TILT), math.sin(PANEL_TILT)))
 
 
+# The consoles' flat tops aft of the stick and the throttle, read by the pilot looking down at
+# them (layout x >= CONSOLE_TOP_U right, <= -CONSOLE_TOP_U left): on the right console layout x
+# grows aft from CONSOLE_TOP_MID at CONSOLE_TOP_Y, layout y grows inboard from the console's
+# middle (the panels' tops outboard, their rows along the aircraft); the left console mirrored.
+# The power panels.
+CONSOLE_TOP_U = 2000.0
+CONSOLE_TOP_MID = 2280.0
+CONSOLE_TOP_Y = -0.20
+
+
 def section(u):
-    """-4 / 4 left / right slope, 3 right console, -1 / 1 left / right wing, 0 centre column."""
+    """-4 / 4 left / right slope, 3 right console, -1 / 1 left / right wing, 0 centre column,
+    -5 / 5 the left / right console's flat top."""
+    if u >= CONSOLE_TOP_U:
+        return 5
+    if u <= -CONSOLE_TOP_U:
+        return -5
     if u >= 1100.0:
         return 4
     if u <= -CONSOLE_U:
@@ -107,6 +122,10 @@ def basis(sec):
     if abs(sec) == 4:
         d = Vector((0.0, SLOPE_TOP[0] - CONSOLE_END, SLOPE_TOP[1] - CONSOLE_TOP)).normalized()
         return RIGHT, Vector((0.0, -d.z, d.y)), d
+    if abs(sec) == 5:
+        # Facing up; up the layout = outboard, across it = aft (right) or forward (left).
+        s = math.copysign(1, sec)
+        return Vector((0.0, -s, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((s, 0.0, 0.0))
     # Console: facing up, tilted towards the pilot; up the layout = forward.
     up = Vector((0.0, math.cos(ADVISORY_TILT), math.sin(ADVISORY_TILT)))
     normal = Vector((0.0, -math.sin(ADVISORY_TILT), math.cos(ADVISORY_TILT)))
@@ -126,6 +145,9 @@ def point(u, v, offset=0.0, plane=False):
     elif abs(sec) == 1:
         hinge = PANEL_CENTRE + RIGHT * (s * HINGE / 1000) - UP * (v / 1000)
         p = hinge + d * ((u - s * HINGE) / 1000)
+    elif abs(sec) == 5:
+        mid = Vector((s * sum(CONSOLE_X) / 2, CONSOLE_TOP_Y, CONSOLE_TOP + 0.004))
+        p = mid + d * ((u - s * CONSOLE_TOP_MID) / 1000) - up * (v / 1000)
     elif abs(sec) == 4:
         mid = Vector((s * sum(SLOPE_X) / 2, (CONSOLE_END + SLOPE_TOP[0]) / 2, (CONSOLE_TOP + SLOPE_TOP[1]) / 2))
         p = mid + d * ((u - s * (700.0 if s < 0 else 1200.0)) / 1000) - up * (v / 1000)
@@ -182,12 +204,26 @@ def material(name, like):
 
 for n, like in (("hsi", "adi"), ("screen_rwr", "adi"), ("ded", "adi"), ("trackcam_left", "trackcam")):
     material(n, like)
-# Guard covers and red buttons (not a shared material: the game takes its colour from the model).
-red = material("red", "yellow")
-red.diffuse_color = (0.55, 0.04, 0.03, 1.0)
-for nd in red.node_tree.nodes if red.use_nodes else ():
-    if nd.type == "BSDF_PRINCIPLED":
-        nd.inputs["Base Color"].default_value = red.diffuse_color
+# Guard covers and red buttons, the AVIONICS POWER panel's grey pointer knobs with their white
+# index lines and its chrome toggle switches (not shared materials: the game takes their colours
+# from the model).
+def own_material(name, like, colour, metallic=None, roughness=None):
+    m = material(name, like)
+    m.diffuse_color = colour
+    for nd in m.node_tree.nodes if m.use_nodes else ():
+        if nd.type == "BSDF_PRINCIPLED":
+            nd.inputs["Base Color"].default_value = colour
+            if metallic is not None:
+                nd.inputs["Metallic"].default_value = metallic
+            if roughness is not None:
+                nd.inputs["Roughness"].default_value = roughness
+    return m
+
+
+red = own_material("red", "yellow", (0.55, 0.04, 0.03, 1.0))
+own_material("knob_grey", "yellow", (0.16, 0.165, 0.17, 1.0), 0.0, 0.7)
+own_material("knob_white", "yellow", (0.85, 0.85, 0.85, 1.0), 0.0, 0.6)
+own_material("chrome", "metal", (0.62, 0.63, 0.65, 1.0), 1.0, 0.18)
 
 
 # --- building blocks
@@ -371,6 +407,127 @@ def control(key, r, offset, effect, kind, round=False):
         mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -height, cz), parent=hl, props={"no_shadow": True})
 
 
+def hit_area(r, offset, effect):
+    """A place to press with no face of its own (a thumbwheel's half): the control's frame and
+    its highlight, nothing that moves."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "wheel", "half": [hw, hh], "height": 0.004, "travel": 0.0})
+    empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    t = 0.0015
+    for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -0.004, cz), parent=hl, props={"no_shadow": True})
+
+
+def switch_control(key, r, offset, effect):
+    """A toggle switch: its legend plate (the atlas face) on the surface, a collar and the lever
+    (the `moving` part, leaning to its position about the control's X)."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "switch", "half": [hw, hh], "height": 0.012, "travel": 0.0})
+    mesh_object("atlas", quad_mesh("atlas", 2 * hw, 2 * hh, "atlas", -0.0004), (0, 0, 0), parent=c, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    mesh_object("metal", cylinder_mesh("metal", 0.004, 0.003, "metal", n=KNOB), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("metal", box_mesh("metal", (0.003, 0.014, 0.003), "metal", (0.0, -0.007, 0.0)), (0, 0, 0), parent=moving)
+    mesh_object("metal", cylinder_mesh("metal", 0.0024, 0.003, "metal", centre=(0.0, -0.0125, 0.0), n=KNOB), (0, 0, 0), parent=moving)
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    t = 0.0015
+    for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -0.001, cz), parent=hl, props={"no_shadow": True})
+
+
+def knob_control(key, r, offset, effect):
+    """A rotary knob: a dark skirt, the knob (the `moving` part, turned to its position about
+    the control's face normal) with its top the atlas face."""
+    x, y, w, h = r
+    rad = min(w, h) / 2000
+    height = 0.012
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "knob", "half": [rad, rad], "height": height, "travel": 0.0})
+    mesh_object("black", cylinder_mesh("black", rad + 0.002, 0.003, "black", n=ROUND), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("dark", cylinder_mesh("dark", rad, height - 0.0004, "dark", n=ROUND), (0, 0, 0), parent=moving)
+    mesh_object("atlas", disc_mesh("atlas", rad, "atlas", -height), (0, 0, 0), parent=moving, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    t = 0.0015
+    for (cx, cz, sx, sz) in ((0, rad + t, 2 * rad + 2 * t, t), (0, -rad - t, 2 * rad + 2 * t, t), (rad + t, 0, t, 2 * rad), (-rad - t, 0, t, 2 * rad)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -0.001, cz), parent=hl, props={"no_shadow": True})
+
+
+def highlight_frame(c, hw, hh, z, t=0.0015):
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, z, cz), parent=hl, props={"no_shadow": True})
+
+
+def toggle_control(r, offset, effect):
+    """A chrome bat toggle switch on a panel plate (its legends the plate's): the knurled nut
+    round its bushing, the lever (the `moving` part, leaning about the control's X to its
+    position) with the bat's rounded tip."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "toggle", "half": [hw, hh], "height": 0.019, "travel": 0.0})
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0056, 0.0018, "chrome", n=12), (0, 0, 0), parent=c)
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0047, 0.0012, "chrome", centre=(0.0, -0.0018, 0.0), n=6), (0, 0, 0), parent=c)
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0034, 0.0042, "chrome", n=12), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0015, 0.0135, "chrome", n=8, r2=0.0021), (0, 0, 0), parent=moving)
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0026, 0.0035, "chrome", centre=(0.0, -0.0135, 0.0), n=10, r2=0.0016), (0, 0, 0), parent=moving)
+    highlight_frame(c, hw, hh, -0.001)
+
+
+def pointer_control(r, offset, effect, sweep=None, mount=None):
+    """A grey pointer knob on a panel plate (its positions engraved round it): a round skirt
+    and a bar across it, a white index line along the bar to its pointing end (the `moving`
+    part, turned about the control's face normal; the control turned `mount` rad clockwise
+    so its middle position points there)."""
+    x, y, w, h = r
+    d = min(w, h) / 1000
+    rad = d / 2 - 0.0005
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    props = {"control": effect, "kind": "pointer", "half": [rad, rad], "height": 0.014, "travel": 0.0}
+    if sweep is not None:
+        props["sweep"] = sweep
+    rot = quat(rotation(x + w / 2))
+    if mount:
+        rot = rot @ Quaternion((0.0, 1.0, 0.0), mount)
+    c = empty(name, rect_point(r, offset), rot, props=props)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("knob_grey", cylinder_mesh("knob_grey", rad, 0.0045, "knob_grey", n=ROUND), (0, 0, 0), parent=moving)
+    mesh_object("knob_grey", cylinder_mesh("knob_grey", rad, 0.0015, "knob_grey", centre=(0.0, -0.0045, 0.0), n=ROUND, r2=rad - 0.0012), (0, 0, 0), parent=moving)
+    # The bar: wider at its tail, narrowing to the pointing end (up the control's Z).
+    bw, top = 0.40 * d, 0.014
+    tail, tip = -0.42 * d, 0.47 * d
+    outline = [(-bw / 2, tail), (bw / 2, tail), (bw * 0.36, tip), (-bw * 0.36, tip)]
+    me = bpy.data.meshes.new("knob_grey")
+    bm = bmesh.new()
+    front = [bm.verts.new((u, -top, v)) for u, v in outline]
+    back = [bm.verts.new((u, -0.004, v)) for u, v in outline]
+    bm.faces.new(front)
+    bm.faces.new(back[::-1])
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    uv = bm.loops.layers.uv.new()
+    for f in bm.faces:
+        for l in f.loops:
+            l[uv].uv = (0.0, 0.0)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mats["knob_grey"])
+    mesh_object("knob_grey", me, (0, 0, 0), parent=moving)
+    # The index line: black edged white, from the middle to the pointing end.
+    length = tip - 0.002
+    mesh_object("black", box_mesh("black", (0.0034, 0.0003, length), "black", (0.0, -top - 0.00015, length / 2)), (0, 0, 0), parent=moving)
+    mesh_object("knob_white", box_mesh("knob_white", (0.0018, 0.0004, length - 0.0006), "knob_white", (0.0, -top - 0.0002, length / 2)), (0, 0, 0), parent=moving)
+    highlight_frame(c, rad, rad, -0.001)
+
+
 def screen(mat, r, offset, behind=None, round=False):
     """A display over the rectangle r: a quad, or a disc in a bezel (the round instruments)."""
     # A library instrument in the attitude indicator's or the HSI's place.
@@ -482,7 +639,8 @@ for s in (-1, 1):
     box("panel_grey", "panel_grey", (s * WALL_X, 0.05, (SILL - 1.0) / 2), (0.02, 1.4, 1.0 + SILL))  # walls
     box("frame", "frame", (s * (WALL_X - 0.01), 0.05, SILL), (0.04, 1.4, 0.02))  # canopy sills
     cx = s * sum(CONSOLE_X) / 2
-    y0, y1 = -0.31, CONSOLE_END
+    # (Back past the seat's front: the right one's AVIONICS POWER panel aft of the SNSR PWR.)
+    y0, y1 = -0.39, CONSOLE_END
     box("panel_grey", "panel_grey", (cx, (y0 + y1) / 2, (CONSOLE_TOP - 1.0) / 2), (CONSOLE_X[1] - CONSOLE_X[0], y1 - y0, 1.0 + CONSOLE_TOP))
     box("dark", "dark", (cx, (y0 + y1) / 2, CONSOLE_TOP + 0.002), (CONSOLE_X[1] - CONSOLE_X[0] - 0.01, y1 - y0 - 0.02, 0.004))
     # Sloped panel from the console's end to the main panel (the side buttons and gear on it).
@@ -564,6 +722,8 @@ plates = [
     ("dark", (-750.0, -108.0, 48.0, 40.0)),  # gear lights (left slope)
     ("dark", (-768.0, -66.0, 46.0, 54.0)),  # flaps, brakes and autopilot under them
     ("black", (90.0, -157.0, 126.0, 60.0)),  # data entry display
+    ("black", (92.0, -95.0, 124.0, 20.0)),  # the game's keys under it
+    ("black", (2190.0, -72.0, 84.0, 120.0)),  # sensor power (right console)
     ("dark", (1146.0, -74.0, 80.0, 75.0)),  # countermeasures (right slope)
     ("black", (1146.0, 24.0, 110.0, 70.0)),  # switches under them
     ("black", (-326.0, 14.0, 52.0, 110.0)),  # switches low on the left wing
@@ -571,19 +731,26 @@ plates = [
 ]
 for mat, r in plates:
     panel_box(mat, mat, r, PLATE)
-# Up-front controls' thumb wheels (symbology and brightness left, reticle and contrast right),
-# the drift cut-out switch, the data control switch and the two knobs right of the keypad.
+# The AVIONICS POWER panel (`viper::plates`): its plate (the legends its atlas face), a Dzus
+# fastener at each corner and three small screws among the switches.
+AVIONICS_PLATE = next(f["rect"] for f in layout["faces"] if f["key"] == "Item(ViperPlate(AvionicsPower))")
+panel_box("black", "black", AVIONICS_PLATE, PLATE)
+ax, ay, aw, ah = AVIONICS_PLATE
+for u, v in ((4.5, 4.5), (aw - 4.5, 4.5), (4.5, ah - 4.5), (aw - 4.5, ah - 4.5)):
+    mesh_object("dark", cylinder_mesh("dark", 0.0032, 0.0016, "dark", n=12, r2=0.0026), point(ax + u, ay + v, PLATE), rotation(ax + u))
+    mesh_object("black", box_mesh("black", (0.0045, 0.0004, 0.0008), "black", (0.0, -0.0016, 0.0)), point(ax + u, ay + v, PLATE), rotation(ax + u))
+for u, v in ((34.9, 31.0), (111.1, 31.0), (94.0, 83.0)):
+    mesh_object("dark", cylinder_mesh("dark", 0.0018, 0.0008, "dark", n=8), point(ax + u, ay + v, PLATE), rotation(ax + u))
+# The ICP's thumbwheels' drums (symbology and brightness left, reticle and contrast right; their
+# halves are the controls) and the data control switch's stem among its four caps.
 for u in (-77.0, 77.0):
     wheel(u, -118.0, PLATE)
     wheel(u, -84.0, PLATE)
-toggle(52.0, -124.0, PLATE)
-knob(52.0, -100.0, 0.006, 0.010, offset=PLATE)
-knob(52.0, -66.0, 0.008, 0.014, "dark", offset=PLATE)
+knob(-15.0, -64.5, 0.004, 0.012, offset=PLATE)
 # A few switches on the right slope's lower part and low on the left of the panel.
 for v in (40.0, 60.0, 80.0):
     toggle(1160.0, v, PLATE, up=(v != 60.0))
     toggle(1200.0, v, PLATE, up=(v == 60.0))
-knob(1240.0, 60.0, 0.008, 0.012, offset=PLATE)
 for v in (30.0, 56.0, 82.0):
     toggle(-312.0, v, PLATE, up=(v != 56.0))
     toggle(-288.0, v, PLATE, up=(v == 56.0))
@@ -670,6 +837,16 @@ for f in layout["faces"]:
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), 0.0, PLATE + 0.005)
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
+    elif f["kind"] == "wheel":
+        hit_area(f["rect"], PLATE, f["control"])
+    elif f["kind"] == "switch":
+        switch_control(f["key"], f["rect"], PLATE, f["control"])
+    elif f["kind"] == "knob":
+        knob_control(f["key"], f["rect"], PLATE, f["control"])
+    elif f["kind"] == "toggle":
+        toggle_control(f["rect"], PLATE, f["control"])
+    elif f["kind"] == "pointer":
+        pointer_control(f["rect"], PLATE, f["control"], f.get("sweep"), f.get("mount"))
     else:
         control(f["key"], f["rect"], PLATE, f["control"], f["kind"], f["round"])
 
@@ -705,7 +882,8 @@ def console_panel(x0, x1, y0, y1, rows, h=0.006):
             fitting(c, Vector((x0 + (x1 - x0) * (j + 0.5) / len(row), y, CONSOLE_FACE + h)))
 
 
-for s in (-1, 1):
+# (On the left console only: the right one's place aft of the stick has the power panels.)
+for s in (-1,):
     def side(x0, x1, y0, y1, rows):
         """A panel given for the right console (x outwards), mirrored on the left."""
         console_panel(*sorted((s * x0, s * x1)), y0, y1, [r if s > 0 else r[::-1] for r in rows])
@@ -824,6 +1002,14 @@ recline = Matrix.Translation(hip) @ Matrix.Rotation(math.radians(15.0), 4, "X") 
 for o in root.children:
     if o.name.startswith(("seat_95", "cushion_96", "cushion_97", "metal_98", "metal_99")):
         o.matrix_world = recline @ o.matrix_world
+# The seat between the consoles (they start CONSOLE_X[0] out, the right one's AVIONICS POWER
+# panel beside the seat back): its shell narrowed to their gap, the rails behind it moved in.
+for o in root.children:
+    if o.name.startswith("seat_95"):
+        o.matrix_world = Matrix.Diagonal((0.78, 1.0, 1.0, 1.0)) @ o.matrix_world
+    elif o.name.startswith(("metal_98", "metal_99")):
+        side = math.copysign(1.0, o.matrix_world.translation.x or sum((o.matrix_world @ v.co).x for v in o.data.vertices))
+        o.matrix_world = Matrix.Translation((-side * 0.085, 0.0, 0.0)) @ o.matrix_world
 # Target buttons on the left slope, ahead of the throttle, faces up towards the pilot.
 for i, n in enumerate(["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]):
     o = objs[n]
