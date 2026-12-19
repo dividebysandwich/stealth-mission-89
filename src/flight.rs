@@ -134,7 +134,7 @@ pub struct FlightConstants {
     pub speed_lag: f32,
     /// Engine spool: thrust += (set - thrust) / spool_div per second.
     pub spool_div: f32,
-    /// Fuel burn every 2 s: set^2 / fuel_div + 2 (F-15: 750).
+    /// Fuel burn every 2 s: set^2 / fuel_div + 2 (F-15: 750); at idle `IDLE_FUEL`.
     pub fuel_div: f32,
     /// Nominal frames per sim second, for per-frame terms.
     pub fs: f32,
@@ -1565,6 +1565,8 @@ const AB_LIGHT: f32 = 1.5;
 const AB_OUT: f32 = 4.0;
 /// The full afterburner's fuel burn, in full dry thrust burns.
 const AB_FUEL: f32 = 3.0;
+/// The fuel burn at idle, in full dry thrust burns.
+const IDLE_FUEL: f32 = 0.1;
 /// The classic model: thrust (percent) the full afterburner adds.
 const CLASSIC_AFTERBURNER: f32 = 22.0;
 
@@ -1574,12 +1576,21 @@ pub fn fuel_flow(a: &Aircraft, k: &FlightConstants) -> f32 {
     if a.fuel <= 0.0 {
         return 0.0;
     }
-    let mut burn = (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
-    if a.set_thrust != 0.0 {
-        burn += (a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak;
-    }
+    let ab = (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
     // Burnt every 2 s.
-    burn * 30.0
+    (ab + dry_burn(a, k)) * 30.0
+}
+
+/// The fuel (lb) the engine burns in 2 s at the throttle's setting without the afterburner; a
+/// leak loses more with the throttle open.
+fn dry_burn(a: &Aircraft, k: &FlightConstants) -> f32 {
+    let burn = |set: f32| (set * set / k.fuel_div).floor() + 2.0;
+    if a.set_thrust > 0.0 { burn(a.set_thrust) + a.damage.fuel_leak } else { idle_burn(k) }
+}
+
+/// The fuel (lb) the engine burns in 2 s at idle (not more than with the throttle just open).
+fn idle_burn(k: &FlightConstants) -> f32 {
+    (((100.0 * 100.0 / k.fuel_div).floor() + 2.0) * IDLE_FUEL).min(2.0)
 }
 
 /// Thrust spool and fuel burn (engine damage caps the thrust).
@@ -1635,9 +1646,7 @@ fn engine(a: &mut Aircraft, controls: &FlightControls, k: &FlightConstants, dt: 
     a.fuel_timer += dt;
     while a.fuel_timer >= 2.0 {
         a.fuel_timer -= 2.0;
-        if a.set_thrust != 0.0 {
-            a.burn((a.set_thrust * a.set_thrust / k.fuel_div).floor() + 2.0 + a.damage.fuel_leak);
-        }
+        a.burn(dry_burn(a, k));
         a.burn((a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor());
     }
     if a.fuel <= 0.0 {
@@ -2535,6 +2544,31 @@ mod tests {
         );
         println!("F-16: 300 to 450 kt with the afterburner: {t450:?} s");
         assert!(t450.is_some_and(|t| t > 8.5), "{t450:?}");
+    }
+
+    /// At idle every jet burns a little, not more than with the throttle just open, and the
+    /// gauge shows what it burns.
+    #[test]
+    fn idling_burns_fuel() {
+        for kind in crate::aircraft::AircraftKind::ALL {
+            let k = kind.spec().flight();
+            if k.heli.is_some() {
+                continue;
+            }
+            let at = |set: f32| {
+                let mut a = Aircraft::new_on_runway(k.fuel);
+                a.set_thrust = set;
+                fuel_flow(&a, &k)
+            };
+            let (idle, open, full) = (at(0.0), at(5.0), at(100.0));
+            assert!(idle > 0.0 && idle <= open && idle < 0.25 * full, "{kind:?}: {idle} {full}");
+            let mut a = Aircraft::new_on_runway(k.fuel);
+            for _ in 0..61 * 60 {
+                engine(&mut a, &FlightControls::default(), &k, 1.0 / 60.0);
+            }
+            let burnt = k.fuel - a.fuel;
+            assert!((burnt - idle).abs() < 0.1 * idle, "{kind:?}: {burnt} of {idle}");
+        }
     }
 
     /// The throttle lever with an afterburner: dry thrust up to the detent, full dry thrust in

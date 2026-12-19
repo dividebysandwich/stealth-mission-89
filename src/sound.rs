@@ -40,9 +40,8 @@
 //!   heard when their sound gets to the ear at the speed of sound; those further away than
 //!   `EXPLOSION_REACH` are not heard.
 //! - A jet plays `jet_engine.flac` and `jet_wind.flac`: the engine pitched with its rpm
-//!   (winding up quickly from 0 when the throttle opens, idling in the air with it closed,
-//!   running down when it closes on the ground or the fuel runs out), the wind louder with
-//!   airspeed; the lit afterburner roars over the engine (`afterburner.flac`, louder with its
+//!   (idling with the throttle closed, on the ground as in the air, running down when the fuel
+//!   runs out), the wind louder with airspeed; the lit afterburner roars over the engine (`afterburner.flac`, louder with its
 //!   setting, with a deeper thump as it lights). All only play at level 3.
 //! - A helicopter's rotor (`heli_rotor.flac`) plays at the rotor speed, louder with the torque
 //!   and in translational lift (the blade slap), over the turbines (`heli_turbine.flac`)
@@ -1036,7 +1035,7 @@ fn flight_sounds(
     mut actions: MessageReader<ActionEvent>,
     player: Query<(&Aircraft, &crate::world::WorldPos), With<Player>>,
     mission: Option<Res<crate::mission::ActiveMission>>,
-    mut prev: Local<Option<(bool, f32)>>,
+    mut prev: Local<Option<bool>>,
     mut said_takeoff: Local<bool>,
     mut said_land: Local<bool>,
     mut been_away: Local<bool>,
@@ -1050,18 +1049,10 @@ fn flight_sounds(
             Action::Gear if !a.on_ground => {
                 out.write(PlaySound { id: 19, priority: DIRECT });
             }
-            Action::ThrottleIdle if !helicopter => {
-                out.write(PlaySound { id: 12, priority: 0 });
-            }
             _ => {}
         }
     }
-    let (was_on_ground, prev_thrust) = prev.unwrap_or((a.on_ground, a.thrust));
-    // Spool up when the throttle is raised from zero actual thrust (a helicopter's turbines
-    // keep running).
-    if prev_thrust == 0.0 && a.set_thrust > 0.0 && !helicopter {
-        out.write(PlaySound { id: 11, priority: 2 });
-    }
+    let was_on_ground = prev.unwrap_or(a.on_ground);
     // Touchdown in a landing corridor (a helicopter's anywhere).
     if a.on_ground && !was_on_ground && (a.in_landing_corridor || helicopter) {
         out.write(PlaySound { id: 10, priority: 2 });
@@ -1101,7 +1092,7 @@ fn flight_sounds(
             out.write(PlaySound { id: 45, priority: DIRECT });
         }
     }
-    *prev = Some((a.on_ground, a.thrust));
+    *prev = Some(a.on_ground);
 }
 
 /// An engine loop through the filter, its speed set with its `Pitch`.
@@ -1231,12 +1222,12 @@ fn jet_sounds(
         }
         return;
     }
-    // The engine runs with fuel left and the throttle open (in the air also closed, at idle);
-    // it winds up to idle at a steady rate, then follows the thrust.
+    // The engine runs with fuel left, with the throttle closed at idle; it winds up to idle at a
+    // steady rate, then follows the thrust.
     let dt = time.delta_secs();
-    let running = (a.set_thrust > 0.0 || !a.on_ground) && a.fuel > 0.0;
+    let running = a.fuel > 0.0;
     let target = JET_IDLE + (1.0 - JET_IDLE) * (a.thrust / 100.0).clamp(0.0, 1.0);
-    // A flight starting in the air starts with the engine running.
+    // A flight starts with the engine running.
     *rpm = if a.time < 0.2 {
         if running { target } else { 0.0 }
     } else if !running {
