@@ -45,6 +45,7 @@ kg-throttle-up = Μανέτα ισχύος (collective) πάνω
 kg-throttle-down = Μανέτα ισχύος (collective) κάτω
 kg-throttle-max = Πλήρης ισχύς
 kg-throttle-idle = Ρελαντί
+kg-throttle-cut-off = Μοχλός ισχύος κλειστός / ρελαντί (διακοπή κινητήρα)
 kg-nozzle-down = Ακροφύσια κάτω / πίσω (Harrier· κρατημένο: κίνηση)
 kg-nozzle-hover = Ακροφύσια στον αναστολέα αιώρησης
 kg-nozzle-full-aft = Ακροφύσια τελείως πίσω

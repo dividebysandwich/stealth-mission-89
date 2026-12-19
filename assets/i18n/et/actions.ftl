@@ -5,6 +5,7 @@ action-throttle-up = Gaas juurde
 action-throttle-down = Gaas maha
 action-throttle-max = Gaas maksimum
 action-throttle-idle = Gaas tühikäik
+action-throttle-cut-off = Gaasihoob väljas / tühikäik (mootori seiskamine)
 action-select-weapon = Relva valik
 action-fire-weapon = Relva tulistamine
 action-jettison-select = Valikuline äraheide

@@ -5,6 +5,7 @@ action-throttle-up = Throttle up
 action-throttle-down = Throttle down
 action-throttle-max = Throttle max
 action-throttle-idle = Throttle idle
+action-throttle-cut-off = Throttle off / idle (engine cut-off)
 action-select-weapon = Select weapon
 action-fire-weapon = Fire weapon
 action-jettison-select = Selective jettison

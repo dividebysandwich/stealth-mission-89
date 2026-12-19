@@ -564,7 +564,7 @@ menu-lined-up = SALIDA EN PISTA
         No: empiezas en la plataforma y rodas hasta la pista; tus puntos ruedan detrás de ti
 menu-cold-start = ARRANQUE EN FRÍO
     .facts =
-        Activado: un F-16 en la plataforma empieza con la aviónica apagada: encenderla y alinear el INS
+        Sí: en la plataforma todo está apagado: arranca el motor, enciende la aviónica y alinea el INS (F-16)
         Desactivado: todo encendido y alineado
 menu-fly-vr = VOLAR EN VR
     .facts =

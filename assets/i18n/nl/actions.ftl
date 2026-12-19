@@ -4,6 +4,7 @@ action-throttle-up = Gas erbij
 action-throttle-down = Gas eraf
 action-throttle-max = Vol gas
 action-throttle-idle = Gas stationair
+action-throttle-cut-off = Gashendel uit / stationair (motor afsluiten)
 action-select-weapon = Wapen kiezen
 action-fire-weapon = Wapen afvuren
 action-jettison-select = Selectief afwerpen

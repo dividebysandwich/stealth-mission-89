@@ -45,6 +45,7 @@ kg-throttle-up = Przepustnica (skok ogólny) więcej
 kg-throttle-down = Przepustnica (skok ogólny) mniej
 kg-throttle-max = Pełna moc
 kg-throttle-idle = Bieg jałowy
+kg-throttle-cut-off = Przepustnica odcięta / bieg jałowy (wyłączenie silnika)
 kg-nozzle-down = Dysze w dół / do tyłu (Harrier; przytrzymane: ruch)
 kg-nozzle-hover = Dysze do oporu zawisu
 kg-nozzle-full-aft = Dysze całkiem do tyłu

@@ -47,6 +47,7 @@ kg-throttle-up = スロットル（コレクティブ）増
 kg-throttle-down = スロットル（コレクティブ）減
 kg-throttle-max = フルパワー
 kg-throttle-idle = アイドル
+kg-throttle-cut-off = スロットル オフ / アイドル（エンジン停止）
 kg-nozzle-down = ノズル下向き / 後方（ハリアー、長押しで連続）
 kg-nozzle-hover = ノズルをホバリングストップへ
 kg-nozzle-full-aft = ノズルを完全に後方へ

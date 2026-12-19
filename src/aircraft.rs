@@ -1969,6 +1969,11 @@ pub fn wingtips(kind: AircraftKind, sweep: f32) -> Option<[Vec3; 2]> {
 }
 
 impl AircraftKind {
+    /// Its engine can be started and shut down (`flight::start`): the menu offers a cold start.
+    pub fn cold_startable(self) -> bool {
+        self.spec().flight().start.is_some()
+    }
+
     /// The stealth types (F-117A, F-22A, RAH-66) offer the RCS page on their MFDs.
     /// The cargo jet: its missions are airdrops and deliveries (`stealth_mission::airlift`).
     pub fn airlifter(self) -> bool {

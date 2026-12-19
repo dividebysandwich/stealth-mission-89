@@ -5,6 +5,7 @@ action-throttle-up = Gáz fel
 action-throttle-down = Gáz le
 action-throttle-max = Teljes gáz
 action-throttle-idle = Alapjárat
+action-throttle-cut-off = Gázkar kikapcsolva / alapjárat (hajtóműleállítás)
 action-select-weapon = Fegyver kiválasztása
 action-fire-weapon = Fegyver kilövése
 action-jettison-select = Szelektív ledobás

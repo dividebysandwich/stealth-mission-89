@@ -48,6 +48,7 @@ kg-throttle-up = Throttle (collective) 'il fuq
 kg-throttle-down = Throttle (collective) 'l isfel
 kg-throttle-max = Qawwa sħiħa
 kg-throttle-idle = Minimu
+kg-throttle-cut-off = Throttle mitfi / idle (qtugħ tal-magna)
 kg-nozzle-down = Nozzles 'l isfel / lura (Harrier; miżmum: jiċċaqlaq)
 kg-nozzle-hover = Nozzles sal-waqfien tal-hover
 kg-nozzle-full-aft = Nozzles kompletament lura

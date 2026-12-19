@@ -45,6 +45,7 @@ kg-throttle-up = Manetta (collettivo) su
 kg-throttle-down = Manetta (collettivo) giù
 kg-throttle-max = Piena potenza
 kg-throttle-idle = Minimo
+kg-throttle-cut-off = Manetta spenta / minimo (taglio motore)
 kg-nozzle-down = Ugelli in basso / indietro (Harrier; tenuto: in movimento)
 kg-nozzle-hover = Ugelli al fermo di hovering
 kg-nozzle-full-aft = Ugelli tutti indietro

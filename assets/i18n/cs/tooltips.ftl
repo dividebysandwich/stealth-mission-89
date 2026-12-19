@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Napájení trupových závěsníků (pravý: zaměřovací ko
 tip-f16-pwr-fcr = FCR: radar řízení palby (asi minuta autotestu)
 tip-f16-pwr-rdralt = RDR ALT: radiovýškoměr (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Jas symboliky HMCS: OFF, pak jasněji
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (jen baterie: kontrolky a zapalování, 5 minut), MAIN PWR (i generátory)
+tip-f16-caution-reset = Vynuluje výstražnou kontrolku ELEC SYS
+tip-f16-jfs = Startovací turbína: START 2 (oba tlakové akumulátory) roztáčí motor; při 20 % otáček přesuňte plyn z OFF na volnoběh. START 1 použije jeden akumulátor a je pomalejší
+tip-f16-eng-cont = Řízení motoru: PRI, nebo SEC (bez forsáže). Nejprve zvedněte kryt
+tip-f16-eng-cont-guard = Kryt přepínače ENG CONT
+tip-f16-cut-off = Uzávěr plynu: mezi OFF (bez paliva) a volnoběhem, při staženém plynu
 tip-knob-back = Pravé tlačítko (VR: páčka doleva): otočí zpět
 tip-f15-emd = Displej sledování motorů: otáčky, teplota, průtok paliva, trysky a tlak oleje obou motorů
 # Kokpit pilota F-15E (tip-f15-*).

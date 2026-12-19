@@ -47,6 +47,7 @@ kg-throttle-up = 스로틀 (콜렉티브) 올리기
 kg-throttle-down = 스로틀 (콜렉티브) 내리기
 kg-throttle-max = 최대 출력
 kg-throttle-idle = 아이들
+kg-throttle-cut-off = 스로틀 끔 / 아이들 (엔진 정지)
 kg-nozzle-down = 노즐 아래 / 뒤(해리어, 누르고 있으면 계속 이동)
 kg-nozzle-hover = 노즐을 호버링 정지점으로
 kg-nozzle-full-aft = 노즐을 완전히 뒤로

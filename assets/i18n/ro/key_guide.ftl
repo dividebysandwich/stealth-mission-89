@@ -47,6 +47,7 @@ kg-throttle-up = Manșa de gaze (colectiv) mai mult
 kg-throttle-down = Manșa de gaze (colectiv) mai puțin
 kg-throttle-max = Putere maximă
 kg-throttle-idle = Ralanti
+kg-throttle-cut-off = Manetă oprită / ralanti (oprirea motorului)
 kg-nozzle-down = Ajutaje în jos / spre spate (Harrier; menținut: în mișcare)
 kg-nozzle-hover = Ajutaje la opritorul de zbor staționar
 kg-nozzle-full-aft = Ajutaje complet spre spate

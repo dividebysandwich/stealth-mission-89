@@ -48,6 +48,7 @@ kg-throttle-up = Throttle (collective) naik
 kg-throttle-down = Throttle (collective) turun
 kg-throttle-max = Daya penuh
 kg-throttle-idle = Idle (minimum)
+kg-throttle-cut-off = Tuas gas mati / idle (pemutus mesin)
 kg-nozzle-down = Nozzle ke bawah / ke belakang (Harrier; ditahan: bergerak)
 kg-nozzle-hover = Nozzle ke penahan hover
 kg-nozzle-full-aft = Nozzle sepenuhnya ke belakang

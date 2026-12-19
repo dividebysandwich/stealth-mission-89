@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Alimentarea punctelor de fuzelaj (dreapta: containerul de ți
 tip-f16-pwr-fcr = FCR: radarul de conducere a tirului (aproximativ un minut de autotest)
 tip-f16-pwr-rdralt = RDR ALT: radioaltimetrul (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Intensitatea simbolurilor HMCS: OFF, apoi mai luminos
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (doar bateria: lămpi și aprindere, 5 minute), MAIN PWR (și generatoarele)
+tip-f16-caution-reset = Resetează lampa de avertizare ELEC SYS
+tip-f16-jfs = Demaror cu turbină: START 2 (ambele acumulatoare) rotește motorul; la 20 % turație duceți maneta din OFF la ralanti. START 1 folosește un acumulator și este mai lent
+tip-f16-eng-cont = Controlul motorului: PRI sau SEC (fără postcombustie). Ridicați întâi capacul
+tip-f16-eng-cont-guard = Capacul comutatorului ENG CONT
+tip-f16-cut-off = Tăierea manetei: între OFF (fără combustibil) și ralanti, cu maneta închisă
 tip-knob-back = Clic dreapta (VR: stick la stânga): îl întoarce
 tip-f15-emd = Afișaj de monitorizare a motoarelor: turația, temperatura, debitul de combustibil, ajutajele și presiunea uleiului ambelor motoare
 # Cabina pilotului F-15E (tip-f15-*).

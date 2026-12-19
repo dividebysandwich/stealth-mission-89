@@ -67,6 +67,18 @@ pub enum Key {
     Fcr,
     RdrAlt,
     HmcsInt(bool),
+    /// The ELEC panel's MAIN PWR switch a step forward (true) or aft, its CAUTION RESET button.
+    MainPwr(bool),
+    CautionReset,
+    /// The ENG & JET START panel: the JFS switch a step aft (true: to START 2) or forward, the
+    /// ENG CONT switch and its guard, the AB RESET switch held forward or aft, MAX POWER.
+    Jfs(bool),
+    EngCont,
+    EngContGuard,
+    AbReset(bool),
+    MaxPower,
+    /// The throttle's cut-off release: between OFF and idle.
+    CutOff,
 }
 
 /// Presses an F-16 ICP control (scripts: `press=Viper(Digit(4))`, `press=Viper(Entr)`).
@@ -82,7 +94,7 @@ impl Key {
 
     /// Every key: the override buttons, the keypad row by row (RCL and ENTR at the ends of
     /// the first two rows), the switches.
-    pub const ALL: [Key; 57] = [
+    pub const ALL: [Key; 68] = [
         Key::Com1,
         Key::Com2,
         Key::Iff,
@@ -140,6 +152,17 @@ impl Key {
         Key::RdrAlt,
         Key::HmcsInt(true),
         Key::HmcsInt(false),
+        Key::MainPwr(true),
+        Key::MainPwr(false),
+        Key::CautionReset,
+        Key::Jfs(true),
+        Key::Jfs(false),
+        Key::EngCont,
+        Key::EngContGuard,
+        Key::AbReset(true),
+        Key::AbReset(false),
+        Key::MaxPower,
+        Key::CutOff,
     ];
 
     /// Its name as a binding's ("ICP 4 STPT", "ICP DCS UP", "PWR MMC", "INS KNOB CW").
@@ -164,6 +187,16 @@ impl Key {
             Key::Mids(cw) => format!("PWR MIDS KNOB {}", turn(cw)),
             Key::HmcsInt(cw) => format!("HMCS KNOB {}", turn(cw)),
             Key::CmdsPrgm(cw) => format!("CMDS PRGM {}", turn(cw)),
+            Key::MainPwr(fwd) => format!("ELEC MAIN PWR {}", if fwd { "UP" } else { "DOWN" }),
+            Key::CautionReset => "ELEC CAUTION RESET".into(),
+            Key::Jfs(true) => "JFS START 2".into(),
+            Key::Jfs(false) => "JFS START 1".into(),
+            Key::EngCont => "ENG CONT PRI/SEC".into(),
+            Key::EngContGuard => "ENG CONT GUARD".into(),
+            Key::AbReset(true) => "AB RESET".into(),
+            Key::AbReset(false) => "ENG DATA".into(),
+            Key::MaxPower => "MAX POWER".into(),
+            Key::CutOff => "THROTTLE OFF/IDLE".into(),
             _ if self.switch().is_some() => format!("PWR {}", legend()),
             _ => format!("ICP {}", legend()),
         }
@@ -188,14 +221,18 @@ impl Key {
         })
     }
 
-    /// The control turning this knob back (anticlockwise): a right click on it, or a VR
-    /// thumbstick pushed left while the fingertip touches it.
+    /// The control turning this knob back (anticlockwise), or moving this switch of three
+    /// positions the other way: a right click on it, or a VR thumbstick pushed left while the
+    /// fingertip touches it.
     pub fn back(self) -> Option<Key> {
         match self {
             Key::Ins(true) => Some(Key::Ins(false)),
             Key::Mids(true) => Some(Key::Mids(false)),
             Key::HmcsInt(true) => Some(Key::HmcsInt(false)),
             Key::CmdsPrgm(true) => Some(Key::CmdsPrgm(false)),
+            Key::MainPwr(true) => Some(Key::MainPwr(false)),
+            Key::Jfs(true) => Some(Key::Jfs(false)),
+            Key::AbReset(true) => Some(Key::AbReset(false)),
             _ => None,
         }
     }
@@ -217,6 +254,21 @@ impl Key {
             Key::Mids(true) => Some(super::plates::MIDS.mount),
             _ => None,
         }
+    }
+
+    /// It is on the ELEC or the ENG & JET START panel, or the throttle (not the ICP's).
+    pub fn left_console(self) -> bool {
+        matches!(
+            self,
+            Key::MainPwr(_)
+                | Key::CautionReset
+                | Key::Jfs(_)
+                | Key::EngCont
+                | Key::EngContGuard
+                | Key::AbReset(_)
+                | Key::MaxPower
+                | Key::CutOff
+        )
     }
 
     /// It works with the up-front controls unpowered (the power panels, the thumbwheels, the
@@ -255,6 +307,15 @@ impl PanelKey for Key {
             Key::Mids(true) | Key::Ins(true) => "pointer",
             Key::Mmc | Key::StSta | Key::Mfd | Key::Ufc | Key::Map | Key::Gps | Key::Dl => "toggle",
             Key::HdptL | Key::HdptR | Key::Fcr | Key::RdrAlt => "switch",
+            // The ELEC and ENG & JET START panels': a long lever with a flat tip, levers with a
+            // ball, a guard over a toggle switch, a round push button; the cut-off release is
+            // a place on the throttle.
+            Key::MainPwr(true) => "lever",
+            Key::Jfs(true) | Key::AbReset(true) | Key::MaxPower => "ball",
+            Key::EngCont => "toggle",
+            Key::EngContGuard => "guard",
+            Key::CautionReset => "button",
+            Key::CutOff => "wheel",
             _ => "cap",
         }
     }
@@ -303,6 +364,14 @@ impl PanelKey for Key {
             Key::Fcr => "FCR",
             Key::RdrAlt => "RDR\nALT",
             Key::HmcsInt(_) => "HMCS",
+            Key::MainPwr(_) => "MAIN PWR",
+            Key::CautionReset => "CAUTION\nRESET",
+            Key::Jfs(_) => "JET FUEL\nSTART",
+            Key::EngCont => "ENG CONT",
+            Key::EngContGuard => "ENG CONT\nGUARD",
+            Key::AbReset(_) => "AB RESET\nENG DATA",
+            Key::MaxPower => "MAX POWER",
+            Key::CutOff => "THROTTLE\nOFF",
         }
     }
 
@@ -337,6 +406,13 @@ impl PanelKey for Key {
             Key::Fcr => "tip-f16-pwr-fcr",
             Key::RdrAlt => "tip-f16-pwr-rdralt",
             Key::HmcsInt(_) => "tip-f16-pwr-hmcs",
+            Key::MainPwr(_) => "tip-f16-main-pwr",
+            Key::CautionReset => "tip-f16-caution-reset",
+            Key::Jfs(_) => "tip-f16-jfs",
+            Key::EngCont => "tip-f16-eng-cont",
+            Key::EngContGuard => "tip-f16-eng-cont-guard",
+            Key::AbReset(_) | Key::MaxPower => "tip-f16-pwr-unused",
+            Key::CutOff => "tip-f16-cut-off",
         }
     }
 }

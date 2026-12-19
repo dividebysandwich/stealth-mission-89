@@ -47,6 +47,7 @@ kg-throttle-up = РУД (шаг-газ) больше
 kg-throttle-down = РУД (шаг-газ) меньше
 kg-throttle-max = Полная мощность
 kg-throttle-idle = Малый газ
+kg-throttle-cut-off = РУД стоп / малый газ (останов двигателя)
 kg-nozzle-down = Сопла вниз / назад (Harrier; удержание: движение)
 kg-nozzle-hover = Сопла на упор висения
 kg-nozzle-full-aft = Сопла полностью назад

@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Zasilanie węzłów kadłubowych (prawy: zasobnik celowniczy)
 tip-f16-pwr-fcr = FCR: radar kierowania ogniem (około minuty autotestu)
 tip-f16-pwr-rdralt = RDR ALT: wysokościomierz radarowy (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Jasność symboliki HMCS: OFF, potem jaśniej
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (tylko akumulator: lampki i zapłon, 5 minut), MAIN PWR (także generatory)
+tip-f16-caution-reset = Kasuje lampkę ostrzegawczą ELEC SYS
+tip-f16-jfs = Rozrusznik turbinowy: START 2 (oba akumulatory ciśnienia) obraca silnik; przy 20 % obrotów przesuń przepustnicę z OFF na bieg jałowy. START 1 zużywa jeden akumulator i jest wolniejszy
+tip-f16-eng-cont = Sterowanie silnikiem: PRI lub SEC (bez dopalacza). Najpierw podnieś osłonę
+tip-f16-eng-cont-guard = Osłona przełącznika ENG CONT
+tip-f16-cut-off = Odcięcie przepustnicy: między OFF (bez paliwa) a biegiem jałowym, przy zamkniętej przepustnicy
 tip-knob-back = Prawy przycisk (VR: drążek w lewo): cofa
 tip-f15-emd = Wyświetlacz kontroli silników: obroty, temperatura, przepływ paliwa, dysze i ciśnienie oleju obu silników
 # Kokpit pilota F-15E (tip-f15-*).

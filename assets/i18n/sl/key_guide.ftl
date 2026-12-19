@@ -47,6 +47,7 @@ kg-throttle-up = Ročica plina (collective) naprej
 kg-throttle-down = Ročica plina (collective) nazaj
 kg-throttle-max = Polna moč
 kg-throttle-idle = Prosti tek
+kg-throttle-cut-off = Ročica plina izklopljena / prosti tek (ugasnitev motorja)
 kg-nozzle-down = Šobe navzdol / nazaj (Harrier; držanje: gibanje)
 kg-nozzle-hover = Šobe na omejilo lebdenja
 kg-nozzle-full-aft = Šobe povsem nazaj

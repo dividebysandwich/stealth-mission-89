@@ -5,6 +5,7 @@ action-throttle-up = Gas više
 action-throttle-down = Gas manje
 action-throttle-max = Gas maksimum
 action-throttle-idle = Gas prazni hod
+action-throttle-cut-off = Ručica gasa isključena / prazni hod (gašenje motora)
 action-select-weapon = Odabir oružja
 action-fire-weapon = Paljba oružjem
 action-jettison-select = Selektivno odbacivanje

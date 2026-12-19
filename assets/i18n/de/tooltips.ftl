@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Strom der Rumpfstationen (rechts: der Zielbehälter)
 tip-f16-pwr-fcr = FCR: das Feuerleitradar (etwa eine Minute Selbsttest)
 tip-f16-pwr-rdralt = RDR ALT: der Radarhöhenmesser (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS-Symbolhelligkeit: OFF, dann heller
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (nur die Batterie: Leuchten und Zündung, 5 Minuten), MAIN PWR (auch die Generatoren)
+tip-f16-caution-reset = Setzt die Warnleuchte ELEC SYS zurück
+tip-f16-jfs = Strahltriebwerksanlasser: START 2 (beide Druckspeicher) dreht das Triebwerk; bei 20 % Drehzahl den Schubhebel von OFF in den Leerlauf. START 1 nimmt einen Speicher und ist langsamer
+tip-f16-eng-cont = Triebwerksregelung: PRI oder SEC (kein Nachbrenner). Zuerst die Schutzkappe öffnen
+tip-f16-eng-cont-guard = Schutzkappe über dem Schalter ENG CONT
+tip-f16-cut-off = Brennschluss des Schubhebels: zwischen OFF (kein Kraftstoff) und Leerlauf, bei geschlossenem Schubhebel
 tip-knob-back = Rechtsklick (VR: Stick nach links): dreht zurück
 tip-f15-emd = Triebwerksanzeige: Drehzahl, Temperatur, Kraftstofffluss, Düsen und Öldruck beider Triebwerke
 # Das Cockpit des Piloten der F-15E (tip-f15-*).

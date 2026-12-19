@@ -4,6 +4,7 @@ action-throttle-up = Throttle suas
 action-throttle-down = Throttle síos
 action-throttle-max = Throttle uasmhéid
 action-throttle-idle = Throttle díomhaoin
+action-throttle-cut-off = Scóig múchta / díomhaoin (gearradh an innill)
 action-select-weapon = Roghnú an airm
 action-fire-weapon = Lámhach an airm
 action-jettison-select = Caitheamh roghnach

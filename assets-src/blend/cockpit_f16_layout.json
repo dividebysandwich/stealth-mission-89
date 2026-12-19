@@ -763,7 +763,7 @@
     },
     {
       "control": null,
-      "key": "Item(Label(\"HYD/OIL\\nPRESS\", 54, 55))",
+      "key": "Item(ViperLight(HydOil))",
       "kind": null,
       "rect": [
         220.0,
@@ -900,7 +900,7 @@
     },
     {
       "control": null,
-      "key": "Item(Label(\"ELEC\\nSYS\", 16, 43))",
+      "key": "Item(ViperLight(ElecSys))",
       "kind": null,
       "rect": [
         640.0,
@@ -912,7 +912,7 @@
     },
     {
       "control": null,
-      "key": "Item(Label(\"SEAT NOT\\nARMED\", 16, 43))",
+      "key": "Item(ViperLight(Sec))",
       "kind": null,
       "rect": [
         682.0,
@@ -924,7 +924,7 @@
     },
     {
       "control": null,
-      "key": "Item(Label(\"ANTI\\nSKID\", 16, 43))",
+      "key": "Item(Label(\"SEAT NOT\\nARMED\", 16, 43))",
       "kind": null,
       "rect": [
         724.0,
@@ -1344,6 +1344,198 @@
       ],
       "round": true,
       "sweep": 1.5707963705062866
+    },
+    {
+      "control": null,
+      "key": "Item(ViperPlate(EngStart))",
+      "kind": null,
+      "rect": [
+        -3508.0,
+        0.0,
+        80.0,
+        211.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperPlate(Elec))",
+      "kind": null,
+      "rect": [
+        -3508.0,
+        214.0,
+        80.0,
+        103.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(MainPwr(true))",
+      "key": "Item(Label(\"MAIN PWR\", 47, 38))",
+      "kind": "lever",
+      "rect": [
+        -3491.0,
+        224.60000610351562,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(CautionReset)",
+      "key": "Item(Label(\"CAUTION\\nRESET\", 47, 38))",
+      "kind": "button",
+      "rect": [
+        -3483.60009765625,
+        267.20001220703125,
+        12.0,
+        12.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Viper(Jfs(true))",
+      "key": "Item(Label(\"JET FUEL\\nSTART\", 47, 38))",
+      "kind": "ball",
+      "rect": [
+        -3461.39990234375,
+        19.5,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(EngCont)",
+      "key": "Item(Label(\"ENG CONT\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        -3474.0,
+        66.0,
+        12.0,
+        14.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(EngContGuard)",
+      "key": "Item(Label(\"ENG CONT\\nGUARD\", 47, 38))",
+      "kind": "guard",
+      "rect": [
+        -3480.0,
+        82.0,
+        24.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(AbReset(true))",
+      "key": "Item(Label(\"AB RESET\\nENG DATA\", 47, 38))",
+      "kind": "ball",
+      "rect": [
+        -3475.0,
+        125.19999694824219,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(MaxPower)",
+      "key": "Item(Label(\"MAX POWER\", 47, 38))",
+      "kind": "ball",
+      "rect": [
+        -3475.0,
+        179.39999389648438,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(CutOff)",
+      "key": "Item(Label(\"THROTTLE\\nOFF\", 47, 38))",
+      "kind": "wheel",
+      "rect": [
+        -3530.0,
+        -87.0,
+        60.0,
+        44.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(MainGen))",
+      "kind": null,
+      "rect": [
+        -3459.89990234375,
+        225.10000610351562,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(StbyGen))",
+      "kind": null,
+      "rect": [
+        -3459.89990234375,
+        244.39999389648438,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(Epu))",
+      "kind": null,
+      "rect": [
+        -3459.89990234375,
+        263.70001220703125,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(Flcs))",
+      "kind": null,
+      "rect": [
+        -3480.10009765625,
+        295.1000061035156,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(Fail))",
+      "kind": null,
+      "rect": [
+        -3458.89990234375,
+        295.1000061035156,
+        17.0,
+        17.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperLight(JfsRun))",
+      "kind": null,
+      "rect": [
+        -3494.0,
+        22.5,
+        12.0,
+        12.0
+      ],
+      "round": true
     },
     {
       "control": "Osb(Left, 0)",

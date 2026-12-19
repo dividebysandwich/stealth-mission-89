@@ -4,6 +4,7 @@ action-throttle-up = РУД більше
 action-throttle-down = РУД менше
 action-throttle-max = РУД максимум
 action-throttle-idle = РУД малий газ
+action-throttle-cut-off = РУД стоп / малий газ (зупинка двигуна)
 action-select-weapon = Вибір зброї
 action-fire-weapon = Вогонь зі зброї
 action-jettison-select = Вибіркове скидання

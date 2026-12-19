@@ -4,6 +4,7 @@ action-throttle-up = Gāze vairāk
 action-throttle-down = Gāze mazāk
 action-throttle-max = Gāze maksimāla
 action-throttle-idle = Gāze tukšgaita
+action-throttle-cut-off = Droseles svira izslēgta / tukšgaita (dzinēja apturēšana)
 action-select-weapon = Ieroča izvēle
 action-fire-weapon = Ieroča šaušana
 action-jettison-select = Selektīva nomešana

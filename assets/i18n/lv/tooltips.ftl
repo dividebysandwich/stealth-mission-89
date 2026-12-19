@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Fizelāžas punktu barošana (labais: mērķēšanas konteine
 tip-f16-pwr-fcr = FCR: uguns vadības radars (apmēram minūte pašpārbaudes)
 tip-f16-pwr-rdralt = RDR ALT: radioaltimetrs (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS simbolu spilgtums: OFF, tad spilgtāk
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (tikai akumulators: lampas un aizdedze, 5 minūtes), MAIN PWR (arī ģeneratori)
+tip-f16-caution-reset = Atiestata brīdinājuma lampu ELEC SYS
+tip-f16-jfs = Startera turbīna: START 2 (abi spiediena akumulatori) griež dzinēju; pie 20 % apgriezienu pārvietojiet sviru no OFF uz tukšgaitu. START 1 izmanto vienu akumulatoru un ir lēnāks
+tip-f16-eng-cont = Dzinēja vadība: PRI vai SEC (bez pēcdedzes). Vispirms paceliet pārsegu
+tip-f16-eng-cont-guard = Slēdža ENG CONT pārsegs
+tip-f16-cut-off = Droseles sviras atslēgšana: starp OFF (bez degvielas) un tukšgaitu, ar aizvērtu sviru
 tip-knob-back = Labais klikšķis (VR: kursorsvira pa kreisi): pagriež atpakaļ
 tip-f15-emd = Dzinēju uzraudzības displejs: abu dzinēju apgriezieni, temperatūra, degvielas plūsma, sprauslas un eļļas spiediens
 # F-15E pilota kabīne (tip-f15-*).

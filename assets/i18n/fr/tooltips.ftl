@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Alimentation des points d'emport de fuselage (droit : la nace
 tip-f16-pwr-fcr = FCR : le radar de conduite de tir (environ une minute d'autotest)
 tip-f16-pwr-rdralt = RDR ALT : la sonde radioaltimétrique (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Intensité de la symbologie HMCS : OFF, puis plus lumineux
+tip-f16-main-pwr = MAIN PWR : OFF, BATT (batterie seule : voyants et allumage, 5 minutes), MAIN PWR (les génératrices aussi)
+tip-f16-caution-reset = Réinitialise le voyant ELEC SYS
+tip-f16-jfs = Démarreur à turbine : START 2 (les deux accumulateurs) entraîne le moteur ; à 20 % de régime, passez la manette d'OFF au ralenti. START 1 prend un accumulateur et est plus lent
+tip-f16-eng-cont = Régulation moteur : PRI, ou SEC (sans postcombustion). Relevez d'abord le cache
+tip-f16-eng-cont-guard = Cache de l'interrupteur ENG CONT
+tip-f16-cut-off = Coupure de la manette : entre OFF (pas de carburant) et ralenti, manette fermée
 tip-knob-back = Clic droit (VR : stick à gauche) : le ramène
 tip-f15-emd = Écran de surveillance des moteurs : régime, température, débit carburant, tuyères et pression d'huile des deux moteurs
 # Le cockpit du pilote du F-15E (tip-f15-*).

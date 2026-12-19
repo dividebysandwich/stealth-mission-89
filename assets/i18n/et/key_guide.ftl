@@ -47,6 +47,7 @@ kg-throttle-up = Gaas (collective) juurde
 kg-throttle-down = Gaas (collective) maha
 kg-throttle-max = Täisvõimsus
 kg-throttle-idle = Tühikäik
+kg-throttle-cut-off = Gaasihoob väljas / tühikäik (mootori seiskamine)
 kg-nozzle-down = Düüsid alla / taha (Harrier; all hoides: liigub)
 kg-nozzle-hover = Düüsid hõljumise piirikule
 kg-nozzle-full-aft = Düüsid täiesti taha

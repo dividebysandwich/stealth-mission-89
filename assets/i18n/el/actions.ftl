@@ -4,6 +4,7 @@ action-throttle-up = Ισχύς πάνω
 action-throttle-down = Ισχύς κάτω
 action-throttle-max = Πλήρης ισχύς
 action-throttle-idle = Ρελαντί
+action-throttle-cut-off = Μοχλός ισχύος κλειστός / ρελαντί (διακοπή κινητήρα)
 action-select-weapon = Επιλογή όπλου
 action-fire-weapon = Βολή όπλου
 action-jettison-select = Επιλεκτική απόρριψη

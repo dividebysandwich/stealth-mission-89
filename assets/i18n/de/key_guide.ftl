@@ -45,6 +45,7 @@ kg-throttle-up = Schub (Kollektiv) mehr
 kg-throttle-down = Schub (Kollektiv) weniger
 kg-throttle-max = Volle Leistung
 kg-throttle-idle = Leerlauf
+kg-throttle-cut-off = Schubhebel AUS / Leerlauf (Brennschluss)
 kg-nozzle-down = Düsen nach unten / hinten (Harrier; gehalten: in Bewegung)
 kg-nozzle-hover = Düsen auf Schwebeanschlag
 kg-nozzle-full-aft = Düsen ganz nach hinten

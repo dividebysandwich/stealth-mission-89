@@ -1,8 +1,11 @@
-//! The F-16's AVIONICS POWER panel as built: a 5.75 x 3.75 inch plate on the right console with
-//! its legends engraved white (`Elem::ViperPlate`, drawn once and cached), and where its
-//! toggle switches and pointer knobs stand on it (`cockpit3d::layout`, millimetres from the
-//! plate's top left; the plate's top outboard, its left forward).
+//! The F-16's panels as built: plates with their legends engraved white (`Elem::ViperPlate`,
+//! drawn once and cached), and where their switches, knobs and lights stand on them
+//! (`cockpit3d::layout`, millimetres from the plate's top left).
+//!
+//! - AVIONICS POWER, 5.75 x 3.75 inches on the right console, its top outboard, its left forward.
+//! - ELEC and, ahead of it, ENG & JET START on the left console inboard, their tops forward.
 
+use super::start::Light;
 use crate::canvas::Canvas;
 use crate::font::{Align, stroke_text_at, stroke_width};
 use bevy::math::Vec2;
@@ -14,9 +17,22 @@ use std::sync::{Mutex, OnceLock};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Plate {
     AvionicsPower,
+    Elec,
+    EngStart,
 }
 
-/// The plate's size (mm).
+impl Plate {
+    /// Its size (mm).
+    pub fn size(self) -> (f32, f32) {
+        match self {
+            Plate::AvionicsPower => SIZE,
+            Plate::Elec => ELEC_SIZE,
+            Plate::EngStart => ENG_SIZE,
+        }
+    }
+}
+
+/// The AVIONICS POWER plate's size (mm).
 pub const SIZE: (f32, f32) = (146.0, 95.0);
 /// Atlas texels per millimetre of the plate (more than the panel's: its small engraving).
 pub const TEXELS: i32 = 3;
@@ -68,6 +84,32 @@ pub const MIDS: Knob = Knob {
     mount: 0.0,
 };
 
+/// The ELEC panel: its size, the MAIN PWR switch's bushing, the CAUTION RESET button, the lights
+/// (their squares' middles and width).
+pub const ELEC_SIZE: (f32, f32) = (80.0, 103.0);
+pub const MAIN_PWR: (f32, f32) = (24.0, 19.6);
+pub const CAUTION_RESET: (f32, f32) = (30.4, 59.2);
+pub const RESET_SIZE: f32 = 12.0;
+pub const ELEC_LIGHTS: [(Light, (f32, f32)); 5] = [
+    (Light::MainGen, (56.6, 19.6)),
+    (Light::StbyGen, (56.6, 38.9)),
+    (Light::Epu, (56.6, 58.2)),
+    (Light::Flcs, (36.4, 89.6)),
+    (Light::Fail, (57.6, 89.6)),
+];
+pub const LIGHT_SIZE: f32 = 17.0;
+
+/// The ENG & JET START panel: its size, the JFS switch and its RUN light, the ENG CONT switch
+/// and its guard's hinge, the AB RESET and MAX POWER switches.
+pub const ENG_SIZE: (f32, f32) = (80.0, 211.0);
+pub const JFS: (f32, f32) = (53.6, 28.5);
+pub const RUN: (f32, f32) = (20.0, 28.5);
+pub const RUN_SIZE: f32 = 12.0;
+pub const ENG_CONT: (f32, f32) = (40.0, 73.0);
+pub const GUARD: (f32, f32) = (40.0, 90.0);
+pub const AB_RESET: (f32, f32) = (40.0, 134.2);
+pub const MAX_POWER: (f32, f32) = (40.0, 188.4);
+
 /// The ink and the plate (the palette's white and black).
 const INK: u8 = 15;
 const BLACK: u8 = 5;
@@ -84,6 +126,8 @@ pub fn draw(c: &mut Canvas, r: [i32; 4], plate: Plate) {
         let mut p = Canvas::new(w.max(1) as usize, h.max(1) as usize);
         match plate {
             Plate::AvionicsPower => avionics_power(&mut p),
+            Plate::Elec => elec(&mut p),
+            Plate::EngStart => eng_start(&mut p),
         }
         p.px
     });
@@ -189,6 +233,166 @@ fn avionics_power(c: &mut Canvas) {
     bracket(c, s, pen, "MIDS LVT", MIDS.at.0, 50.5, 40.0);
 }
 
+/// Engraves a plate in millimetres.
+struct Engraver<'a> {
+    c: &'a mut Canvas,
+    /// Texels per millimetre, the line width (texels).
+    s: f32,
+    pen: f32,
+}
+
+impl<'a> Engraver<'a> {
+    fn new(c: &'a mut Canvas, size: (f32, f32)) -> Self {
+        c.fill_rect(0, 0, c.w as i32, c.h as i32, BLACK);
+        let s = c.w as f32 / size.0;
+        Self { c, s, pen: (LEGEND * s / 7.0).max(1.0) }
+    }
+
+    /// A legend `h` high centred at (x, y).
+    fn text(&mut self, x: f32, y: f32, t: &str, h: f32) {
+        let s = self.s;
+        stroke_text_at(self.c, x * s, y * s, t, h * s, self.pen, INK, Align::Centre);
+    }
+
+    fn line(&mut self, from: (f32, f32), to: (f32, f32), ink: u8) {
+        let p = |(x, y): (f32, f32)| Vec2::new(x, y) * self.s;
+        self.c.stroke(p(from), p(to), self.pen, ink);
+    }
+
+    /// Letters one under the other from `top`, `pitch` apart (a space leaves its place).
+    fn down(&mut self, x: f32, top: f32, pitch: f32, t: &str, h: f32) {
+        for (i, ch) in t.chars().enumerate().filter(|(_, ch)| *ch != ' ') {
+            self.text(x, top + i as f32 * pitch, &ch.to_string(), h);
+        }
+    }
+
+    /// The small cross engraved on every panel.
+    fn plus(&mut self, x: f32, y: f32) {
+        self.line((x - 1.6, y), (x + 1.6, y), INK);
+        self.line((x, y - 1.6), (x, y + 1.6), INK);
+    }
+
+    /// A heading with a line either side of it, from x `from` to `to`.
+    fn headed(&mut self, t: &str, y: f32, from: f32, to: f32) {
+        let mid = (from + to) / 2.0;
+        let half = stroke_width(t, LEGEND) / 2.0 + 1.5;
+        self.text(mid, y, t, LEGEND);
+        self.line((from, y), (mid - half, y), INK);
+        self.line((mid + half, y), (to, y), INK);
+    }
+}
+
+/// The edge of a raised plate: a dark grey line.
+const EDGE: u8 = 38;
+
+/// The ELEC plate: the switch and the button on a raised L-shaped plate, the lights beside and
+/// under it.
+fn elec(c: &mut Canvas) {
+    let mut e = Engraver::new(c, ELEC_SIZE);
+    let (x, y) = MAIN_PWR;
+    e.text(x - 1.0, 7.0, "MAIN PWR", LEGEND);
+    e.text(x + 12.5, y, "BATT", LEGEND);
+    e.text(x - 1.0, 30.8, "OFF", LEGEND);
+    e.plus(13.5, 38.5);
+    e.text(CAUTION_RESET.0, 43.6, "CAUTION", LEGEND);
+    e.text(CAUTION_RESET.0, 48.6, "RESET", LEGEND);
+    e.down(5.2, 41.0, 6.5, "ELEC", TITLE);
+    e.headed("ACFT BATT", 75.0, 25.0, 64.0);
+    // The raised plate's edge.
+    let edge = [(44.6, 1.5), (44.6, 69.2), (66.6, 69.2), (66.6, 79.2), (1.5, 79.2)];
+    for w in edge.windows(2) {
+        e.line(w[0], w[1], EDGE);
+    }
+}
+
+/// The ENG & JET START plate.
+fn eng_start(c: &mut Canvas) {
+    let mut e = Engraver::new(c, ENG_SIZE);
+    let full = (12.0, 67.2);
+    e.headed("JET FUEL", 9.1, full.0, full.1);
+    e.text(RUN.0 + 1.0, 16.8, "RUN", LEGEND);
+    e.text(JFS.0 - 1.0, 17.3, "START 1", LEGEND);
+    e.text(JFS.0 + 13.0, JFS.1, "OFF", LEGEND);
+    e.text(JFS.0 - 1.0, 39.8, "START 2", LEGEND);
+    e.line((full.0, 52.3), (full.1, 52.3), INK);
+    e.text(ENG_CONT.0, 57.0, "ENG CONT", LEGEND);
+    e.text(ENG_CONT.0, 62.6, "PRI", LEGEND);
+    e.text(ENG_CONT.0, 102.0, "SEC", LEGEND);
+    e.text(AB_RESET.0, 122.8, "AB RESET", LEGEND);
+    e.text(AB_RESET.0 + 14.0, AB_RESET.1, "NORM", LEGEND);
+    e.text(AB_RESET.0, 145.6, "ENG DATA", LEGEND);
+    e.plus(59.2, 161.6);
+    e.text(MAX_POWER.0, 176.8, "MAX POWER", LEGEND);
+    e.text(MAX_POWER.0, 201.7, "OFF", LEGEND);
+    // The title down the left edge, the throttle's friction wheel beside it under that.
+    e.down(3.6, 34.0, 6.6, "ENG & JET START", 4.4);
+    e.down(3.6, 144.6, 5.6, "FRICTION", 3.0);
+    e.line((1.8, 138.4), (5.4, 138.4), INK);
+    e.line((6.6, 140.5), (6.6, 187.5), INK);
+    for (tip, back) in [(140.0, 141.8), (188.4, 186.6)] {
+        e.line((3.6, tip), (2.4, back), INK);
+        e.line((3.6, tip), (4.8, back), INK);
+    }
+}
+
+/// The light stands on one of the two panels (not among the warning and caution lights).
+pub fn panel_light(light: Light) -> bool {
+    !matches!(light, Light::HydOil | Light::ElecSys | Light::Sec)
+}
+
+/// Draws a light, its top and bottom legends lit or not: an amber push-light on the ELEC panel
+/// (dark until lit), the JFS's round green one, or as the other warning and caution lights
+/// (`panel::draw_lamp`).
+pub fn draw_light(
+    c: &mut Canvas,
+    fonts: &crate::font::Fonts,
+    r: [i32; 4],
+    light: Light,
+    on: [bool; 2],
+    k: i32,
+    t: i32,
+) {
+    let [x, y, w, h] = r;
+    let legends = light.legends();
+    if !panel_light(light) {
+        let label = if legends[1].is_empty() {
+            legends[0].to_string()
+        } else {
+            format!("{}\n{}", legends[0], legends[1])
+        };
+        let colours = match (light, on[0]) {
+            (Light::HydOil, false) => (54, 55),
+            (Light::HydOil, true) => (90, 42),
+            (_, false) => (16, 43),
+            (_, true) => (90, 39),
+        };
+        crate::panel::draw_lamp(c, fonts, r, &label, colours, k, t);
+        return;
+    }
+    if light == Light::JfsRun {
+        c.fill_rect(x, y, w, h, if on[0] { 47 } else { 44 });
+        return;
+    }
+    let s = w as f32 / LIGHT_SIZE;
+    c.fill_rect(x, y, w, h, BLACK);
+    // As high as the widest of the panel's legends allows, all alike.
+    let size = 2.7f32.min(2.7 * 0.84 * LIGHT_SIZE / stroke_width("FLCS PMG", 2.7));
+    // (FAIL stands alone in the middle.)
+    let rows = if light == Light::Fail { [0.5, 0.5] } else { [0.27, 0.73] };
+    for ((legend, lit), at) in legends.into_iter().zip(on).zip(rows) {
+        stroke_text_at(
+            c,
+            x as f32 + w as f32 / 2.0,
+            y as f32 + h as f32 * at,
+            legend,
+            size * s,
+            (0.15 * size * s).max(1.0),
+            if lit { 18 } else { EDGE },
+            Align::Centre,
+        );
+    }
+}
+
 /// A legend in a bracket: its arms out to `width` mm across, their ends turned down.
 fn bracket(c: &mut Canvas, s: f32, pen: f32, name: &str, x: f32, y: f32, width: f32) {
     stroke_text_at(c, x * s, y * s, name, LEGEND * s, pen, INK, Align::Centre);
@@ -244,18 +448,36 @@ mod tests {
         }
     }
 
-    /// The plate drawn (`SM89_A6_PNG=<dir>`: and written there to look at).
+    /// The plates drawn (`SM89_A6_PNG=<dir>`: and written there to look at).
     #[test]
-    fn plate_draws() {
-        let (w, h) = ((SIZE.0 * TEXELS as f32) as i32, (SIZE.1 * TEXELS as f32) as i32);
-        let mut c = Canvas::new(w as usize + 4, h as usize + 4);
-        draw(&mut c, [2, 2, w, h], Plate::AvionicsPower);
-        let ink = c.px.iter().filter(|&&p| p == INK).count();
-        assert!(ink > 2000, "{ink} ink texels");
-        if let Ok(dir) = std::env::var("SM89_A6_PNG") {
-            let path = std::path::Path::new(&dir).join("avionics_power.png");
+    fn plates_draw() {
+        for plate in [Plate::AvionicsPower, Plate::Elec, Plate::EngStart] {
+            let size = plate.size();
+            let (w, h) = ((size.0 * TEXELS as f32) as i32, (size.1 * TEXELS as f32) as i32);
+            let mut c = Canvas::new(w as usize + 4, h as usize + 4);
+            draw(&mut c, [2, 2, w, h], plate);
+            let ink = c.px.iter().filter(|&&p| p == INK).count();
+            assert!(ink * 50 > (w * h) as usize, "{plate:?}: {ink} ink texels");
+            let Ok(dir) = std::env::var("SM89_A6_PNG") else { continue };
+            if plate == Plate::Elec {
+                let fonts = crate::font::Fonts::builtin();
+                for (light, (x, y)) in ELEC_LIGHTS {
+                    let at = |v: f32| ((v - LIGHT_SIZE / 2.0) * TEXELS as f32) as i32 + 2;
+                    let side = LIGHT_SIZE as i32 * TEXELS;
+                    let r = [at(x), at(y), side, side];
+                    draw_light(&mut c, &fonts, r, light, [true, false], 1, 1);
+                }
+            }
+            let path = std::path::Path::new(&dir).join(format!("{plate:?}.png"));
             let rgb: Vec<u8> =
-                c.px.iter().flat_map(|&p| if p == INK { [255; 3] } else { [0; 3] }).collect();
+                c.px.iter()
+                    .flat_map(|&p| match p {
+                        INK => [255; 3],
+                        18 => [255, 180, 0],
+                        EDGE => [70; 3],
+                        _ => [0; 3],
+                    })
+                    .collect();
             image::save_buffer(path, &rgb, c.w as u32, c.h as u32, image::ColorType::Rgb8).unwrap();
         }
     }

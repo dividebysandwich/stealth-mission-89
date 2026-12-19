@@ -5,6 +5,7 @@ action-throttle-up = Gases más
 action-throttle-down = Gases menos
 action-throttle-max = Gases a fondo
 action-throttle-idle = Gases a ralentí
+action-throttle-cut-off = Gases cortados / ralentí (corte del motor)
 action-select-weapon = Seleccionar arma
 action-fire-weapon = Disparar arma
 action-jettison-select = Lanzamiento selectivo

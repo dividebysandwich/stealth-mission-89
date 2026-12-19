@@ -5,6 +5,7 @@ action-throttle-up = Schub mehr
 action-throttle-down = Schub weniger
 action-throttle-max = Schub maximal
 action-throttle-idle = Leerlauf
+action-throttle-cut-off = Schubhebel AUS / Leerlauf (Brennschluss)
 action-select-weapon = Waffe wählen
 action-fire-weapon = Waffe abfeuern
 action-jettison-select = Selektiver Notabwurf

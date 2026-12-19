@@ -47,6 +47,7 @@ kg-throttle-up = Teho (kollektiivi) ylös
 kg-throttle-down = Teho (kollektiivi) alas
 kg-throttle-max = Täysi teho
 kg-throttle-idle = Joutokäynti
+kg-throttle-cut-off = Kaasuvipu kiinni / tyhjäkäynti (moottorin sammutus)
 kg-nozzle-down = Suuttimet alas / taakse (Harrier; pidettynä: liikkuu)
 kg-nozzle-hover = Suuttimet leijuntarajoittimeen
 kg-nozzle-full-aft = Suuttimet täysin taakse

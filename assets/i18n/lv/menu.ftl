@@ -564,7 +564,7 @@ menu-lined-up = SĀKT UZ SKREJCEĻA
         Izslēgts: sākat uz perona un rulējat uz skrejceļu; pārinieki rulē jums aiz muguras
 menu-cold-start = AUKSTĀ IEDARBINĀŠANA
     .facts =
-        Ieslēgts: F-16 uz perona sāk ar izslēgtu avioniku: ieslēdziet to un izlīdziniet INS
+        Ieslēgts: uz perona viss ir izslēgts: iedarbiniet dzinēju, ieslēdziet avioniku un izlīdziniet INS (F-16)
         Izslēgts: viss ieslēgts un izlīdzināts
 menu-fly-vr = LIDOT VR
     .facts =

@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Fiuzeliažo pakabų maitinimas (dešinė: taikymo konteineris
 tip-f16-pwr-fcr = FCR: ugnies valdymo radaras (apie minutę savitikros)
 tip-f16-pwr-rdralt = RDR ALT: radijo aukščiamatis (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS simbolių ryškumas: OFF, paskui ryškiau
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (tik akumuliatorius: lempos ir uždegimas, 5 minutės), MAIN PWR (ir generatoriai)
+tip-f16-caution-reset = Atstato įspėjamąją lempą ELEC SYS
+tip-f16-jfs = Paleidimo turbina: START 2 (abu slėgio akumuliatoriai) suka variklį; pasiekus 20 % sūkių perkelkite svirtį iš OFF į tuščiąją eigą. START 1 naudoja vieną akumuliatorių ir yra lėtesnis
+tip-f16-eng-cont = Variklio valdymas: PRI arba SEC (be forsažo). Pirmiausia pakelkite dangtelį
+tip-f16-eng-cont-guard = Jungiklio ENG CONT dangtelis
+tip-f16-cut-off = Traukos svirties atjungimas: tarp OFF (be degalų) ir tuščiosios eigos, svirčiai esant uždarytai
 tip-knob-back = Dešinysis spustelėjimas (VR: lazdelė kairėn): pasuka atgal
 tip-f15-emd = Variklių stebėjimo ekranas: abiejų variklių apsukos, temperatūra, degalų srautas, antgaliai ir alyvos slėgis
 # F-15E piloto kabina (tip-f15-*).

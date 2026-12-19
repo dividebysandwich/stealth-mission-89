@@ -564,7 +564,7 @@ menu-lined-up = DÉPART ALIGNÉ
         Non : vous commencez sur l'aire de stationnement et roulez jusqu'à la piste ; vos ailiers roulent derrière vous
 menu-cold-start = DÉMARRAGE À FROID
     .facts =
-        Activé : un F-16 au parking démarre avionique éteinte : la mettre sous tension et aligner l'INS
+        Activé : sur le parking tout est éteint : démarrez le moteur, allumez l'avionique et alignez l'INS (F-16)
         Désactivé : tout est allumé et aligné
 menu-fly-vr = VOLER EN VR
     .facts =

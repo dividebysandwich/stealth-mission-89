@@ -45,6 +45,7 @@ kg-throttle-up = Gāze (kolektīvā) vairāk
 kg-throttle-down = Gāze (kolektīvā) mazāk
 kg-throttle-max = Pilna jauda
 kg-throttle-idle = Tukšgaita
+kg-throttle-cut-off = Droseles svira izslēgta / tukšgaita (dzinēja apturēšana)
 kg-nozzle-down = Sprauslas uz leju / atpakaļ (Harrier; turot: kustība)
 kg-nozzle-hover = Sprauslas uz karāšanās atduri
 kg-nozzle-full-aft = Sprauslas pilnībā atpakaļ

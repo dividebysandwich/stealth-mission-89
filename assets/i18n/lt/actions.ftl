@@ -4,6 +4,7 @@ action-throttle-up = Trauka didėja
 action-throttle-down = Trauka mažėja
 action-throttle-max = Didžiausia trauka
 action-throttle-idle = Mažas gazas
+action-throttle-cut-off = Trauka išjungta / tuščioji eiga (variklio stabdymas)
 action-select-weapon = Ginklo pasirinkimas
 action-fire-weapon = Ginklo šūvis
 action-jettison-select = Atrankinis numetimas

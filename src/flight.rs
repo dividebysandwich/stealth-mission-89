@@ -21,6 +21,7 @@ pub mod arrest;
 pub mod catapult;
 pub mod heli;
 pub mod modern;
+pub mod start;
 pub mod terrain_follow;
 
 pub struct FlightPlugin;
@@ -132,6 +133,8 @@ pub struct FlightConstants {
     pub stall_knots: f32,
     /// Velocity lag time constant (s).
     pub speed_lag: f32,
+    /// How its engine starts (None: it always runs, `start`).
+    pub start: Option<start::StartSpec>,
     /// Engine spool: thrust += (set - thrust) / spool_div per second.
     pub spool_div: f32,
     /// Fuel burn every 2 s: set^2 / fuel_div + 2 (F-15: 750); at idle `IDLE_FUEL`.
@@ -167,6 +170,7 @@ impl Default for FlightConstants {
             max_knots: 899.0,
             stall_knots: 120.0,
             speed_lag: 16.0,
+            start: None,
             spool_div: 4.0,
             fuel_div: 1000.0,
             fs: 15.0,
@@ -200,6 +204,7 @@ impl FlightConstants {
             bingo: 2000.0,
             max_gees: 144.0,
             roll_rate: 1.6,
+            start: Some(start::StartSpec::F16),
             aero: modern::Aero::F16,
             ..default()
         }
@@ -581,6 +586,13 @@ pub struct Aircraft {
     pub set_afterburner: Option<f32>,
     #[serde(default)]
     pub afterburner: f32,
+    /// The engine not running: being started, or shut down (`start`). None: it runs (with fuel
+    /// left).
+    #[serde(default)]
+    pub core: Option<start::Core>,
+    /// The engine control in its secondary mode (the F-16's ENG CONT switch): no afterburner.
+    #[serde(default)]
+    pub secondary_control: bool,
     /// A swing wing's position (`modern::SwingWing`): 0 fully forward .. 1 fully back.
     #[serde(default)]
     pub wing_sweep: f32,
@@ -779,6 +791,8 @@ impl Aircraft {
             set_thrust: 0.0,
             set_afterburner: None,
             afterburner: 0.0,
+            core: None,
+            secondary_control: false,
             wing_sweep: 0.0,
             sweep_command: None,
             nozzle_lever: 0.0,
@@ -1142,6 +1156,11 @@ fn handle_actions(
             Action::ThrottleIdle => {
                 a.set_thrust = 0.0;
                 a.set_afterburner = None;
+            }
+            Action::ThrottleCutOff => {
+                if let Some(spec) = &k.start {
+                    a.toggle_cut_off(spec);
+                }
             }
             Action::Gear => {
                 if !a.on_ground {
@@ -1576,6 +1595,9 @@ pub fn fuel_flow(a: &Aircraft, k: &FlightConstants) -> f32 {
     if a.fuel <= 0.0 {
         return 0.0;
     }
+    if let Some(c) = &a.core {
+        return if c.lit { idle_burn(k) * 30.0 * (c.rpm / 60.0).min(1.0) } else { 0.0 };
+    }
     let ab = (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
     // Burnt every 2 s.
     (ab + dry_burn(a, k)) * 30.0
@@ -1626,9 +1648,25 @@ fn engine(a: &mut Aircraft, controls: &FlightControls, k: &FlightConstants, dt: 
     if !ab {
         a.set_afterburner = None;
     }
+    // An engine being started or shut down (`start`): no thrust until it is up to idle.
+    let (knots, fuelled) = (a.knots(), a.fuel > 0.0);
+    if let Some((core, spec)) = a.core.as_mut().zip(k.start.as_ref())
+        && core.step(dt, spec, knots, fuelled)
+    {
+        a.core = None;
+    }
+    if a.core.is_some() {
+        a.thrust = (a.thrust - 60.0 * dt).max(0.0);
+        a.afterburner = 0.0;
+        a.burn(fuel_flow(a, k) / 60.0 * dt);
+        a.fuel = a.fuel.max(0.0);
+        return;
+    }
     let set = a.damage.throttle_cap.map_or(a.set_thrust, |cap| a.set_thrust.min(cap));
-    // The afterburner lights once the engine is at full dry thrust (not with a damaged one).
+    // The afterburner lights once the engine is at full dry thrust (not with a damaged one,
+    // nor in the secondary engine control mode).
     let burn = match a.set_afterburner {
+        Some(_) if a.secondary_control => 0.0,
         Some(l) if set >= 100.0 && a.thrust >= 95.0 && a.fuel > 0.0 => AB_MIN + (1.0 - AB_MIN) * l,
         _ => 0.0,
     };

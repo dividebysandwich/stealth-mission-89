@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Chin hardpoint power (right: the targeting pod)
 tip-f16-pwr-fcr = FCR: the fire control radar (about a minute of built-in test)
 tip-f16-pwr-rdralt = RDR ALT: the radar altimeter (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS symbology intensity: OFF, then brighter
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (the battery only: lights and ignition, 5 minutes), MAIN PWR (the generators too)
+tip-f16-caution-reset = Resets the ELEC SYS caution light
+tip-f16-jfs = Jet fuel starter: START 2 (both accumulators) turns the engine; at 20 % RPM bring the throttle from OFF to idle. START 1 takes one accumulator and is slower
+tip-f16-eng-cont = Engine control: PRI, or SEC (no afterburner). Raise its guard first
+tip-f16-eng-cont-guard = Guard over the ENG CONT switch
+tip-f16-cut-off = Throttle cut-off: between OFF (no fuel) and idle, with the throttle closed
 tip-knob-back = Right click (VR: thumbstick left): turns it back
 tip-f15-emd = Engine monitor display: both engines' speed, temperature, fuel flow, nozzles and oil pressure
 # The F-15E pilot's cockpit (tip-f15-*).

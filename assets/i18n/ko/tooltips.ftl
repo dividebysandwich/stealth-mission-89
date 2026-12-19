@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = 동체 하드포인트 전원(오른쪽: 표적 포드)
 tip-f16-pwr-fcr = FCR: 사격 통제 레이더(약 1분간 자체 시험)
 tip-f16-pwr-rdralt = RDR ALT: 전파 고도계(OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS 기호 밝기: OFF에서 점점 밝게
+tip-f16-main-pwr = MAIN PWR: OFF, BATT(배터리만: 등과 점화, 5분), MAIN PWR(발전기도)
+tip-f16-caution-reset = ELEC SYS 주의등을 초기화
+tip-f16-jfs = 제트 연료 시동기: START 2(축압기 둘 다)로 엔진을 돌리고, 20 % RPM에서 스로틀을 OFF에서 아이들로 옮김. START 1은 축압기 하나만 쓰며 더 느림
+tip-f16-eng-cont = 엔진 제어: PRI 또는 SEC(애프터버너 없음). 먼저 덮개를 올림
+tip-f16-eng-cont-guard = ENG CONT 스위치 덮개
+tip-f16-cut-off = 스로틀 차단: OFF(연료 없음)와 아이들 사이 전환, 스로틀을 닫은 상태에서
 tip-knob-back = 오른쪽 클릭(VR: 스틱 왼쪽)으로 되돌림
 tip-f15-emd = 엔진 모니터 디스플레이: 두 엔진의 회전수, 온도, 연료 유량, 노즐, 오일 압력
 # F-15E 조종사 조종석 (tip-f15-*).

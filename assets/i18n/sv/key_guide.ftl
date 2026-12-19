@@ -45,6 +45,7 @@ kg-throttle-up = Gas (kollektiv) upp
 kg-throttle-down = Gas (kollektiv) ned
 kg-throttle-max = Full effekt
 kg-throttle-idle = Tomgång
+kg-throttle-cut-off = Gasreglage av / tomgång (motoravstängning)
 kg-nozzle-down = Munstycken nedåt / bakåt (Harrier; nedhållen: rörelse)
 kg-nozzle-hover = Munstycken till hovringsstoppet
 kg-nozzle-full-aft = Munstycken helt bakåt

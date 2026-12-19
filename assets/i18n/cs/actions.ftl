@@ -5,6 +5,7 @@ action-throttle-up = Plyn víc
 action-throttle-down = Plyn míň
 action-throttle-max = Plyn naplno
 action-throttle-idle = Plyn volnoběh
+action-throttle-cut-off = Plyn vypnut / volnoběh (vypnutí motoru)
 action-select-weapon = Výběr zbraně
 action-fire-weapon = Palba ze zbraně
 action-jettison-select = Selektivní odhoz

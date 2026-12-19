@@ -4,6 +4,7 @@ action-throttle-up = Manete mais
 action-throttle-down = Manete menos
 action-throttle-max = Manete máximo
 action-throttle-idle = Manete em marcha lenta
+action-throttle-cut-off = Manete cortada / marcha lenta (corte do motor)
 action-select-weapon = Selecionar arma
 action-fire-weapon = Disparar arma
 action-jettison-select = Alijamento seletivo

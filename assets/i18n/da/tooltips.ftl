@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Strøm til skrogstationerne (højre: målpoden)
 tip-f16-pwr-fcr = FCR: ildledelsesradaren (omkring et minuts selvtest)
 tip-f16-pwr-rdralt = RDR ALT: radarhøjdemåleren (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS-symbolernes lysstyrke: OFF, så lysere
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (kun batteriet: lamper og tænding, 5 minutter), MAIN PWR (også generatorerne)
+tip-f16-caution-reset = Nulstiller advarselslampen ELEC SYS
+tip-f16-jfs = Startturbine: START 2 (begge akkumulatorer) drejer motoren; ved 20 % omdrejninger føres gashåndtaget fra OFF til tomgang. START 1 bruger én akkumulator og er langsommere
+tip-f16-eng-cont = Motorstyring: PRI, eller SEC (ingen efterbrænder). Løft først dækslet
+tip-f16-eng-cont-guard = Dæksel over kontakten ENG CONT
+tip-f16-cut-off = Gashåndtagets afbryder: mellem OFF (intet brændstof) og tomgang, med lukket gashåndtag
 tip-knob-back = Højreklik (VR: tommelstik til venstre): drejer tilbage
 tip-f15-emd = Motorovervågningsdisplay: begge motorers omdrejninger, temperatur, brændstofflow, dyser og olietryk
 # F-15E-pilotens cockpit (tip-f15-*).

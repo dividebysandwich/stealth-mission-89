@@ -5,6 +5,7 @@ action-throttle-up = Gaze mai mult
 action-throttle-down = Gaze mai puțin
 action-throttle-max = Gaze maxim
 action-throttle-idle = Gaze ralanti
+action-throttle-cut-off = Manetă oprită / ralanti (oprirea motorului)
 action-select-weapon = Selectare armă
 action-fire-weapon = Tragere cu arma
 action-jettison-select = Largare selectivă

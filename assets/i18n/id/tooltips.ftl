@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Daya hardpoint badan (kanan: pod penjejak)
 tip-f16-pwr-fcr = FCR: radar kendali tembak (sekitar satu menit uji mandiri)
 tip-f16-pwr-rdralt = RDR ALT: altimeter radar (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Intensitas simbologi HMCS: OFF, lalu lebih terang
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (hanya baterai: lampu dan pengapian, 5 menit), MAIN PWR (generator juga)
+tip-f16-caution-reset = Mengatur ulang lampu peringatan ELEC SYS
+tip-f16-jfs = Turbin starter: START 2 (kedua akumulator) memutar mesin; pada 20 % RPM geser tuas gas dari OFF ke idle. START 1 memakai satu akumulator dan lebih lambat
+tip-f16-eng-cont = Kendali mesin: PRI, atau SEC (tanpa afterburner). Buka dulu penutupnya
+tip-f16-eng-cont-guard = Penutup sakelar ENG CONT
+tip-f16-cut-off = Pemutus tuas gas: antara OFF (tanpa bahan bakar) dan idle, dengan tuas gas tertutup
 tip-knob-back = Klik kanan (VR: stik ke kiri): memutarnya kembali
 tip-f15-emd = Layar pemantau mesin: putaran, suhu, aliran bahan bakar, nozzle, dan tekanan oli kedua mesin
 # Kokpit pilot F-15E (tip-f15-*).

@@ -47,6 +47,7 @@ kg-throttle-up = Plyn (kolektiv) víc
 kg-throttle-down = Plyn (kolektiv) míň
 kg-throttle-max = Plný výkon
 kg-throttle-idle = Volnoběh
+kg-throttle-cut-off = Plyn vypnut / volnoběh (vypnutí motoru)
 kg-nozzle-down = Trysky dolů / vzad (Harrier; podržení: pohyb)
 kg-nozzle-hover = Trysky na doraz visení
 kg-nozzle-full-aft = Trysky úplně vzad

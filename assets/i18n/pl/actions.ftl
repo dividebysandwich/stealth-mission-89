@@ -4,6 +4,7 @@ action-throttle-up = Przepustnica więcej
 action-throttle-down = Przepustnica mniej
 action-throttle-max = Przepustnica maks.
 action-throttle-idle = Przepustnica bieg jałowy
+action-throttle-cut-off = Przepustnica odcięta / bieg jałowy (wyłączenie silnika)
 action-select-weapon = Wybór broni
 action-fire-weapon = Odpalenie broni
 action-jettison-select = Selektywny zrzut

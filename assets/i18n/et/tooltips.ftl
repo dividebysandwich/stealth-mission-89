@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Kere riputuspunktide toide (parem: sihtimiskonteiner)
 tip-f16-pwr-fcr = FCR: tulejuhtimisradar (umbes minut enesekontrolli)
 tip-f16-pwr-rdralt = RDR ALT: raadiokõrgusmõõtja (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS-i sümbolite heledus: OFF, siis heledam
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (ainult aku: tuled ja süüde, 5 minutit), MAIN PWR (ka generaatorid)
+tip-f16-caution-reset = Lähtestab hoiatustule ELEC SYS
+tip-f16-jfs = Käivitusturbiin: START 2 (mõlemad akumulaatorid) keerutab mootorit; 20 % pööretel vii gaasihoob asendist OFF tühikäigule. START 1 kasutab ühte akumulaatorit ja on aeglasem
+tip-f16-eng-cont = Mootori juhtimine: PRI või SEC (järelpõletita). Tõsta enne kate üles
+tip-f16-eng-cont-guard = Lüliti ENG CONT kate
+tip-f16-cut-off = Gaasihoova sulgur: OFF (kütuseta) ja tühikäigu vahel, gaas suletud
 tip-knob-back = Parem klõps (VR: pöidlakang vasakule): keerab tagasi
 tip-f15-emd = Mootorite seirekuva: mõlema mootori pöörded, temperatuur, kütusekulu, düüsid ja õlirõhk
 # F-15E piloodi kabiin (tip-f15-*).

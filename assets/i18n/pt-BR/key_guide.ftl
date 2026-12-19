@@ -48,6 +48,7 @@ kg-throttle-up = Manete (coletivo) mais
 kg-throttle-down = Manete (coletivo) menos
 kg-throttle-max = Potência máxima
 kg-throttle-idle = Marcha lenta
+kg-throttle-cut-off = Manete cortada / marcha lenta (corte do motor)
 kg-nozzle-down = Bocais para baixo / para trás (Harrier; segurado: em movimento)
 kg-nozzle-hover = Bocais no batente de pairado
 kg-nozzle-full-aft = Bocais totalmente para trás

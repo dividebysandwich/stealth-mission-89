@@ -48,6 +48,7 @@ kg-throttle-up = Gases (colectivo) más
 kg-throttle-down = Gases (colectivo) menos
 kg-throttle-max = Potencia máxima
 kg-throttle-idle = Ralentí
+kg-throttle-cut-off = Gases cortados / ralentí (corte del motor)
 kg-nozzle-down = Toberas abajo / atrás (Harrier; mantenido: en movimiento)
 kg-nozzle-hover = Toberas al tope de estacionario
 kg-nozzle-full-aft = Toberas totalmente atrás

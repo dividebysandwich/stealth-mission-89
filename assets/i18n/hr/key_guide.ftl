@@ -47,6 +47,7 @@ kg-throttle-up = Gas (kolektiv) više
 kg-throttle-down = Gas (kolektiv) manje
 kg-throttle-max = Puna snaga
 kg-throttle-idle = Prazni hod
+kg-throttle-cut-off = Ručica gasa isključena / prazni hod (gašenje motora)
 kg-nozzle-down = Mlaznice dolje / straga (Harrier; držanje: kretanje)
 kg-nozzle-hover = Mlaznice na graničnik lebdenja
 kg-nozzle-full-aft = Mlaznice potpuno straga

@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Napajanje trupnih nosača (desni: ciljnički kontejner)
 tip-f16-pwr-fcr = FCR: radar upravljanja paljbom (oko minute samotestiranja)
 tip-f16-pwr-rdralt = RDR ALT: radarski visinomjer (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Svjetlina simbologije HMCS-a: OFF, zatim svjetlije
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (samo baterija: svjetla i paljenje, 5 minuta), MAIN PWR (i generatori)
+tip-f16-caution-reset = Poništava svjetlo upozorenja ELEC SYS
+tip-f16-jfs = Startna turbina: START 2 (oba tlačna akumulatora) okreće motor; na 20 % okretaja prebaci ručicu gasa s OFF na prazni hod. START 1 troši jedan akumulator i sporiji je
+tip-f16-eng-cont = Upravljanje motorom: PRI ili SEC (bez naknadnog izgaranja). Najprije podigni poklopac
+tip-f16-eng-cont-guard = Poklopac prekidača ENG CONT
+tip-f16-cut-off = Prekid gasa: između OFF (bez goriva) i praznog hoda, uz zatvorenu ručicu
 tip-knob-back = Desni klik (VR: palica ulijevo): vraća natrag
 tip-f15-emd = Zaslon nadzora motora: okretaji, temperatura, protok goriva, mlaznice i tlak ulja oba motora
 # Kokpit pilota F-15E (tip-f15-*).

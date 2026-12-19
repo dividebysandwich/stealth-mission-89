@@ -5,6 +5,7 @@ action-throttle-up = Throttle 'il fuq
 action-throttle-down = Throttle 'l isfel
 action-throttle-max = Throttle għall-massimu
 action-throttle-idle = Throttle fil-minimu
+action-throttle-cut-off = Throttle mitfi / idle (qtugħ tal-magna)
 action-select-weapon = Agħżel arma
 action-fire-weapon = Spara l-arma
 action-jettison-select = Rimi selettiv

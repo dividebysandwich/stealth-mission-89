@@ -45,6 +45,7 @@ kg-throttle-up = РУД (колективний крок) більше
 kg-throttle-down = РУД (колективний крок) менше
 kg-throttle-max = Повна потужність
 kg-throttle-idle = Малий газ
+kg-throttle-cut-off = РУД стоп / малий газ (зупинка двигуна)
 kg-nozzle-down = Сопла вниз / назад (Harrier; утримання: рух)
 kg-nozzle-hover = Сопла на упор висіння
 kg-nozzle-full-aft = Сопла повністю назад

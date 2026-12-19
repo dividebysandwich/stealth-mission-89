@@ -91,11 +91,18 @@ NORMAL = Vector((0.0, -math.cos(PANEL_TILT), math.sin(PANEL_TILT)))
 CONSOLE_TOP_U = 2000.0
 CONSOLE_TOP_MID = 2280.0
 CONSOLE_TOP_Y = -0.20
+# The left console's top read looking forward (layout x <= -LEFT_TOP_U: across the console from
+# its middle at -LEFT_TOP_MID, layout y aft from LEFT_TOP_Y): the ENG & JET START and ELEC panels.
+LEFT_TOP_U = 3000.0
+LEFT_TOP_MID = 3500.0
+LEFT_TOP_Y = 0.060
 
 
 def section(u):
     """-4 / 4 left / right slope, 3 right console, -1 / 1 left / right wing, 0 centre column,
-    -5 / 5 the left / right console's flat top."""
+    -5 / 5 the left / right console's flat top, -6 the left one's read looking forward."""
+    if u <= -LEFT_TOP_U:
+        return -6
     if u >= CONSOLE_TOP_U:
         return 5
     if u <= -CONSOLE_TOP_U:
@@ -126,6 +133,8 @@ def basis(sec):
         # Facing up; up the layout = outboard, across it = aft (right) or forward (left).
         s = math.copysign(1, sec)
         return Vector((0.0, -s, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((s, 0.0, 0.0))
+    if sec == -6:
+        return RIGHT, Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0))
     # Console: facing up, tilted towards the pilot; up the layout = forward.
     up = Vector((0.0, math.cos(ADVISORY_TILT), math.sin(ADVISORY_TILT)))
     normal = Vector((0.0, -math.sin(ADVISORY_TILT), math.cos(ADVISORY_TILT)))
@@ -148,6 +157,8 @@ def point(u, v, offset=0.0, plane=False):
     elif abs(sec) == 5:
         mid = Vector((s * sum(CONSOLE_X) / 2, CONSOLE_TOP_Y, CONSOLE_TOP + 0.004))
         p = mid + d * ((u - s * CONSOLE_TOP_MID) / 1000) - up * (v / 1000)
+    elif sec == -6:
+        p = Vector((-sum(CONSOLE_X) / 2 + (u + LEFT_TOP_MID) / 1000, LEFT_TOP_Y - v / 1000, CONSOLE_TOP + 0.004))
     elif abs(sec) == 4:
         mid = Vector((s * sum(SLOPE_X) / 2, (CONSOLE_END + SLOPE_TOP[0]) / 2, (CONSOLE_TOP + SLOPE_TOP[1]) / 2))
         p = mid + d * ((u - s * (700.0 if s < 0 else 1200.0)) / 1000) - up * (v / 1000)
@@ -223,6 +234,7 @@ def own_material(name, like, colour, metallic=None, roughness=None):
 red = own_material("red", "yellow", (0.55, 0.04, 0.03, 1.0))
 own_material("knob_grey", "yellow", (0.16, 0.165, 0.17, 1.0), 0.0, 0.7)
 own_material("knob_white", "yellow", (0.85, 0.85, 0.85, 1.0), 0.0, 0.6)
+own_material("button_white", "yellow", (0.78, 0.78, 0.74, 1.0), 0.0, 0.6)
 own_material("chrome", "metal", (0.62, 0.63, 0.65, 1.0), 1.0, 0.18)
 
 
@@ -480,6 +492,73 @@ def toggle_control(r, offset, effect):
     highlight_frame(c, hw, hh, -0.001)
 
 
+X_AXIS, Z_AXIS = Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0))
+
+
+def lever_control(r, offset, effect, ball):
+    """A big three-position switch on a panel plate: a chrome bushing with its slot, the dark
+    lever (the `moving` part, leaning about the control's X to its position) tapering up to a
+    grey ball (`ball`: the JFS, AB RESET and MAX POWER switches) or widening to a flat tip (the
+    MAIN PWR switch)."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    length = 0.021 if ball else 0.027
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    kind = "ball" if ball else "lever"
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": kind, "half": [hw, hh], "height": length, "travel": 0.0})
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0068, 0.0022, "chrome", n=ROUND, r2=0.0062), (0, 0, 0), parent=c)
+    mesh_object("black", cylinder_mesh("black", 0.0046, 0.0004, "black", centre=(0.0, -0.0022, 0.0), n=ROUND), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    if ball:
+        mesh_object("dark", cylinder_mesh("dark", 0.0032, length - 0.006, "dark", n=12, r2=0.0024), (0, 0, 0), parent=moving)
+        # The ball: rings round the lever's axis.
+        rad, centre = 0.0052, length - 0.0045
+        rings = [(Vector((0.0, -(centre - rad * math.cos(a)), 0.0)), X_AXIS * rad * math.sin(a), Z_AXIS * rad * math.sin(a)) for a in (0.45, 0.9, 1.35, 1.8, 2.25, 2.8)]
+        mesh_object("knob_grey", loft_mesh("knob_grey", rings, "knob_grey", n=14), (0, 0, 0), parent=moving)
+    else:
+        mesh_object("dark", cylinder_mesh("dark", 0.0030, length - 0.004, "dark", n=12, r2=0.0042), (0, 0, 0), parent=moving)
+        mesh_object("knob_grey", cylinder_mesh("knob_grey", 0.0046, 0.0034, "knob_grey", centre=(0.0, -(length - 0.004), 0.0), n=14, r2=0.0042), (0, 0, 0), parent=moving)
+    highlight_frame(c, hw, hh, -0.001)
+
+
+def button_control(r, offset, effect):
+    """A plain round push button on a panel plate (its legend the plate's): off-white in a dark
+    ring."""
+    x, y, w, h = r
+    rad = min(w, h) / 2000
+    height = 0.006
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "button", "half": [rad, rad], "height": height, "travel": 0.003})
+    mesh_object("dark", cylinder_mesh("dark", rad + 0.0012, 0.0012, "dark", n=ROUND), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("button_white", cylinder_mesh("button_white", rad - 0.0004, height, "button_white", n=ROUND, r2=rad - 0.0012), (0, 0, 0), parent=moving)
+    highlight_frame(c, rad, rad, -0.001)
+
+
+def guard_control(r, offset, effect):
+    """A red switch guard: its hinge's two ears on the plate, the guard (the `moving` part,
+    folding up about the control's X) reaching forward over the switch, its end a fork the
+    lever stands in."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "guard", "half": [hw, hh], "height": 0.009, "travel": 0.0})
+    for s in (-1, 1):
+        mesh_object("red", box_mesh("red", (0.0012, 0.0065, 0.008), "red", (s * 0.0105, -0.00325, -0.001)), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    top = 0.0085  # its back above the plate
+    parts = [
+        ((0.0195, 0.0012, 0.0125), (0.0, -top, 0.0060)),  # the back over the lever
+        ((0.0042, 0.0012, 0.0110), (-0.00765, -top, 0.0175)),  # the fork's prongs
+        ((0.0042, 0.0012, 0.0110), (0.00765, -top, 0.0175)),
+        ((0.0012, top - 0.001, 0.0230), (-0.00975, -top / 2, 0.0115)),  # the sides
+        ((0.0012, top - 0.001, 0.0230), (0.00975, -top / 2, 0.0115)),
+    ]
+    for size, at in parts:
+        mesh_object("red", box_mesh("red", size, "red", at), (0, 0, 0), parent=moving)
+    highlight_frame(c, hw, hh, -0.001)
+
+
 def pointer_control(r, offset, effect, sweep=None, mount=None):
     """A grey pointer knob on a panel plate (its positions engraved round it): a round skirt
     and a bar across it, a white index line along the bar to its pointing end (the `moving`
@@ -526,6 +605,32 @@ def pointer_control(r, offset, effect, sweep=None, mount=None):
     mesh_object("black", box_mesh("black", (0.0034, 0.0003, length), "black", (0.0, -top - 0.00015, length / 2)), (0, 0, 0), parent=moving)
     mesh_object("knob_white", box_mesh("knob_white", (0.0018, 0.0004, length - 0.0006), "knob_white", (0.0, -top - 0.0002, length / 2)), (0, 0, 0), parent=moving)
     highlight_frame(c, rad, rad, -0.001)
+
+
+def fastener(u, v):
+    """A slotted quarter-turn fastener at a panel plate's corner."""
+    mesh_object("dark", cylinder_mesh("dark", 0.0032, 0.0016, "dark", n=12, r2=0.0026), point(u, v, PLATE), rotation(u))
+    mesh_object("black", box_mesh("black", (0.0045, 0.0004, 0.0008), "black", (0.0, -0.0016, 0.0)), point(u, v, PLATE), rotation(u))
+
+
+def screw(u, v):
+    mesh_object("dark", cylinder_mesh("dark", 0.0018, 0.0008, "dark", n=8), point(u, v, PLATE), rotation(u))
+
+
+def push_light(r, key):
+    """A square push-light standing out of a panel plate: its dark body, the atlas face on top."""
+    x, y, w, h = r
+    body = 0.0035
+    mesh_object("dark", box_mesh("dark", (w / 1000, body, h / 1000), "dark", (0.0, -body / 2, 0.0)), rect_point(r, PLATE), rotation(x + w / 2))
+    face(key, (x + 0.6, y + 0.6, w - 1.2, h - 1.2), PLATE + body + 0.0003)
+
+
+def round_light(r, key):
+    """A round indicator light: a chrome bezel, the lens the atlas face."""
+    x, y, w, h = r
+    rad = min(w, h) / 2000
+    mesh_object("chrome", cylinder_mesh("chrome", rad + 0.0018, 0.0030, "chrome", n=ROUND, r2=rad + 0.0008), rect_point(r, PLATE), rotation(x + w / 2))
+    face(key, r, PLATE + 0.0032, True)
 
 
 def screen(mat, r, offset, behind=None, round=False):
@@ -737,10 +842,28 @@ AVIONICS_PLATE = next(f["rect"] for f in layout["faces"] if f["key"] == "Item(Vi
 panel_box("black", "black", AVIONICS_PLATE, PLATE)
 ax, ay, aw, ah = AVIONICS_PLATE
 for u, v in ((4.5, 4.5), (aw - 4.5, 4.5), (4.5, ah - 4.5), (aw - 4.5, ah - 4.5)):
-    mesh_object("dark", cylinder_mesh("dark", 0.0032, 0.0016, "dark", n=12, r2=0.0026), point(ax + u, ay + v, PLATE), rotation(ax + u))
-    mesh_object("black", box_mesh("black", (0.0045, 0.0004, 0.0008), "black", (0.0, -0.0016, 0.0)), point(ax + u, ay + v, PLATE), rotation(ax + u))
+    fastener(ax + u, ay + v)
 for u, v in ((34.9, 31.0), (111.1, 31.0), (94.0, 83.0)):
-    mesh_object("dark", cylinder_mesh("dark", 0.0018, 0.0008, "dark", n=8), point(ax + u, ay + v, PLATE), rotation(ax + u))
+    screw(ax + u, ay + v)
+# The ELEC and the ENG & JET START panels on the left console (`viper::plates`): their
+# fasteners and screws, the bent wires either side of the MAX POWER switch.
+for key, fasteners, screws in (
+    ("Elec", ((5.0, 9.0), (75.0, 13.9), (7.6, 91.0), (75.0, 91.0)), ((35.2, 28.1), (16.0, 69.0), (21.2, 86.5))),
+    ("EngStart", ((5.0, 14.8), (75.0, 14.8), (5.0, 195.0), (75.0, 195.0)), ((39.2, 44.5), (62.4, 106.8), (39.2, 161.6))),
+):
+    r = next(f["rect"] for f in layout["faces"] if f["key"] == f"Item(ViperPlate({key}))")
+    panel_box("black", "black", r, PLATE)
+    for u, v in fasteners:
+        fastener(r[0] + u, r[1] + v)
+    for u, v in screws:
+        screw(r[0] + u, r[1] + v)
+    if key == "EngStart":
+        for u in (22.0, 58.0):
+            at = [(u, 178.5, 0.0), (u, 180.0, 0.010), (u, 185.0, 0.014), (u, 193.0, 0.014), (u, 198.0, 0.010), (u, 199.5, 0.0)]
+            pts = [point(r[0] + a, r[1] + b, PLATE + d) for a, b, d in at]
+            for p0, p1 in zip(pts, pts[1:]):
+                turn = Vector((0.0, 0.0, 1.0)).rotation_difference((p1 - p0).normalized()).to_euler()
+                box("chrome", "chrome", (p0 + p1) / 2, (0.0018, 0.0018, (p1 - p0).length + 0.0008), turn)
 # The ICP's thumbwheels' drums (symbology and brightness left, reticle and contrast right; their
 # halves are the controls) and the data control switch's stem among its four caps.
 for u in (-77.0, 77.0):
@@ -829,7 +952,9 @@ screen("hsi", scr["hsi"], 0.0, round=True)
 screen("screen_rwr", scr["rwr"], 0.0, round=True)
 screen("ded", scr["ded"], PLATE + 0.0005)
 for f in layout["faces"]:
-    if f["control"] is None:
+    if f["control"] is None and f["key"].startswith("Item(ViperLight(") and f["rect"][0] <= -LEFT_TOP_U:
+        (round_light if f["round"] else push_light)(f["rect"], f["key"])
+    elif f["control"] is None:
         face(f["key"], f["rect"], PLATE + 0.0005, f["round"])
         if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             # The tapes' black window frames.
@@ -838,13 +963,20 @@ for f in layout["faces"]:
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
     elif f["kind"] == "wheel":
-        hit_area(f["rect"], PLATE, f["control"])
+        # (The throttle's cut-off: on its grip, above the console.)
+        hit_area(f["rect"], 0.085 + 0.022 if f["control"] == "Viper(CutOff)" else PLATE, f["control"])
     elif f["kind"] == "switch":
         switch_control(f["key"], f["rect"], PLATE, f["control"])
     elif f["kind"] == "knob":
         knob_control(f["key"], f["rect"], PLATE, f["control"])
     elif f["kind"] == "toggle":
         toggle_control(f["rect"], PLATE, f["control"])
+    elif f["kind"] in ("lever", "ball"):
+        lever_control(f["rect"], PLATE, f["control"], f["kind"] == "ball")
+    elif f["kind"] == "button":
+        button_control(f["rect"], PLATE, f["control"])
+    elif f["kind"] == "guard":
+        guard_control(f["rect"], PLATE, f["control"])
     elif f["kind"] == "pointer":
         pointer_control(f["rect"], PLATE, f["control"], f.get("sweep"), f.get("mount"))
     else:
@@ -882,16 +1014,12 @@ def console_panel(x0, x1, y0, y1, rows, h=0.006):
             fitting(c, Vector((x0 + (x1 - x0) * (j + 0.5) / len(row), y, CONSOLE_FACE + h)))
 
 
-# (On the left console only: the right one's place aft of the stick has the power panels.)
-for s in (-1,):
-    def side(x0, x1, y0, y1, rows):
-        """A panel given for the right console (x outwards), mirrored on the left."""
-        console_panel(*sorted((s * x0, s * x1)), y0, y1, [r if s > 0 else r[::-1] for r in rows])
-    # Behind the throttle and the arm rest, the width of the console.
-    side(0.208, 0.352, -0.300, -0.212, ["kKk", "tgt"])
-    side(0.208, 0.352, -0.204, -0.110 if s > 0 else -0.080, ["tttt", "kTk"] if s > 0 else ["tttt", "rgrg", "kk"])
+# (On the left console only: the right one's place aft of the stick has the power panels, the left
+# one's inboard behind the throttle the ENG & JET START and the ELEC panels.)
 for rows, rect in (
-    (["kk", "TT", "kr"], (-0.352, -0.208, -0.070, 0.062)),  # ahead of those, behind the throttle
+    (["kKk", "tgt"], (-0.352, -0.208, -0.378, -0.262)),  # aft of the ELEC panel
+    (["t", "g", "k"], (-0.352, -0.292, -0.257, -0.154)),  # outboard of it
+    (["k", "t", "K", "r", "t"], (-0.352, -0.292, -0.150, 0.062)),  # and of the ENG & JET START
     (["k", "t", "r", "k"], (-0.354, -0.320, 0.080, 0.360)),  # outboard of the throttle rails
     (["t", "k", "t"], (-0.242, -0.208, 0.190, 0.360)),  # inboard of them
     (["kk", "tt", "rr", "Kk"], (0.208, 0.260, -0.095, 0.150)),  # inboard of the arm rest

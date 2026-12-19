@@ -4,6 +4,7 @@ action-throttle-up = Gaz plus
 action-throttle-down = Gaz moins
 action-throttle-max = Gaz plein
 action-throttle-idle = Gaz ralenti
+action-throttle-cut-off = Manette coupée / ralenti (coupure moteur)
 action-select-weapon = Sélection de l'arme
 action-fire-weapon = Tir de l'arme
 action-jettison-select = Largage sélectif

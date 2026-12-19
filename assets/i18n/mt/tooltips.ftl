@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Enerġija tal-punti tal-fusellaġġ (lemin: il-pod tal-immira
 tip-f16-pwr-fcr = FCR: ir-radar tal-kontroll tan-nar (madwar minuta ta' awtotest)
 tip-f16-pwr-rdralt = RDR ALT: l-altimetru tar-radar (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Intensità tas-simboli tal-HMCS: OFF, imbagħad aktar jgħajjat
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (il-batterija biss: dwal u tqabbid, 5 minuti), MAIN PWR (il-ġeneraturi wkoll)
+tip-f16-caution-reset = Jerġa' jissettja d-dawl ta' twissija ELEC SYS
+tip-f16-jfs = Turbina tal-istartjar: START 2 (iż-żewġ akkumulaturi) iddawwar il-magna; f'20 % RPM ċaqlaq it-throttle minn OFF għal idle. START 1 juża akkumulatur wieħed u huwa aktar bil-mod
+tip-f16-eng-cont = Kontroll tal-magna: PRI, jew SEC (mingħajr afterburner). L-ewwel għolli l-għatu
+tip-f16-eng-cont-guard = Għatu tas-swiċċ ENG CONT
+tip-f16-cut-off = Qtugħ tat-throttle: bejn OFF (bla karburant) u idle, bit-throttle magħluq
 tip-knob-back = Ikklikkja bil-lemin (VR: il-lieva lejn ix-xellug): iddawwarha lura
 tip-f15-emd = Display tal-monitoraġġ tal-magni: il-veloċità, it-temperatura, il-fluss tal-fjuwil, in-nozzles u l-pressjoni taż-żejt taż-żewġ magni
 # Il-cockpit tal-pilota tal-F-15E (tip-f15-*).

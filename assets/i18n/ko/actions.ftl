@@ -4,6 +4,7 @@ action-throttle-up = 스로틀 올리기
 action-throttle-down = 스로틀 내리기
 action-throttle-max = 스로틀 최대
 action-throttle-idle = 스로틀 아이들
+action-throttle-cut-off = 스로틀 끔 / 아이들 (엔진 정지)
 action-select-weapon = 무기 선택
 action-fire-weapon = 무기 발사
 action-jettison-select = 선택 투하

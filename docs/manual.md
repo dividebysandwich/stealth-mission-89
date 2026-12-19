@@ -200,6 +200,8 @@ mouse on an option for a short description.
 | LOAD | Missions saved in flight (*Save mission* in the in-flight menu), newest first; LOAD flies one on, paused. The pencil left of LOAD renames a save (an empty name gives back the mission's title). DELETE removes one save and DELETE ALL every save, each after a confirmation. |
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
+| START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
+| COLD START | With START LINED UP off, in the F-16C: everything is off and you start the engine yourself (chapter 3.2). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -621,6 +623,30 @@ The **AOA indexer** left of the HUD: red top chevron slow, green circle on speed
 chevron fast.
 
 ![The F-16C's cockpit](images/cockpit_f16.png)
+
+**Starting the engine.** With *COLD START* (chapter 1.2) the F-16 stands on the apron with the parking
+brake set, the engine stopped and everything switched off. The two panels you need are on the left
+console behind the throttle: **ENG & JET START**, and **ELEC** aft of it. Switches with three positions go
+one way with a click and back with a right click (VR: the trigger, and the thumbstick to the left).
+
+1. **MAIN PWR** to **BATT**: the FLCS RLY light comes on. Then to **MAIN PWR**: ENGINE, HYD/OIL PRESS,
+   ELEC SYS, SEC, MAIN GEN and STBY GEN are lit. The battery lasts five minutes; with MAIN PWR back at
+   OFF the ground crew charges it.
+2. **JET FUEL START** to **START 2**. The jet fuel starter runs up (the green **RUN** light) and turns the
+   engine: watch the **RPM** rise. START 2 takes both accumulators, START 1 only one, more slowly. Empty
+   ones are pumped up again by the ground crew within a minute.
+3. At **20 % RPM** the SEC light goes out: bring the throttle from OFF to idle (**Alt -**, or click the
+   throttle). Any earlier and you get a *hung start* (the RPM stays below idle) or a *hot start* (the FTIT
+   goes off the scale): throttle OFF, let the starter turn the engine up, and try again.
+4. The engine lights within ten seconds. At 55 % the starter switches itself off, at 60 % the standby
+   generator comes on line and seconds later the main generator: the lights go out. At idle the RPM
+   stands at about 65 %, the FTIT below 650 degrees.
+5. Only now is there power for the avionics: switch them on at the **AVIONICS POWER** and **SNSR PWR** panels on
+   the right console and align the INS. The brakes (0) off, and taxi.
+
+Alt - with the throttle at idle also shuts the engine down. In the air the emergency power unit then feeds
+the avionics, and the airflow turns the engine for another start, the faster you fly the better. **ENG
+CONT** under its red guard switches to the secondary engine control (SEC), which has no afterburner.
 
 The F-16 has no radar bar graph. The **RWR** shows every radar that sees the aircraft at its bearing
 (up = ahead). It shows no range: the nearer the centre, the more dangerous (launching or tracking

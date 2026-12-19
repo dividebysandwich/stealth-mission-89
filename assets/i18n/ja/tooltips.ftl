@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = 胴体下ハードポイントの電源（右：ターゲテ�
 tip-f16-pwr-fcr = FCR：火器管制レーダー（約 1 分の自己診断）
 tip-f16-pwr-rdralt = RDR ALT：電波高度計（OFF、STBY、ON）
 tip-f16-pwr-hmcs = HMCS シンボルの輝度：OFF から明るく
+tip-f16-main-pwr = MAIN PWR：OFF、BATT（バッテリーのみ：灯火と点火、5分間）、MAIN PWR（発電機も）
+tip-f16-caution-reset = ELEC SYS 警告灯をリセットする
+tip-f16-jfs = ジェット燃料スターター：START 2（アキュムレーター2本）でエンジンを回す。回転数20 %でスロットルを OFF からアイドルへ。START 1 は1本だけ使い、遅い
+tip-f16-eng-cont = エンジン制御：PRI または SEC（アフターバーナーなし）。先にカバーを開ける
+tip-f16-eng-cont-guard = ENG CONT スイッチのカバー
+tip-f16-cut-off = スロットルの燃料停止：OFF（燃料なし）とアイドルを切り替える。スロットルは閉じておく
 tip-knob-back = 右クリック（VR：スティック左）で戻す
 tip-f15-emd = エンジン・モニター・ディスプレイ：両エンジンの回転数、温度、燃料流量、ノズル、油圧
 # F-15E のパイロットのコックピット（tip-f15-*）。

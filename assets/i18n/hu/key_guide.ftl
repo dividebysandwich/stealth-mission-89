@@ -48,6 +48,7 @@ kg-throttle-up = Gáz (kollektív) fel
 kg-throttle-down = Gáz (kollektív) le
 kg-throttle-max = Teljes tolóerő
 kg-throttle-idle = Alapjárat
+kg-throttle-cut-off = Gázkar kikapcsolva / alapjárat (hajtóműleállítás)
 kg-nozzle-down = Fúvócsövek le / hátra (Harrier; nyomva tartva: mozog)
 kg-nozzle-hover = Fúvócsövek a függési ütközőre
 kg-nozzle-full-aft = Fúvócsövek teljesen hátra

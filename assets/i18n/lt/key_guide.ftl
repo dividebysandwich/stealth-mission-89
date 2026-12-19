@@ -47,6 +47,7 @@ kg-throttle-up = Trauka (collective) didėja
 kg-throttle-down = Trauka (collective) mažėja
 kg-throttle-max = Pilna galia
 kg-throttle-idle = Mažas gazas
+kg-throttle-cut-off = Trauka išjungta / tuščioji eiga (variklio stabdymas)
 kg-nozzle-down = Antgaliai žemyn / atgal (Harrier; laikant: juda)
 kg-nozzle-hover = Antgaliai ties kabojimo ribotuvu
 kg-nozzle-full-aft = Antgaliai visiškai atgal

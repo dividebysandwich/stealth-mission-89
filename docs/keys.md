@@ -20,6 +20,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | max stick movement | fast double-press of a direction |
 | Throttle | max power / no power | Shift + `=` (`+`) / Shift + `-` |
 | | increase / decrease | `=` / `-` |
+| | throttle OFF / idle: engine cut-off (remake; F-16, throttle closed) | Alt `-` |
 | Weapons | select weapon (the stores, then the gun) | Space |
 | | fire weapon (the gun while held) | Return/Enter (joystick button 2) |
 | | fire cannon | Backspace (joystick button 1) |

@@ -5,6 +5,7 @@ action-throttle-up = Plin naprej
 action-throttle-down = Plin nazaj
 action-throttle-max = Polni plin
 action-throttle-idle = Prosti tek
+action-throttle-cut-off = Ročica plina izklopljena / prosti tek (ugasnitev motorja)
 action-select-weapon = Izbira orožja
 action-fire-weapon = Streljanje z orožjem
 action-jettison-select = Selektivno odvrženje

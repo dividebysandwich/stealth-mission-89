@@ -47,6 +47,7 @@ kg-throttle-up = Gas (kollektiv) op
 kg-throttle-down = Gas (kollektiv) ned
 kg-throttle-max = Fuld kraft
 kg-throttle-idle = Tomgang
+kg-throttle-cut-off = Gashåndtag fra / tomgang (motorafbryder)
 kg-nozzle-down = Dyser ned / bagud (Harrier; holdt: bevægelse)
 kg-nozzle-hover = Dyser til svævestoppet
 kg-nozzle-full-aft = Dyser helt bagud

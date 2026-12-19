@@ -55,6 +55,7 @@ fn spawn_player(
     xr_root: Res<crate::camera::XrRoot>,
     mission: Option<Res<crate::mission::ActiveMission>>,
     settings: Res<crate::settings::Settings>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
 ) {
     let base = setup
         .start_base
@@ -171,6 +172,21 @@ fn spawn_player(
         a.velocity = kts * 27.0;
         a.set_thrust = 60.0;
         a.thrust = 60.0;
+    }
+    // A cold start: on the apron with the engine off, the parking brake set.
+    let apron = mission
+        .as_ref()
+        .is_some_and(|m| crate::mission::has_apron(&m.0, m.0.takeoff.object_index.max(0) as usize));
+    if settings.cold_start
+        && settings.apron_start
+        && apron
+        && campaign.is_none()
+        && settings.aircraft.cold_startable()
+        && aircraft_state.on_ground
+        && aircraft_state.catapult.is_none()
+    {
+        aircraft_state.core = Some(crate::flight::start::Core::cold());
+        aircraft_state.brakes = true;
     }
     let aircraft = commands
         .spawn((Player, aircraft_state, WorldPos(pos), Transform::default(), Visibility::default()))

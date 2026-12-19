@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Rungon ripustimien virta (oikea: maalinosoitussäiliö)
 tip-f16-pwr-fcr = FCR: tulenjohtotutka (noin minuutin itsetesti)
 tip-f16-pwr-rdralt = RDR ALT: tutkakorkeusmittari (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS-symbolien kirkkaus: OFF, sitten kirkkaampi
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (vain akku: valot ja sytytys, 5 minuuttia), MAIN PWR (myös generaattorit)
+tip-f16-caution-reset = Kuittaa ELEC SYS -varoitusvalon
+tip-f16-jfs = Käynnistysturbiini: START 2 (molemmat paineakut) pyörittää moottoria; siirrä kaasuvipu OFF-asennosta tyhjäkäynnille 20 %:n kierroksilla. START 1 käyttää yhden paineakun ja on hitaampi
+tip-f16-eng-cont = Moottorin säätö: PRI tai SEC (ei jälkipoltinta). Nosta ensin suojus
+tip-f16-eng-cont-guard = ENG CONT -kytkimen suojus
+tip-f16-cut-off = Kaasuvivun katkaisu: OFF (ei polttoainetta) ja tyhjäkäynti, kaasu kiinni
 tip-knob-back = Oikea napsautus (VR: peukalotikku vasemmalle): kääntää takaisin
 tip-f15-emd = Moottorinäyttö: molempien moottorien kierrokset, lämpötila, polttoainevirtaus, suuttimet ja öljynpaine
 # F-15E:n ohjaajan ohjaamo (tip-f15-*).

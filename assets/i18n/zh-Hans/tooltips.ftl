@@ -620,6 +620,12 @@ tip-f16-pwr-hdpt = 机身挂点电源（右：瞄准吊舱）
 tip-f16-pwr-fcr = FCR：火控雷达（约一分钟自检）
 tip-f16-pwr-rdralt = RDR ALT：雷达高度表（OFF、STBY、ON）
 tip-f16-pwr-hmcs = HMCS 符号亮度：OFF，然后更亮
+tip-f16-main-pwr = MAIN PWR：OFF、BATT（仅电池：灯和点火，5 分钟）、MAIN PWR（还有发电机）
+tip-f16-caution-reset = 复位 ELEC SYS 告警灯
+tip-f16-jfs = 喷气燃料起动机：START 2（两个蓄压器）带转发动机；转速到 20 % 时把油门从 OFF 推到慢车。START 1 只用一个蓄压器，较慢
+tip-f16-eng-cont = 发动机控制：PRI，或 SEC（无加力）。先打开护盖
+tip-f16-eng-cont-guard = ENG CONT 开关的护盖
+tip-f16-cut-off = 油门关断：在 OFF（无燃油）和慢车之间切换，油门须收回
 tip-knob-back = 右键（VR：摇杆向左）：使其回转
 tip-f15-emd = 发动机监控显示器：两台发动机的转速、温度、燃油流量、喷口和油压
 # F-15E 飞行员座舱（tip-f15-*）。

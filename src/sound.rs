@@ -42,7 +42,8 @@
 //! - A jet plays `jet_engine.flac` and `jet_wind.flac`: the engine pitched with its rpm
 //!   (idling with the throttle closed, on the ground as in the air, running down when the fuel
 //!   runs out), the wind louder with airspeed; the lit afterburner roars over the engine (`afterburner.flac`, louder with its
-//!   setting, with a deeper thump as it lights). All only play at level 3.
+//!   setting, with a deeper thump as it lights). An engine being started is heard as it runs
+//!   up (`flight::start`), with its starter's whine (the F-16's jet fuel starter). All only play at level 3.
 //! - A helicopter's rotor (`heli_rotor.flac`) plays at the rotor speed, louder with the torque
 //!   and in translational lift (the blade slap), over the turbines (`heli_turbine.flac`)
 //!   pitched up with the torque. The CH-47 has its own: two rotors' double chop
@@ -655,13 +656,15 @@ struct HeliLoop(bool);
 const ROTOR_VOLUME: (f32, f32, f32) = (0.45, 0.35, 0.2);
 const TURBINE_VOLUME: f32 = 0.35;
 
-/// The flown jet's loops: engine (0), wind (1) and afterburner (2).
+/// The flown jet's loops: engine (0), wind (1), afterburner (2) and starter (3).
 #[derive(Component)]
 struct JetLoop(usize);
 
 /// Jet engine rpm (share of full): at idle thrust, its rise per second while starting, and
 /// the time constants (s) following the thrust and running down without it.
 const JET_IDLE: f32 = 0.6;
+/// The gauge's speed (%) at idle, for an engine being started.
+const IDLE_RPM: f32 = 65.0;
 const JET_START_RATE: f32 = 0.45;
 const JET_SPOOL_TAU: f32 = 0.6;
 const JET_RUNDOWN_TAU: f32 = 1.8;
@@ -674,6 +677,9 @@ const JET_WIND_VOLUME: f32 = 0.45;
 const JET_WIND_KNOTS: f32 = 600.0;
 /// The engine loop's playback speed at idle rpm (1 at full): an octave between them.
 const JET_IDLE_PITCH: f32 = 0.5;
+/// The starter's turbine (a helicopter's loop): its speed from standing to running, its volume.
+const STARTER_PITCH: (f32, f32) = (0.4, 1.5);
+const STARTER_VOLUME: f32 = 0.3;
 /// The afterburner's loop volume when fully lit, and the thump as it lights: its extra volume,
 /// the loop's speed then (deeper) and the seconds it dies away in.
 const AB_VOLUME: f32 = 0.75;
@@ -1225,10 +1231,13 @@ fn jet_sounds(
     // The engine runs with fuel left, with the throttle closed at idle; it winds up to idle at a
     // steady rate, then follows the thrust.
     let dt = time.delta_secs();
-    let running = a.fuel > 0.0;
+    let running = a.engine_running();
     let target = JET_IDLE + (1.0 - JET_IDLE) * (a.thrust / 100.0).clamp(0.0, 1.0);
     // A flight starts with the engine running.
-    *rpm = if a.time < 0.2 {
+    *rpm = if let Some(core) = &a.core {
+        // Being started or shut down (`flight::start`): as fast as it turns.
+        JET_IDLE * (core.rpm / IDLE_RPM).min(1.0)
+    } else if a.time < 0.2 {
         if running { target } else { 0.0 }
     } else if !running {
         *rpm * (-dt / JET_RUNDOWN_TAU).exp()
@@ -1264,10 +1273,16 @@ fn jet_sounds(
         half * AB_VOLUME * (a.afterburner.sqrt() + AB_THUMP * thump.0),
     );
     let afterburner = bank.as_ref().and_then(|b| b.afterburner.clone());
-    let mixes = [engine_mix, wind_mix, ab_mix];
-    // Not playing: the engine run down, the afterburner out.
-    let silent = [n < 0.01, false, !lit];
-    let mut have = [false; 3];
+    // The starter's small turbine, whining as it runs up.
+    let starter = a.core.map_or(0.0, |c| c.starter);
+    let starter_mix = (
+        STARTER_PITCH.0 + (STARTER_PITCH.1 - STARTER_PITCH.0) * starter,
+        half * STARTER_VOLUME * starter,
+    );
+    let mixes = [engine_mix, wind_mix, ab_mix, starter_mix];
+    // Not playing: the engine run down, the afterburner out, the starter off.
+    let silent = [n < 0.01, false, !lit, starter < 0.01];
+    let mut have = [false; 4];
     for (e, l, pitch, sink) in &mut loops {
         let (speed, volume) = mixes[l.0];
         if silent[l.0] {
@@ -1280,7 +1295,8 @@ fn jet_sounds(
             sink.set_volume(Volume::Linear(volume));
         }
     }
-    for (i, handle) in [(0, Some(engine)), (1, Some(wind)), (2, afterburner)] {
+    let turbine = bank.as_ref().and_then(|b| b.heli_turbine.clone());
+    for (i, handle) in [(0, Some(engine)), (1, Some(wind)), (2, afterburner), (3, turbine)] {
         let Some(handle) = handle.filter(|_| !have[i] && !silent[i]) else { continue };
         let (speed, volume) = mixes[i];
         spawn_loop(&mut commands, &mut muffler, &handle, speed, volume, JetLoop(i));

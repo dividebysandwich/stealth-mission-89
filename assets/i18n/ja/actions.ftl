@@ -5,6 +5,7 @@ action-throttle-up = スロットル増
 action-throttle-down = スロットル減
 action-throttle-max = スロットル最大
 action-throttle-idle = スロットルアイドル
+action-throttle-cut-off = スロットル オフ / アイドル（エンジン停止）
 action-select-weapon = 兵装選択
 action-fire-weapon = 兵装発射
 action-jettison-select = 選択投棄

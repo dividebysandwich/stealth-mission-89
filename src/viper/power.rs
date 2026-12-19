@@ -87,6 +87,9 @@ pub struct Power {
     pub hmcs: u8,
     /// Seconds since the flight began, and when each system with a test went on.
     pub t: f32,
+    /// The generators (or the EPU) feed the avionics (`super::start`), and since when.
+    pub ac: bool,
+    pub ac_on: f32,
     pub mmc_on: f32,
     pub mfd_on: f32,
     pub ufc_on: f32,
@@ -124,6 +127,8 @@ impl Power {
             rdr_alt: 2,
             hmcs: 4,
             t: 0.0,
+            ac: true,
+            ac_on: LONG_AGO,
             mmc_on: LONG_AGO,
             mfd_on: LONG_AGO,
             ufc_on: LONG_AGO,
@@ -133,7 +138,7 @@ impl Power {
         }
     }
 
-    /// The jet on the apron with its engine running and its avionics off (the cold start).
+    /// The jet on the apron with its avionics off (the cold start).
     pub fn cold() -> Self {
         Self {
             mmc: false,
@@ -155,7 +160,15 @@ impl Power {
     }
 
     fn since(&self, on: bool, at: f32, bit: f32) -> bool {
-        on && self.t - at >= bit
+        on && self.ac && self.t - at.max(self.ac_on) >= bit
+    }
+
+    /// The generators on line or gone: what is switched on starts again with its test.
+    pub fn feed(&mut self, ac: bool) {
+        if ac && !self.ac {
+            self.ac_on = self.t;
+        }
+        self.ac = ac;
     }
 
     /// The up-front controls work (the DED shows, the keys answer).
@@ -165,7 +178,7 @@ impl Power {
 
     /// The UFC is in its test (the DED shows it).
     pub fn ufc_bit(&self) -> bool {
-        self.ufc && !self.ufc_ready()
+        self.ufc && self.ac && !self.ufc_ready()
     }
 
     pub fn mfds_ready(&self) -> bool {
@@ -173,7 +186,7 @@ impl Power {
     }
 
     pub fn mfd_bit(&self) -> bool {
-        self.mfd && !self.mfds_ready()
+        self.mfd && self.ac && !self.mfds_ready()
     }
 
     /// The mission computer: the HUD's symbology, the weapons, the sensors' pictures.
@@ -193,7 +206,7 @@ impl Power {
 
     /// The radar altitude is measured.
     pub fn radalt(&self) -> bool {
-        self.rdr_alt == 2 && self.t - self.rdr_alt_on >= BIT_RDR_ALT
+        self.since(self.rdr_alt == 2, self.rdr_alt_on, BIT_RDR_ALT)
     }
 
     /// The targeting pod on the right chin hardpoint is powered.
@@ -322,6 +335,13 @@ mod tests {
         // Off again.
         p.toggle(Switch::Mmc);
         assert!(!p.release() && !p.radar_ready());
+        // The generators lost and back: the tests run again.
+        p.feed(false);
+        assert!(!p.ufc_ready() && !p.ufc_bit() && !p.radalt());
+        p.feed(true);
+        assert!(p.ufc_bit());
+        p.t += BIT_UFC;
+        assert!(p.ufc_ready());
         // The warm jet: all ready at once.
         let w = Power::warm();
         assert_eq!(Gates::of(&w), Gates::default());

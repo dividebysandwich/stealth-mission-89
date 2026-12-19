@@ -622,6 +622,12 @@ tip-f16-pwr-hdpt = Stroom voor de rompstations (rechts: de richtpod)
 tip-f16-pwr-fcr = FCR: de vuurleidingsradar (ongeveer een minuut zelftest)
 tip-f16-pwr-rdralt = RDR ALT: de radarhoogtemeter (OFF, STBY, ON)
 tip-f16-pwr-hmcs = HMCS-symboolhelderheid: OFF, dan feller
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (alleen de accu: lampen en ontsteking, 5 minuten), MAIN PWR (ook de generatoren)
+tip-f16-caution-reset = Zet het waarschuwingslampje ELEC SYS terug
+tip-f16-jfs = Startturbine: START 2 (beide accumulatoren) draait de motor rond; zet bij 20 % toerental de gashendel van OFF naar stationair. START 1 gebruikt één accumulator en is trager
+tip-f16-eng-cont = Motorregeling: PRI, of SEC (geen naverbrander). Open eerst de beschermkap
+tip-f16-eng-cont-guard = Beschermkap over de schakelaar ENG CONT
+tip-f16-cut-off = Afsluiter van de gashendel: tussen OFF (geen brandstof) en stationair, met gesloten gashendel
 tip-knob-back = Rechtsklik (VR: stick naar links): draait terug
 tip-f15-emd = Motorbewakingsdisplay: toerental, temperatuur, brandstofdoorstroming, straalpijpen en oliedruk van beide motoren
 # De cockpit van de piloot van de F-15E (tip-f15-*).

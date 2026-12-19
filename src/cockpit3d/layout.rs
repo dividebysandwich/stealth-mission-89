@@ -349,6 +349,8 @@ pub enum Elem {
     /// An F-16 panel's whole plate with its engraved legends (`viper::plates`), its switches
     /// and knobs standing on it.
     ViperPlate(crate::viper::plates::Plate),
+    /// An F-16 light of its electrics and engine start (`viper::start`).
+    ViperLight(crate::viper::start::Light),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -3823,6 +3825,7 @@ impl PanelLayout {
         const OVERRIDE: (u8, u8) = (5, 7);
         const KEY: (u8, u8) = (5, 14);
         use crate::viper::Key as V;
+        use crate::viper::start::Light;
         for (k, (label, cap)) in [
             ("COM1", Some(E::Viper(V::Com1))),
             ("COM2", Some(E::Viper(V::Com2))),
@@ -4015,7 +4018,7 @@ impl PanelLayout {
         for (k, elem) in [
             Elem::Lamp(Fire, Some("ENG\nFIRE")),
             Elem::Lamp(Eng, Some("ENGINE")),
-            Elem::Label("HYD/OIL\nPRESS", WARN.0, WARN.1),
+            Elem::ViperLight(Light::HydOil),
             Elem::Lamp(Fc, Some("FLCS")),
             Elem::Label("DBU\nON", WARN.0, WARN.1),
             Elem::Label("TO/LDG\nCONFIG", WARN.0, WARN.1),
@@ -4041,9 +4044,9 @@ impl PanelLayout {
         }
         // The caution light panel on the right console (layout x >= 600, see the doc).
         for (k, elem) in [
-            Elem::Label("ELEC\nSYS", CAUTION.0, CAUTION.1),
+            Elem::ViperLight(Light::ElecSys),
+            Elem::ViperLight(Light::Sec),
             Elem::Label("SEAT NOT\nARMED", CAUTION.0, CAUTION.1),
-            Elem::Label("ANTI\nSKID", CAUTION.0, CAUTION.1),
             Elem::Lamp(Fuel, None),
             Elem::Lamp(LowFuel, Some("LOW\nFUEL")),
             Elem::Lamp(Jam, None),
@@ -4162,6 +4165,48 @@ impl PanelLayout {
             );
         }
 
+        // The left console's flat top, read looking forward (layout x <= -3000 across the
+        // console from its middle at -3500, y aft): the ENG & JET START panel behind the
+        // throttle inboard and the ELEC panel aft of it (`viper::plates`), the throttle's
+        // cut-off release on its grip at idle.
+        for plate in [Plate::EngStart, Plate::Elec] {
+            let ((x, y), size) = (left_plate(plate), plate.size());
+            put(Elem::ViperPlate(plate), rect(x, y, size.0, size.1), None, false);
+        }
+        let mut on = |plate: Plate, at: (f32, f32), w: f32, h: f32, key: V, round: bool| {
+            let (x, y) = left_plate(plate);
+            put(
+                Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
+                rect(x + at.0 - w / 2.0, y + at.1 - h / 2.0, w, h),
+                Some(E::Viper(key)),
+                round,
+            );
+        };
+        let reset = plates::RESET_SIZE;
+        on(Plate::Elec, plates::MAIN_PWR, 14.0, 18.0, V::MainPwr(true), false);
+        on(Plate::Elec, plates::CAUTION_RESET, reset, reset, V::CautionReset, true);
+        on(Plate::EngStart, plates::JFS, 14.0, 18.0, V::Jfs(true), false);
+        on(Plate::EngStart, plates::ENG_CONT, 12.0, 14.0, V::EngCont, false);
+        on(Plate::EngStart, plates::GUARD, 24.0, 16.0, V::EngContGuard, false);
+        on(Plate::EngStart, plates::AB_RESET, 14.0, 18.0, V::AbReset(true), false);
+        on(Plate::EngStart, plates::MAX_POWER, 14.0, 18.0, V::MaxPower, false);
+        let (w, h) = (THROTTLE_GRIP.2, THROTTLE_GRIP.3);
+        put(
+            Elem::Label(PanelKey::label(V::CutOff), LEGEND.0, LEGEND.1),
+            rect(THROTTLE_GRIP.0 - w / 2.0, THROTTLE_GRIP.1 - h / 2.0, w, h),
+            Some(E::Viper(V::CutOff)),
+            false,
+        );
+        let (x, y) = left_plate(Plate::Elec);
+        for (light, at) in plates::ELEC_LIGHTS {
+            let d = plates::LIGHT_SIZE;
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            put(Elem::ViperLight(light), r, None, false);
+        }
+        let ((x, y), d) = (left_plate(Plate::EngStart), plates::RUN_SIZE);
+        let r = rect(x + plates::RUN.0 - d / 2.0, y + plates::RUN.1 - d / 2.0, d, d);
+        put(Elem::ViperLight(Light::JfsRun), r, None, true);
+
         // The HIRES canvas' shape (231x180), 130 mm wide.
         let (w, h) = (130.0, 130.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
         let screens = [rect(-240.0, -10.0, w, h), rect(110.0, -10.0, w, h)];
@@ -4192,6 +4237,16 @@ const DED_W: f32 = 120.0;
 /// The F-16's AVIONICS POWER plate's top left on the right console (`viper::plates::SIZE`
 /// across; layout x aft, y inboard).
 const AVIONICS_POWER: (f32, f32) = (2280.0, -57.5);
+
+/// The ELEC and ENG & JET START plates' top left on the left console (layout x across it from
+/// its middle at -3500, y aft from where the ENG & JET START plate begins).
+fn left_plate(plate: crate::viper::plates::Plate) -> (f32, f32) {
+    let y = if plate == crate::viper::plates::Plate::Elec { 214.0 } else { 0.0 };
+    (-3508.0, y)
+}
+
+/// The throttle's grip at idle on the left console (its middle and size; above the console).
+const THROTTLE_GRIP: (f32, f32, f32, f32) = (-3500.0, -65.0, 60.0, 44.0);
 /// The data entry display's canvas: 24 columns of 5 lines of the flight font at
 /// `DED_SCALE`, with margins.
 pub const DED_COLS: i32 = 24;

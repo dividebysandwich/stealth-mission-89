@@ -48,6 +48,7 @@ kg-throttle-up = Газ (колектив) нагоре
 kg-throttle-down = Газ (колектив) надолу
 kg-throttle-max = Пълна мощност
 kg-throttle-idle = Малък газ
+kg-throttle-cut-off = Газ изключен / малък газ (спиране на двигателя)
 kg-nozzle-down = Дюзи надолу / назад (Harrier; задържане: движение)
 kg-nozzle-hover = Дюзи до упора за висене
 kg-nozzle-full-aft = Дюзи изцяло назад

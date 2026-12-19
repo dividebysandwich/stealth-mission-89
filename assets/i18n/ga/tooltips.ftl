@@ -621,6 +621,12 @@ tip-f16-pwr-hdpt = Cumhacht phointí an chabhlach (deas: an pod díriúcháin)
 tip-f16-pwr-fcr = FCR: an radar rialaithe tine (thart ar nóiméad féintástála)
 tip-f16-pwr-rdralt = RDR ALT: an t-airdemhéadar radair (OFF, STBY, ON)
 tip-f16-pwr-hmcs = Gile siombailí an HMCS: OFF, ansin níos gile
+tip-f16-main-pwr = MAIN PWR: OFF, BATT (an ceallra amháin: soilse agus adhaint, 5 nóiméad), MAIN PWR (na gineadóirí freisin)
+tip-f16-caution-reset = Athshocraíonn sé an solas rabhaidh ELEC SYS
+tip-f16-jfs = Tuirbín dúisithe: casann START 2 (an dá thaisceadán) an t-inneall; ag 20 % RPM bog an scóig ó OFF go díomhaoin. Úsáideann START 1 taisceadán amháin agus tá sé níos moille
+tip-f16-eng-cont = Rialú an innill: PRI, nó SEC (gan iardhóire). Ardaigh an clúdach ar dtús
+tip-f16-eng-cont-guard = Clúdach an lasca ENG CONT
+tip-f16-cut-off = Gearradh na scóige: idir OFF (gan bhreosla) agus díomhaoin, agus an scóig dúnta
 tip-knob-back = Deaschliceáil (VR: maide ordóige ar chlé): casann ar ais é
 tip-f15-emd = Taispeáint monatóireachta na n-inneall: luas, teocht, sreabhadh breosla, soic agus brú ola an dá inneall
 # Cockpit phíolóta an F-15E (tip-f15-*).

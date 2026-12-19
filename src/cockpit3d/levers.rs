@@ -981,6 +981,11 @@ pub(super) fn animate_levers(
         let t = controls.throttle.or(console_throttle.0).unwrap_or(a.lever(k.afterburner()));
         tf.translation = anchors.throttle_handle(t);
         tf.rotation = anchors.throttle_rotation(t);
+        // At OFF it stands behind idle.
+        if a.cut_off() {
+            let rail = anchors.throttle_full - anchors.throttle_idle;
+            tf.translation -= rail.normalize_or_zero() * CUT_OFF_TRAVEL;
+        }
     }
     if let (Ok(mut tf), Ok(a)) = (nozzle.single_mut(), aircraft.single()) {
         let t = controls.nozzle.unwrap_or(a.nozzle_lever);
@@ -990,6 +995,9 @@ pub(super) fn animate_levers(
         }
     }
 }
+
+/// How far behind idle the throttle's handle stands at its cut-off (m).
+const CUT_OFF_TRAVEL: f32 = 0.022;
 
 #[cfg(test)]
 mod tests {

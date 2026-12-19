@@ -552,7 +552,8 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
             if k.back().is_some() {
                 detail = format!("{detail}\n{}", t!("tip-knob-back"));
             }
-            (format!("ICP {legend}"), detail)
+            let panel = if k.left_console() { "" } else { "ICP " };
+            (format!("{panel}{legend}"), detail)
         }
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
@@ -781,7 +782,10 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         // The F-4E's lights and counters (some without a tooltip).
         Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
         Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
-        Elem::Phantom(..) | Elem::PhantomPlate(..) | Elem::ViperPlate(..) => return None,
+        Elem::Phantom(..)
+        | Elem::PhantomPlate(..)
+        | Elem::ViperPlate(..)
+        | Elem::ViperLight(..) => return None,
         // The A-10C's clock (the time of day), the countermeasures set control's windows and
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.

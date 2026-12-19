@@ -1474,7 +1474,7 @@ fn start_options(ui: &mut egui::Ui, m: &Mission, settings: &mut SettingsMut) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 20.0;
         lined_up_switch(ui, &mut settings.apron_start);
-        if settings.apron_start && settings.aircraft == crate::aircraft::AircraftKind::F16 {
+        if settings.apron_start && settings.aircraft.cold_startable() {
             cold_start_switch(ui, &mut settings.cold_start);
         }
     });

@@ -45,6 +45,7 @@ kg-throttle-up = Gas (collective) erbij
 kg-throttle-down = Gas (collective) eraf
 kg-throttle-max = Vol vermogen
 kg-throttle-idle = Stationair
+kg-throttle-cut-off = Gashendel uit / stationair (motor afsluiten)
 kg-nozzle-down = Straalpijpen omlaag / achterwaarts (Harrier; ingedrukt: beweegt)
 kg-nozzle-hover = Straalpijpen naar de zweefaanslag
 kg-nozzle-full-aft = Straalpijpen helemaal achterwaarts

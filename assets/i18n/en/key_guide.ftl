@@ -47,6 +47,7 @@ kg-throttle-up = Throttle (collective) up
 kg-throttle-down = Throttle (collective) down
 kg-throttle-max = Full power
 kg-throttle-idle = Idle
+kg-throttle-cut-off = Throttle off / idle (engine cut-off)
 kg-nozzle-down = Nozzles down / aft (Harrier; held: moving)
 kg-nozzle-hover = Nozzles to the hover stop
 kg-nozzle-full-aft = Nozzles fully aft

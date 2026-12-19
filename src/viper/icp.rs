@@ -590,6 +590,8 @@ pub struct Icp {
     pub flir_gla: u8,
     /// The avionics' and the sensors' power (`super::power`).
     pub power: super::power::Power,
+    /// The electrical power and the engine's start (`super::start`).
+    pub start: super::start::Start,
     /// The inertial navigation system (`super::ins`).
     pub ins: super::ins::Ins,
     /// The INS page's entries not yet entered (the INS's own fields show otherwise).
@@ -692,6 +694,7 @@ impl Default for Icp {
             warn_resets: 0,
             flir_gla: 1,
             power: super::power::Power::warm(),
+            start: super::start::Start::warm(),
             ins: super::ins::Ins::aligned(),
             ins_salt: None,
             ins_thdg: None,
@@ -1119,6 +1122,36 @@ impl PanelKeys for Icp {
                 };
                 return None;
             }
+            // The ELEC and the ENG & JET START panels, the throttle's cut-off.
+            Key::MainPwr(forward) => {
+                self.start.turn_main_pwr(forward);
+                return None;
+            }
+            Key::Jfs(aft) => {
+                self.start.turn_jfs(aft);
+                return None;
+            }
+            Key::CautionReset => {
+                self.start.reset_caution();
+                return None;
+            }
+            Key::EngCont => {
+                self.start.turn_eng_cont();
+                return None;
+            }
+            Key::EngContGuard => {
+                self.start.turn_guard();
+                return None;
+            }
+            Key::AbReset(forward) => {
+                self.start.hold_ab_reset(forward);
+                return None;
+            }
+            Key::MaxPower => {
+                self.start.max_power = !self.start.max_power;
+                return None;
+            }
+            Key::CutOff => return Some(PanelOut::Action(Action::ThrottleCutOff)),
             // The up-front controls unpowered (or in their test): dead.
             _ if !key.unpowered() && !self.power.ufc_ready() => return None,
             _ => {}
@@ -1206,7 +1239,15 @@ impl PanelKeys for Icp {
             | Key::HdptR
             | Key::Fcr
             | Key::RdrAlt
-            | Key::HmcsInt(_) => {}
+            | Key::HmcsInt(_)
+            | Key::MainPwr(_)
+            | Key::Jfs(_)
+            | Key::CautionReset
+            | Key::EngCont
+            | Key::EngContGuard
+            | Key::AbReset(_)
+            | Key::MaxPower
+            | Key::CutOff => {}
         }
         if !matches!(key, Key::Digit(_) | Key::Rcl | Key::Entr) {
             return None;
@@ -1301,6 +1342,13 @@ impl PanelKeys for Icp {
             Key::Mids(true) => Some((self.power.mids, 3)),
             Key::Ins(true) => Some((self.power.ins.index(), 7)),
             Key::HmcsInt(true) => Some((self.power.hmcs, 6)),
+            // Forward MAIN PWR, START 1, PRI, AB RESET and MAX POWER; the guard down first.
+            Key::MainPwr(true) => Some((2 - self.start.main_pwr as u8, 3)),
+            Key::Jfs(true) => Some((self.start.jfs as u8, 3)),
+            Key::EngCont => Some((self.start.sec as u8, 2)),
+            Key::EngContGuard => Some((self.start.guard_up as u8, 2)),
+            Key::AbReset(true) => Some(((self.start.ab_reset + 1) as u8, 3)),
+            Key::MaxPower => Some((!self.start.max_power as u8, 2)),
             _ if key.switch().is_some() => {
                 let p = &self.power;
                 let on = match key {

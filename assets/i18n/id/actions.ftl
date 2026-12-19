@@ -4,6 +4,7 @@ action-throttle-up = Throttle naik
 action-throttle-down = Throttle turun
 action-throttle-max = Throttle penuh
 action-throttle-idle = Throttle minimum
+action-throttle-cut-off = Tuas gas mati / idle (pemutus mesin)
 action-select-weapon = Pilih senjata
 action-fire-weapon = Tembakkan senjata
 action-jettison-select = Pembuangan selektif

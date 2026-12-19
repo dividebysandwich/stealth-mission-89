@@ -564,7 +564,7 @@ menu-lined-up = ALOITA KIITOTIELTÄ
         Pois: aloitat asematasolta ja rullaat kiitotielle; siipimiehet rullaavat perässäsi
 menu-cold-start = KYLMÄKÄYNNISTYS
     .facts =
-        Päällä: asematasolla oleva F-16 aloittaa avioniikka sammutettuna: kytke se ja kohdista INS
+        Päällä: asematasolla kaikki on sammutettu: käynnistä moottori, kytke avioniikka ja kohdista INS (F-16)
         Pois: kaikki päällä ja kohdistettu
 menu-fly-vr = LENNÄ VR:SSÄ
     .facts =

@@ -206,6 +206,9 @@ enum Kind {
     /// A toggle switch: its `moving` lever leans up the panel in its first position, down in
     /// its last (`intruder::IntruderPanel::position`).
     Switch,
+    /// A switch's guard: its `moving` part down over the switch in its first position, folded up
+    /// about its hinge in its last.
+    Guard,
     /// A rotary knob: its `moving` part turned to its position, the first fully anticlockwise.
     Knob,
     /// The F-14's lit pushbutton: latched in, it sits deeper (its legend lit, `tomcat`).
@@ -219,6 +222,8 @@ const LATCH_DEPTH: f32 = 0.6;
 /// A switch's lever's lean from one position to the next (rad); a knob's turn from one position
 /// to the next, and at most from its first to its last.
 const SWITCH_STEP: f32 = 0.5;
+/// How far a guard folds up (rad).
+const GUARD_TURN: f32 = 1.75;
 const KNOB_STEP: f32 = 1.0;
 const KNOB_SWEEP: f32 = 2.6;
 
@@ -275,14 +280,15 @@ impl Control {
     pub(super) fn from_model(extras: &serde_json::Value) -> Option<Self> {
         let kind = match extras["kind"].as_str()? {
             // (A thumbwheel's half: a cap with no face of its own, the wheel's drum beside it.)
-            "cap" | "wheel" => Kind::Cap,
+            "cap" | "wheel" | "button" => Kind::Cap,
             "osb" => Kind::Osb,
             "side" => Kind::Side,
             "gear" => Kind::GearLever,
             "eject" => Kind::EjectHandle,
             "twist" => Kind::Twist,
             // (A toggle switch, a pointer knob: their legends on the panel's plate.)
-            "switch" | "toggle" => Kind::Switch,
+            "switch" | "toggle" | "lever" | "ball" => Kind::Switch,
+            "guard" => Kind::Guard,
             "knob" | "pointer" => Kind::Knob,
             "lamp" => Kind::Lamp,
             _ => return None,
@@ -990,6 +996,8 @@ pub(super) fn animate(
                 }
                 let mut t = Transform::from_xyz(0.0, 0.0, -c.depth);
                 match c.kind {
+                    // (A guard's place to press stays at its hinge.)
+                    Kind::Guard => t.rotation = Quat::from_rotation_x(c.pos * GUARD_TURN),
                     Kind::GearLever | Kind::Switch => t.rotation = Quat::from_rotation_x(c.lean),
                     Kind::Twist => {
                         t.rotation = Quat::from_rotation_z(-c.pos * std::f32::consts::FRAC_PI_4)

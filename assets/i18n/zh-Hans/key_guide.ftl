@@ -46,6 +46,7 @@ kg-throttle-up = 油门（总距）增加
 kg-throttle-down = 油门（总距）减小
 kg-throttle-max = 全推力
 kg-throttle-idle = 慢车
+kg-throttle-cut-off = 油门关断 / 慢车（发动机停车）
 kg-nozzle-down = 喷口向下 / 向后（鹞式；按住：持续移动）
 kg-nozzle-hover = 喷口到悬停止动位
 kg-nozzle-full-aft = 喷口完全向后

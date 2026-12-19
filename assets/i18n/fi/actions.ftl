@@ -5,6 +5,7 @@ action-throttle-up = Teho ylös
 action-throttle-down = Teho alas
 action-throttle-max = Täysi teho
 action-throttle-idle = Joutokäynti
+action-throttle-cut-off = Kaasuvipu kiinni / tyhjäkäynti (moottorin sammutus)
 action-select-weapon = Valitse ase
 action-fire-weapon = Ammu ase
 action-jettison-select = Valikoiva pudotus

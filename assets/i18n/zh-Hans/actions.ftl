@@ -4,6 +4,7 @@ action-throttle-up = 油门增加
 action-throttle-down = 油门减小
 action-throttle-max = 油门最大
 action-throttle-idle = 油门慢车
+action-throttle-cut-off = 油门关断 / 慢车（发动机停车）
 action-select-weapon = 选择武器
 action-fire-weapon = 发射武器
 action-jettison-select = 选择性抛弃

@@ -5,6 +5,7 @@ action-throttle-up = Gas op
 action-throttle-down = Gas ned
 action-throttle-max = Fuld gas
 action-throttle-idle = Gas tomgang
+action-throttle-cut-off = Gashåndtag fra / tomgang (motorafbryder)
 action-select-weapon = Vælg våben
 action-fire-weapon = Affyr våben
 action-jettison-select = Selektiv afkastning
