@@ -303,7 +303,7 @@ fn update(
                     let (se, sn) = d.metres(lat.unwrap_or(lat0), lon.unwrap_or(lon0));
                     icp.ins.error = bevy::math::DVec2::new(se - truth.0, sn - truth.1);
                 }
-                icp.ins.confirmed = true;
+                icp.ins.confirm();
             }
         }
     }
