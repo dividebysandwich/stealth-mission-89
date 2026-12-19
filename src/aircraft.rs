@@ -319,8 +319,9 @@ const fn model_point(lift: f32, x: f32, y: f32, z: f32) -> Vec3 {
 }
 
 /// The airfields' ground overlays (theater detail level 2) are lifted 0.32 m and a step per
-/// overlay (world.rs): the wheels stand on them.
-const RUNWAY_Y: f32 = 0.34;
+/// overlay (world.rs), the scenery's aprons and taxiways a little more (`scenery::airfield`):
+/// the wheels stand between the two, within a few centimetres of both.
+const RUNWAY_Y: f32 = 0.37;
 /// The F-117A's model origin is under its underside's lowest facets, the wheels 1.25 m below
 /// it (tools/models/f117.py `GROUND`).
 const F117_LIFT: f32 = 1.25 + RUNWAY_Y;
