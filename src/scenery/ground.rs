@@ -305,7 +305,6 @@ impl Ground {
         self.boxes_clear(p, r, false)
     }
 
-    /// In the woods, at least `r` metres from raised tile geometry.
     /// What lies at a point for the map pictures: Some(true) the theater's woods, Some(false)
     /// open land, None water or concrete.
     pub fn map_cover(&self, p: DVec2) -> Option<bool> {
@@ -316,6 +315,7 @@ impl Ground {
         }
     }
 
+    /// In the woods, at least `r` metres from raised tile geometry.
     pub fn is_forest(&self, p: DVec2, r: f64) -> bool {
         self.top(p) == Some(Surface::Forest) && self.boxes_clear(p, r, true)
     }
@@ -389,12 +389,22 @@ impl Ground {
         !matches!(self.top(p), Some(Surface::Water | Surface::Solid))
     }
 
-    /// Not water at the point and at least `r` metres from raised geometry.
     /// The sea or a lake at `p` (metres east, north).
     pub fn is_water(&self, p: DVec2) -> bool {
         self.top(p) == Some(Surface::Water)
     }
 
+    /// What the ground is at `p` (metres east, north), whatever stands on it: an airbase's
+    /// runway is concrete and its grass land, though its buildings' footprint covers them.
+    pub fn surface_at(&self, p: DVec2) -> super::Surface {
+        match self.top(p) {
+            Some(Surface::Water) => super::Surface::Water,
+            Some(Surface::Solid) => super::Surface::Concrete,
+            _ => super::Surface::Land,
+        }
+    }
+
+    /// Not water at the point and at least `r` metres from raised geometry.
     pub fn is_dry_clear(&self, p: DVec2, r: f64) -> bool {
         self.top(p) != Some(Surface::Water) && self.boxes_clear(p, r, true)
     }
@@ -818,4 +828,38 @@ fn segment_hits_box(a: DVec2, b: DVec2, h: DVec2) -> bool {
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A strike or a blast on an airbase finds its runway's concrete and its grass, not water:
+    /// the base's raised geometry (hangars, tower, lights) spans both.
+    #[test]
+    fn an_airbase_is_concrete_and_land_under_its_buildings_footprint() {
+        let square = |x0: f32, x1: f32, s: Surface| {
+            let (a, b, c, d) =
+                (Vec2::new(x0, 0.0), Vec2::new(x1, 0.0), Vec2::new(x1, 10.0), Vec2::new(x0, 10.0));
+            [([a, b, c], s, 238, 0.0, false), ([a, c, d], s, 238, 0.0, false)]
+        };
+        let mut geom =
+            ShapeGeom { raised: Some(Rect::new(0.0, 0.0, 30.0, 10.0)), ..Default::default() };
+        geom.flat.extend(square(0.0, 10.0, Surface::Solid));
+        geom.flat.extend(square(10.0, 20.0, Surface::Land));
+        geom.flat.extend(square(20.0, 30.0, Surface::Water));
+        let src = GroundSource {
+            shapes: [(1, geom)].into(),
+            objects: vec![Placed { lod: 2, k: 0, shape: 1, origin: Vec2::ZERO, scale: 10.0 }],
+        };
+        let g = Ground::build(&src);
+        let at = |x: f64| g.surface_at(DVec2::new(x, 50.0));
+        assert_eq!(at(50.0), crate::scenery::Surface::Concrete);
+        assert_eq!(at(150.0), crate::scenery::Surface::Land);
+        assert_eq!(at(250.0), crate::scenery::Surface::Water);
+        // Bare ground outside every overlay.
+        assert_eq!(at(900.0), crate::scenery::Surface::Land);
+        // The buildings' footprint still keeps the scenery off.
+        assert!(!g.is_dry_clear(DVec2::new(50.0, 50.0), 0.0));
+    }
 }
