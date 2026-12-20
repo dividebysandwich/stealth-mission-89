@@ -2358,3 +2358,19 @@ fn a_players_kill_names_his_weapon() {
     }
     assert_eq!(killed, Some((Some(0), Some(0))), "his Sidewinder (weapon 0)");
 }
+
+/// What an object is, not the place it is named after: a SAM site by its system, also once it
+/// is destroyed; an airfield by its kind.
+#[test]
+fn a_destroyed_sam_site_keeps_its_name() {
+    let (_, mut sim) = campaign();
+    let sam = (3..sim.ground_unit_count())
+        .find(|&i| sim.objects()[i].unit_type == 1 && sim.sam_name(i).is_some())
+        .expect("an SA-2");
+    assert_eq!(sim.sam_name(sam), Some("SA-2"));
+    sim.remove_object(sam);
+    assert_eq!(sim.sam_name(sam), Some("SA-2"));
+    let base = find(&sim, 0x401, Some("Neuburg"));
+    assert_eq!((sim.sam_name(base), sim.object_kind_name(base).as_str()), (None, "Airbase"));
+    assert_eq!(sim.place_name(base), "Neuburg");
+}

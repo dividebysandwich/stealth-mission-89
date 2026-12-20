@@ -163,6 +163,7 @@ ops-waiting-raid = VÁRAKOZÁS A LÉGITÁMADÁSRA
 ops-waiting-insertion = VÁRAKOZÁS A DESZANTRA
 ops-flight-time = Repülési idő: { $mins } perc
 ops-kills = Lelövések: { $air } gép, { $ground } a földön
+ops-kill-sam = SAM-állás { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Személyzet: { $names }

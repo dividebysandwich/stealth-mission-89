@@ -163,6 +163,7 @@ ops-waiting-raid = ČAKÁ SA NA NÁLET
 ops-waiting-insertion = ČAKÁ SA NA VYSADENIE
 ops-flight-time = Čas letu: { $mins } min
 ops-kills = Zostrely: { $air } lietadiel, { $ground } na zemi
+ops-kill-sam = Stanovište SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Posádka: { $names }

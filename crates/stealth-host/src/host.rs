@@ -201,7 +201,7 @@ impl Host {
     fn kill_line(
         &self,
         sim: &Sim,
-        what: String,
+        what: impl Into<stealth_i18n::Arg>,
         (x, y): (i32, i32),
         by: u8,
         weapon: Option<i16>,
@@ -963,8 +963,12 @@ impl Host {
                         by: by.map(PlayerId),
                     });
                     if let (Some(by), Some(o)) = (by, sim.objects().get(object)) {
-                        let line =
-                            self.kill_line(sim, sim.place_name(object), (o.x, o.y), by, None);
+                        // (Its own name is its place's, most often.)
+                        let what = match sim.sam_name(object) {
+                            Some(sam) => text!("ops-kill-sam", sam = sam),
+                            None => Text::raw(sim.object_kind_name(object)),
+                        };
+                        let line = self.kill_line(sim, what, (o.x, o.y), by, None);
                         reports.push(Report::Kill { by: PlayerId(by), line });
                     }
                 }

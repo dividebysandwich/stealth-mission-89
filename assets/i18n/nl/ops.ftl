@@ -163,6 +163,7 @@ ops-waiting-raid = WACHTEN OP DE AANVAL
 ops-waiting-insertion = WACHTEN OP DE INZET
 ops-flight-time = Vliegtijd { $mins } min
 ops-kills = Kills: { $air } toestellen, { $ground } op de grond
+ops-kill-sam = SAM-site { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Bemanning: { $names }

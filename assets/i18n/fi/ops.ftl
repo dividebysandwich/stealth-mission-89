@@ -163,6 +163,7 @@ ops-waiting-raid = ODOTTAA ISKUA
 ops-waiting-insertion = ODOTTAA MAIHINNOUSUA
 ops-flight-time = Lentoaika { $mins } min
 ops-kills = Tuhotut: koneita { $air }, maassa { $ground }
+ops-kill-sam = SAM-paikka { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Miehistö: { $names }

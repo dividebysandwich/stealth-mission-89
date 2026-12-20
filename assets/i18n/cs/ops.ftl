@@ -163,6 +163,7 @@ ops-waiting-raid = ČEKÁ SE NA NÁLET
 ops-waiting-insertion = ČEKÁ SE NA VÝSADEK
 ops-flight-time = Doba letu { $mins } min
 ops-kills = Sestřely: { $air } letadel, { $ground } na zemi
+ops-kill-sam = Stanoviště SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Posádka: { $names }

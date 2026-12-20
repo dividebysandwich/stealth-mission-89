@@ -163,6 +163,7 @@ ops-waiting-raid = ОЧІКУВАННЯ РЕЙДУ
 ops-waiting-insertion = ОЧІКУВАННЯ ВИСАДКИ
 ops-flight-time = Час польоту: { $mins } хв
 ops-kills = Знищено: літаків { $air }, на землі { $ground }
+ops-kill-sam = Позиція SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } км)
 ops-crew = Екіпаж: { $names }
