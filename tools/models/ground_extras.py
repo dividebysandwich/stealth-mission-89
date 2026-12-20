@@ -8,8 +8,10 @@ A tile object that is a runway says so in the `ground` entry of its node extras:
   - each marking node (`_s11v0` day, `_s11v1` night, of the two finest levels; its children
     inherit it): `{"ground": {"layer": "runway_paint"}}`, drawn in the runway marking layer.
 
-tools/models/runway_marks.py writes them when it redraws a runway, so a re-export keeps them.
-This script puts them on glb files made before, from the node names runway_marks.py gives:
+tools/models/runway_marks.py writes them when it redraws a runway. tools/models/export.sh and
+tools/models/carrier.py run this script on every glb they write, so an export from a master
+made before still has them; tools/theater/assemble.py copies them from Central Europe's glb.
+It finds the nodes by the names runway_marks.py gives:
 
     python tools/models/ground_extras.py [file.glb ...]     (default: assets/models/*.glb)
 

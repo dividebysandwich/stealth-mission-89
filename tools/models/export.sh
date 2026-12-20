@@ -41,6 +41,11 @@ for f in ${@:-aircraft aircraft_blue aircraft_red central_europe cuba korea dese
         echo "$log"
         exit 1
     }
+    # A runway's ground layers, which a master made before runway_marks.py wrote them lacks.
+    case $f in
+    cockpit_* | instruments) ;;
+    *) python3 tools/models/ground_extras.py "assets/models/$f.glb" >/dev/null ;;
+    esac
     sha256sum "$blend" | cut -d' ' -f1 >"assets-src/blend/$f.stamp"
     echo "$f: exported"
 done

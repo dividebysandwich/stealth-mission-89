@@ -263,7 +263,7 @@ links, etc.).
   - A runway object declares its layers in the `ground` entry of its node extras (a custom
     property `ground` in Blender, exported with the other extras); a model without it is an
     ordinary tile object. `tools/models/runway_marks.py` writes them, and
-    `tools/models/ground_extras.py` adds them to glb files made before. On the object's root:
+    `tools/models/ground_extras.py` adds them to every glb `export.sh` and `carrier.py` write. On the object's root:
     `{"runway": [238, 239]}`, the palette colours of its asphalt and tyre marks, drawn in the
     runway layer over taxiways and aprons (its other colours keep the tile's key). On each
     marking node (`_s11v0` day, `_s11v1` night, of the two finest levels; its children

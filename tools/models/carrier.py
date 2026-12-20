@@ -41,6 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
+import ground_extras  # noqa: E402
 import heli  # noqa: E402
 import mklib  # noqa: E402
 from mklib import Geo, Ramp  # noqa: E402
@@ -339,6 +340,8 @@ def build_models():
         export_normals=False, export_materials="EXPORT", use_visible=False, export_animations=False,
         use_mesh_edges=True, use_mesh_vertices=True,
     )
+    # The deck's marking nodes declare their ground layer, like a runway's.
+    ground_extras.main([OUT])
 
 
 def refer(blend):
