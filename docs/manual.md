@@ -53,7 +53,7 @@ centers and remotely pilot recon, attack and interceptor drones, quadrotors and 
 | [13. Know Your Enemy](#13-know-your-enemy) | Aircraft, air defences, ships and armour |
 | [14. Anti-Submarine Warfare](#14-anti-submarine-warfare) | The MH-60R's hunt: MAD, sonobuoys, the dipping sonar, the operator's console, torpedoes |
 | [15. Electronic War, Stand-off Weapons and the Fleet](#15-electronic-war-stand-off-weapons-and-the-fleet) | JSOW, MALD, the EA-18G Growler, enemy jammers, the fleet's defence, paratroopers |
-| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display, the Typhoon's dot-matrix keys |
+| [16. Aircraft Operations](#16-aircraft-operations) | Aircraft with their own ways of working: the A-6C Intruder, the F-14B Tomcat, the F-35C's panoramic display and portals, the Rafale's touchscreens and head-level display, the Typhoon's dot-matrix keys, the F-16C's cold start |
 | [Appendices](#appendices) | Keys, your files, glossary |
 
 
@@ -201,7 +201,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C: everything is off and you start the engine yourself (chapter 3.2). |
+| COLD START | With START LINED UP off, in the F-16C: everything is off and you start the engine and the avionics yourself (chapter 16.6). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -624,29 +624,9 @@ chevron fast.
 
 ![The F-16C's cockpit](images/cockpit_f16.png)
 
-**Starting the engine.** With *COLD START* (chapter 1.2) the F-16 stands on the apron with the parking
-brake set, the engine stopped and everything switched off. The two panels you need are on the left
-console behind the throttle: **ENG & JET START**, and **ELEC** aft of it. Switches with three positions go
-one way with a click and back with a right click (VR: the trigger, and the thumbstick to the left).
-
-1. **MAIN PWR** to **BATT**: the FLCS RLY light comes on. Then to **MAIN PWR**: ENGINE, HYD/OIL PRESS,
-   ELEC SYS, SEC, MAIN GEN and STBY GEN are lit. The battery lasts five minutes; with MAIN PWR back at
-   OFF the ground crew charges it.
-2. **JET FUEL START** to **START 2**. The jet fuel starter runs up (the green **RUN** light) and turns the
-   engine: watch the **RPM** rise. START 2 takes both accumulators, START 1 only one, more slowly. Empty
-   ones are pumped up again by the ground crew within a minute.
-3. At **20 % RPM** the SEC light goes out: bring the throttle from OFF to idle (**Alt -**, or click the
-   throttle). Any earlier and you get a *hung start* (the RPM stays below idle) or a *hot start* (the FTIT
-   goes off the scale): throttle OFF, let the starter turn the engine up, and try again.
-4. The engine lights within ten seconds. At 55 % the starter switches itself off, at 60 % the standby
-   generator comes on line and seconds later the main generator: the lights go out. At idle the RPM
-   stands at about 65 %, the FTIT below 650 degrees.
-5. Only now is there power for the avionics: switch them on at the **AVIONICS POWER** and **SNSR PWR** panels on
-   the right console and align the INS. The brakes (0) off, and taxi.
-
-Alt - with the throttle at idle also shuts the engine down. In the air the emergency power unit then feeds
-the avionics, and the airflow turns the engine for another start, the faster you fly the better. **ENG
-CONT** under its red guard switches to the secondary engine control (SEC), which has no afterburner.
+**Cold start.** With *COLD START* (chapter 1.2) the F-16 stands on the apron with the engine stopped and
+everything switched off. You start the engine, power up the avionics, align the INS and set up the
+HUD and the helmet yourself: chapter 16.6 takes you through it.
 
 The F-16 has no radar bar graph. The **RWR** shows every radar that sees the aircraft at its bearing
 (up = ahead). It shows no range: the nearer the centre, the more dangerous (launching or tracking
@@ -2595,7 +2575,8 @@ other weapon uses the lock, which the pod is one way to make.
 The F-16C's pilot wears a helmet-mounted cueing system (HMCS), the AH-1Z's, RAH-66's and OH-58D's crews a full
 helmet-mounted display (5.4). The other aircraft have neither. The symbology is drawn on the visor,
 40° wide and 30° high, wherever you look in the cockpit (also in the look left, right and rear
-views), and lies on the world like the HUD's.
+views), and lies on the world like the HUD's. After a cold start the HMCS has to be switched on and
+aligned first (chapter 16.6.5).
 
 **Where you look** is the helmet sight:
 
@@ -5268,8 +5249,9 @@ is the SOI (the other waits: STBY).
 
 The flight line (chapter 3) introduces every aircraft, and most of them share the avionics of
 chapters 4 and 5. This chapter is for the aircraft that work differently enough to need their own
-instructions: the A-6C and the F-14B, flown from their panels without MFD pages, and the F-35C
-and the Rafale, flown through their touchscreens.
+instructions: the A-6C and the F-14B, flown from their panels without MFD pages, the F-35C and the
+Rafale, flown through their touchscreens, and the Typhoon with its dot-matrix keys. The last section
+takes the F-16C from cold and dark to ready to taxi.
 
 ## 16.1 THE A-6C INTRUDER
 
@@ -6245,6 +6227,177 @@ fuselage stations and the **ASRAAM** (an infrared missile like the Sidewinder, w
 motor) on its outer wing pylons. Before 2016 the fuselage stations carry AMRAAMs; before 1998
 the outer pylons Sidewinders.
 
+## 16.6 THE F-16C: STARTING UP
+
+With **COLD START** you get the F-16C as its ground crew leaves it: on the apron with the parking
+brake set, the engine stopped and every switch off. This section takes you from there to ready to
+taxi: the engine, the avionics' power, the inertial navigation system (INS), the HUD and the helmet
+(HMCS). For the aircraft itself see chapter 3.2.
+
+You find COLD START on the single mission screen, with the F-16C chosen at an airfield and **START
+LINED UP** off (chapter 1.2). Without it, and in a campaign, the F-16C is handed over running, with
+everything on and aligned.
+
+| Step | Takes |
+|---|---|
+| Battery, jet fuel starter, engine to idle (16.6.1) | About a minute |
+| Avionics power (16.6.2) | Seconds; the radar and the GPS a minute |
+| INS alignment (16.6.3) | 90 seconds (STOR HDG) or 8 minutes (NORM) |
+| HUD (16.6.4) and helmet (16.6.5), while the INS aligns | Under a minute |
+
+**Working the switches.** Click a switch, or touch it with a fingertip in VR. Knobs and switches with
+three positions go one way with a click and back with a right click (VR: the trigger, and the
+thumbstick to the left). Once the HUD is on, it names the new position of the knobs. In OPTIONS >
+CONTROLS you can bind each of them to a button of your own.
+
+### 16.6.1 The engine
+
+The two panels are on the left console behind the throttle: **ENG & JET START**, and **ELEC** aft of it.
+
+![The left console during the start: the jet fuel starter at START 2 with its green RUN light, MAIN PWR on, the generators' lights still lit](images/f16_start_panels.png)
+
+1. **MAIN PWR** to **BATT**: the FLCS RLY light comes on. Then to **MAIN PWR**: ENGINE, HYD/OIL PRESS,
+   ELEC SYS, SEC, MAIN GEN and STBY GEN are lit. You are on the battery, which lasts five minutes;
+   with MAIN PWR back at OFF the ground crew charges it.
+2. **JET FUEL START** to **START 2** (a click; a right click gives START 1). The jet fuel starter runs
+   up, its green **RUN** light comes on after about 15 seconds, and it turns the engine: watch the
+   **RPM** rise. START 2 takes both accumulators, START 1 only one, more slowly. If the switch
+   springs back to OFF they are empty: the ground crew pumps them up again within a minute.
+3. At **20 % RPM** the SEC light goes out: bring the throttle from OFF to idle (**Alt -**, or click the
+   throttle).
+4. The engine lights within ten seconds. At 55 % the starter switches itself off, at 60 % the standby
+   generator comes on line and seconds later the main generator: the lights go out. At idle the RPM
+   stands at about 65 %, the FTIT below 650 degrees.
+
+**If it goes wrong.** With the throttle out of OFF too early you get a *hung start* (the RPM stays below
+idle) or, earlier still, a *hot start* (the FTIT goes off the scale). Put the throttle back to OFF, let
+the starter turn the engine up to 20 %, and try again.
+
+**Shutting down, and starting in the air.** Alt - with the throttle at idle also stops the engine. In
+the air the emergency power unit then feeds the avionics, and the airflow turns the engine for
+another start, the faster you fly the better. **ENG CONT** under its red guard switches to the secondary
+engine control (SEC), which has no afterburner.
+
+### 16.6.2 Power for the avionics
+
+The avionics need a generator: wait until the STBY GEN light is out. Their two panels are on the right
+console behind the stick: **SNSR PWR** with the **HMCS** knob, and **AVIONICS POWER** aft of it.
+
+![The right console: the SNSR PWR switches over the HMCS knob, and the AVIONICS POWER panel with its INS and MIDS LVT knobs](images/f16_power_panels.png)
+
+Switch on, in this order:
+
+| Switch | What it powers | Ready after |
+|---|---|---|
+| **MMC** | The mission computer: the HUD's symbols, the weapons, the radar, the targeting pod, the datalink and the helmet all need it | 6 s |
+| **ST STA** | The stores stations: nothing can be released without it | At once |
+| **MFD** | The two MFDs | 4 s (*MFD TEST*) |
+| **UFC** | The up-front controls: the keypad (ICP) and the data entry display (DED) | 3 s (*UFC TEST*) |
+| **GPS** | The GPS receiver. It helps the INS in missions from 1994 on | 60 s |
+| **MIDS LVT** to **ON** | The datalink | At once |
+| **RIGHT HDPT** | The targeting pod | At once |
+| **FCR** | The radar; after its test it transmits by itself | 60 s |
+| **RDR ALT** to **ON** (two clicks, through STBY) | The radar altimeter | 5 s |
+
+The four SNSR PWR switches are, from the front: LEFT HDPT, RIGHT HDPT, FCR and RDR ALT. LEFT HDPT, MAP and
+DL do nothing on this F-16.
+
+If the generators drop out, everything that is switched on runs its test again when they are back.
+
+### 16.6.3 Aligning the INS
+
+Until the INS is aligned and at **NAV** the aircraft does not know where it is: no steerpoints, no
+distance, no bearing. The alignment needs the aircraft to **stand still**, so start it as soon as
+the DED is up, and leave the parking brake on.
+
+The **INS** knob on the AVIONICS POWER panel offers two ways:
+
+| | STOR HDG | NORM |
+|---|---|---|
+| *Ready to navigate (RDY)* | After 17 seconds | After a minute and a half |
+| *Fully aligned* | After 90 seconds | After 8 minutes |
+| *Your position* | Taken as stored | To be confirmed within two minutes |
+| *Drift without GPS* | 2.5 times as fast | About 0.8 nautical miles an hour |
+
+Take **STOR HDG** when you are in a hurry or have GPS, **NORM** for a long flight without it.
+
+1. Turn the **INS** knob to **STOR HDG** (one click from OFF) or on to **NORM** (two). The DED brings up the
+   **INS page** by itself. If it does not, press **LIST**, then **6**.
+2. **NORM only:** confirm your position within two minutes: with the stars round LAT on the INS page,
+   press **ENTR**. You can also type another position, but a wrong one stays with you as an error
+   for the whole flight. Without a confirmation the alignment stops short at 30, and the INS drifts far
+   faster.
+3. Watch the top line: `INS 00.4/60 RDY` is the time in minutes, the **status** and the ready sign. The
+   status counts down from 99. At **70** the INS could navigate: RDY comes on, and the HUD shows
+   **ALIGN**. At **10** it is fully aligned (6 with GPS), and both flash.
+4. Turn the knob to **NAV**. ALIGN goes out, and the HUD shows the steerpoint and its distance. From STOR
+   HDG the knob passes NORM: that is fine as long as you do not leave it there for five seconds,
+   which would begin a NORM alignment from the start.
+
+You may go to NAV at any time after RDY, but the higher the status you leave at, the faster the INS
+drifts. Before RDY there is no navigation at all.
+
+- **INTRP** on the INS page: the aircraft has moved, and the alignment has stopped. Stand still, turn the
+  knob to OFF, and begin again.
+- **In the air** you can align anew with the knob at **INFLT ALIGN**. It takes a minute and needs GPS.
+- **The drift** shows as steerpoints that are not quite where they should be. GPS holds the error to some
+  15 metres. Without it, take a fix: on the normal DED page (**RTN**) press **8 FIX**,
+  fly over the steerpoint, and press **ENTR** as you pass it.
+
+### 16.6.4 The HUD
+
+The HUD needs three things: a generator, the MMC, and its brightness turned up. After a cold start it
+is turned down all the way.
+
+1. Roll the **SYM** wheel up: it is the upper wheel at the left edge of the ICP. Click its upper half, and
+   each click makes the symbols a tenth brighter. The lower half dims them, down to off.
+2. With the MMC on and tested the flight symbols appear. If you see only a ring with a dot in its
+   middle, that is the **standby reticle**: the MMC is off, or still in its test.
+3. With the INS at NAV the steerpoint's number, distance and time join them on the right.
+
+The other wheels are not needed for the start: **RET DEPR** (upper right) moves the standby reticle, and
+BRT and CONT do nothing. ALIGN and the cross of the next section are on the modern HUD only, not on the
+classic one.
+
+### 16.6.5 The helmet (HMCS)
+
+**Switching it on.** Turn the **HMCS** knob on the right console up from OFF to 1 to 5, the brightness
+(the **H** key switches it on and off). It needs the MMC. Looking through the HUD the visor stays blank,
+as the HUD shows there: look to the side to see it.
+
+**Aligning it.** After a cold start the helmet sits a degree or two off and a little crooked, and so do its
+symbols on the world. You line it up with a cross that the HUD shows for it, so have the HUD on first
+(16.6.4):
+
+1. On the ICP press **LIST**, **0** (MISC) and **RCL**: the DED shows *HMCS DISPLAY*. Press **SEQ** for
+   *HMCS ALIGN*. Press **0** (M-SEL) to begin.
+2. **COARSE.** The visor shows a cross with *READY* in its middle, the HUD another one. Look so that the two
+   lie on each other, and press **0**. (Desktop: hold the right mouse button and move the view up a
+   little. It stays there when you let go, and you can click the 0.)
+3. **AZ/EL.** The cross, now marked *FA*, stands where the helmet takes the nose to be. Move it onto the
+   HUD's with the cursor slew (the keypad's 8, 2, 4 and 6, your slew stick, or the left
+   thumbstick in VR). Press **0**.
+4. **ROLL.** The cross has a long vertical line. Slew left or right until the line is parallel to the
+   HUD's, and press **0**. All three lines read *OK*.
+5. **RTN** brings back the normal DED page.
+
+![The three steps, the HUD above and the DED below: COARSE, AZ/EL and ROLL, each with the helmet's cross still a little beside the HUD's](images/f16_hmcs_align.png)
+
+If you are not happy with it, press 0 on the HMCS ALIGN page to begin again. What the helmet shows, and how
+to lock a Sidewinder with it, is in chapter 5.3.
+
+### 16.6.6 Ready to taxi
+
+- The warning lights are out, the RPM is at about 65 %.
+- The MFDs show their pages, and the radar's minute is up.
+- The INS knob is at **NAV**, and the HUD shows the steerpoint.
+- The HUD and the helmet are bright enough, and the helmet is aligned.
+- **ST STA** is on.
+
+Release the brakes (**0**) and taxi. In a hurry you can take off with the engine running, the MMC on and
+the HUD turned up. You then fly without steerpoints until you align the INS in the air, which needs GPS
+(INFLT ALIGN).
+
 # APPENDICES
 
 ## Appendix A: Key controls summary
@@ -6354,6 +6507,7 @@ the starts before are kept as `.1.log` to `.4.log`.
 | **HMCS / HMD** | Helmet-mounted cueing system / helmet-mounted display. |
 | **HSD / HSI** | Horizontal situation display / indicator. |
 | **HUD** | Head-up display. |
+| **ICP** | Integrated control panel: the F-16C's keypad under the HUD. |
 | **IFV** | Infantry fighting vehicle: an armoured carrier with a gun, such as the Bradley or the BMP-2. |
 | **ILS** | Instrument landing system. |
 | **INS** | Inertial navigation system. |
