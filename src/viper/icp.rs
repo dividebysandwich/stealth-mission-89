@@ -590,6 +590,8 @@ pub struct Icp {
     pub flir_gla: u8,
     /// The avionics' and the sensors' power (`super::power`).
     pub power: super::power::Power,
+    /// The HUD control panel's switches.
+    pub hud_panel: super::hud_panel::HudPanel,
     /// The electrical power and the engine's start (`super::start`).
     pub start: super::start::Start,
     /// The inertial navigation system (`super::ins`).
@@ -694,6 +696,7 @@ impl Default for Icp {
             warn_resets: 0,
             flir_gla: 1,
             power: super::power::Power::warm(),
+            hud_panel: super::hud_panel::HudPanel::default(),
             start: super::start::Start::warm(),
             ins: super::ins::Ins::aligned(),
             ins_salt: None,
@@ -848,6 +851,7 @@ impl Icp {
     /// Stops or advances the hack clock by `dt` seconds.
     pub fn tick(&mut self, dt: f32) {
         self.power.t += dt;
+        self.hud_panel.tick(dt);
         if self.hack_running {
             self.hack = (self.hack + dt) % 86_400.0;
         }
@@ -1101,6 +1105,10 @@ impl PanelKeys for Icp {
             self.power.toggle(s);
             return None;
         }
+        if let Some((switch, forward)) = key.hud_switch() {
+            self.hud_panel.turn(switch, forward);
+            return None;
+        }
         match key {
             Key::Ins(cw) => {
                 self.power.ins = self.power.ins.turned(cw);
@@ -1240,6 +1248,14 @@ impl PanelKeys for Icp {
             | Key::Fcr
             | Key::RdrAlt
             | Key::HmcsInt(_)
+            | Key::HudScales(_)
+            | Key::HudFpm(_)
+            | Key::HudDed(_)
+            | Key::HudDepr(_)
+            | Key::HudVel(_)
+            | Key::HudAlt(_)
+            | Key::HudBrt(_)
+            | Key::HudTest(_)
             | Key::MainPwr(_)
             | Key::Jfs(_)
             | Key::CautionReset
@@ -1349,6 +1365,10 @@ impl PanelKeys for Icp {
             Key::EngContGuard => Some((self.start.guard_up as u8, 2)),
             Key::AbReset(true) => Some(((self.start.ab_reset + 1) as u8, 3)),
             Key::MaxPower => Some((!self.start.max_power as u8, 2)),
+            _ if key.hud_switch().is_some() => {
+                let (switch, forward) = key.hud_switch()?;
+                forward.then(|| (self.hud_panel.at(switch), 3))
+            }
             _ if key.switch().is_some() => {
                 let p = &self.power;
                 let on = match key {

@@ -3806,9 +3806,10 @@ impl PanelLayout {
     ///   RWR scope next to the centre; top right the data entry display (the game's declutter,
     ///   NVG, helmet and menu keys under it) with the oil and nozzle gauges right of it; RPM,
     ///   FTIT and fuel down the right edge.
-    /// - The advisory light panel on the right console ahead of the stick (600 <= x < 1100,
-    ///   centred on x 700, y 0); the countermeasure panel on the right slope from the console
-    ///   up to the panel (x >= 1100, centred on x 1200; y grows down the slope). The left slope
+    /// - The SNSR PWR and the HUD control panel by the pilot's right knee, on the right console
+    ///   ahead of the stick (600 <= x < 1100, centred on x 700, y 0); ahead of them, on the
+    ///   right slope from the console up to the panel (x >= 1100, centred on x 1200; y grows
+    ///   down the slope), the clock, the countermeasures and the caution lights. The left slope
     ///   (x <= -600, centred on x -700) holds the gear lights left of the gear handle, and the
     ///   target buttons (modelled, not faces) below them.
     ///
@@ -4042,7 +4043,7 @@ impl PanelLayout {
         {
             put(Elem::Dial(dial), rect(273.0, -127.0 + 45.0 * k as f32, 42.0, 42.0), None, true);
         }
-        // The caution light panel on the right console (layout x >= 600, see the doc).
+        // The caution light panel low on the right slope, over the console.
         for (k, elem) in [
             Elem::ViperLight(Light::ElecSys),
             Elem::ViperLight(Light::Sec),
@@ -4059,7 +4060,7 @@ impl PanelLayout {
         {
             put(
                 elem,
-                rect(640.0 + 42.0 * (k % 3) as f32, -38.0 + 19.0 * (k / 3) as f32, 36.0, 14.0),
+                rect(1140.0 + 42.0 * (k % 3) as f32, 26.0 + 19.0 * (k / 3) as f32, 36.0, 14.0),
                 None,
                 false,
             );
@@ -4095,44 +4096,55 @@ impl PanelLayout {
             Some(E::Action(Action::IrJammer)),
             false,
         );
-        // The PRGM knob under them: the program the CMS switch runs (`viper::cmds`).
+        // The PRGM knob beside them: the program the CMS switch runs (`viper::cmds`).
         put(
             Elem::Label("PRGM", 47, 38),
-            rect(1230.0, 50.0, 20.0, 20.0),
+            rect(1232.0, -66.0, 20.0, 20.0),
             Some(E::Viper(V::CmdsPrgm(true))),
             true,
         );
 
+        // By the pilot's right knee, on the right console ahead of the stick, read looking
+        // forward: the SNSR PWR panel (the chin hardpoints, the fire control radar, the radar
+        // altimeter) and aft of it the HUD control panel, as built (`viper::plates`: their
+        // legends on the plates, the switches on them).
+        use crate::cockpit3d::PanelKey;
+        use crate::viper::plates::{self, Plate};
+        const LEGEND: (u8, u8) = (47, 38);
+        for plate in [Plate::SnsrPwr, Plate::Hud] {
+            let ((x, y), size) = (knee_plate(plate), plate.size());
+            put(Elem::ViperPlate(plate), rect(x, y, size.0, size.1), None, false);
+        }
+        let snsr = [V::HdptL, V::HdptR, V::Fcr, V::RdrAlt];
+        let top = [V::HudScales(true), V::HudFpm(true), V::HudDed(true), V::HudDepr(true)];
+        let low = [V::HudVel(true), V::HudAlt(true), V::HudBrt(true), V::HudTest(true)];
+        for (plate, keys, row, v) in [
+            (Plate::SnsrPwr, snsr, plates::SNSR_ROW, plates::SNSR_Y),
+            (Plate::Hud, top, plates::HUD_TOP_ROW, plates::HUD_TOP_Y),
+            (Plate::Hud, low, plates::HUD_LOW_ROW, plates::HUD_LOW_Y),
+        ] {
+            let (x, y) = knee_plate(plate);
+            for (key, u) in keys.into_iter().zip(row) {
+                put(
+                    Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
+                    rect(x + u - 7.0, y + v - 9.0, 14.0, 18.0),
+                    Some(E::Viper(key)),
+                    false,
+                );
+            }
+        }
+
         // The right console's flat top aft of the stick, read looking down at it (layout x
         // >= 2000 grows aft from 2280, layout y inboard from the console's middle; the
-        // panels' tops outboard): the SNSR PWR panel (the chin hardpoints, the fire control
-        // radar, the radar altimeter) with the helmet's symbology knob, and aft of it the
-        // AVIONICS POWER panel as built (`viper::plates`: its legends on the plate, toggle
-        // switches and pointer knobs on it). The knobs turn clockwise, back with a right click.
-        use crate::cockpit3d::PanelKey;
-        const LEGEND: (u8, u8) = (47, 38);
-        put(
-            Elem::Label("SNSR PWR", LEGEND.0, LEGEND.1),
-            rect(2196.0, -70.0, 72.0, 8.0),
-            None,
-            false,
-        );
-        for (k, key) in [V::HdptL, V::HdptR, V::Fcr, V::RdrAlt].into_iter().enumerate() {
-            let r = rect(2194.0 + 19.0 * k as f32, -58.0, 17.0, 28.0);
-            put(
-                Elem::Label(PanelKey::label(key), LEGEND.0, LEGEND.1),
-                r,
-                Some(E::Viper(key)),
-                false,
-            );
-        }
+        // panels' tops outboard): the helmet's symbology knob, and aft of it the AVIONICS
+        // POWER panel as built (`viper::plates`: its legends on the plate, toggle switches and
+        // pointer knobs on it). The knobs turn clockwise, back with a right click.
         put(
             Elem::Label("HMCS", LEGEND.0, LEGEND.1),
             rect(2219.0, -6.0, 26.0, 26.0),
             Some(E::Viper(V::HmcsInt(true))),
             true,
         );
-        use crate::viper::plates::{self, Plate};
         let (px, py) = (AVIONICS_POWER.0, AVIONICS_POWER.1);
         put(
             Elem::ViperPlate(Plate::AvionicsPower),
@@ -4237,6 +4249,13 @@ const DED_W: f32 = 120.0;
 /// The F-16's AVIONICS POWER plate's top left on the right console (`viper::plates::SIZE`
 /// across; layout x aft, y inboard).
 const AVIONICS_POWER: (f32, f32) = (2280.0, -57.5);
+
+/// The SNSR PWR and HUD plates' top left on the right console ahead of the stick (layout x
+/// across it from its middle at 700, y aft from the two plates' middle).
+fn knee_plate(plate: crate::viper::plates::Plate) -> (f32, f32) {
+    let y = if plate == crate::viper::plates::Plate::Hud { -18.8 } else { -57.4 };
+    (627.0, y)
+}
 
 /// The ELEC and ENG & JET START plates' top left on the left console (layout x across it from
 /// its middle at -3500, y aft from where the ENG & JET START plate begins).

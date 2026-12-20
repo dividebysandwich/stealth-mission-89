@@ -44,7 +44,7 @@ const ATLAS: usize = 512;
 /// F/A-18E's cockpits, whose four MFDs' bezel buttons (and the F/A-18E's soft keys) don't fit
 /// the square one and in the F-117A's modern one; three times in the A-6's (the whole panel
 /// in either seat) and the F-4E's; twice in the F-14's (its many round instruments and lit
-/// buttons); three times in the F-16's (its panel plates).
+/// buttons); four times in the F-16's (its panel plates).
 fn atlas_rows(style: PanelStyle) -> usize {
     match style {
         PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r | PanelStyle::Fa18e => 2 * ATLAS,
@@ -54,7 +54,7 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::A6 | PanelStyle::A6Bn => 3 * ATLAS,
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
         // The F-16's panel plates, engraved finer than the rest (`viper::plates`).
-        PanelStyle::F16 => 3 * ATLAS,
+        PanelStyle::F16 => 4 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.
@@ -204,7 +204,9 @@ fn pack(sizes: &[(i32, i32)], rows: usize) -> Vec<[i32; 4]> {
 /// legends engraved on it).
 pub(super) fn faceless(layout: &PanelLayout, i: usize) -> bool {
     let kind = layout.items.get(i).and_then(|p| p.cap).and_then(|e| e.panel_kind());
-    matches!(kind, Some("wheel" | "toggle" | "pointer" | "lever" | "ball" | "guard" | "button"))
+    const FACELESS: [&str; 9] =
+        ["wheel", "toggle", "pointer", "lever", "ball", "bat", "paddle", "guard", "button"];
+    kind.is_some_and(|k| FACELESS.contains(&k))
 }
 
 /// Atlas size of a face: `k` texels per layout unit (the classic panel keeps its tall 320x200
@@ -788,10 +790,12 @@ fn hud_canvas(
     (tex, proj, style)
 }
 
-/// The F-16's HUD glass at its SYM wheel's intensity (`viper`; fully down: off).
+/// The F-16's HUD glass at its SYM wheel's intensity (`viper`; fully down: off) and its HUD
+/// panel's brightness.
 pub(super) fn hud_intensity(
     settings: Res<crate::settings::Settings>,
     icp: Res<crate::viper::icp::Icp>,
+    lighting: Res<crate::lighting::LightingState>,
     mut materials: ResMut<Assets<HudGlassMaterial>>,
     q: Query<(&CanvasRole, &MeshMaterial3d<HudGlassMaterial>)>,
 ) {
@@ -802,8 +806,9 @@ pub(super) fn hud_intensity(
         if *role != CanvasRole::Hud {
             continue;
         }
-        // (Nor without its generators.)
-        let sym = if icp.power.ac { icp.sym } else { 0.0 };
+        // (Nor without its generators; dimmed by the HUD panel's DAY, AUTO BRT, NIGHT switch.)
+        let sym =
+            if icp.power.ac { icp.sym * icp.hud_panel.brightness(lighting.daylight) } else { 0.0 };
         if materials.get(&mat.0).is_some_and(|m| m.style.y != sym)
             && let Some(mut m) = materials.get_mut(&mat.0)
         {

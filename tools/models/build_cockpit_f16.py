@@ -63,11 +63,10 @@ ICP_DEPTH = 0.055
 CENTRE_DEPTH = 0.0
 # The wings' upper outer corners are bevelled (layout mm along the top and down the side).
 BEVEL = 55.0
-# Advisory light panel on the right console ahead of the stick (layout x >= CONSOLE_U, its
-# middle at x 700, y 0), tilted towards the pilot.
+# The right console's flat top ahead of the stick, by the pilot's knee, read looking forward
+# (layout x >= CONSOLE_U, its middle at x 700, y 0): the SNSR PWR and HUD panels.
 CONSOLE_U = 600.0
-ADVISORY_CENTRE = Vector((0.28, 0.33, CONSOLE_TOP))
-ADVISORY_TILT = math.radians(15.0)
+KNEE_CENTRE = Vector((0.28, 0.345, CONSOLE_TOP + 0.004))
 TOP = -160.0
 WING_BOTTOM = 125.0
 CENTRE_BOTTOM = 196.0
@@ -135,10 +134,8 @@ def basis(sec):
         return Vector((0.0, -s, 0.0)), Vector((0.0, 0.0, 1.0)), Vector((s, 0.0, 0.0))
     if sec == -6:
         return RIGHT, Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0))
-    # Console: facing up, tilted towards the pilot; up the layout = forward.
-    up = Vector((0.0, math.cos(ADVISORY_TILT), math.sin(ADVISORY_TILT)))
-    normal = Vector((0.0, -math.sin(ADVISORY_TILT), math.cos(ADVISORY_TILT)))
-    return RIGHT, normal, up
+    # Console: facing up; up the layout = forward.
+    return RIGHT, Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0))
 
 
 def point(u, v, offset=0.0, plane=False):
@@ -163,7 +160,7 @@ def point(u, v, offset=0.0, plane=False):
         mid = Vector((s * sum(SLOPE_X) / 2, (CONSOLE_END + SLOPE_TOP[0]) / 2, (CONSOLE_TOP + SLOPE_TOP[1]) / 2))
         p = mid + d * ((u - s * (700.0 if s < 0 else 1200.0)) / 1000) - up * (v / 1000)
     else:
-        p = ADVISORY_CENTRE + n * 0.004 + d * ((u - 700.0) / 1000) - up * (v / 1000)
+        p = KNEE_CENTRE + d * ((u - 700.0) / 1000) - up * (v / 1000)
     return p + n * offset
 
 
@@ -235,6 +232,7 @@ red = own_material("red", "yellow", (0.55, 0.04, 0.03, 1.0))
 own_material("knob_grey", "yellow", (0.16, 0.165, 0.17, 1.0), 0.0, 0.7)
 own_material("knob_white", "yellow", (0.85, 0.85, 0.85, 1.0), 0.0, 0.6)
 own_material("button_white", "yellow", (0.78, 0.78, 0.74, 1.0), 0.0, 0.6)
+own_material("steel", "metal", (0.40, 0.39, 0.37, 1.0), 1.0, 0.38)
 own_material("chrome", "metal", (0.62, 0.63, 0.65, 1.0), 1.0, 0.18)
 
 
@@ -475,17 +473,21 @@ def highlight_frame(c, hw, hh, z, t=0.0015):
         mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, z, cz), parent=hl, props={"no_shadow": True})
 
 
-def toggle_control(r, offset, effect):
+def toggle_control(r, offset, effect, red_ring=False):
     """A chrome bat toggle switch on a panel plate (its legends the plate's): the knurled nut
-    round its bushing, the lever (the `moving` part, leaning about the control's X to its
-    position) with the bat's rounded tip."""
+    round its bushing (`red_ring`: and a red washer in it, as on the HUD panel), the lever (the
+    `moving` part, leaning about the control's X to its position) with the bat's rounded tip."""
     x, y, w, h = r
     hw, hh = w / 2000, h / 2000
     name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
     c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": "toggle", "half": [hw, hh], "height": 0.019, "travel": 0.0})
     mesh_object("chrome", cylinder_mesh("chrome", 0.0056, 0.0018, "chrome", n=12), (0, 0, 0), parent=c)
     mesh_object("chrome", cylinder_mesh("chrome", 0.0047, 0.0012, "chrome", centre=(0.0, -0.0018, 0.0), n=6), (0, 0, 0), parent=c)
-    mesh_object("chrome", cylinder_mesh("chrome", 0.0034, 0.0042, "chrome", n=12), (0, 0, 0), parent=c)
+    if red_ring:
+        mesh_object("red", cylinder_mesh("red", 0.0036, 0.0034, "red", n=12), (0, 0, 0), parent=c)
+        mesh_object("black", cylinder_mesh("black", 0.0024, 0.0036, "black", n=12), (0, 0, 0), parent=c)
+    else:
+        mesh_object("chrome", cylinder_mesh("chrome", 0.0034, 0.0042, "chrome", n=12), (0, 0, 0), parent=c)
     moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
     mesh_object("chrome", cylinder_mesh("chrome", 0.0015, 0.0135, "chrome", n=8, r2=0.0021), (0, 0, 0), parent=moving)
     mesh_object("chrome", cylinder_mesh("chrome", 0.0026, 0.0035, "chrome", centre=(0.0, -0.0135, 0.0), n=10, r2=0.0016), (0, 0, 0), parent=moving)
@@ -518,6 +520,38 @@ def lever_control(r, offset, effect, ball):
     else:
         mesh_object("dark", cylinder_mesh("dark", 0.0030, length - 0.004, "dark", n=12, r2=0.0042), (0, 0, 0), parent=moving)
         mesh_object("knob_grey", cylinder_mesh("knob_grey", 0.0046, 0.0034, "knob_grey", centre=(0.0, -(length - 0.004), 0.0), n=14, r2=0.0042), (0, 0, 0), parent=moving)
+    highlight_frame(c, hw, hh, -0.001)
+
+
+def steel_control(r, offset, effect, kind, red_ring=False):
+    """A tall steel switch on a panel plate: a chrome collar with its black slot, the lever (the
+    `moving` part, leaning about the control's X to its position) with a rounded head (`bat`: the
+    SNSR PWR switches, DEPR RET) or square, widening to a flat tip (`paddle`: the HUD's scales
+    and flight path switches)."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    length = 0.026 if kind == "bat" else 0.024
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rotation(x + w / 2), props={"control": effect, "kind": kind, "half": [hw, hh], "height": length, "travel": 0.0})
+    mesh_object("black", cylinder_mesh("black", 0.0070, 0.0006, "black", n=ROUND), (0, 0, 0), parent=c)
+    mesh_object("chrome", cylinder_mesh("chrome", 0.0060, 0.0026, "chrome", n=ROUND, r2=0.0054), (0, 0, 0), parent=c)
+    if red_ring:
+        mesh_object("red", cylinder_mesh("red", 0.0042, 0.0029, "red", n=ROUND), (0, 0, 0), parent=c)
+        mesh_object("black", cylinder_mesh("black", 0.0030, 0.0031, "black", n=ROUND), (0, 0, 0), parent=c)
+    else:
+        # (The slot along the lever's throw.)
+        mesh_object("black", box_mesh("black", (0.0042, 0.0004, 0.0094), "black", (0.0, -0.0027, 0.0)), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    if kind == "bat":
+        # Rings (distance from the plate, radius): the stem, the head's neck, its rounded end.
+        rings = [(0.0, 0.0020), (0.0150, 0.0029), (0.0158, 0.0036), (0.0185, 0.0042), (0.0215, 0.0043), (0.0240, 0.0035), (0.0254, 0.0021), (0.0260, 0.0006)]
+        me = loft_mesh("steel", [(Vector((0.0, -d, 0.0)), X_AXIS * q, Z_AXIS * q) for d, q in rings], "steel", n=16)
+    else:
+        # A square bar: rings of four corners.
+        k = math.sqrt(0.5)
+        rings = [(0.0, 0.0030, 0.0022), (0.0120, 0.0046, 0.0030), (0.0230, 0.0062, 0.0050), (length, 0.0058, 0.0046)]
+        me = loft_mesh("steel", [(Vector((0.0, -d, 0.0)), (X_AXIS * a + Z_AXIS * b) * k, (Z_AXIS * b - X_AXIS * a) * k) for d, a, b in rings], "steel", n=4)
+    mesh_object("steel", me, (0, 0, 0), parent=moving)
     highlight_frame(c, hw, hh, -0.001)
 
 
@@ -744,7 +778,7 @@ for s in (-1, 1):
     box("panel_grey", "panel_grey", (s * WALL_X, 0.05, (SILL - 1.0) / 2), (0.02, 1.4, 1.0 + SILL))  # walls
     box("frame", "frame", (s * (WALL_X - 0.01), 0.05, SILL), (0.04, 1.4, 0.02))  # canopy sills
     cx = s * sum(CONSOLE_X) / 2
-    # (Back past the seat's front: the right one's AVIONICS POWER panel aft of the SNSR PWR.)
+    # (Back past the seat's front: the right one's AVIONICS POWER panel.)
     y0, y1 = -0.39, CONSOLE_END
     box("panel_grey", "panel_grey", (cx, (y0 + y1) / 2, (CONSOLE_TOP - 1.0) / 2), (CONSOLE_X[1] - CONSOLE_X[0], y1 - y0, 1.0 + CONSOLE_TOP))
     box("dark", "dark", (cx, (y0 + y1) / 2, CONSOLE_TOP + 0.002), (CONSOLE_X[1] - CONSOLE_X[0] - 0.01, y1 - y0 - 0.02, 0.004))
@@ -797,8 +831,6 @@ for s_ in (-1, 1):
 box("dark", "dark", (0.0, yc, LEGS[1] + 0.01), (2 * LEGS[0] + 0.04, WELL_DEPTH, 0.02))
 box("dark", "dark", (0.0, y0 + WELL_DEPTH, (LEGS[1] - 1.0) / 2), (2 * LEGS[0] + 0.04, 0.02, LEGS[1] + 1.0))
 box("dark", "dark", (0.0, yc, -1.0), (2 * LEGS[0] + 0.04, WELL_DEPTH, 0.02))
-# Advisory light panel: a raised box on the right console.
-panel_box("black", "black", (628.0, -48.0, 136.0, 65.0), 0.012, 0.0, -0.016)
 # HUD frame: posts either side of the combiner glass, a bar on top of them (the glass fills the
 # frame's inside: HUD_GLASS; AircraftSpec::hud_scale fits the symbology into it).
 post = 0.015
@@ -828,9 +860,9 @@ plates = [
     ("dark", (-768.0, -66.0, 46.0, 54.0)),  # flaps, brakes and autopilot under them
     ("black", (90.0, -157.0, 126.0, 60.0)),  # data entry display
     ("black", (92.0, -95.0, 124.0, 20.0)),  # the game's keys under it
-    ("black", (2190.0, -72.0, 84.0, 120.0)),  # sensor power (right console)
-    ("dark", (1146.0, -74.0, 80.0, 75.0)),  # countermeasures (right slope)
-    ("black", (1146.0, 24.0, 110.0, 70.0)),  # switches under them
+    ("black", (2210.0, -16.0, 44.0, 46.0)),  # the helmet's symbology knob (right console)
+    ("dark", (1146.0, -74.0, 112.0, 75.0)),  # countermeasures (right slope)
+    ("black", (1133.0, 19.0, 134.0, 66.0)),  # caution lights under them
     ("black", (-326.0, 14.0, 52.0, 110.0)),  # switches low on the left wing
     ("dark", (-84.0, -46.0, 168.0, 212.0)),  # flight instruments
 ]
@@ -845,6 +877,17 @@ for u, v in ((4.5, 4.5), (aw - 4.5, 4.5), (4.5, ah - 4.5), (aw - 4.5, ah - 4.5))
     fastener(ax + u, ay + v)
 for u, v in ((34.9, 31.0), (111.1, 31.0), (94.0, 83.0)):
     screw(ax + u, ay + v)
+# The SNSR PWR and the HUD control panels by the pilot's right knee (`viper::plates`).
+for key, fasteners, screws in (
+    ("SnsrPwr", ((4.5, 21.0), (141.5, 21.0)), ((11.0, 31.8), (131.5, 30.5))),
+    ("Hud", ((4.5, 22.0), (4.5, 68.0), (141.8, 33.0), (141.8, 68.0)), ((46.0, 50.0), (106.5, 10.5))),
+):
+    r = next(f["rect"] for f in layout["faces"] if f["key"] == f"Item(ViperPlate({key}))")
+    panel_box("black", "black", r, PLATE)
+    for u, v in fasteners:
+        fastener(r[0] + u, r[1] + v)
+    for u, v in screws:
+        screw(r[0] + u, r[1] + v)
 # The ELEC and the ENG & JET START panels on the left console (`viper::plates`): their
 # fasteners and screws, the bent wires either side of the MAX POWER switch.
 for key, fasteners, screws in (
@@ -870,10 +913,7 @@ for u in (-77.0, 77.0):
     wheel(u, -118.0, PLATE)
     wheel(u, -84.0, PLATE)
 knob(-15.0, -64.5, 0.004, 0.012, offset=PLATE)
-# A few switches on the right slope's lower part and low on the left of the panel.
-for v in (40.0, 60.0, 80.0):
-    toggle(1160.0, v, PLATE, up=(v != 60.0))
-    toggle(1200.0, v, PLATE, up=(v == 60.0))
+# A few switches low on the left of the panel.
 for v in (30.0, 56.0, 82.0):
     toggle(-312.0, v, PLATE, up=(v != 56.0))
     toggle(-288.0, v, PLATE, up=(v == 56.0))
@@ -970,7 +1010,9 @@ for f in layout["faces"]:
     elif f["kind"] == "knob":
         knob_control(f["key"], f["rect"], PLATE, f["control"])
     elif f["kind"] == "toggle":
-        toggle_control(f["rect"], PLATE, f["control"])
+        toggle_control(f["rect"], PLATE, f["control"], f["control"].startswith("Viper(Hud"))
+    elif f["kind"] in ("bat", "paddle"):
+        steel_control(f["rect"], PLATE, f["control"], f["kind"], f["kind"] == "paddle")
     elif f["kind"] in ("lever", "ball"):
         lever_control(f["rect"], PLATE, f["control"], f["kind"] == "ball")
     elif f["kind"] == "button":
@@ -1022,7 +1064,7 @@ for rows, rect in (
     (["k", "t", "K", "r", "t"], (-0.352, -0.292, -0.150, 0.062)),  # and of the ENG & JET START
     (["k", "t", "r", "k"], (-0.354, -0.320, 0.080, 0.360)),  # outboard of the throttle rails
     (["t", "k", "t"], (-0.242, -0.208, 0.190, 0.360)),  # inboard of them
-    (["kk", "tt", "rr", "Kk"], (0.208, 0.260, -0.095, 0.150)),  # inboard of the arm rest
+    (["kk", "tt", "rr", "Kk"], (0.208, 0.260, -0.095, 0.108)),  # inboard of the arm rest
 ):
     console_panel(*rect, rows)
 # Yellow handles on the consoles' inner faces by the pilot's knees (canopy jettison left,
@@ -1058,7 +1100,8 @@ for s in (-1, 1):
 # trigger and its guard in front, the pinky switch behind, the weapon release (red), trim hat
 # and target management switch on top and the display and countermeasures switches under the
 # thumb.
-STICK = Vector((0.28, 0.22, CONSOLE_TOP))
+# (Far enough aft for the pilot to see the SNSR PWR and HUD panels ahead of it past the grip.)
+STICK = Vector((0.28, 0.17, CONSOLE_TOP))
 box("dark", "dark", STICK + Vector((0.0, 0.0, 0.006)), (0.10, 0.10, 0.004))
 X, Y, Z = Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
 boot = [(0.008, 0.042), (0.014, 0.036), (0.019, 0.037), (0.024, 0.029), (0.028, 0.030), (0.033, 0.020), (0.036, 0.014)]
@@ -1092,7 +1135,7 @@ mesh_object("dark", box_mesh("dark", (0.010, 0.008, 0.007), "dark", head + Vecto
 for z, r in ((0.162, 0.0045), (0.142, 0.004)):
     mesh_object("dark", cylinder_mesh("dark", r, 0.006, "dark", axis="-X", centre=spine(z) - X * 0.021), (0, 0, 0), parent=stick)
 # Arm rest behind the stick.
-box("cushion", "cushion", (0.31, 0.03, CONSOLE_TOP + 0.015), (0.09, 0.26, 0.03))
+box("cushion", "cushion", (0.31, 0.005, CONSOLE_TOP + 0.015), (0.09, 0.21, 0.03))
 # Throttle: two rails in a quadrant along the left console (its cheeks with the idle, military
 # and afterburner marks); the handle slides on them from idle (its origin) to full: a slider
 # block, a tapered post and the contoured grip across the console sloping up inboard, with the

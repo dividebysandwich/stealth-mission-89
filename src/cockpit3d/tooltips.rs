@@ -552,7 +552,7 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
             if k.back().is_some() {
                 detail = format!("{detail}\n{}", t!("tip-knob-back"));
             }
-            let panel = if k.left_console() { "" } else { "ICP " };
+            let panel = if k.left_console() || k.right_console() { "" } else { "ICP " };
             (format!("{panel}{legend}"), detail)
         }
         // A display command from a panel cap (the F-4E's scope modes): what it does.

@@ -287,7 +287,7 @@ impl Control {
             "eject" => Kind::EjectHandle,
             "twist" => Kind::Twist,
             // (A toggle switch, a pointer knob: their legends on the panel's plate.)
-            "switch" | "toggle" | "lever" | "ball" => Kind::Switch,
+            "switch" | "toggle" | "lever" | "ball" | "bat" | "paddle" => Kind::Switch,
             "guard" => Kind::Guard,
             "knob" | "pointer" => Kind::Knob,
             "lamp" => Kind::Lamp,

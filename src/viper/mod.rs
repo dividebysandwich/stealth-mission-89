@@ -10,6 +10,7 @@ mod alow;
 pub mod cmds;
 pub mod ded;
 pub mod ded_device;
+pub mod hud_panel;
 pub mod icp;
 pub mod ins;
 pub mod keys;
@@ -173,8 +174,10 @@ fn update(
     if *gates != open {
         *gates = open;
     }
-    // The standby reticle with the mission computer down (`viper`): its depression.
-    let standby = (f16 && !icp.power.mmc_ready()).then_some(icp.ret_depr);
+    // The standby reticle with the mission computer down (`viper`): its depression;
+    // or chosen on the HUD panel.
+    let standby =
+        (f16 && (!icp.power.mmc_ready() || icp.hud_panel.standby())).then_some(icp.ret_depr);
     if hud.standby_reticle != standby {
         hud.standby_reticle = standby;
     }
@@ -185,6 +188,9 @@ fn update(
         hud.drift_cutout = f16 && icp.drift_co;
     }
     if !f16 {
+        if hud.panel.is_some() {
+            hud.panel = None;
+        }
         return;
     }
     let dt = time.delta_secs();
@@ -436,6 +442,32 @@ fn update(
     if screen.0 != ded {
         screen.0 = ded;
     }
+    // What the HUD shows by its control panel.
+    let faults = a.map_or(Vec::new(), |a| faults(a, &icp));
+    let ground_knots = a.map_or(0.0, |a| a.ground_knots());
+    let view = icp.hud_panel.view(icp.ret_depr, ground_knots, &screen.0, &faults);
+    if hud.panel.as_ref() != Some(&view) {
+        hud.panel = Some(view);
+    }
+}
+
+/// The pilot fault list (the HUD's with DED DATA at PFL): what the damage and the power leave
+/// out.
+fn faults(a: &Aircraft, icp: &icp::Icp) -> Vec<&'static str> {
+    let (d, p) = (&a.damage, &icp.power);
+    [
+        (d.throttle_cap.is_some(), "ENG THRUST LOW"),
+        (icp.start.sec, "ENG SEC"),
+        (d.stick_jitter > 0.0 || d.swing_period > 0.0, "FLCS DEGR"),
+        (d.autopilot_failed, "FLCS A/P FAIL"),
+        (d.fuel_leak > 0.0, "FUEL LEAK"),
+        (!p.st_sta, "SMS STA PWR OFF"),
+        (p.mids != 2, "MIDS LVT OFF"),
+        (!p.gps, "GPS OFF"),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
 }
 
 /// Where a markpoint taken with `sensor` is (metres east and north): over the aircraft (OFLY),

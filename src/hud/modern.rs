@@ -230,6 +230,13 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         standby_reticle(c, f.scale, mils);
         return;
     }
+    // The F-16's HUD panel (`viper::hud_panel`): its test pictures, the flight path switch.
+    let panel = st.panel.as_ref();
+    if let Some(picture) = panel.and_then(|p| p.test) {
+        test_picture(c, f, picture);
+        return;
+    }
+    let fpm_switch = panel.map_or(0, |p| p.fpm);
     let inv = f.orientation.inverse();
     let (h, down) = horizon_axes(f);
 
@@ -246,7 +253,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     let fpm = fpm_raw.map_or(Vec2::new(CX, fld.1.y), |p| p.clamp(fld.0, fld.1));
     let caged = fpm_raw.is_none_or(|p| !inside(fld, p));
 
-    if st.declutter < 2 || st.mode == HudMode::Nav {
+    if fpm_switch == 0 && (st.declutter < 2 || st.mode == HudMode::Nav) {
         pitch_ladder(c, f, fpm, h, down);
     }
     // On an ILS approach the marker and the bars it steers by rise together as far as they
@@ -256,7 +263,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     } else {
         fpm
     };
-    if !hover {
+    if !hover && fpm_switch < 2 {
         flight_path_marker(c, fpm, caged);
     }
     // Gun cross at the boresight.
@@ -273,7 +280,16 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     airspeed(c, f);
     altitude(c, f);
     heading(c, f);
-    if st.declutter == 0 {
+    // The F-16's DED on the HUD takes the bank scale's place; its primary reticle.
+    let lines = panel.map_or(&[][..], |p| &p.lines);
+    for (i, line) in lines.iter().enumerate() {
+        let (x, y) = (CX - stroke_width(&"0".repeat(24), SMALL) / 2.0, ded_top(f));
+        small(c, x, y + i as f32 * DED_PITCH, line.trim_end(), Align::Left);
+    }
+    if let Some(mils) = panel.and_then(|p| p.reticle) {
+        standby_reticle(c, f.scale, mils);
+    }
+    if st.scales() == 0 && lines.is_empty() {
         bank_scale(c, down, f);
     }
     if let Some(heli) = &f.heli {
@@ -523,12 +539,68 @@ pub(super) fn pitch_ladder(c: &mut Canvas, f: &HudFrame, fpm: Vec2, h: Vec2, dow
     c.reset_clip();
 }
 
+/// The DED's lines on the F-16's HUD: their pitch, the first one's row (the last clear of the
+/// glass's lower edge).
+const DED_PITCH: f32 = 17.0;
+fn ded_top(f: &HudFrame) -> f32 {
+    field(f).1.y - 5.5 * DED_PITCH
+}
+
+/// The F-16's HUD test pictures (its HUD panel's TEST switch): the field's frame with its
+/// diagonals and circles, the characters, a grid.
+fn test_picture(c: &mut Canvas, f: &HudFrame, picture: u8) {
+    let (lo, hi) = field(f);
+    let centre = Vec2::new(CX, CY);
+    c.frame(lo, hi, PEN, INK);
+    match picture {
+        0 => {
+            for corner in [lo, hi, Vec2::new(lo.x, hi.y), Vec2::new(hi.x, lo.y)] {
+                c.stroke(centre, corner, THIN, INK);
+            }
+            for r in [50.0, 100.0, 150.0] {
+                c.ring(centre, r, PEN, INK);
+            }
+        }
+        1 => {
+            for (i, line) in
+                ["ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "0123456789", "+-./:()"].into_iter().enumerate()
+            {
+                text(c, CX, CY + (i as f32 - 1.5) * 40.0, line, Align::Centre);
+            }
+        }
+        _ => {
+            let n = 8;
+            for k in 1..n {
+                let p = lo + (hi - lo) * (k as f32 / n as f32);
+                c.stroke(Vec2::new(p.x, lo.y), Vec2::new(p.x, hi.y), THIN, INK);
+                c.stroke(Vec2::new(lo.x, p.y), Vec2::new(hi.x, p.y), THIN, INK);
+            }
+        }
+    }
+}
+
+/// The calibrated airspeed (kt) at a Mach number and altitude (ft, standard atmosphere).
+fn calibrated(mach: f32, alt: f32) -> f32 {
+    let theta = super::speed_of_sound(alt).0;
+    let tropo = theta.powf(5.2559);
+    let delta = tropo * (-(alt - 36_089.0).max(0.0) / 20_806.0).exp();
+    let impact = (1.0 + 0.2 * mach * mach).powf(3.5) - 1.0;
+    661.47 * (5.0 * ((impact * delta + 1.0).powf(2.0 / 7.0) - 1.0)).sqrt()
+}
+
 /// Airspeed scale (left): 2 pixels per knot, ticks every 10 kt, labels every 50 kt, and the
-/// boxed readout inside the scale.
+/// boxed readout inside the scale. The F-16's is the speed its HUD panel's switch says, its
+/// letter over it: calibrated (C), true (T), over the ground (G).
 pub(super) fn airspeed(c: &mut Canvas, f: &HudFrame) {
-    let kt = f.knots.max(0) as f32;
+    let (kt, letter) = match f.state.panel.as_ref().map(|p| (p.velocity, p.ground_knots)) {
+        None => (f.knots, None),
+        Some((0, _)) => (calibrated(f.mach, f.alt as f32).round() as i32, Some("C")),
+        Some((1, _)) => (f.knots, Some("T")),
+        Some((_, ground)) => (ground, Some("G")),
+    };
+    let kt = kt.max(0) as f32;
     let (x, half) = (300.0, 120.0);
-    if f.state.declutter == 0 {
+    if f.state.scales() == 0 {
         c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, (CY + half) as i32);
         let first = ((kt - 60.0) / 10.0).floor() as i32 * 10;
         for v in (first..first + 130).step_by(10) {
@@ -555,6 +627,9 @@ pub(super) fn airspeed(c: &mut Canvas, f: &HudFrame) {
         );
     }
     boxed(c, x + 22.0, CY, &format!("{}", kt.round() as i32), 3, Align::Left);
+    if let Some(letter) = letter {
+        small(c, x + 22.0, CY - 28.0, letter, Align::Left);
+    }
 }
 
 /// The altitude readout: feet to the nearest 10, "12,340".
@@ -575,13 +650,24 @@ pub(super) fn standby_reticle(c: &mut Canvas, scale: f32, mils: u16) {
     }
 }
 
+/// The radar altimeter's reach (ft).
+const RADAR_ALT_MAX: f32 = 50_000.0;
+
 /// Altitude scale (right): 0.2 pixels per foot, ticks every 100 ft, labels every 500 ft
 /// ("12,5" = 12,500), the boxed readout and the radar altitude below it when low, "TF" under
 /// that while the autopilot follows the terrain.
 pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
-    let alt = f.alt.max(0) as f32;
+    // (The F-16's: the radar altitude with its HUD panel's switch at RADAR, at AUTO low.)
+    use crate::viper::hud_panel::AUTO_FT;
+    let panel = f.state.panel.as_ref();
+    let radar = panel.is_some_and(|p| match p.altitude {
+        0 => f.radar_alt < RADAR_ALT_MAX,
+        1 => false,
+        _ => f.radar_alt < AUTO_FT,
+    });
+    let alt = if radar { f.radar_alt } else { f.alt.max(0) as f32 };
     let (x, half) = (980.0, 120.0);
-    if f.state.declutter == 0 {
+    if f.state.scales() == 0 {
         c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, (CY + half) as i32);
         let first = ((alt - 600.0) / 100.0).floor() as i32 * 100;
         for v in (first..first + 1300).step_by(100) {
@@ -608,7 +694,9 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
         );
     }
     boxed(c, x - 22.0, CY, &altitude_text(alt), 6, Align::Right);
-    if f.radar_alt < 5000.0 {
+    if radar {
+        small(c, x - 22.0, CY + 28.0, "R", Align::Right);
+    } else if f.radar_alt < 5000.0 {
         text(
             c,
             x - 22.0,
@@ -628,7 +716,10 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
     if let Some(flash) = f.state.align
         && (!flash || f.blink)
     {
-        text(c, CX, CY + 150.0, "ALIGN", Align::Centre);
+        // (Over the DED's lines, if they are on the HUD.)
+        let y =
+            if panel.is_some_and(|p| !p.lines.is_empty()) { ded_top(f) - 28.0 } else { CY + 150.0 };
+        text(c, CX, y, "ALIGN", Align::Centre);
     }
     // The F-16's altitude advisory floor under it, flashing while it warns.
     if let Some(cara) = f.state.alow
@@ -642,7 +733,7 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
     }
     // Climb rate (feet per minute) above the readout.
     let vvi = (f.climb as f32 * 60.0 / 10.0).round() as i32 * 10;
-    if vvi.abs() >= 100 {
+    if vvi.abs() >= 100 && panel.is_none_or(|p| p.scales == 0) {
         small(c, x - 22.0, CY - 36.0, &format!("{vvi:+}"), Align::Right);
     }
 }
@@ -651,7 +742,7 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
 pub(super) fn heading(c: &mut Canvas, f: &HudFrame) {
     let hdg = f.heading as f32 / 65536.0 * 360.0;
     let (y, half) = (HEADING_ROW + top_drop(f), 170.0);
-    if f.state.declutter == 2 {
+    if f.state.scales() == 2 {
         boxed(c, CX, y - 10.0, &format!("{:03}", hdg.round() as i32 % 360), 3, Align::Centre);
         return;
     }

@@ -1,7 +1,8 @@
 //! The F-16's avionics power: the AVIONICS POWER panel (MMC, ST STA, MFD, UFC, MAP, GPS and DL
 //! switches, the MIDS LVT and INS knobs) and the SNSR PWR panel (the hardpoints, the fire
-//! control radar, the radar altimeter), both on the right console, and the helmet's symbology
-//! knob beside them. A system switched on runs its built-in test first (`BIT_*`).
+//! control radar, the radar altimeter), both on the right console (aft, and ahead of the
+//! stick), and the helmet's symbology knob. A system switched on runs its built-in test first
+//! (`BIT_*`).
 //!
 //! What the rest of the game may do under it is `Gates` (all open in every other aircraft).
 

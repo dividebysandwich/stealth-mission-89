@@ -6281,9 +6281,12 @@ engine control (SEC), which has no afterburner.
 ### 16.6.2 Power for the avionics
 
 The avionics need a generator: wait until the STBY GEN light is out. Their two panels are on the right
-console behind the stick: **SNSR PWR** with the **HMCS** knob, and **AVIONICS POWER** aft of it.
+console: **SNSR PWR** by your right knee, ahead of the stick, and **AVIONICS POWER** behind it, beside the
+seat.
 
-![The right console: the SNSR PWR switches over the HMCS knob, and the AVIONICS POWER panel with its INS and MIDS LVT knobs](images/f16_power_panels.png)
+![By the right knee, ahead of the stick: the SNSR PWR panel and, nearer to you, the HUD control panel](images/f16_knee_panels.png)
+
+![Beside the seat: the AVIONICS POWER panel with its INS and MIDS LVT knobs, the HMCS knob ahead of it](images/f16_power_panels.png)
 
 Switch on, in this order:
 
@@ -6299,7 +6302,7 @@ Switch on, in this order:
 | **FCR** | The radar; after its test it transmits by itself | 60 s |
 | **RDR ALT** to **ON** (two clicks, through STBY) | The radar altimeter | 5 s |
 
-The four SNSR PWR switches are, from the front: LEFT HDPT, RIGHT HDPT, FCR and RDR ALT. LEFT HDPT, MAP and
+The four SNSR PWR switches are, from the left: LEFT HDPT, RIGHT HDPT, FCR and RDR ALT. LEFT HDPT, MAP and
 DL do nothing on this F-16.
 
 If the generators drop out, everything that is switched on runs its test again when they are back.
@@ -6352,16 +6355,34 @@ is turned down all the way.
 1. Roll the **SYM** wheel up: it is the upper wheel at the left edge of the ICP. Click its upper half, and
    each click makes the symbols a tenth brighter. The lower half dims them, down to off.
 2. With the MMC on and tested the flight symbols appear. If you see only a ring with a dot in its
-   middle, that is the **standby reticle**: the MMC is off, or still in its test.
+   middle, that is the **standby reticle**: the MMC is off, or still in its test (or DEPR RET on the HUD control
+   panel, below, is at STBY).
 3. With the INS at NAV the steerpoint's number, distance and time join them on the right.
 
 The other wheels are not needed for the start: **RET DEPR** (upper right) moves the standby reticle, and
-BRT and CONT do nothing. ALIGN and the cross of the next section are on the modern HUD only, not on the
+BRT and CONT do nothing.
+
+The **HUD control panel** by your right knee (the picture in 16.6.2) sets what the HUD shows. It is left
+ready to fly, so you need not touch it. Each switch has three positions: a click moves it forward, and
+from the front one round to the back; a right click moves it back.
+
+| Switch | Forward | Middle | Back |
+|---|---|---|---|
+| *Scales* | **VV/VAH**: the scales and the vertical velocity | **VAH**: without the vertical velocity | **OFF**: figures only |
+| *Flight path* | **ATT/FPM**: the pitch ladder and the flight path marker | **FPM**: the marker only | **OFF** |
+| *DED DATA* | The DED's lines at the bottom of the HUD | **PFL**: the list of faults | **OFF** |
+| *DEPR RET* | **STBY**: the standby reticle alone | **PRI**: the reticle with the other symbols | **OFF** |
+| *Velocity* | **CAS**: calibrated airspeed, a **C** over the figure | **TAS**: true airspeed (**T**) | **GND SPD**: speed over the ground (**G**) |
+| *Altitude* | **ALT RADAR**: the radar altitude, with an **R** | **BARO** | **AUTO**: radar below 1,500 ft, else barometric |
+| *Brightness* | **DAY** | **AUTO BRT**: dimmer as it gets dark | **NIGHT** |
+| *TEST* | **STEP**: the next test picture | **ON** | **OFF** |
+
+ALIGN, the cross of the next section and the HUD control panel work on the modern HUD only, not on the
 classic one.
 
 ### 16.6.5 The helmet (HMCS)
 
-**Switching it on.** Turn the **HMCS** knob on the right console up from OFF to 1 to 5, the brightness
+**Switching it on.** Turn the **HMCS** knob on the right console, behind the stick, up from OFF to 1 to 5, the brightness
 (the **H** key switches it on and off). It needs the MMC. Looking through the HUD the visor stays blank,
 as the HUD shows there: look to the side to see it.
 

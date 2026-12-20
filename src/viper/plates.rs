@@ -3,6 +3,8 @@
 //! (`cockpit3d::layout`, millimetres from the plate's top left).
 //!
 //! - AVIONICS POWER, 5.75 x 3.75 inches on the right console, its top outboard, its left forward.
+//! - SNSR PWR and, aft of it, the HUD control panel, both as wide, on the right console ahead of
+//!   the stick, their tops forward.
 //! - ELEC and, ahead of it, ENG & JET START on the left console inboard, their tops forward.
 
 use super::start::Light;
@@ -17,6 +19,8 @@ use std::sync::{Mutex, OnceLock};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Plate {
     AvionicsPower,
+    SnsrPwr,
+    Hud,
     Elec,
     EngStart,
 }
@@ -26,6 +30,8 @@ impl Plate {
     pub fn size(self) -> (f32, f32) {
         match self {
             Plate::AvionicsPower => SIZE,
+            Plate::SnsrPwr => SNSR_SIZE,
+            Plate::Hud => HUD_SIZE,
             Plate::Elec => ELEC_SIZE,
             Plate::EngStart => ENG_SIZE,
         }
@@ -84,6 +90,21 @@ pub const MIDS: Knob = Knob {
     mount: 0.0,
 };
 
+/// The SNSR PWR panel (5.75 x 1.5 inches): its size, its switches' bushings (LEFT and RIGHT
+/// HDPT, FCR, RDR ALT).
+pub const SNSR_SIZE: (f32, f32) = (146.0, 38.1);
+pub const SNSR_ROW: [f32; 4] = [26.5, 56.0, 85.0, 113.5];
+pub const SNSR_Y: f32 = 20.5;
+
+/// The HUD control panel (5.75 x 3 inches): its size, its two rows of switches: the scales, the
+/// flight path marker, the DED's data and the depressible reticle; the velocity, the altitude,
+/// the brightness and the test.
+pub const HUD_SIZE: (f32, f32) = (146.0, 76.2);
+pub const HUD_TOP_ROW: [f32; 4] = [26.5, 59.0, 91.0, 121.5];
+pub const HUD_TOP_Y: f32 = 20.5;
+pub const HUD_LOW_ROW: [f32; 4] = [27.5, 60.0, 93.0, 123.0];
+pub const HUD_LOW_Y: f32 = 58.5;
+
 /// The ELEC panel: its size, the MAIN PWR switch's bushing, the CAUTION RESET button, the lights
 /// (their squares' middles and width).
 pub const ELEC_SIZE: (f32, f32) = (80.0, 103.0);
@@ -126,6 +147,8 @@ pub fn draw(c: &mut Canvas, r: [i32; 4], plate: Plate) {
         let mut p = Canvas::new(w.max(1) as usize, h.max(1) as usize);
         match plate {
             Plate::AvionicsPower => avionics_power(&mut p),
+            Plate::SnsrPwr => snsr_pwr(&mut p),
+            Plate::Hud => hud(&mut p),
             Plate::Elec => elec(&mut p),
             Plate::EngStart => eng_start(&mut p),
         }
@@ -280,6 +303,61 @@ impl<'a> Engraver<'a> {
         self.line((from, y), (mid - half, y), INK);
         self.line((mid + half, y), (to, y), INK);
     }
+}
+
+/// The SNSR PWR plate.
+fn snsr_pwr(c: &mut Canvas) {
+    let mut e = Engraver::new(c, SNSR_SIZE);
+    e.down(9.5, 4.2, 6.2, "SNSR", TITLE * 0.9);
+    e.down(14.8, 7.3, 6.2, "PWR", TITLE * 0.9);
+    for (x, name) in
+        SNSR_ROW.into_iter().zip([["LEFT", "HDPT"], ["RIGHT", "HDPT"], ["", "FCR"], ["RDR", "ALT"]])
+    {
+        e.text(x, 3.4, name[0], LEGEND);
+        e.text(x, 8.2, name[1], LEGEND);
+        e.text(x, SNSR_Y + 11.3, "OFF", LEGEND);
+    }
+    e.text(SNSR_ROW[3] + 14.5, SNSR_Y - 1.0, "STBY", LEGEND);
+    e.plus(130.0, 8.0);
+}
+
+/// The HUD control panel's plate: each switch's positions round it, forward over it, the
+/// middle one right of it, aft under it.
+fn hud(c: &mut Canvas) {
+    let mut e = Engraver::new(c, HUD_SIZE);
+    e.down(6.0, 34.0, 8.0, "HUD", TITLE * 1.1);
+    let top = [("VV/VAH", "VAH"), ("ATT/FPM", "FPM"), ("DED DATA", "PFL")];
+    for (x, (forward, mid)) in HUD_TOP_ROW.into_iter().zip(top) {
+        // (DED DATA clear of DEPR RET beside it.)
+        let left = if forward == "DED DATA" { 1.0 } else { 0.0 };
+        e.text(x - left, 6.2, forward, LEGEND);
+        e.text(x + 14.0, HUD_TOP_Y, mid, LEGEND);
+        e.text(x, HUD_TOP_Y + 11.5, "OFF", LEGEND);
+    }
+    let x = HUD_TOP_ROW[3];
+    e.text(x - 0.8, 4.0, "DEPR RET", LEGEND);
+    e.text(x + 11.5, 9.8, "STBY", LEGEND);
+    e.text(x + 12.0, HUD_TOP_Y, "PRI", LEGEND);
+    e.text(x + 10.5, HUD_TOP_Y + 8.5, "OFF", LEGEND);
+    let low: [([&str; 2], [&str; 2], &str); 4] = [
+        (["", "CAS"], ["TAS", ""], "GND SPD"),
+        (["ALT", "RADAR"], ["BARO", ""], "AUTO"),
+        (["", "DAY"], ["AUTO", "BRT"], "NIGHT"),
+        (["TEST", "STEP"], ["ON", ""], "OFF"),
+    ];
+    for (x, (forward, mid, aft)) in HUD_LOW_ROW.into_iter().zip(low) {
+        e.text(x, HUD_LOW_Y - 16.6, forward[0], LEGEND);
+        e.text(x, HUD_LOW_Y - 11.8, forward[1], LEGEND);
+        let right = x + if aft == "OFF" { 11.5 } else { 14.0 };
+        if mid[1].is_empty() {
+            e.text(right, HUD_LOW_Y, mid[0], LEGEND);
+        } else {
+            e.text(right, HUD_LOW_Y - 2.4, mid[0], LEGEND);
+            e.text(right, HUD_LOW_Y + 2.4, mid[1], LEGEND);
+        }
+        e.text(x, HUD_LOW_Y + 12.0, aft, LEGEND);
+    }
+    e.plus(76.5, 38.5);
 }
 
 /// The edge of a raised plate: a dark grey line.
@@ -448,10 +526,26 @@ mod tests {
         }
     }
 
+    /// The SNSR PWR and HUD panels' switches clear of each other and of the plates' edges.
+    #[test]
+    fn switches_fit() {
+        let rows = [
+            (SNSR_SIZE, SNSR_ROW, SNSR_Y),
+            (HUD_SIZE, HUD_TOP_ROW, HUD_TOP_Y),
+            (HUD_SIZE, HUD_LOW_ROW, HUD_LOW_Y),
+        ];
+        for (size, row, y) in rows {
+            assert!(y > 14.0 && y + 14.0 < size.1 + 0.01 && row[3] + 20.0 < size.0);
+            assert!(row.windows(2).all(|w| w[1] - w[0] > 28.0));
+        }
+    }
+
     /// The plates drawn (`SM89_A6_PNG=<dir>`: and written there to look at).
     #[test]
     fn plates_draw() {
-        for plate in [Plate::AvionicsPower, Plate::Elec, Plate::EngStart] {
+        for plate in
+            [Plate::AvionicsPower, Plate::SnsrPwr, Plate::Hud, Plate::Elec, Plate::EngStart]
+        {
             let size = plate.size();
             let (w, h) = ((size.0 * TEXELS as f32) as i32, (size.1 * TEXELS as f32) as i32);
             let mut c = Canvas::new(w as usize + 4, h as usize + 4);

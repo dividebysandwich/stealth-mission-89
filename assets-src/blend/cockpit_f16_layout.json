@@ -903,8 +903,8 @@
       "key": "Item(ViperLight(ElecSys))",
       "kind": null,
       "rect": [
-        640.0,
-        -38.0,
+        1140.0,
+        26.0,
         36.0,
         14.0
       ],
@@ -915,8 +915,8 @@
       "key": "Item(ViperLight(Sec))",
       "kind": null,
       "rect": [
-        682.0,
-        -38.0,
+        1182.0,
+        26.0,
         36.0,
         14.0
       ],
@@ -927,8 +927,8 @@
       "key": "Item(Label(\"SEAT NOT\\nARMED\", 16, 43))",
       "kind": null,
       "rect": [
-        724.0,
-        -38.0,
+        1224.0,
+        26.0,
         36.0,
         14.0
       ],
@@ -939,8 +939,8 @@
       "key": "Item(Lamp(Fuel, None))",
       "kind": null,
       "rect": [
-        640.0,
-        -19.0,
+        1140.0,
+        45.0,
         36.0,
         14.0
       ],
@@ -951,8 +951,8 @@
       "key": "Item(Lamp(LowFuel, Some(\"LOW\\nFUEL\")))",
       "kind": null,
       "rect": [
-        682.0,
-        -19.0,
+        1182.0,
+        45.0,
         36.0,
         14.0
       ],
@@ -963,8 +963,8 @@
       "key": "Item(Lamp(Jam, None))",
       "kind": null,
       "rect": [
-        724.0,
-        -19.0,
+        1224.0,
+        45.0,
         36.0,
         14.0
       ],
@@ -975,8 +975,8 @@
       "key": "Item(Lamp(Av, None))",
       "kind": null,
       "rect": [
-        640.0,
-        0.0,
+        1140.0,
+        64.0,
         36.0,
         14.0
       ],
@@ -987,8 +987,8 @@
       "key": "Item(Lamp(EmvWarn, Some(\"EMV\")))",
       "kind": null,
       "rect": [
-        682.0,
-        0.0,
+        1182.0,
+        64.0,
         36.0,
         14.0
       ],
@@ -999,8 +999,8 @@
       "key": "Item(Lamp(Blank, None))",
       "kind": null,
       "rect": [
-        724.0,
-        0.0,
+        1224.0,
+        64.0,
         36.0,
         14.0
       ],
@@ -1143,8 +1143,8 @@
       "key": "Item(Label(\"PRGM\", 47, 38))",
       "kind": "knob",
       "rect": [
-        1230.0,
-        50.0,
+        1232.0,
+        -66.0,
         20.0,
         20.0
       ],
@@ -1152,61 +1152,169 @@
     },
     {
       "control": null,
-      "key": "Item(Label(\"SNSR PWR\", 47, 38))",
+      "key": "Item(ViperPlate(SnsrPwr))",
       "kind": null,
       "rect": [
-        2196.0,
-        -70.0,
-        72.0,
-        8.0
+        627.0,
+        -57.400001525878906,
+        146.0,
+        38.099998474121094
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ViperPlate(Hud))",
+      "kind": null,
+      "rect": [
+        627.0,
+        -18.799999237060547,
+        146.0,
+        76.19999694824219
       ],
       "round": false
     },
     {
       "control": "Viper(HdptL)",
       "key": "Item(Label(\"LEFT\\nHDPT\", 47, 38))",
-      "kind": "switch",
+      "kind": "bat",
       "rect": [
-        2194.0,
-        -58.0,
-        17.0,
-        28.0
+        646.5,
+        -45.900001525878906,
+        14.0,
+        18.0
       ],
       "round": false
     },
     {
       "control": "Viper(HdptR)",
       "key": "Item(Label(\"RIGHT\\nHDPT\", 47, 38))",
-      "kind": "switch",
+      "kind": "bat",
       "rect": [
-        2213.0,
-        -58.0,
-        17.0,
-        28.0
+        676.0,
+        -45.900001525878906,
+        14.0,
+        18.0
       ],
       "round": false
     },
     {
       "control": "Viper(Fcr)",
       "key": "Item(Label(\"FCR\", 47, 38))",
-      "kind": "switch",
+      "kind": "bat",
       "rect": [
-        2232.0,
-        -58.0,
-        17.0,
-        28.0
+        705.0,
+        -45.900001525878906,
+        14.0,
+        18.0
       ],
       "round": false
     },
     {
       "control": "Viper(RdrAlt)",
       "key": "Item(Label(\"RDR\\nALT\", 47, 38))",
-      "kind": "switch",
+      "kind": "bat",
       "rect": [
-        2251.0,
-        -58.0,
-        17.0,
-        28.0
+        733.5,
+        -45.900001525878906,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudScales(true))",
+      "key": "Item(Label(\"HUD SCALES\", 47, 38))",
+      "kind": "paddle",
+      "rect": [
+        646.5,
+        -7.299999237060547,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudFpm(true))",
+      "key": "Item(Label(\"HUD ATT/FPM\", 47, 38))",
+      "kind": "paddle",
+      "rect": [
+        679.0,
+        -7.299999237060547,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudDed(true))",
+      "key": "Item(Label(\"HUD DED DATA\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        711.0,
+        -7.299999237060547,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudDepr(true))",
+      "key": "Item(Label(\"HUD DEPR RET\", 47, 38))",
+      "kind": "bat",
+      "rect": [
+        741.5,
+        -7.299999237060547,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudVel(true))",
+      "key": "Item(Label(\"HUD VELOCITY\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        647.5,
+        30.700000762939453,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudAlt(true))",
+      "key": "Item(Label(\"HUD ALTITUDE\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        680.0,
+        30.700000762939453,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudBrt(true))",
+      "key": "Item(Label(\"HUD BRIGHTNESS\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        713.0,
+        30.700000762939453,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Viper(HudTest(true))",
+      "key": "Item(Label(\"HUD TEST\", 47, 38))",
+      "kind": "toggle",
+      "rect": [
+        743.0,
+        30.700000762939453,
+        14.0,
+        18.0
       ],
       "round": false
     },
