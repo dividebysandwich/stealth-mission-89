@@ -265,6 +265,9 @@ links, etc.).
     runway layer, the `_s11v0` / `_s11v1` marking nodes in the runway marking layer.
   - Tile objects of one cell are ordered by their position in its list (first 16; later ones
     share the last key), finer levels over coarser ones.
+  - After changing the keys or the depth bias (`scenery/projection.rs`, `palette.wgsl`), run
+    `python tools/ground_order_check.py` on a built game: it flies a camera along a runway and
+    fails when the surfaces are out of order or flicker, compared to a reference render.
 - **Heat.** In the FLIR (infrared) view, aircraft, vehicles and building-sized scenery (under
   500 m across, 250 m high) look warm. Terrain features don't. This is determined by size, so
   there's nothing to set.
