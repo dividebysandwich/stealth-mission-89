@@ -564,7 +564,7 @@ menu-lined-up = AUF DER PISTE BEGINNEN
         Aus: du beginnst auf dem Vorfeld und rollst zur Piste; deine Rottenflieger rollen hinter dir
 menu-cold-start = KALTSTART
     .facts =
-        An: eine F-16 auf dem Vorfeld startet mit ausgeschalteter Avionik: einschalten und das INS ausrichten
+        An: auf dem Vorfeld ist alles aus: Triebwerk anlassen, Avionik einschalten und das INS ausrichten (F-16)
         Aus: alles an und ausgerichtet
 menu-fly-vr = IN VR FLIEGEN
     .facts =

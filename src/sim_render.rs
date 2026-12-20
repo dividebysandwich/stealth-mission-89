@@ -2336,6 +2336,7 @@ pub fn remote_missile_pose(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sync_remote_pilots(
     mut commands: Commands,
+    scenery: Option<Res<crate::scenery::Scenery>>,
     combat: Res<Combat>,
     mut vis: ResMut<RemoteVisuals>,
     mut library: ResMut<ModelLibrary>,
@@ -2456,6 +2457,14 @@ pub(crate) fn sync_remote_pilots(
         let (pos, rot) = remote_pose(&combat, p);
         if let Ok((mut wp, mut tf, state)) = q.get_mut(v.0) {
             wp.0 = pos + (rot * Vec3::Y * spec.model_lift).as_dvec3();
+            // A helicopter stands on an airfield's paving, as the own (`player::stand_on_paving`).
+            if spec.helicopter
+                && p.on_ground
+                && let Some(sc) = &scenery
+                && pos.y < crate::player::PAVED_BELOW_M
+            {
+                wp.0.y += crate::player::paving_lift(sc, pos, 0.0) as f64;
+            }
             tf.rotation = rot;
             if let Some(mut s) = state {
                 // As the own model: the gear (slots 5, 6: down 3 .. up 0), the bay doors, the

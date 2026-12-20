@@ -163,6 +163,7 @@ ops-waiting-raid = QED JISTENNA R-RAID
 ops-waiting-insertion = QED JISTENNA L-INSERZJONI
 ops-flight-time = Ħin tat-titjira { $mins } min
 ops-kills = Qtil: { $air } inġenji tal-ajru, { $ground } fl-art
+ops-kill-sam = Sit SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Ekwipaġġ: { $names }

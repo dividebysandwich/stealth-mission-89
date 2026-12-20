@@ -163,6 +163,7 @@ ops-waiting-raid = ОЧАКВА СЕ НАБЕГЪТ
 ops-waiting-insertion = ОЧАКВА СЕ ДЕСАНТЪТ
 ops-flight-time = Време на полета { $mins } мин
 ops-kills = Поразени: { $air } самолета, { $ground } на земята
+ops-kill-sam = Позиция SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } км)
 ops-crew = Екипаж: { $names }

@@ -163,6 +163,7 @@ ops-waiting-raid = GAIDA REIDU
 ops-waiting-insertion = GAIDA DESANTU
 ops-flight-time = Lidojuma ilgums { $mins } min
 ops-kills = Uzvaras: { $air } lidmašīnas, { $ground } uz zemes
+ops-kill-sam = SAM vieta { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Apkalpe: { $names }

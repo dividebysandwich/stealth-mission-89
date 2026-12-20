@@ -202,6 +202,16 @@ impl Scenery {
         self.net.towns.iter().max_by(|a, b| a.r.total_cmp(&b.r)).map(|t| t.c)
     }
 
+    /// How high over the ground an airfield's paving is drawn at `p` (metres east, north); 0
+    /// off the airfields.
+    pub fn paved_height(&self, p: DVec2) -> f32 {
+        self.airfields
+            .iter()
+            .filter(|a| a.runway.c.distance_squared(p) < 3000.0f64.powi(2))
+            .find_map(|a| airfield::paved_height(a, p))
+            .unwrap_or(0.0)
+    }
+
     /// What the ground is at `p` (metres east, north): water, concrete or land.
     pub fn surface(&self, p: DVec2) -> Surface {
         self.ground.surface_at(p)

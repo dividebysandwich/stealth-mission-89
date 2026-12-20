@@ -163,6 +163,7 @@ ops-waiting-raid = SE AȘTEAPTĂ RAIDUL
 ops-waiting-insertion = SE AȘTEAPTĂ DEBARCAREA
 ops-flight-time = Timp de zbor { $mins } min
 ops-kills = Victorii: { $air } aeronave, { $ground } la sol
+ops-kill-sam = Amplasament SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Echipaj: { $names }

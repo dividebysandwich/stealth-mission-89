@@ -163,6 +163,7 @@ ops-waiting-raid = 습격 대기 중
 ops-waiting-insertion = 침투 대기 중
 ops-flight-time = 비행 시간 { $mins }분
 ops-kills = 격추: 항공기 { $air }대, 지상 { $ground }개
+ops-kill-sam = { $sam } SAM 기지
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = 승무원: { $names }

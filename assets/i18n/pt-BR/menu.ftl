@@ -564,7 +564,7 @@ menu-lined-up = INÍCIO NA PISTA
         Não: você começa no pátio e taxia até a pista; seus alas taxiam atrás de você
 menu-cold-start = PARTIDA A FRIO
     .facts =
-        Ligado: um F-16 no pátio começa com a aviônica desligada: ligue-a e alinhe o INS
+        Ligado: no pátio tudo está desligado: dê partida no motor, ligue a aviônica e alinhe o INS (F-16)
         Desligado: tudo ligado e alinhado
 menu-fly-vr = VOAR EM VR
     .facts =

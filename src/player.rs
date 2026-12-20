@@ -26,6 +26,7 @@ impl Plugin for PlayerPlugin {
                 attach_own_model,
                 own_model_visibility,
                 interior_follows_eye,
+                stand_on_paving,
             )
                 .chain()
                 .run_if(in_state(AppState::Flight)),
@@ -54,6 +55,7 @@ fn spawn_player(
     xr_root: Res<crate::camera::XrRoot>,
     mission: Option<Res<crate::mission::ActiveMission>>,
     settings: Res<crate::settings::Settings>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
 ) {
     let base = setup
         .start_base
@@ -170,6 +172,21 @@ fn spawn_player(
         a.velocity = kts * 27.0;
         a.set_thrust = 60.0;
         a.thrust = 60.0;
+    }
+    // A cold start: on the apron with the engine off, the parking brake set.
+    let apron = mission
+        .as_ref()
+        .is_some_and(|m| crate::mission::has_apron(&m.0, m.0.takeoff.object_index.max(0) as usize));
+    if settings.cold_start
+        && settings.apron_start
+        && apron
+        && campaign.is_none()
+        && settings.aircraft.cold_startable()
+        && aircraft_state.on_ground
+        && aircraft_state.catapult.is_none()
+    {
+        aircraft_state.core = Some(crate::flight::start::Core::cold());
+        aircraft_state.brakes = true;
     }
     let aircraft = commands
         .spawn((Player, aircraft_state, WorldPos(pos), Transform::default(), Visibility::default()))
@@ -432,6 +449,45 @@ fn attach_own_model(
         }
     }
 }
+
+/// A helicopter's model stands on an airfield's paving, drawn a little over the ground it
+/// lands on in the field. (The jets' `model_lift` has the paving in it.)
+fn stand_on_paving(
+    settings: Res<crate::settings::Settings>,
+    scenery: Option<Res<crate::scenery::Scenery>>,
+    player: Query<(&Aircraft, &WorldPos), With<Player>>,
+    mut model: Query<&mut Transform, With<OwnModel>>,
+) {
+    let spec = settings.aircraft.spec();
+    if !spec.helicopter {
+        return;
+    }
+    let (Some(scenery), Ok((a, pos)), Ok(mut tf)) = (scenery, player.single(), model.single_mut())
+    else {
+        return;
+    };
+    let agl = (a.altitude - a.ground_altitude) * crate::world::WU as f32;
+    let lift = if a.over_deck { 0.0 } else { paving_lift(&scenery, pos.0, agl) };
+    let y = spec.model_lift + lift;
+    if tf.translation.y != y {
+        tf.translation.y = y;
+    }
+}
+
+/// How far a helicopter `agl` metres over the ground at `pos` is raised for the paving under
+/// it: all of the paving's height standing on it, nothing from `PAVING_REACH` up.
+pub(crate) fn paving_lift(scenery: &crate::scenery::Scenery, pos: DVec3, agl: f32) -> f32 {
+    let near = (1.0 - agl / PAVING_REACH).clamp(0.0, 1.0);
+    if near == 0.0 {
+        return 0.0;
+    }
+    near * scenery.paved_height(bevy::math::DVec2::new(pos.x, -pos.z))
+}
+
+/// Nothing standing higher than this (metres) stands on an airfield: it is on a ship's deck.
+pub(crate) const PAVED_BELOW_M: f64 = 5.0;
+/// The height (metres) over which a helicopter coming down settles on the paving's surface.
+const PAVING_REACH: f32 = 4.0;
 
 /// The own model seen from the cockpit stays round the eye where VR raises it
 /// (`Settings::cockpit_eye`).

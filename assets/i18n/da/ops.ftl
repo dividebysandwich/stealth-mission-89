@@ -163,6 +163,7 @@ ops-waiting-raid = AFVENTER ANGREBET
 ops-waiting-insertion = AFVENTER INDSÆTTELSEN
 ops-flight-time = Flyvetid { $mins } min
 ops-kills = Nedskydninger: { $air } fly, { $ground } på jorden
+ops-kill-sam = SAM-sted { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Besætning: { $names }

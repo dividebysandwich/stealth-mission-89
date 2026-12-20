@@ -860,6 +860,11 @@ impl PanelParams<'_, '_> {
     /// Which lamps are lit, indexed by `LampId`.
     pub fn lamp_states(&self) -> [bool; LAMP_COUNT] {
         use LampId::*;
+        // The F-16 without any electrical power: all dark.
+        let f16 = self.settings.aircraft == crate::aircraft::AircraftKind::F16;
+        if f16 && !self.icp.start.powered() {
+            return [false; LAMP_COUNT];
+        }
         let blink = crate::hud::blink(&self.time);
         let a = self.aircraft.single().ok();
         let w = &self.warnings;
@@ -885,7 +890,7 @@ impl PanelParams<'_, '_> {
         lit[RwrSep as usize] = self.rwr_mode.separate;
         lit[Hmd as usize] = self.settings.hmd_mode != crate::hmd::HmdMode::Off;
         lit[Mw as usize] = w.missile_warning;
-        lit[Eng as usize] = w.engine;
+        lit[Eng as usize] = w.engine || (f16 && self.icp.start.engine_light());
         lit[Fc as usize] = w.fire_control;
         lit[Jam as usize] = w.jammer;
         lit[Fire as usize] = w.fire;
@@ -999,6 +1004,11 @@ impl PanelParams<'_, '_> {
 
     /// The RWR scope.
     pub fn draw_rwr(&self, c: &mut Canvas) {
+        // (The F-16's without its generators: dark.)
+        if self.settings.aircraft == crate::aircraft::AircraftKind::F16 && !self.icp.power.ac {
+            c.clear(5);
+            return;
+        }
         crate::rwr::draw_rwr(c, &self.emitters.list, *self.rwr_mode, crate::hud::blink(&self.time));
     }
 
@@ -1227,6 +1237,8 @@ impl PanelParams<'_, '_> {
             kind: self.settings.aircraft,
             clock: self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
             antenna: (self.mfd.av.fcr_el, self.mfd.av.fcr_scan().elevation.to_degrees()),
+            power: self.settings.aircraft != crate::aircraft::AircraftKind::F16
+                || self.icp.power.ac,
         }
     }
 
@@ -1413,18 +1425,34 @@ pub struct DialContext {
     pub clock: f32,
     /// The radar antenna's elevation set and where it scans (degrees).
     pub antenna: (f32, f32),
+    /// The instruments have electrical power (the F-16's with its generators on line).
+    pub power: bool,
 }
 
 /// What a needle instrument of aircraft `a` shows (`draw_dial`'s units).
 pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
     let thrust = a.thrust.clamp(0.0, 120.0);
+    // The engine being started or shut down: its own instruments show it, the others (and the
+    // fuel's) only once the avionics have power (the F-16's, `viper::start`).
+    if let Some(core) = &a.core {
+        match dial {
+            Dial::Rpm => return core.rpm,
+            Dial::Ftit => return core.temp,
+            Dial::Oil if c.power => return 25.0 * (core.rpm / 60.0).min(1.0),
+            Dial::Nozzle if c.power => return 100.0,
+            _ => {}
+        }
+    }
+    if !c.power && matches!(dial, Dial::Oil | Dial::Nozzle | Dial::Fuel) {
+        return 0.0;
+    }
     match dial {
         Dial::Airspeed => a.knots(),
         Dial::Altimeter => a.altitude.max(0.0),
         Dial::Aoa => PanelParams::aoa(a),
         // Feet per second to feet per minute (as the HUD's VVI).
         Dial::Vvi => a.climb_rate * 60.0,
-        Dial::Rpm => 60.0 + thrust * 0.4,
+        Dial::Rpm => a.engine_rpm(c.kind.spec().flight().start.as_ref()),
         Dial::Ftit => 350.0 + thrust * 6.0,
         Dial::Oil => 25.0 + thrust * 0.4,
         Dial::Nozzle => {

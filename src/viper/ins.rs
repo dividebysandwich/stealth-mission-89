@@ -8,6 +8,9 @@
 //!   then the error multiple 60 .. 20, 10 when fully aligned (RDY flashing); 6 with the GPS.
 //! - On NORM the position on the INS page must be entered or confirmed (ENTR) within two
 //!   minutes, else the alignment is degraded. A wrong position entered stays as an error.
+//! - The knob passes NORM between STOR HDG and NAV: an alignment that could navigate (or
+//!   does) is kept until the knob has stayed on NORM for five seconds (`NORM_HOLD_SECS`);
+//!   only then does the NORM alignment start over, those seconds counted.
 //! - Moving the aircraft interrupts it; the knob back to OFF starts it again.
 //! - NAV (or CAL) from status 70 on navigates; before that the INS gives no navigation. ATT
 //!   is attitude only. INFLT ALIGN aligns again in the air once the GPS has its position.
@@ -25,6 +28,8 @@ pub const NORM_SECS: f32 = 480.0;
 pub const STOR_HDG_SECS: f32 = 90.0;
 /// Seconds to enter or confirm the position on a NORM alignment.
 pub const CONFIRM_SECS: f32 = 120.0;
+/// Seconds the knob must stay on NORM before it throws a usable alignment away.
+pub const NORM_HOLD_SECS: f32 = 5.0;
 /// The error's growth fully aligned (m/s: 0.8 nm an hour).
 const DRIFT_RATE: f32 = 0.8 * 1852.0 / 3600.0;
 /// The error the GPS holds it to (m), and how fast it brings it there (s).
@@ -55,6 +60,11 @@ pub struct Ins {
     pub confirmed: bool,
     /// The aircraft moved while it aligned: stopped until it starts again.
     pub interrupted: bool,
+    /// Where the knob last took effect (NORM only once held there, `NORM_HOLD_SECS`), the
+    /// seconds it has been held on NORM meanwhile, and the position confirmed in them.
+    knob: InsKnob,
+    held: f32,
+    held_confirmed: bool,
     /// Navigating (NAV or CAL with a usable alignment): its drift's multiple of the full
     /// alignment's.
     pub nav: Option<f32>,
@@ -83,6 +93,9 @@ impl Ins {
             status: 10,
             confirmed: true,
             interrupted: false,
+            knob: InsKnob::Nav,
+            held: 0.0,
+            held_confirmed: false,
             nav: Some(1.0),
             error: DVec2::ZERO,
             alt_error: 0.0,
@@ -93,7 +106,28 @@ impl Ins {
 
     /// Off, never aligned (the cold start).
     pub fn off() -> Self {
-        Self { elapsed: 0.0, status: 99, confirmed: false, nav: None, ..Self::aligned() }
+        Self {
+            elapsed: 0.0,
+            status: 99,
+            confirmed: false,
+            knob: InsKnob::Off,
+            nav: None,
+            ..Self::aligned()
+        }
+    }
+
+    /// The position entered or confirmed (ENTR), also for a NORM alignment about to start.
+    pub fn confirm(&mut self) {
+        self.confirmed = true;
+        self.held_confirmed = self.held > 0.0;
+    }
+
+    /// An alignment a new one would throw away: navigating, or another kind that could.
+    fn usable(&self) -> bool {
+        self.nav.is_some()
+            || self.align.is_some_and(|k| k != Align::Norm)
+                && self.ready().is_some()
+                && !self.interrupted
     }
 
     /// It navigates (the steerpoints can be flown to).
@@ -146,6 +180,19 @@ impl Ins {
     /// `dt` seconds with the knob at `knob`: the aircraft on the ground and still or not, the
     /// GPS with its position or not.
     pub fn tick(&mut self, dt: f32, knob: InsKnob, still: bool, gps: bool) {
+        // Passing NORM: as if the knob were still where it was, until it has stayed there.
+        let (mut head_start, mut confirmed) = (0.0, false);
+        let knob = if knob == InsKnob::Norm && self.usable() && self.held + dt < NORM_HOLD_SECS {
+            self.held += dt;
+            self.knob
+        } else {
+            if knob == InsKnob::Norm {
+                (head_start, confirmed) = (self.held, self.held_confirmed);
+            }
+            (self.held, self.held_confirmed) = (0.0, false);
+            knob
+        };
+        self.knob = knob;
         let kind = match knob {
             InsKnob::Norm => Some(Align::Norm),
             InsKnob::StorHdg => Some(Align::StorHdg),
@@ -157,14 +204,10 @@ impl Ins {
             (Some(k), a) => {
                 if a != Some(k) {
                     self.align = Some(k);
-                    self.elapsed = 0.0;
+                    self.elapsed = head_start;
                     self.interrupted = false;
                     self.nav = None;
-                    if k != Align::Norm {
-                        self.confirmed = true;
-                    } else {
-                        self.confirmed = false;
-                    }
+                    self.confirmed = k != Align::Norm || confirmed;
                 }
                 // On the ground it must stand still; in the air it needs the GPS.
                 let moving = k != Align::Inflight && !still;
@@ -279,6 +322,40 @@ mod tests {
         run(&mut ins, 1.0, InsKnob::Off, true, false);
         run(&mut ins, 1.0, InsKnob::Norm, true, false);
         assert!(!ins.interrupted && ins.status == 99);
+    }
+
+    /// The knob passing NORM (STOR HDG to NAV, or off NAV and back) keeps the alignment; held
+    /// there five seconds it starts a NORM one, those seconds and a position confirmed in them
+    /// counted. With nothing to lose NORM starts at once.
+    #[test]
+    fn norm_only_takes_hold_after_five_seconds() {
+        let mut ins = Ins::off();
+        run(&mut ins, 91.0, InsKnob::StorHdg, true, false);
+        run(&mut ins, 4.0, InsKnob::Norm, true, false);
+        assert_eq!((ins.align, ins.status), (Some(Align::StorHdg), 10));
+        run(&mut ins, 1.0, InsKnob::Nav, true, false);
+        assert_eq!(ins.nav, Some(2.5));
+        // Off NAV and back, time and again: each stay counts on its own.
+        for _ in 0..3 {
+            run(&mut ins, 4.0, InsKnob::Norm, true, false);
+            assert!(ins.navigates());
+            run(&mut ins, 1.0, InsKnob::Nav, true, false);
+            assert_eq!(ins.nav, Some(2.5));
+        }
+        run(&mut ins, 2.0, InsKnob::Norm, true, false);
+        ins.confirm();
+        run(&mut ins, 3.5, InsKnob::Norm, true, false);
+        assert_eq!((ins.align, ins.nav, ins.status), (Some(Align::Norm), None, 99));
+        assert!(ins.confirmed && (ins.elapsed - 5.5).abs() < 0.01, "{}", ins.elapsed);
+        // A confirmation from before the knob came to NORM is not this alignment's.
+        let mut ins = Ins::aligned();
+        run(&mut ins, 6.0, InsKnob::Norm, true, false);
+        assert_eq!((ins.align, ins.confirmed), (Some(Align::Norm), false));
+        // From OFF, passing STOR HDG.
+        let mut ins = Ins::off();
+        run(&mut ins, 1.0, InsKnob::StorHdg, true, false);
+        run(&mut ins, 0.5, InsKnob::Norm, true, false);
+        assert_eq!(ins.align, Some(Align::Norm));
     }
 
     /// The error grows about 0.8 nm an hour aligned, faster when worse; the GPS holds it.

@@ -80,6 +80,17 @@ impl Tip {
         }
     }
 
+    /// A lever's a right click hides (`levers::click_levers`): how, on a line of its own.
+    fn hideable(self) -> Self {
+        let how = t!("tip-hide-control");
+        let detail = if self.detail.is_empty() {
+            how.to_string()
+        } else {
+            format!("{}\n{how}", self.detail)
+        };
+        Self { detail, ..self }
+    }
+
     /// The tooltip reading out what the instrument shows.
     fn reading(self, readout: Readout) -> Self {
         Self { readout: Some(readout), ..self }
@@ -552,7 +563,8 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
             if k.back().is_some() {
                 detail = format!("{detail}\n{}", t!("tip-knob-back"));
             }
-            (format!("ICP {legend}"), detail)
+            let panel = if k.left_console() || k.right_console() { "" } else { "ICP " };
+            (format!("{panel}{legend}"), detail)
         }
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
@@ -781,7 +793,10 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         // The F-4E's lights and counters (some without a tooltip).
         Elem::PhantomLight(light) => (light.label().replace('\n', ""), t!(light.tip()?)),
         Elem::PhantomReadout(r) => (r.label().to_string(), t!(r.tip()?)),
-        Elem::Phantom(..) | Elem::PhantomPlate(..) | Elem::ViperPlate(..) => return None,
+        Elem::Phantom(..)
+        | Elem::PhantomPlate(..)
+        | Elem::ViperPlate(..)
+        | Elem::ViperLight(..) => return None,
         // The A-10C's clock (the time of day), the countermeasures set control's windows and
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.
@@ -883,7 +898,7 @@ pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
 
 pub(super) fn stick_tip() -> Tip {
     use Action::*;
-    tip("tip-stick", &[PitchDown, PitchUp, RollLeft, RollRight])
+    tip("tip-stick", &[PitchDown, PitchUp, RollLeft, RollRight]).hideable()
 }
 
 /// The air defence console's hand controller (`station`).
@@ -896,12 +911,12 @@ pub(super) fn console_stick_tip() -> Tip {
 /// slews the pod.
 pub(super) fn slew_stick_tip() -> Tip {
     use Action::*;
-    tip("tip-slew-stick", &[PitchDown, PitchUp, RollLeft, RollRight])
+    tip("tip-slew-stick", &[PitchDown, PitchUp, RollLeft, RollRight]).hideable()
 }
 
 pub(super) fn throttle_tip() -> Tip {
     use Action::*;
-    tip("tip-throttle", &[ThrottleUp, ThrottleDown, ThrottleMax, ThrottleIdle])
+    tip("tip-throttle", &[ThrottleUp, ThrottleDown, ThrottleMax, ThrottleIdle]).hideable()
 }
 
 /// A V/STOL type's nozzle lever (the AV-8B's, inboard of the throttle).

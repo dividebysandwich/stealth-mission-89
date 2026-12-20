@@ -1816,3 +1816,46 @@ fn the_burkes_engage_sea_skimmers() {
     assert!(at_them > 0, "no ship fired at them");
     assert!(far_kill, "no sea-skimmer fell to a ship's missile");
 }
+
+/// The debrief names the SAM system a pilot destroyed, not only the place its site is named
+/// after.
+#[test]
+fn the_debrief_names_the_sam_sites_destroyed() {
+    use stealth_sim::SimEvent;
+    let s = setup("libya");
+    let data = theater::game_data().unwrap();
+    let sim_data = theater::sim_data(s.theater, "libya").unwrap();
+    let mut host = Host::new(s, &data, Rules::default()).unwrap();
+    let mut sim = host.new_sim(&sim_data);
+    host.begin(&mut sim);
+    host.tick(&mut sim, 0.1, &[]);
+    let me = PlayerId(0);
+    let offer = host.state.board.iter().find(|o| !o.kind.ai_flown()).expect("an offer").id;
+    host.take_mission(&mut sim, me, offer, None, Aircraft::F16, None).unwrap();
+    let sites: Vec<usize> =
+        (3..sim.ground_unit_count()).filter(|&i| sim.sam_name(i).is_some()).take(4).collect();
+    assert_eq!(sites.len(), 4);
+    let names: Vec<String> = sites.iter().map(|&i| sim.sam_name(i).unwrap().to_string()).collect();
+    let events: Vec<stealth_sim::PilotEvent> = sites
+        .iter()
+        .map(|&object| {
+            sim.remove_object(object);
+            let event = SimEvent::GroundDestroyed { object, shape: 0, by: Some(0) };
+            stealth_sim::PilotEvent { pilot: 0, event }
+        })
+        .collect();
+    host.tick(&mut sim, 0.1, &events);
+    let record = host
+        .end_sortie(&mut sim, me, 0)
+        .into_iter()
+        .find_map(|e| match e {
+            HostEvent::SortieFinished { debrief, .. } => Some(debrief.record),
+            _ => None,
+        })
+        .expect("a debrief");
+    let lines: Vec<String> = record.kills.iter().map(|k| k.tr()).collect();
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    for (line, sam) in lines.iter().zip(names) {
+        assert!(line.starts_with(&format!("{sam} SAM site near ")), "{line}");
+    }
+}

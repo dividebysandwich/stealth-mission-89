@@ -564,7 +564,7 @@ menu-lined-up = POČETAK NA STAZI
         Isključeno: počinjete na stajanci i voznite do staze; pratitelji voze za vama
 menu-cold-start = HLADNI START
     .facts =
-        Uklj.: F-16 na stajanci počinje s isključenom avionikom: uključite je i poravnajte INS
+        Uključeno: na stajanci je sve isključeno: pokreni motor, uključi avioniku i poravnaj INS (F-16)
         Isklj.: sve uključeno i poravnano
 menu-fly-vr = LETI U VR-U
     .facts =

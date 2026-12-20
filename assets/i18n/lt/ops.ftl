@@ -163,6 +163,7 @@ ops-waiting-raid = LAUKIAMA REIDO
 ops-waiting-insertion = LAUKIAMA DESANTAVIMO
 ops-flight-time = Skrydžio trukmė: { $mins } min
 ops-kills = Pergalės: ore { $air }, ant žemės { $ground }
+ops-kill-sam = SAM vieta { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Įgula: { $names }

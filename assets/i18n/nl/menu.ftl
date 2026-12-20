@@ -565,7 +565,7 @@ menu-lined-up = START OP DE BAAN
         Uit: je begint op het platform en taxiet naar de baan; je wingmen taxiën achter je aan
 menu-cold-start = KOUDE START
     .facts =
-        Aan: een F-16 op het platform start met de avionica uit: aanzetten en de INS uitlijnen
+        Aan: op het platform staat alles uit: start de motor, schakel de avionica in en lijn het INS uit (F-16)
         Uit: alles aan en uitgelijnd
 menu-fly-vr = VLIEGEN IN VR
     .facts =

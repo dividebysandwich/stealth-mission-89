@@ -163,6 +163,7 @@ ops-waiting-raid = 等待空袭
 ops-waiting-insertion = 等待投送
 ops-flight-time = 飞行时间 { $mins } 分钟
 ops-kills = 击毁：飞机 { $air } 架，地面 { $ground } 个
+ops-kill-sam = { $sam } SAM 阵地
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = 机组：{ $names }

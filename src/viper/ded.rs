@@ -68,8 +68,7 @@ impl Ded {
         self.put(line, end.saturating_sub(s.len()), s);
     }
 
-    /// Line `line` as text (`^` the arrow, `@` the degree sign; tests).
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Line `line` as text (`^` the arrow, `@` the degree sign).
     pub fn line(&self, line: usize) -> String {
         self.0[line]
             .iter()

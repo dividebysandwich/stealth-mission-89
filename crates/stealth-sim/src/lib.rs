@@ -985,6 +985,32 @@ impl Sim {
         self.names.get(idx.max(0) as usize).cloned().unwrap_or_default()
     }
 
+    /// The SAM system object `i` stands for ("SA-2"), also once it is destroyed (None: no SAM
+    /// site, or a ship's).
+    pub fn sam_name(&self, i: usize) -> Option<&str> {
+        let built = self.built(i)?.0;
+        let t = self.threat_type(built)?;
+        // (The aircraft's and the early warning radars have no missile.)
+        let sam = t.missile.is_some() && !self.object_is_ship(i);
+        sam.then_some(t.name.as_str())
+    }
+
+    /// What object `i` is ("Airbase", "Bridge"), not the place it is named after
+    /// ([`Self::place_name`], where its model has no name).
+    pub fn object_kind_name(&self, i: usize) -> String {
+        let kind = self.built(i).and_then(|(_, s)| self.names.get((s & 0x7F) as usize));
+        match kind.filter(|n| !n.is_empty() && !n.starts_with("Special Object")) {
+            Some(n) => n.clone(),
+            None => self.place_name(i),
+        }
+    }
+
+    /// Object `i`'s radar type and shape as built (a campaign's keeps them when destroyed).
+    fn built(&self, i: usize) -> Option<(i32, i32)> {
+        let was = self.campaign.as_ref().and_then(|c| c.original.get(i)).copied();
+        was.or_else(|| self.objects.get(i).map(|o| (o.unit_type, o.shape)))
+    }
+
     pub(crate) fn obj(&self, i: i32) -> GroundObject {
         if i >= 0 {
             self.objects.get(i as usize).copied().unwrap_or_default()

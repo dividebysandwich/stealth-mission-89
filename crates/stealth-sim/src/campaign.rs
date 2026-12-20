@@ -124,7 +124,18 @@ const SHIP_SAM_FLOOR: f64 = 30.0;
 const SHIP_SAM_SEA_REACH: f64 = 20_000.0;
 /// A missile's fuse (m) and the chance (per mille) it kills what it reaches.
 const FUSE: f64 = 25.0;
+/// Cosines of the angle off its path at which a missile's seeker has its target in view, and
+/// past which one that had it has lost it for good: it has flown past and does not come round
+/// again (60 degrees, as the realistic flight's gimbals, `guidance`). (It has it from 45 on: a
+/// sluggish one turning over from its launcher may never point closer at a fast crosser.)
+const SEEKER_SEES: f64 = 0.71;
+const SEEKER_LOSES: f64 = 0.5;
+/// Seconds a missile with nothing to steer for flies on before it destroys itself.
+pub(crate) const SELF_DESTRUCT: f64 = 4.0;
 const MISSILE_PK: i32 = 700;
+/// That of the missiles without a realistic flight of their own (the AI aircraft's, the enemy's
+/// sites'): they reach their target far more often than a real one, so fewer of them kill.
+const SIMPLE_PK: i32 = 430;
 /// A tracer this close to an aircraft hits it, with this chance (per mille).
 const TRACER_RADIUS: f64 = 10.0;
 const TRACER_HIT: i32 = 300;
@@ -336,6 +347,11 @@ pub struct AiMissile {
     /// A flare or chaff of its target's fooled it: it flies on, unguided.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub decoyed: bool,
+    /// It has had its target in view, and has lost it since (flown past it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seen: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lost: bool,
     /// Its own number among the campaign's missiles (`CampaignSim::launch`), for what follows
     /// it from frame to frame (the drawn missile and its smoke).
     #[serde(default)]
@@ -429,6 +445,18 @@ pub struct CampaignSim {
 /// Metres (east, north, up) of a flight unit.
 pub(crate) fn flight_metres(u: &FlightUnit) -> [f64; 3] {
     [u.wx as f64 * M_PER_WU, (0x10_0000 - u.wy) as f64 * M_PER_WU, u.alt.max(0) as f64 * M_PER_WU]
+}
+
+/// Seconds until something at `speed` (m/s) meets a target `to` away (m) that flies on at `tv`
+/// (m/s); one it cannot catch is taken where it is in the time to where it is now.
+fn meeting_secs(to: [f64; 3], tv: [f64; 3], speed: f64) -> f64 {
+    let (a, b, c) = (dot(tv, tv) - speed * speed, dot(to, tv), dot(to, to));
+    let direct = c.sqrt() / speed.max(1.0);
+    if a >= -1.0 {
+        return direct;
+    }
+    // |to + tv t| = speed t: the one root ahead.
+    (-b - (b * b - a * c).sqrt()) / a
 }
 
 pub(crate) fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -2666,7 +2694,11 @@ impl Sim {
             let in_flight = |j: usize| {
                 approx(xy[j].0 - u.x, xy[j].1 - u.y) > CLOSE_FIGHT
                     && c.missiles.iter().chain(&launches).any(|m| {
-                        m.target == j && m.ground.is_none() && m.blue == f.blue && !m.decoyed
+                        m.target == j
+                            && m.ground.is_none()
+                            && m.blue == f.blue
+                            && !m.decoyed
+                            && !m.lost
                     })
             };
             if let Some(j) = f.target
@@ -2750,6 +2782,8 @@ impl Sim {
             spoof_checked: false,
             flight,
             decoyed: false,
+            seen: false,
+            lost: false,
             id: 0,
             sea: None,
         }
@@ -3108,7 +3142,10 @@ impl Sim {
             }
             let t = self.flights.get(m.target).copied().unwrap_or_default();
             let alive = t.flags & fflags::DESTROYED == 0 && t.flags & fflags::AIRBORNE != 0;
-            let alive = alive && !m.decoyed && !Sim::spoofed(&mut rng, m, flight_metres(&t));
+            let alive =
+                alive && !m.decoyed && !m.lost && !Sim::spoofed(&mut rng, m, flight_metres(&t));
+            // With nothing to steer for it destroys itself before long.
+            let spent = (SELF_DESTRUCT / dt) as i32;
             // The Patriot: its own flight, steered while it has its target.
             if let Some(mut pm) = m.flight {
                 let target = alive.then(|| self.unit_target(m.target));
@@ -3130,6 +3167,10 @@ impl Sim {
                     q(f.alt) * M_PER_WU,
                 ];
                 m.vel = [q(f.vx) * M_PER_WU, -q(f.vy) * M_PER_WU, q(f.vz) * M_PER_WU];
+                m.lost |= f.lost;
+                if !alive || m.lost {
+                    pm.ttl = pm.ttl.min(spent);
+                }
                 m.flight = Some(pm);
                 return match step {
                     crate::guidance::Step::Fused => {
@@ -3145,28 +3186,43 @@ impl Sim {
                         pops.push(metres_map(m.pos));
                         false
                     }
+                    crate::guidance::Step::Flying if pm.ttl <= 0 => {
+                        pops.push(metres_map(m.pos));
+                        false
+                    }
                     // Spent (too slow to catch anything): it falls and is gone.
-                    crate::guidance::Step::Flying => pm.ttl > 0 && !f.stalled,
+                    crate::guidance::Step::Flying => !f.stalled,
                 };
             }
-            // Accelerate to speed, turn towards the target (pure pursuit), else fly on.
+            // Accelerate to speed, turn towards where it meets the target, else fly on.
             let v = len(m.vel).max(1.0);
             let speed = (v + m.speed * dt * 1.5).min(m.speed);
             let mut dir = mul(m.vel, 1.0 / v);
+            let to = sub(flight_metres(&t), m.pos);
             if alive {
-                let to = sub(flight_metres(&t), m.pos);
-                let want = mul(to, 1.0 / len(to).max(1e-6));
+                let off = dot(dir, to) / len(to).max(1e-6);
+                m.lost = m.seen && off < SEEKER_LOSES;
+                m.seen |= off > SEEKER_SEES;
+            }
+            let alive = alive && !m.lost;
+            let tv = if alive { self.flight_velocity(m.target) } else { [0.0; 3] };
+            let tv = [tv[0] * M_PER_WU, -tv[1] * M_PER_WU, tv[2] * M_PER_WU];
+            if alive {
+                let want = add(to, mul(tv, meeting_secs(to, tv, speed.max(m.speed * 0.5))));
+                let want = mul(want, 1.0 / len(want).max(1e-6));
                 let k = (m.turn * dt * 4.0).min(1.0);
                 dir = add(mul(dir, 1.0 - k), mul(want, k));
                 dir = mul(dir, 1.0 / len(dir).max(1e-9));
+            } else {
+                m.ttl = m.ttl.min(spent);
             }
             let step = mul(dir, speed * dt);
             if alive {
-                let rel = sub(m.pos, flight_metres(&t));
-                if crate::aaa::closest(rel, step) < FUSE {
+                // (The target flies on during the step too.)
+                if crate::aaa::closest(mul(to, -1.0), sub(step, mul(tv, dt))) < FUSE {
                     let (x, y, alt) = metres_map(m.pos);
                     pops.push((x, y, alt));
-                    if rng.random(1000) < MISSILE_PK {
+                    if rng.random(1000) < SIMPLE_PK {
                         kills.push((m.target, m.radar, m.station, x, y, alt));
                     }
                     return false;
@@ -3178,7 +3234,11 @@ impl Sim {
                 pops.push(metres_map(m.pos));
                 return false;
             }
-            m.ttl > 0 && m.pos[2] > 0.0
+            if m.ttl <= 0 || m.pos[2] <= 0.0 {
+                pops.push(metres_map(m.pos));
+                return false;
+            }
+            true
         });
         c.rng = rng;
         self.campaign = Some(c);

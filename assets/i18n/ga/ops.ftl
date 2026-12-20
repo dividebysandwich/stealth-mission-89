@@ -163,6 +163,7 @@ ops-waiting-raid = AG FANACHT LEIS AN RUATHAR
 ops-waiting-insertion = AG FANACHT LEIS AN INSEALBHÚ
 ops-flight-time = Am eitilte: { $mins } nóim
 ops-kills = Scriosadh: { $air } aerárthach, { $ground } ar an talamh
+ops-kill-sam = Suíomh SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Criú: { $names }

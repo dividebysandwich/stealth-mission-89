@@ -90,6 +90,17 @@ pub struct HudState {
     pub align: Option<bool>,
     /// The F-16's helmet being aligned: the HUD's reference cross on the boresight.
     pub hmcs_cross: bool,
+    /// What the F-16's HUD control panel makes it show (`viper::hud_panel`; the cockpit's own,
+    /// not saved).
+    #[serde(skip)]
+    pub panel: Option<crate::viper::hud_panel::HudView>,
+}
+
+impl HudState {
+    /// The scales as figures (as `declutter`): also with the F-16's scales switched off.
+    pub fn scales(&self) -> u8 {
+        if self.panel.as_ref().is_some_and(|p| p.scales == 2) { 2 } else { self.declutter }
+    }
 }
 
 /// Main HUD colour and second colour (pitch ladder).

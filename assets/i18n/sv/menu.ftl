@@ -564,7 +564,7 @@ menu-lined-up = BÖRJA PÅ BANAN
         Av: du börjar på plattan och taxar ut till banan; dina rotekamrater taxar efter dig
 menu-cold-start = KALLSTART
     .facts =
-        På: en F-16 på plattan startar med avioniken av: slå på den och rikta upp INS:en
+        På: på plattan är allt avstängt: starta motorn, slå på avioniken och rikta in INS (F-16)
         Av: allt på och upprättat
 menu-fly-vr = FLYG I VR
     .facts =

@@ -68,6 +68,9 @@ pub enum Action {
     ThrottleDown,
     ThrottleMax,
     ThrottleIdle,
+    /// The throttle between idle and OFF, its cut-off (aircraft with a start procedure,
+    /// `flight::start`).
+    ThrottleCutOff,
     /// V/STOL (the Harrier): the nozzle lever a notch back (the nozzles down) or forward (aft),
     /// held: moving; to the hover stop, fully forward (the nozzles aft).
     NozzleDown,
@@ -209,6 +212,9 @@ pub enum Action {
     SwapSoi,
     /// The targeting pod to where the helmet sight looks (then it settles there as if slewed).
     PodToHelmet,
+    /// Hides the cockpit's stick (or yoke) and throttle, or shows them again
+    /// (`cockpit3d::levers::HiddenLevers`).
+    HideControls,
     /// Kneeboard: desktop, shows it over the view and turns its pages; VR, shows or hides the
     /// board on the thigh.
     Kneeboard,
@@ -499,6 +505,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::NumpadSubtract, ThrottleDown),
         (Shift, K::Equal, ThrottleMax),
         (Shift, K::Minus, ThrottleIdle),
+        (Alt, K::Minus, ThrottleCutOff),
         // Remake: the nozzle lever, left hand beside the rudder keys.
         (None, K::KeyF, NozzleDown),
         (None, K::KeyR, NozzleAft),
@@ -611,6 +618,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::Backslash, RadioMenu),
         (Alt, K::KeyN, DayNight),
         (None, K::KeyK, Kneeboard),
+        (Alt, K::KeyK, HideControls),
         (None, K::KeyY, Chat),
         (None, K::CapsLock, Ptt),
         (None, K::F12, RecordGif),

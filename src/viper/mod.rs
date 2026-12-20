@@ -10,12 +10,14 @@ mod alow;
 pub mod cmds;
 pub mod ded;
 pub mod ded_device;
+pub mod hud_panel;
 pub mod icp;
 pub mod ins;
 pub mod keys;
 pub mod pages;
 pub mod plates;
 pub mod power;
+pub mod start;
 
 pub use keys::{Key, PressKey};
 
@@ -32,13 +34,14 @@ impl Plugin for ViperPlugin {
         app.init_resource::<icp::Icp>()
             .init_resource::<DedScreen>()
             .add_message::<PressKey>()
-            .add_systems(OnEnter(AppState::Flight), reset)
+            .add_systems(OnEnter(AppState::Flight), reset.after(crate::settings::SetupSet::Spawn))
             .init_resource::<cmds::Dispenser>()
             .init_resource::<power::Gates>()
             .init_resource::<ded_device::DedOutput>()
             .add_systems(
                 Update,
                 (
+                    electrics.before(update),
                     update,
                     alow::monitor.after(update),
                     cmds::dispense.before(crate::input::InputSystemsSet),
@@ -53,25 +56,86 @@ impl Plugin for ViperPlugin {
 pub struct DedScreen(pub ded::Ded);
 
 /// A new flight: the ICP's settings as on the ground crew's hand-over, the CNI page; on a
-/// cold start (an F-16 on the apron) the avionics off, the HUD dark.
+/// cold start (the aircraft put there with its engine off) the avionics off, the HUD dark.
 fn reset(
     mut icp: ResMut<icp::Icp>,
     mut gates: ResMut<power::Gates>,
-    settings: Res<crate::settings::Settings>,
+    player: Query<&Aircraft, With<Player>>,
 ) {
     *icp = default();
-    if cold_start(&settings) {
+    if player.single().is_ok_and(|a| a.core.is_some()) {
         icp.power = power::Power::cold();
         icp.ins = ins::Ins::off();
         icp.hmcs = icp::HmcsAlign::unaligned();
+        icp.start = start::Start::cold();
         icp.sym = 0.0;
     }
     *gates = default();
 }
 
-/// The flight starts cold: an F-16 on the apron with the cold start asked for.
-pub fn cold_start(settings: &crate::settings::Settings) -> bool {
-    settings.cold_start && settings.apron_start && settings.aircraft == AircraftKind::F16
+/// The electrical power and the jet fuel starter (`start`): what they give the engine being
+/// started, the avionics and the lights.
+fn electrics(
+    settings: Res<crate::settings::Settings>,
+    time: Res<Time>,
+    k: Res<crate::flight::FlightConstants>,
+    mut icp: ResMut<icp::Icp>,
+    mut player: Query<&mut Aircraft, With<Player>>,
+    mut msg: ResMut<crate::hud::HudMessages>,
+    mut was: Local<Option<(start::Start, Option<crate::flight::start::Fault>)>>,
+) {
+    let (true, Ok(mut a)) = (settings.aircraft == AircraftKind::F16, player.single_mut()) else {
+        *was = None;
+        return;
+    };
+    // Another jet (a campaign's next sortie) with its engine running: its switches as handed
+    // over, not as the last one was left.
+    if was.is_none() && a.core.is_none() {
+        icp.start = start::Start::warm();
+    }
+    let flying = start::Flying {
+        rpm: a.engine_rpm(k.start.as_ref()),
+        on_ground: a.on_ground,
+        alt_ft: a.altitude,
+        knots: a.knots(),
+    };
+    let supply = icp.start.tick(time.delta_secs(), flying);
+    let ac = icp.start.ac();
+    icp.power.feed(ac);
+    if a.secondary_control != icp.start.sec {
+        a.secondary_control = icp.start.sec;
+    }
+    let mut fault = None;
+    if let Some(core) = &mut a.core {
+        core.supply = supply;
+        core.starter = icp.start.jfs_speed;
+        fault = core.fault;
+    }
+    // A switch moved, a start gone wrong: on the HUD's message line.
+    let now = icp.start;
+    if let Some((p, was_fault)) = *was {
+        if p.main_pwr != now.main_pwr {
+            msg.show(now.main_pwr.name());
+        }
+        if now.jfs_refused {
+            msg.show("JFS ACCUMULATORS LOW");
+        } else if p.jfs != now.jfs {
+            msg.show(match now.jfs {
+                start::Jfs::Start1 => "JFS START 1",
+                start::Jfs::Off => "JFS OFF",
+                start::Jfs::Start2 => "JFS START 2",
+            });
+        }
+        if fault != was_fault {
+            match fault {
+                Some(crate::flight::start::Fault::Hot) => msg.show("HOT START"),
+                Some(crate::flight::start::Fault::Hung) => msg.show("HUNG START"),
+                None => {}
+            }
+        }
+    }
+    icp.start.jfs_refused = false;
+    *was = Some((icp.start, fault));
 }
 
 /// The fuel flow (lbs/h), smoothed from the fuel's fall: the last fuel seen and the flow.
@@ -110,8 +174,10 @@ fn update(
     if *gates != open {
         *gates = open;
     }
-    // The standby reticle with the mission computer down (`viper`): its depression.
-    let standby = (f16 && !icp.power.mmc_ready()).then_some(icp.ret_depr);
+    // The standby reticle with the mission computer down (`viper`): its depression;
+    // or chosen on the HUD panel.
+    let standby =
+        (f16 && (!icp.power.mmc_ready() || icp.hud_panel.standby())).then_some(icp.ret_depr);
     if hud.standby_reticle != standby {
         hud.standby_reticle = standby;
     }
@@ -122,6 +188,9 @@ fn update(
         hud.drift_cutout = f16 && icp.drift_co;
     }
     if !f16 {
+        if hud.panel.is_some() {
+            hud.panel = None;
+        }
         return;
     }
     let dt = time.delta_secs();
@@ -170,7 +239,8 @@ fn update(
     let gps = icp.power.gps_ready() && date.0 >= 1994;
     // The INS: aligning on the ground standing still, its error growing in flight.
     let still = own.is_none_or(|(a, _)| a.on_ground && a.ground_knots() < 1.0);
-    let knob = icp.power.ins;
+    // (Without power it is off.)
+    let knob = if icp.power.ac { icp.power.ins } else { power::InsKnob::Off };
     icp.ins.tick(dt, knob, still, gps);
     let ins_error = icp.ins.error;
     let align = icp.ins.align.and(icp.ins.ready()).filter(|_| !icp.ins.interrupted);
@@ -303,7 +373,7 @@ fn update(
                     let (se, sn) = d.metres(lat.unwrap_or(lat0), lon.unwrap_or(lon0));
                     icp.ins.error = bevy::math::DVec2::new(se - truth.0, sn - truth.1);
                 }
-                icp.ins.confirmed = true;
+                icp.ins.confirm();
             }
         }
     }
@@ -360,7 +430,7 @@ fn update(
     d.flares = cm.flares;
     d.blink = (time.elapsed_secs() * 2.0) as i32 % 2 == 0;
     // Unpowered the DED is dark; in its test it says so.
-    let ded = if !icp.power.ufc {
+    let ded = if !(icp.power.ufc && icp.power.ac) {
         ded::Ded::default()
     } else if icp.power.ufc_bit() {
         let mut t = ded::Ded::default();
@@ -372,6 +442,32 @@ fn update(
     if screen.0 != ded {
         screen.0 = ded;
     }
+    // What the HUD shows by its control panel.
+    let faults = a.map_or(Vec::new(), |a| faults(a, &icp));
+    let ground_knots = a.map_or(0.0, |a| a.ground_knots());
+    let view = icp.hud_panel.view(icp.ret_depr, ground_knots, &screen.0, &faults);
+    if hud.panel.as_ref() != Some(&view) {
+        hud.panel = Some(view);
+    }
+}
+
+/// The pilot fault list (the HUD's with DED DATA at PFL): what the damage and the power leave
+/// out.
+fn faults(a: &Aircraft, icp: &icp::Icp) -> Vec<&'static str> {
+    let (d, p) = (&a.damage, &icp.power);
+    [
+        (d.throttle_cap.is_some(), "ENG THRUST LOW"),
+        (icp.start.sec, "ENG SEC"),
+        (d.stick_jitter > 0.0 || d.swing_period > 0.0, "FLCS DEGR"),
+        (d.autopilot_failed, "FLCS A/P FAIL"),
+        (d.fuel_leak > 0.0, "FUEL LEAK"),
+        (!p.st_sta, "SMS STA PWR OFF"),
+        (p.mids != 2, "MIDS LVT OFF"),
+        (!p.gps, "GPS OFF"),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
 }
 
 /// Where a markpoint taken with `sensor` is (metres east and north): over the aircraft (OFLY),

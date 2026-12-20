@@ -163,6 +163,7 @@ ops-waiting-raid = VÄNTAR PÅ ANFALLET
 ops-waiting-insertion = VÄNTAR PÅ INSÄTTNINGEN
 ops-flight-time = Flygtid { $mins } min
 ops-kills = Nedskjutningar: { $air } flygplan, { $ground } på marken
+ops-kill-sam = SAM-plats { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Besättning: { $names }

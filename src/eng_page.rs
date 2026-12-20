@@ -139,6 +139,11 @@ impl Eng {
             None => Self::jet(a, hit, fire, k.map_or(0.0, |k| crate::flight::fuel_flow(a, k))),
         };
         e.engines = kind.engines();
+        if let Some(c) = &a.core {
+            e.core = [c.rpm; MAX_ENGINES];
+            e.temp = [c.temp; MAX_ENGINES];
+            e.oil = [25.0 * (c.rpm / 60.0).min(1.0); MAX_ENGINES];
+        }
         // A single engine shows the hit itself.
         if e.engines == 1 && hit {
             for v in [&mut e.core, &mut e.fan, &mut e.temp, &mut e.oil, &mut e.oil_t, &mut e.tq] {
@@ -156,7 +161,7 @@ impl Eng {
     /// A jet's engines at its thrust (% of military power, more in afterburner); `flow` in lb
     /// a minute.
     fn jet(a: &Aircraft, hit: bool, fire: bool, flow: f32) -> Self {
-        let running = a.fuel > 0.0;
+        let running = a.engine_running();
         let t = a.thrust.clamp(0.0, 120.0);
         let dry = t.min(100.0);
         let ab = (t - 100.0).max(0.0);

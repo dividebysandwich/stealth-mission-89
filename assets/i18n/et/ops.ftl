@@ -163,6 +163,7 @@ ops-waiting-raid = OOTAN RÜNNAKUT
 ops-waiting-insertion = OOTAN DESSANTI
 ops-flight-time = Lennuaeg { $mins } min
 ops-kills = Hävitatud: õhus { $air }, maal { $ground }
+ops-kill-sam = SAM-koht { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Meeskond: { $names }

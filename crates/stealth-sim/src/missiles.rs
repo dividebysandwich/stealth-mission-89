@@ -562,7 +562,18 @@ impl Sim {
                 target
             };
             let fused = self.fly_guided(s, target.filter(|_| locked && aim != 0), fuse);
-            if self.proj[s].ttl == 0 {
+            // One fired at a pilot that has flown past him has lost him for good: it destroys
+            // itself before long.
+            let m = &mut self.proj[s];
+            let lost = s < ENEMY_SLOTS && m.flight.is_some_and(|f| f.lost);
+            if lost && !fused {
+                m.ttl = m.ttl.min((crate::campaign::SELF_DESTRUCT * fs as f64) as i32);
+            }
+            let m = *m;
+            if m.ttl == 0 {
+                if lost && m.alt >= 0 {
+                    self.emit(SimEvent::Explosion { x: m.x, y: m.y, alt: m.alt, kind: -6 });
+                }
                 return;
             }
             fused

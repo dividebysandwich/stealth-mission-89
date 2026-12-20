@@ -20,6 +20,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | max stick movement | fast double-press of a direction |
 | Throttle | max power / no power | Shift + `=` (`+`) / Shift + `-` |
 | | increase / decrease | `=` / `-` |
+| | throttle OFF / idle: engine cut-off (remake; F-16, throttle closed) | Alt `-` |
 | Weapons | select weapon (the stores, then the gun) | Space |
 | | fire weapon (the gun while held) | Return/Enter (joystick button 2) |
 | | fire cannon | Backspace (joystick button 1) |
@@ -59,6 +60,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | fly-by camera (remake): set beside the path ahead, it watches the aircraft go past, then waits ahead again | Shift F12 |
 | | main menu scene (remake, desktop): walk / run / jump on the apron, right mouse button turns (fixed keys, the same places on an AZERTY keyboard; a gamepad or a joystick walks with its stick, see 1.1) | W A S D / Shift / Space |
 | View | zoom / unzoom / wide angle | Z / X / C |
+| | hide / show the cockpit's stick and throttle (remake) | Alt K |
 | Time | accelerate / normal | Shift Z / Shift X |
 | Misc | pause (remake: settings menu, also Esc) / boss / quit / fullscreen | Alt P / Alt B / Alt Q / Alt Enter, F11 |
 | | volume / detail level | Alt V / Alt D |

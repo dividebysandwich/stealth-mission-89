@@ -163,6 +163,7 @@ ops-waiting-raid = ΑΝΑΜΟΝΗ ΤΗΣ ΕΠΙΔΡΟΜΗΣ
 ops-waiting-insertion = ΑΝΑΜΟΝΗ ΤΗΣ ΑΠΟΒΑΣΗΣ
 ops-flight-time = Χρόνος πτήσης { $mins } λεπτά
 ops-kills = Καταρρίψεις: { $air } αεροσκάφη, { $ground } στο έδαφος
+ops-kill-sam = Θέση SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } χλμ)
 ops-crew = Πλήρωμα: { $names }

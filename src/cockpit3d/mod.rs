@@ -96,6 +96,7 @@ impl Plugin for Cockpit3dPlugin {
         .init_resource::<physical::ExternalScreens>()
         .init_resource::<ConsolePanel>()
         .init_resource::<levers::CockpitAnchors>()
+        .init_resource::<levers::HiddenLevers>()
         .init_resource::<pick::Shapes>()
         .init_resource::<tooltips::TipAnchor>()
         .add_message::<PressControl>()
@@ -138,6 +139,7 @@ impl Plugin for Cockpit3dPlugin {
                 instruments::instrument_light,
                 cockpit_visibility,
                 console_stick,
+                levers::hide_levers,
                 pick::forget_shapes,
                 tooltips::hover,
                 tooltips::place_screen,
@@ -151,7 +153,7 @@ impl Plugin for Cockpit3dPlugin {
             PreUpdate,
             (
                 // (A right click on a knob turns it back, not the head: `interact` first.)
-                (controls::interact, mouse_look, levers::grab_levers)
+                (controls::interact, levers::click_levers, mouse_look, levers::grab_levers)
                     .chain()
                     .after(crate::input::InputSystemsSet)
                     .after(HandsUpdate)

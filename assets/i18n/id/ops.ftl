@@ -163,6 +163,7 @@ ops-waiting-raid = MENUNGGU SERANGAN
 ops-waiting-insertion = MENUNGGU PENURUNAN PASUKAN
 ops-flight-time = Waktu terbang { $mins } mnt
 ops-kills = Kemenangan: { $air } pesawat, { $ground } di darat
+ops-kill-sam = Lokasi SAM { $sam }
 ops-kill-near = { $what } - { $place }
 ops-kill-weapon = { $what } - { $place } ({ $weapon }, { $km } km)
 ops-crew = Awak: { $names }

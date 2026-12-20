@@ -308,26 +308,26 @@ fn single_player_parity() {
         0x799c7022933c6e22,
         0x78bc87863b0eb3e0,
         0x7470ded37551b6b0,
-        0x3a88f00eda3c6d4d,
+        0x73cebd90349f2463,
         0xaba9e36ef2b57ede,
         0x92571bfa4d58fefd,
         0x9dc00bff258f8816,
         0x1c7815aae0cb1a07,
         0x5ba54cc618951904,
-        0x7240f7a118a66bac,
+        0xf68035e3470d0de3,
         0x8ae065df38617065,
         0x7c5f906b2ceb8890,
-        0xa0a82018ec8cbd2a,
+        0xc96a018d962ced15,
         0xf52be5d4ccaea843,
         0xb1ad56269b8ed749,
-        0x6cc570dd68bf8d4c,
+        0xc24bd3a8241a926e,
         0xe14acd34d19fba63,
         0x2841978f928a2e14,
-        0xffbdfd399a4a7716,
+        0xed621946dcf55fa7,
         0xfd2f44e9d88db105,
         0x6606654c06ee80c4,
         0x0799290fa767f5b2,
-        0x6f9d6f1d8abc8092,
+        0x78ebc1a51f023768,
     ];
     let mut got = missions();
     got.push(campaign_run());
@@ -340,15 +340,15 @@ fn single_player_parity() {
 #[test]
 fn ai_flight_parity() {
     const GOLDEN: &[u64] = &[
-        0x04d970e140113673,
-        0xca2d6719eed93245,
-        0xaa784260765ee6cf,
-        0x0ecfb347d6c4dc71,
+        0x4d9b29ef05ab21e5,
+        0xd13d4cd51747d8c7,
+        0xfa381e1a9cd40de7,
+        0x1cf9bf29aeb2c736,
         0x549bb832b8bc25aa,
-        0x5814dbcf47ed181c,
-        0x5a10b460eb03b725,
+        0xf222288e0bc9f27c,
+        0xba41bfb0e491b578,
         0x352acdf6cf7b9f67,
-        0xd2a071e5ad273b1a,
+        0x1686e9a83fe18499,
     ];
     let d = data();
     let mut got = Vec::new();

@@ -14,9 +14,15 @@ use super::geom::{Geom, PapiLight, rect};
 use super::ground::{Ground, Runway};
 use super::network::{Building, Kind, Rng, Roof, dist_to_segment};
 
-/// Heights of the ground surfaces above the theater's overlays (metres).
-const TAXI_Y: f32 = 0.95;
-const PAD_Y: f32 = 0.92;
+/// Heights of the paved surfaces (metres): just over the theater's own airfield (its runway at
+/// `RUNWAY_Y`, its aprons 1-5 cm higher, `terrain::settle_paving`) and no more, as the aircraft
+/// stand on both at `aircraft::GEAR_GROUND`.
+const RUNWAY_Y: f32 = 0.32;
+const PAD_Y: f32 = 0.38;
+const TAXI_Y: f32 = 0.39;
+const HELIPAD_Y: f32 = 0.40;
+/// Half the side of a helipad (metres).
+const HELIPAD_HALF: f64 = 14.0;
 const TAXI: u8 = 0xEC;
 /// Depth of the building row behind an apron (metres), on the apron's concrete.
 const BEHIND_APRON: f64 = 50.0;
@@ -526,6 +532,31 @@ pub fn footprint(a: &Airfield) -> Vec<Rect> {
     out
 }
 
+/// How high the airfield's paving is drawn over the ground at `p` (ground metres), if it is
+/// paved there.
+pub fn paved_height(a: &Airfield, p: DVec2) -> Option<f32> {
+    let on_pad = |(c, d): (DVec2, DVec2)| {
+        let r = p - c;
+        r.dot(d).abs() <= HELIPAD_HALF && r.dot(d.perp()).abs() <= HELIPAD_HALF
+    };
+    let on_taxiway =
+        |t: &Taxiway| t.pts.windows(2).any(|s| dist_to_segment(p, s[0], s[1]) <= t.half);
+    let d = p - a.runway.c;
+    if a.helipad.is_some_and(on_pad) {
+        Some(HELIPAD_Y)
+    } else if a.taxiways.iter().any(on_taxiway) {
+        Some(TAXI_Y)
+    } else if a.pads.iter().any(|q| inside_quad(q, p)) {
+        Some(PAD_Y)
+    } else if d.dot(a.runway.axis).abs() <= a.runway.half_len
+        && d.dot(a.runway.axis.perp()).abs() <= a.runway.half_width
+    {
+        Some(RUNWAY_Y)
+    } else {
+        None
+    }
+}
+
 /// The whole airfield's geometry around the runway centre.
 pub fn build(a: &Airfield) -> Geom {
     let rw = &a.runway;
@@ -717,10 +748,10 @@ pub(super) fn helipad(g: &mut Geom, f: &Frame, c: DVec2, d: DVec2) {
     let corner = |x: f64, y: f64| c + dx * x + dy * y;
     g.ground(
         PAD,
-        &[corner(-14.0, -14.0), corner(14.0, -14.0), corner(14.0, 14.0), corner(-14.0, 14.0)]
-            .map(|p| f.at(p, PAD_Y + 0.03)),
+        &[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .map(|(x, y)| f.at(corner(x * HELIPAD_HALF, y * HELIPAD_HALF), HELIPAD_Y)),
     );
-    let y = PAD_Y + 0.08;
+    let y = HELIPAD_Y + 0.05;
     for (p, q) in
         [((-4.0, -5.0), (4.0, -5.0)), ((-4.0, 5.0), (4.0, 5.0)), ((0.0, -5.0), (0.0, 5.0))]
     {
@@ -820,6 +851,40 @@ mod tests {
     /// A north-south runway's southern end (landing northwards) at the origin.
     fn south_end(friendly: bool) -> PapiSite {
         PapiSite { aim: DVec2::ZERO, toward: DVec2::NEG_Y, half_width: 40.0, friendly }
+    }
+
+    /// Aircraft stand on every paved surface, not in it or over it.
+    #[test]
+    fn wheels_stand_on_the_paving() {
+        for y in [RUNWAY_Y, PAD_Y, TAXI_Y, HELIPAD_Y] {
+            assert!((y - crate::aircraft::GEAR_GROUND).abs() <= 0.055, "paving at {y}");
+        }
+    }
+
+    /// The paving under a helicopter: the topmost of helipad, taxiway, apron and runway.
+    #[test]
+    fn paving_is_found_under_an_aircraft() {
+        let v = DVec2::new;
+        let a = Airfield {
+            runway: Runway { c: DVec2::ZERO, axis: DVec2::Y, half_len: 1000.0, half_width: 40.0 },
+            taxiways: vec![Taxiway { pts: vec![v(100.0, -900.0), v(100.0, 900.0)], half: 12.0 }],
+            pads: vec![[v(105.0, -50.0), v(205.0, -50.0), v(205.0, 50.0), v(105.0, 50.0)]],
+            buildings: vec![],
+            holds: vec![],
+            helipad: Some((v(180.0, 0.0), DVec2::X)),
+            floods: vec![],
+            parking: vec![],
+            papi: vec![],
+        };
+        for (p, y) in [
+            (v(10.0, 500.0), Some(RUNWAY_Y)),
+            (v(106.0, 0.0), Some(TAXI_Y)),
+            (v(140.0, 0.0), Some(PAD_Y)),
+            (v(185.0, 5.0), Some(HELIPAD_Y)),
+            (v(70.0, 0.0), None),
+        ] {
+            assert_eq!(paved_height(&a, p), y, "at {p}");
+        }
     }
 
     /// The ILS takes a friendly runway end ahead from 20 nmi out and well off the centreline,
