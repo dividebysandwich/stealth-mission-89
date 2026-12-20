@@ -221,11 +221,14 @@ pub struct CondNode {
 /// - `{"runway": [238, 239]}` on a tile object's root: it is a runway, and its surfaces of these
 ///   palette colours (the asphalt and the dark tyre marks) are drawn in the runway layer, the
 ///   rest of the object keeping its tile's key;
-/// - `{"layer": "runway_paint"}` on a node: it and its children are runway markings.
+/// - `{"layer": "runway_paint"}` on a node: it and its children are runway markings;
+/// - `{"above_runways": true}` on a tile object's root: an apron drawn over the runways it
+///   overlaps (under their markings), not under them like the other aprons.
 #[derive(Default)]
 pub struct GroundDecl {
     pub runway: Vec<u8>,
     pub paint: bool,
+    pub above_runways: bool,
 }
 
 pub fn ground_decl(node: &GltfNode) -> GroundDecl {
@@ -246,6 +249,7 @@ fn parse_ground_decl(extras: &str) -> GroundDecl {
             .map(|a| a.iter().filter_map(|c| c.as_u64().map(|c| c as u8)).collect())
             .unwrap_or_default(),
         paint: ground["layer"].as_str() == Some("runway_paint"),
+        above_runways: ground["above_runways"].as_bool().unwrap_or(false),
     }
 }
 
@@ -268,6 +272,8 @@ struct TileLayout {
     key: u32,
     /// The palette colours of a runway's surfaces (`GroundDecl::runway`), none for other objects.
     runway: Vec<u8>,
+    /// An apron its model puts over the runways (`GroundDecl::above_runways`).
+    above_runways: bool,
     ranks: HashMap<(AssetId<GltfNode>, usize), (Group, u32)>,
 }
 
@@ -279,6 +285,9 @@ impl TileLayout {
             Group::Paint => projection::ranked(projection::RUNWAY_PAINT, rank),
             Group::Surface if self.runway.contains(&colour) => {
                 projection::ranked(projection::RUNWAY, rank)
+            }
+            Group::Surface if self.above_runways => {
+                projection::ranked(projection::APRON_OVER, rank)
             }
             Group::Surface => self.key + rank.min(projection::TILE_SUB - 1),
         }
@@ -1051,6 +1060,7 @@ impl ModelAssets<'_> {
         }
         let mut flat: Vec<Flat> = Vec::new();
         let mut runway = Vec::new();
+        let mut above_runways = false;
         let mut todo = vec![(root.clone(), None, false)];
         while let Some((h, lod, in_paint)) = todo.pop() {
             let Some(node) = self.nodes.get(&h) else { continue };
@@ -1060,6 +1070,7 @@ impl ModelAssets<'_> {
             if !decl.runway.is_empty() {
                 runway = decl.runway;
             }
+            above_runways |= decl.above_runways;
             let paint = in_paint || decl.paint;
             if !name.contains("_dots_pal_")
                 && !name.contains("_s1v1")
@@ -1087,7 +1098,7 @@ impl ModelAssets<'_> {
             let r = projection::ranks(&of.iter().map(|f| f.y).collect::<Vec<_>>());
             ranks.extend(of.iter().zip(r).map(|(f, r)| (f.at, (group, r))));
         }
-        TileLayout { key, runway, ranks }
+        TileLayout { key, runway, above_runways, ranks }
     }
 
     /// The lowest and highest vertex height of a mesh.
@@ -1154,9 +1165,10 @@ mod tests {
         use super::parse_ground_decl;
         let runway = parse_ground_decl(r#"{"max_dist":256,"ground":{"runway":[238,239]}}"#);
         assert_eq!(runway.runway, [238, 239]);
-        assert!(!runway.paint);
+        assert!(!runway.paint && !runway.above_runways);
         let paint = parse_ground_decl(r#"{"conds":[[11,0]],"ground":{"layer":"runway_paint"}}"#);
         assert!(paint.paint && paint.runway.is_empty());
+        assert!(parse_ground_decl(r#"{"ground":{"above_runways":true}}"#).above_runways);
         // Nothing declared, or something else: an ordinary tile object.
         for extras in [r#"{"conds":[[1,0]]}"#, r#"{"ground":{"layer":"other"}}"#, "not json"] {
             let none = parse_ground_decl(extras);
@@ -1216,7 +1228,8 @@ mod tests {
         let node = bevy::asset::AssetId::<bevy::gltf::GltfNode>::invalid();
         let ranks = [((node, 0), (Group::Paint, 2)), ((node, 1), (Group::Surface, 1))].into();
         let tile_key = tile(1, 3, 0);
-        let runway = TileLayout { key: tile_key, runway: vec![238, 239], ranks };
+        let runway =
+            TileLayout { key: tile_key, runway: vec![238, 239], above_runways: false, ranks };
         assert_eq!(runway.key(node, 0, 224), ranked(RUNWAY_PAINT, 2));
         assert_eq!(runway.key(node, 1, 238), ranked(RUNWAY, 1));
         assert_eq!(runway.key(node, 1, 239), ranked(RUNWAY, 1));
@@ -1226,6 +1239,12 @@ mod tests {
         let other = TileLayout { runway: vec![], ..runway };
         assert_eq!(other.key(node, 1, 238), tile_key + 1);
         assert_eq!(other.key(node, 5, 238), tile_key);
+        // An apron its model puts over the runways: its surfaces over the runway's, under its
+        // markings; and the same through the runway's own colours, which stay the runway's.
+        let apron = TileLayout { above_runways: true, ..other };
+        assert_eq!(apron.key(node, 1, 57), ranked(APRON_OVER, 1));
+        assert!(RUNWAY + 3 < apron.key(node, 1, 57) && apron.key(node, 1, 57) < PAINT);
+        assert_eq!(apron.key(node, 0, 224), ranked(RUNWAY_PAINT, 2));
     }
 
     #[test]

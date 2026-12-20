@@ -23,12 +23,13 @@
 //! | `APRON`              | 384               | apron                                       |
 //! | `TAXI`               | 392               | taxiway                                     |
 //! | `RUNWAY`             | 400               | runway                                      |
-//! | `HELIPAD`            | 408               |                                             |
-//! | `WEAR`, `RUBBER`     | 416, 424          | worn and rubbered runway surface            |
-//! | `PAINT`              | 432               | marking                                     |
-//! | `RUNWAY_PAINT`       | 440               | runway marking                              |
-//! | `SCORCH`             | 448               | burn marks (raised decals)                  |
-//! | `SHADOW`             | 456               | the flat aircraft shadow, over everything   |
+//! | `APRON_OVER`         | 408               | an apron its model puts over the runways    |
+//! | `HELIPAD`            | 416               |                                             |
+//! | `WEAR`, `RUBBER`     | 424, 432          | worn and rubbered runway surface            |
+//! | `PAINT`              | 440               | marking                                     |
+//! | `RUNWAY_PAINT`       | 448               | runway marking                              |
+//! | `SCORCH`             | 456               | burn marks (raised decals)                  |
+//! | `SHADOW`             | 464               | the flat aircraft shadow, over everything   |
 //!
 //! Every layer owns `LAYER` consecutive keys, every tile object `TILE_SUB`: the offset
 //! inside is the *rank* (see `ranks`), never a fraction of a key, which the depth buffer
@@ -81,13 +82,15 @@ pub const ROAD_LINE: u32 = 376;
 pub const APRON: u32 = 384;
 pub const TAXI: u32 = 392;
 pub const RUNWAY: u32 = 400;
-pub const HELIPAD: u32 = 408;
-pub const WEAR: u32 = 416;
-pub const RUBBER: u32 = 424;
-pub const PAINT: u32 = 432;
-pub const RUNWAY_PAINT: u32 = 440;
-pub const SCORCH: u32 = 448;
-pub const SHADOW: u32 = 456;
+/// An apron its model puts over the runways (`GroundDecl::above_runways`).
+pub const APRON_OVER: u32 = 408;
+pub const HELIPAD: u32 = 416;
+pub const WEAR: u32 = 424;
+pub const RUBBER: u32 = 432;
+pub const PAINT: u32 = 440;
+pub const RUNWAY_PAINT: u32 = 448;
+pub const SCORCH: u32 = 456;
+pub const SHADOW: u32 = 464;
 
 /// A tile object's key: its level's band, its place in the cell's list, its primitive's
 /// rank. Finer levels lie over coarser ones, later objects over earlier ones.
@@ -144,6 +147,7 @@ mod tests {
             gen_("apron", APRON),
             gen_("taxi", TAXI),
             gen_("runway", RUNWAY),
+            gen_("apron over", APRON_OVER),
             gen_("helipad", HELIPAD),
             gen_("wear", WEAR),
             gen_("rubber", RUBBER),
@@ -171,7 +175,8 @@ mod tests {
         }
         assert!(r[0].1 >= 1, "key 0 is the unlayered ground");
         assert!(r.last().unwrap().2 <= KEY_MAX);
-        assert!(APRON < TAXI && TAXI < RUNWAY && RUNWAY < PAINT && PAINT < RUNWAY_PAINT);
+        assert!(APRON < TAXI && TAXI < RUNWAY && RUNWAY < APRON_OVER && APRON_OVER < PAINT);
+        assert!(PAINT < RUNWAY_PAINT);
         // Authored fine tiles are over the generated town ground, which is over coarse ones.
         assert!(tile(3, TILE_SLOTS, TILE_SUB) < PAVING && PAVING < tile(2, 0, 0));
         assert!(tile(4, TILE_SLOTS, TILE_SUB) < FIELD && BELT + LAYER <= tile(3, 0, 0));

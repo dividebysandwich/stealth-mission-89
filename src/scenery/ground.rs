@@ -162,6 +162,8 @@ struct ShapeGeom {
     /// A runway: the palette colours of its surfaces drawn in the runway layer
     /// (`models::GroundDecl`), none for other objects; its markings use the runway marking layer.
     runway: Vec<u8>,
+    /// An apron its model puts over the runways (`models::GroundDecl::above_runways`).
+    above_runways: bool,
     /// Footprint of the raised geometry.
     raised: Option<Rect>,
     /// Flat lines in the road greys.
@@ -479,6 +481,8 @@ impl Ground {
                     projection::ranked(projection::RUNWAY_PAINT, rank)
                 } else if geom.runway.contains(colour) {
                     projection::ranked(projection::RUNWAY, rank)
+                } else if geom.above_runways {
+                    projection::ranked(projection::APRON_OVER, rank)
                 } else {
                     projection::tile(lod as u32, k as u32, rank)
                 };
@@ -712,6 +716,7 @@ fn walk(
     if !decl.runway.is_empty() {
         geom.runway = decl.runway;
     }
+    geom.above_runways |= decl.above_runways;
     let paint = in_paint || decl.paint;
     let tf = parent.mul_transform(node.transform);
     let forest = in_forest || name.ends_with("_forest");

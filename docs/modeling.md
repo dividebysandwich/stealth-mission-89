@@ -269,6 +269,10 @@ links, etc.).
     marking node (`_s11v0` day, `_s11v1` night, of the two finest levels; its children
     inherit): `{"layer": "runway_paint"}`, drawn in the runway marking layer. A unit test
     fails when a theater's runway lacks them.
+  - An apron that must cover a runway it overlaps (the other aprons and taxiways go under it)
+    says so on its object's root: `{"ground": {"above_runways": true}}`. Its surfaces are then
+    drawn over the runway's asphalt and tyre marks, still under the runway markings. No model
+    of the game uses it yet; in Blender it is a custom property `ground` of the object.
   - Tile objects of one cell are ordered by their position in its list (first 16; later ones
     share the last key), finer levels over coarser ones.
   - After changing the keys or the depth bias (`scenery/projection.rs`, `palette.wgsl`), run
