@@ -159,8 +159,9 @@ struct ShapeGeom {
     flat: Vec<([Vec2; 3], Surface, u8, f32, bool)>,
     /// The polygons' painter's rank (`projection::ranks`), by kind.
     ranks: Vec<u32>,
-    /// A runway: its surfaces and markings are drawn in the runway layers.
-    runway: bool,
+    /// A runway: the palette colours of its surfaces drawn in the runway layer
+    /// (`models::GroundDecl`), none for other objects; its markings use the runway marking layer.
+    runway: Vec<u8>,
     /// Footprint of the raised geometry.
     raised: Option<Rect>,
     /// Flat lines in the road greys.
@@ -474,12 +475,12 @@ impl Ground {
             let place = |p: Vec2| origin + p * scale;
             for (j, (tri, s, colour, y, paint)) in geom.flat.iter().enumerate() {
                 let rank = geom.ranks.get(j).copied().unwrap_or(0);
-                let key = match (geom.runway, *paint) {
-                    (true, true) => projection::ranked(projection::RUNWAY_PAINT, rank),
-                    (true, false) if crate::models::is_runway_colour(*colour) => {
-                        projection::ranked(projection::RUNWAY, rank)
-                    }
-                    _ => projection::tile(lod as u32, k as u32, rank),
+                let key = if *paint {
+                    projection::ranked(projection::RUNWAY_PAINT, rank)
+                } else if geom.runway.contains(colour) {
+                    projection::ranked(projection::RUNWAY, rank)
+                } else {
+                    projection::tile(lod as u32, k as u32, rank)
                 };
                 let p = tri.map(place);
                 let id = g.tris.len() as u32;
@@ -673,7 +674,7 @@ fn extract(
     let Some(node) = gltf.named_nodes.get(name) else { return geom };
     let materials: HashMap<AssetId<GltfMaterial>, &str> =
         gltf.named_materials.iter().map(|(n, h)| (h.id(), n.as_ref())).collect();
-    walk(assets, node, Transform::IDENTITY, false, false, &materials, remap, day, &mut geom);
+    walk(assets, node, Transform::IDENTITY, false, false, false, &materials, remap, day, &mut geom);
     // Painter's ranks like the flat world's tile objects (`models::TileLayout`), among the
     // surfaces and among a runway's markings.
     geom.ranks = vec![0; geom.flat.len()];
@@ -694,6 +695,7 @@ fn walk(
     parent: Transform,
     in_lod0: bool,
     in_forest: bool,
+    in_paint: bool,
     materials: &HashMap<AssetId<GltfMaterial>, &str>,
     remap: &[u16],
     day: &VgaPalette,
@@ -706,8 +708,11 @@ fn walk(
     if (name.contains("_lod") && !lod0) || name.contains("_s1v1") || name.contains("_dots_") {
         return;
     }
-    geom.runway |= crate::models::is_runway_node(name);
-    let paint = crate::models::is_runway_paint(name);
+    let decl = crate::models::ground_decl(node);
+    if !decl.runway.is_empty() {
+        geom.runway = decl.runway;
+    }
+    let paint = in_paint || decl.paint;
     let tf = parent.mul_transform(node.transform);
     let forest = in_forest || name.ends_with("_forest");
     if lod0 && let Some(mesh) = node.mesh.as_ref().and_then(|m| assets.meshes.get(m)) {
@@ -782,7 +787,7 @@ fn walk(
         }
     }
     for c in &node.children {
-        walk(assets, c, tf, lod0, forest, materials, remap, day, geom);
+        walk(assets, c, tf, lod0, forest, paint, materials, remap, day, geom);
     }
 }
 

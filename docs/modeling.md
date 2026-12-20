@@ -260,9 +260,15 @@ links, etc.).
     several objects.
   - Never overlap faces of different colours at the same height: their order is not
     guaranteed.
-  - Runway objects (any node named `*_s11v0`, made by `tools/models/runway_marks.py`) are
-    drawn in the runway layers instead, over taxiways and aprons: asphalt (colour 238) and tyre marks (239) in the
-    runway layer, the `_s11v0` / `_s11v1` marking nodes in the runway marking layer.
+  - A runway object declares its layers in the `ground` entry of its node extras (a custom
+    property `ground` in Blender, exported with the other extras); a model without it is an
+    ordinary tile object. `tools/models/runway_marks.py` writes them, and
+    `tools/models/ground_extras.py` adds them to glb files made before. On the object's root:
+    `{"runway": [238, 239]}`, the palette colours of its asphalt and tyre marks, drawn in the
+    runway layer over taxiways and aprons (its other colours keep the tile's key). On each
+    marking node (`_s11v0` day, `_s11v1` night, of the two finest levels; its children
+    inherit): `{"layer": "runway_paint"}`, drawn in the runway marking layer. A unit test
+    fails when a theater's runway lacks them.
   - Tile objects of one cell are ordered by their position in its list (first 16; later ones
     share the last key), finer levels over coarser ones.
   - After changing the keys or the depth bias (`scenery/projection.rs`, `palette.wgsl`), run

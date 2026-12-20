@@ -216,22 +216,37 @@ pub struct CondNode {
     pub conds: Vec<(usize, i16)>,
 }
 
-/// A runway's marking nodes and their palette children: the `_s11v0` day and `_s11v1` night
-/// layers of its two finest levels.
-pub fn is_runway_paint(name: &str) -> bool {
-    name.split('_').any(|t| t == "s11v0" || t == "s11v1")
-        && (name.contains("_lod0_") || name.contains("_lod1_"))
+/// What a model declares about its ground layer, in the `ground` entry of its glTF node extras
+/// (tools/models/ground_extras.py, written by tools/models/runway_marks.py):
+/// - `{"runway": [238, 239]}` on a tile object's root: it is a runway, and its surfaces of these
+///   palette colours (the asphalt and the dark tyre marks) are drawn in the runway layer, the
+///   rest of the object keeping its tile's key;
+/// - `{"layer": "runway_paint"}` on a node: it and its children are runway markings.
+#[derive(Default)]
+pub struct GroundDecl {
+    pub runway: Vec<u8>,
+    pub paint: bool,
 }
 
-/// The node whose presence makes a tile object a runway (`tile_layout`, `ground::walk`).
-pub fn is_runway_node(name: &str) -> bool {
-    name.ends_with("_s11v0") && name.contains("_lod0_")
+pub fn ground_decl(node: &GltfNode) -> GroundDecl {
+    node.extras.as_ref().map_or_else(GroundDecl::default, |x| parse_ground_decl(&x.value))
 }
 
-/// A runway's palette colours: its asphalt and the dark tyre marks on it
-/// (tools/models/runway_marks.py). The rest of a runway object keeps its tile's key.
-pub fn is_runway_colour(colour: u8) -> bool {
-    colour == 238 || colour == 239
+fn parse_ground_decl(extras: &str) -> GroundDecl {
+    if !extras.contains("\"ground\"") {
+        return GroundDecl::default();
+    }
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(extras) else {
+        return GroundDecl::default();
+    };
+    let ground = &v["ground"];
+    GroundDecl {
+        runway: ground["runway"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|c| c.as_u64().map(|c| c as u8)).collect())
+            .unwrap_or_default(),
+        paint: ground["layer"].as_str() == Some("runway_paint"),
+    }
 }
 
 /// Which of a tile object's layers a flat primitive belongs to.
@@ -251,7 +266,8 @@ enum Group {
 /// the taxiways and aprons beside it cannot cover them.
 struct TileLayout {
     key: u32,
-    runway: bool,
+    /// The palette colours of a runway's surfaces (`GroundDecl::runway`), none for other objects.
+    runway: Vec<u8>,
     ranks: HashMap<(AssetId<GltfNode>, usize), (Group, u32)>,
 }
 
@@ -259,12 +275,12 @@ impl TileLayout {
     /// The drawing key of primitive `prim` of node `node`, drawn in palette colour `colour`.
     fn key(&self, node: AssetId<GltfNode>, prim: usize, colour: u8) -> u32 {
         let (group, rank) = self.ranks.get(&(node, prim)).copied().unwrap_or((Group::Surface, 0));
-        match (self.runway, group) {
-            (true, Group::Paint) => projection::ranked(projection::RUNWAY_PAINT, rank),
-            (true, Group::Surface) if is_runway_colour(colour) => {
+        match group {
+            Group::Paint => projection::ranked(projection::RUNWAY_PAINT, rank),
+            Group::Surface if self.runway.contains(&colour) => {
                 projection::ranked(projection::RUNWAY, rank)
             }
-            _ => self.key + rank.min(projection::TILE_SUB - 1),
+            Group::Surface => self.key + rank.min(projection::TILE_SUB - 1),
         }
     }
 }
@@ -1034,18 +1050,22 @@ impl ModelAssets<'_> {
             y: f32,
         }
         let mut flat: Vec<Flat> = Vec::new();
-        let mut runway = false;
-        let mut todo = vec![(root.clone(), None)];
-        while let Some((h, lod)) = todo.pop() {
+        let mut runway = Vec::new();
+        let mut todo = vec![(root.clone(), None, false)];
+        while let Some((h, lod, in_paint)) = todo.pop() {
             let Some(node) = self.nodes.get(&h) else { continue };
             let name = node.name.as_str();
             let lod = suffix_number(name, "_lod").or(lod);
-            runway |= is_runway_node(name);
+            let decl = ground_decl(node);
+            if !decl.runway.is_empty() {
+                runway = decl.runway;
+            }
+            let paint = in_paint || decl.paint;
             if !name.contains("_dots_pal_")
                 && !name.contains("_s1v1")
                 && let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m))
             {
-                let group = if is_runway_paint(name) { Group::Paint } else { Group::Surface };
+                let group = if paint { Group::Paint } else { Group::Surface };
                 for (i, prim) in mesh.primitives.iter().enumerate() {
                     if let Some((lo, hi)) = self.height_range(&prim.mesh)
                         && lo > -1.0
@@ -1055,7 +1075,7 @@ impl ModelAssets<'_> {
                     }
                 }
             }
-            todo.extend(node.children.iter().map(|c| (c.clone(), lod)));
+            todo.extend(node.children.iter().map(|c| (c.clone(), lod, paint)));
         }
         // Painter's order inside each detail level and group, from the converter's stacking.
         let mut ranks = HashMap::new();
@@ -1130,22 +1150,63 @@ mod tests {
     use super::CollisionHull;
 
     #[test]
-    fn runway_nodes_and_colours_are_told_apart() {
-        use super::{is_runway_colour, is_runway_node, is_runway_paint};
-        // The paint nodes and their palette children, day and night, of the two finest levels.
-        assert!(is_runway_paint("central_europe_021_lod1_s11v0"));
-        assert!(is_runway_paint("central_europe_021_lod0_s11v1_body"));
-        assert!(is_runway_paint("central_europe_021_lod1_s11v0_lines_pal_224"));
-        assert!(!is_runway_paint("central_europe_021_lod1"));
-        assert!(!is_runway_paint("central_europe_021_lod1_lines_pal_239"));
-        assert!(!is_runway_paint("central_europe_021_lod2_s11v0"));
-        // Only the finest level's paint node makes the object a runway.
-        assert!(is_runway_node("central_europe_021_lod0_s11v0"));
-        assert!(!is_runway_node("central_europe_021_lod1_s11v0"));
-        assert!(!is_runway_node("central_europe_021_lod0_s11v0_body"));
-        // Its asphalt and tyre marks only: a runway object's other colours stay tile ground.
-        assert!(is_runway_colour(238) && is_runway_colour(239));
-        assert!(!is_runway_colour(57));
+    fn a_models_ground_declaration_is_read() {
+        use super::parse_ground_decl;
+        let runway = parse_ground_decl(r#"{"max_dist":256,"ground":{"runway":[238,239]}}"#);
+        assert_eq!(runway.runway, [238, 239]);
+        assert!(!runway.paint);
+        let paint = parse_ground_decl(r#"{"conds":[[11,0]],"ground":{"layer":"runway_paint"}}"#);
+        assert!(paint.paint && paint.runway.is_empty());
+        // Nothing declared, or something else: an ordinary tile object.
+        for extras in [r#"{"conds":[[1,0]]}"#, r#"{"ground":{"layer":"other"}}"#, "not json"] {
+            let none = parse_ground_decl(extras);
+            assert!(!none.paint && none.runway.is_empty(), "{extras}");
+        }
+    }
+
+    /// The theaters' runways must declare their layers (tools/models/ground_extras.py): a model
+    /// re-exported without them would silently lose its runway layers. The nodes tested are the
+    /// ones runway_marks.py names: the finest level's `_s11v0` marking, under the object's root.
+    #[test]
+    fn every_runway_model_declares_its_ground_layers() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models");
+        let mut runways = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "glb") {
+                continue;
+            }
+            let bytes = std::fs::read(&path).unwrap();
+            let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+            let json: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
+            let nodes = json["nodes"].as_array().unwrap();
+            let name = |i: usize| nodes[i]["name"].as_str().unwrap_or("");
+            let ground = |i: usize| nodes[i]["extras"]["ground"].clone();
+            for i in (0..nodes.len())
+                .filter(|&i| name(i).ends_with("_s11v0") && name(i).contains("_lod0_"))
+            {
+                let file = path.file_name().unwrap().to_string_lossy();
+                assert_eq!(ground(i)["layer"], "runway_paint", "{file}: {}", name(i));
+                // Its object's root: the ancestor with no `_lodN` in its name.
+                let mut at = i;
+                while name(at).contains("_lod") {
+                    at = (0..nodes.len())
+                        .find(|&p| {
+                            nodes[p]["children"]
+                                .as_array()
+                                .is_some_and(|c| c.iter().any(|c| c.as_u64() == Some(at as u64)))
+                        })
+                        .unwrap_or_else(|| panic!("{file}: {} has no parent", name(at)));
+                }
+                assert!(
+                    ground(at)["runway"].is_array(),
+                    "{file}: {} is not declared a runway",
+                    name(at)
+                );
+                runways += 1;
+            }
+        }
+        assert!(runways >= 14, "{runways} runway models found");
     }
 
     #[test]
@@ -1155,13 +1216,14 @@ mod tests {
         let node = bevy::asset::AssetId::<bevy::gltf::GltfNode>::invalid();
         let ranks = [((node, 0), (Group::Paint, 2)), ((node, 1), (Group::Surface, 1))].into();
         let tile_key = tile(1, 3, 0);
-        let runway = TileLayout { key: tile_key, runway: true, ranks };
+        let runway = TileLayout { key: tile_key, runway: vec![238, 239], ranks };
         assert_eq!(runway.key(node, 0, 224), ranked(RUNWAY_PAINT, 2));
         assert_eq!(runway.key(node, 1, 238), ranked(RUNWAY, 1));
+        assert_eq!(runway.key(node, 1, 239), ranked(RUNWAY, 1));
         // Any other colour of a runway object, and any primitive of another object, keep the
         // tile's key plus their rank.
         assert_eq!(runway.key(node, 1, 57), tile_key + 1);
-        let other = TileLayout { runway: false, ..runway };
+        let other = TileLayout { runway: vec![], ..runway };
         assert_eq!(other.key(node, 1, 238), tile_key + 1);
         assert_eq!(other.key(node, 5, 238), tile_key);
     }
