@@ -249,9 +249,35 @@ links, etc.).
   all modifiers** (Mirror especially) before export, because the exporter doesn't.
 - **Ngons are fine.** They are triangulated on export. Keep them planar.
 - **Ground overlays** (runways, roads, aprons, markings, building footprints) are flat faces on
-  the ground. Stack them a few hundredths of a unit apart, in painting order (the topmost
-  marking highest). A mesh whose vertices are all within 1 unit of the ground counts as a flat
-  overlay. It casts no shadow and is not warm in the FLIR picture.
+  the ground. The game does not draw them at their height: the palette shader flattens them
+  onto the tile plane and orders them by a drawing key. The height you give only sets the
+  order, so stack the layers a few hundredths of a unit apart, the topmost marking highest. Each distinct height
+  (to a thousandth of a unit) in an object becomes one rank, the highest drawn last. A mesh
+  whose vertices are all within 1 unit of the ground counts as a flat overlay. It casts no
+  shadow and is not warm in the FLIR picture.
+  - Give each overlapping layer its own height.
+  - Use at most 4 distinct heights per model object (`TILE_SUB`); split a larger stack into
+    several objects.
+  - Never overlap faces of different colours at the same height: their order is not
+    guaranteed.
+  - A runway object declares its layers in the `ground` entry of its node extras (a custom
+    property `ground` in Blender, exported with the other extras); a model without it is an
+    ordinary tile object. `tools/models/runway_marks.py` writes them, and
+    `tools/models/ground_extras.py` adds them to every glb `export.sh` and `carrier.py` write. On the object's root:
+    `{"runway": [238, 239]}`, the palette colours of its asphalt and tyre marks, drawn in the
+    runway layer over taxiways and aprons (its other colours keep the tile's key). On each
+    marking node (`_s11v0` day, `_s11v1` night, of the two finest levels; its children
+    inherit): `{"layer": "runway_paint"}`, drawn in the runway marking layer. A unit test
+    fails when a theater's runway lacks them.
+  - An apron that must cover a runway it overlaps (the other aprons and taxiways go under it)
+    says so on its object's root: `{"ground": {"above_runways": true}}`. Its surfaces are then
+    drawn over the runway's asphalt and tyre marks, still under the runway markings. No model
+    of the game uses it yet; in Blender it is a custom property `ground` of the object.
+  - Tile objects of one cell are ordered by their position in its list (first 16; later ones
+    share the last key), finer levels over coarser ones.
+  - After changing the keys or the depth bias (`scenery/projection.rs`, `palette.wgsl`), run
+    `python tools/ground_order_check.py` on a built game: it flies a camera along a runway and
+    fails when the surfaces are out of order or flicker, compared to a reference render.
 - **Heat.** In the FLIR (infrared) view, aircraft, vehicles and building-sized scenery (under
   500 m across, 250 m high) look warm. Terrain features don't. This is determined by size, so
   there's nothing to set.
@@ -438,7 +464,8 @@ the theater file (`central_europe.blend`, `vietnam.blend`, ...). The level they 
 2. Origin on the ground at the object's centre. **+Y is north**, and the model is placed without
    rotation, so orient it as it should stand on the map.
 3. Model `lod0`. Ground footprint, aprons and markings are flat overlays at Z ≈ 0, stacked as
-   described in [Geometry rules](#geometry-rules).
+   described in [Geometry rules](#geometry-rules) (a distinct height per layer, at most 4
+   heights per object; the heights only set the drawing order).
 4. Add extras:
    - Red obstacle lights (`_dots_pal_146`) on tall structures, under `_s1v0` so they go out
      when it's destroyed.
@@ -1015,7 +1042,8 @@ The viewer's palette is not exactly the in-flight one, so check colours in a mis
 
 **Scenery / ground units**
 
-- [ ] Origin on the ground; overlays stacked a little apart.
+- [ ] Origin on the ground; overlays stacked a little apart (at most 4 distinct heights per
+  object, no same-height overlap of different colours).
 - [ ] Intact `_s1v0` / wreck `_s1v1`, `attr` bit `0x20`.
 - [ ] Night lights under `_s10v1`; obstacle lights on tall things.
 - [ ] Radar antennas as `_part` on slot 16; turret/gun parts with origins at their pivots.

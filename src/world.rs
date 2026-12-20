@@ -308,8 +308,6 @@ pub fn geo_origin(id: &str) -> (f64, f64) {
 /// Raised tile objects up to this size (metres) stand on the rolling hills; bigger ones
 /// (mountains) on the flat world under them.
 const HILLS_RIGID_MAX_M: f32 = 1500.0;
-/// Height step separating coplanar ground overlays (metres).
-pub const LAYER_STEP_M: f64 = 0.02;
 /// Cells streamed around the camera per LOD (index = LOD), as a radius in cells.
 const CELL_RADIUS: [i32; 5] = [0, 2, 2, 1, 2];
 /// Ships (on the open sea, seen from far away) are streamed out to about this range (metres)
@@ -814,7 +812,10 @@ fn stream_tiles(
             let drawn = if shape == o.shape { handles.drawn(key, shape) } else { shape as usize };
             let Some((model_file, name)) = handles.model(drawn) else { continue };
             let Some(gltf) = library.files.get(model_file) else { continue };
-            let Some(e) = assets.spawn(&mut commands, gltf, &name, lod as u32, false) else {
+            let priority =
+                (o.z == 0 && !ship).then(|| crate::scenery::projection::tile(lod as u32, k as u32, 0));
+            let Some(e) = assets.spawn_tile(&mut commands, gltf, &name, lod as u32, priority)
+            else {
                 continue;
             };
             if wrecked {
@@ -827,11 +828,6 @@ fn stream_tiles(
                 centre(row) + o.y as f64 * unit,
                 o.z as f64 * unit,
             );
-            // Painter's order for coplanar ground overlays: finer levels and later list
-            // entries go on top; lift them by a few centimetres.
-            if o.z == 0 {
-                pos.y += (4 - lod) as f64 * LAYER_STEP_M * 8.0 + k as f64 * LAYER_STEP_M;
-            }
             // Objects stand on the rolling hills (their ground overlays are drawn on them by
             // the scenery's `skin`); mountains rise from the flat world.
             // Flat ground overlays stay in the flat world, hidden where the skin covers them.

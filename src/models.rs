@@ -12,6 +12,7 @@ use bevy::prelude::*;
 
 use crate::palette::{Palette, index_from_name};
 use crate::palette_material::{LEVEL_AIRCRAFT, PaletteMaterial, TAG_HOT, TAG_WARM, mesh_tag};
+use crate::scenery::projection;
 use bevy::mesh::MeshTag;
 
 /// Largest tile object counted as warm in the FLIR picture (metres across / high): buildings
@@ -27,7 +28,7 @@ impl Plugin for ModelsPlugin {
             .init_resource::<ModelGlobals>()
             .add_systems(
                 PostUpdate,
-                (update_camera_distance, apply_model_state, lower_runway_marks)
+                (update_camera_distance, apply_model_state)
                     .chain()
                     .before(bevy::transform::TransformSystems::Propagate),
             )
@@ -215,49 +216,87 @@ pub struct CondNode {
     pub conds: Vec<(usize, i16)>,
 }
 
-/// An airbase's runway markings (the `_s11v0` day and `_s11v1` night layers of its two finest
-/// levels, tools/models/runway_marks.py): drawn `MARKS_Y` model units over the asphalt to stay clear
-/// of it from afar, they are lowered to just above it as the camera comes close, so they lie
-/// on the runway instead of floating over it. Their footprint (model x, z).
-#[derive(Component)]
-pub struct RunwayMarks {
-    min: Vec2,
-    max: Vec2,
+/// What a model declares about its ground layer, in the `ground` entry of its glTF node extras
+/// (tools/models/ground_extras.py, written by tools/models/runway_marks.py):
+/// - `{"runway": [238, 239]}` on a tile object's root: it is a runway, and its surfaces of these
+///   palette colours (the asphalt and the dark tyre marks) are drawn in the runway layer, the
+///   rest of the object keeping its tile's key;
+/// - `{"layer": "runway_paint"}` on a node: it and its children are runway markings;
+/// - `{"above_runways": true}` on a tile object's root: an apron drawn over the runways it
+///   overlaps (under their markings), not under them like the other aprons.
+#[derive(Default)]
+pub struct GroundDecl {
+    pub runway: Vec<u8>,
+    pub paint: bool,
+    pub above_runways: bool,
 }
 
-/// The markings' height in the model and the one they are lowered to (model units; the asphalt
-/// is at 0 to 0.06).
-const MARKS_Y: f32 = 0.45;
-const MARKS_LOW_Y: f32 = 0.08;
-/// Within this distance (metres) of the markings they are fully lowered, beyond the second
-/// fully raised.
-const MARKS_NEAR_M: f32 = 300.0;
-const MARKS_FAR_M: f32 = 1500.0;
+pub fn ground_decl(node: &GltfNode) -> GroundDecl {
+    node.extras.as_ref().map_or_else(GroundDecl::default, |x| parse_ground_decl(&x.value))
+}
+
+fn parse_ground_decl(extras: &str) -> GroundDecl {
+    if !extras.contains("\"ground\"") {
+        return GroundDecl::default();
+    }
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(extras) else {
+        return GroundDecl::default();
+    };
+    let ground = &v["ground"];
+    GroundDecl {
+        runway: ground["runway"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|c| c.as_u64().map(|c| c as u8)).collect())
+            .unwrap_or_default(),
+        paint: ground["layer"].as_str() == Some("runway_paint"),
+        above_runways: ground["above_runways"].as_bool().unwrap_or(false),
+    }
+}
+
+/// Which of a tile object's layers a flat primitive belongs to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    /// The object's surfaces.
+    Surface,
+    /// A runway's markings.
+    Paint,
+}
+
+/// A tile object's flat primitives, drawn projected over its cell's ground
+/// (`scenery::projection`): the object's key from its place in the cell's list, and the
+/// painter's rank of each primitive among its kind, which replaces the converter's
+/// stacking of a few hundredths of a unit, far below the depth buffer's resolution.
+/// A runway's surfaces and markings take the generated runway layers instead, so that
+/// the taxiways and aprons beside it cannot cover them.
+struct TileLayout {
+    key: u32,
+    /// The palette colours of a runway's surfaces (`GroundDecl::runway`), none for other objects.
+    runway: Vec<u8>,
+    /// An apron its model puts over the runways (`GroundDecl::above_runways`).
+    above_runways: bool,
+    ranks: HashMap<(AssetId<GltfNode>, usize), (Group, u32)>,
+}
+
+impl TileLayout {
+    /// The drawing key of primitive `prim` of node `node`, drawn in palette colour `colour`.
+    fn key(&self, node: AssetId<GltfNode>, prim: usize, colour: u8) -> u32 {
+        let (group, rank) = self.ranks.get(&(node, prim)).copied().unwrap_or((Group::Surface, 0));
+        match group {
+            Group::Paint => projection::ranked(projection::RUNWAY_PAINT, rank),
+            Group::Surface if self.runway.contains(&colour) => {
+                projection::ranked(projection::RUNWAY, rank)
+            }
+            Group::Surface if self.above_runways => {
+                projection::ranked(projection::APRON_OVER, rank)
+            }
+            Group::Surface => self.key + rank.min(projection::TILE_SUB - 1),
+        }
+    }
+}
 
 /// The cameras of the main view (not the offscreen ones, nor the 2D ones drawing the menus or
 /// showing the scaled view, `render_scale.rs`).
 type MainViews = (Without<crate::camera::OffscreenCamera>, Without<Camera2d>);
-
-/// Moves the runway markings down near the camera (`RunwayMarks`).
-fn lower_runway_marks(
-    cameras: Query<(&Camera, &GlobalTransform), MainViews>,
-    mut marks: Query<(&RunwayMarks, &GlobalTransform, &mut Transform)>,
-) {
-    let Some((_, cam)) = cameras.iter().find(|(c, _)| c.is_active) else { return };
-    let cam = cam.translation();
-    for (m, gt, mut tf) in &mut marks {
-        // The camera in the model's frame (the node's own offset taken back out).
-        let p = gt.affine().inverse().transform_point3(cam) + tf.translation;
-        let outside = (m.min - p.xz()).max(p.xz() - m.max).max(Vec2::ZERO);
-        let scale = gt.affine().matrix3.x_axis.length();
-        let dist = outside.extend(p.y - MARKS_Y).length() * scale;
-        let raised = ((dist - MARKS_NEAR_M) / (MARKS_FAR_M - MARKS_NEAR_M)).clamp(0.0, 1.0);
-        let y = (MARKS_LOW_Y - MARKS_Y) * (1.0 - raised);
-        if (tf.translation.y - y).abs() > 1e-4 {
-            tf.translation.y = y;
-        }
-    }
-}
 
 /// Sub-object rotated by a state slot angle around its pivot (the node origin).
 #[derive(Component)]
@@ -628,7 +667,7 @@ impl ModelAssets<'_> {
         level: u32,
         no_fog: bool,
     ) -> Option<Entity> {
-        self.spawn_parts(commands, file, name, level, no_fog, false)
+        self.spawn_parts(commands, file, name, level, no_fog, false, None)
     }
 
     /// Spawns only a model's dot lights (with their conditions and detail levels), for an
@@ -641,9 +680,22 @@ impl ModelAssets<'_> {
         level: u32,
         no_fog: bool,
     ) -> Option<Entity> {
-        self.spawn_parts(commands, file, name, level, no_fog, true)
+        self.spawn_parts(commands, file, name, level, no_fog, true, None)
     }
 
+    /// Only ground-level static tiles can project their flat primitives.
+    pub fn spawn_tile(
+        &self,
+        commands: &mut Commands,
+        file: &Handle<Gltf>,
+        name: &str,
+        level: u32,
+        priority: Option<u32>,
+    ) -> Option<Entity> {
+        self.spawn_parts(commands, file, name, level, false, false, priority)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn spawn_parts(
         &self,
         commands: &mut Commands,
@@ -652,6 +704,7 @@ impl ModelAssets<'_> {
         level: u32,
         no_fog: bool,
         lights_only: bool,
+        priority: Option<u32>,
     ) -> Option<Entity> {
         let g = self.gltfs.get(file)?;
         let node = g.named_nodes.get(name)?;
@@ -672,7 +725,18 @@ impl ModelAssets<'_> {
                 ModelInfo { attr: attr as u8 },
             ))
             .id();
-        self.spawn_node(commands, node, &material_names, root, Some(root), None, tag, lights_only);
+        let layout = priority.map(|key| self.tile_layout(node, key));
+        self.spawn_node(
+            commands,
+            node,
+            &material_names,
+            root,
+            Some(root),
+            None,
+            tag,
+            lights_only,
+            layout.as_ref(),
+        );
         Some(root)
     }
 
@@ -687,6 +751,7 @@ impl ModelAssets<'_> {
         mut lod: Option<Entity>,
         tag: MeshTag,
         lights_only: bool,
+        layout: Option<&TileLayout>,
     ) -> Entity {
         let node = self.nodes.get(handle).expect("glTF node loaded with its file");
         let entity = match reuse {
@@ -745,13 +810,6 @@ impl ModelAssets<'_> {
         if !conds.is_empty() && !name.contains("_pal_") {
             e.insert(CondNode { root, conds });
         }
-        if (name.ends_with("_s11v0") || name.ends_with("_s11v1"))
-            && (name.contains("_lod0_") || name.contains("_lod1_"))
-            && let Some(marks) = self.runway_marks(handle)
-        {
-            e.insert(marks);
-        }
-
         if let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m)) {
             let node_color = index_from_name(name);
             if name.contains("_dots_pal_") {
@@ -812,11 +870,15 @@ impl ModelAssets<'_> {
                     // Units (and the SAM sites' vehicles) are hot in the FLIR picture, but not
                     // their `_cold` parts (the sandbag wall round a defensive position).
                     let hot = tag.0 & 7 == LEVEL_AIRCRAFT || hot_tile_mesh(name);
-                    let child_tag = match (warm, hot) {
+                    let layer = layout.filter(|_| flat).map(|l| l.key(handle.id(), i, color));
+                    let child_tag = match (layer, warm, hot) {
+                        (Some(p), _, _) => {
+                            MeshTag(tag.0 | projection::PROJECT_TILE | projection::tag(p))
+                        }
                         _ if name.ends_with("_cold") => tag.clone(),
-                        (true, true) => MeshTag(tag.0 | TAG_WARM | TAG_HOT),
-                        (true, false) => MeshTag(tag.0 | TAG_WARM),
-                        (false, _) => tag.clone(),
+                        (None, true, true) => MeshTag(tag.0 | TAG_WARM | TAG_HOT),
+                        (None, true, false) => MeshTag(tag.0 | TAG_WARM),
+                        (None, false, _) => tag.clone(),
                     };
                     let child = commands
                         .spawn((Mesh3d(prim.mesh.clone()), MeshMaterial3d(material), child_tag))
@@ -830,8 +892,7 @@ impl ModelAssets<'_> {
                     {
                         commands.entity(child).insert(ExhaustGlow);
                     }
-                    // Flat ground overlays are stacked a few centimetres apart (world.rs painter's
-                    // order); as sun shadow casters they would only shadow the overlays below.
+                    // Projected overlays must not cast shadows on their receiver.
                     if flat {
                         commands.entity(child).insert(bevy::light::NotShadowCaster);
                     }
@@ -872,6 +933,7 @@ impl ModelAssets<'_> {
                 lod,
                 tag.clone(),
                 lights_only,
+                layout,
             );
             commands.entity(entity).add_child(child);
         }
@@ -985,26 +1047,68 @@ impl ModelAssets<'_> {
         (lo.x <= hi.x).then(|| (hi - lo).max_element())
     }
 
-    /// A node whose geometry (its own and its children's) lies flat at the runway markings'
-    /// height: the markings and their footprint.
-    fn runway_marks(&self, handle: &Handle<GltfNode>) -> Option<RunwayMarks> {
-        let mut pts = Vec::new();
-        let mut stack = vec![handle.clone()];
-        while let Some(h) = stack.pop() {
+    /// How a tile object's flat primitives are drawn over its cell's ground: see `TileLayout`.
+    /// Ranks are counted among one detail level's nodes (`ground::extract` counts the same
+    /// ones for the hills), wrecks and light dots apart.
+    fn tile_layout(&self, root: &Handle<GltfNode>, key: u32) -> TileLayout {
+        /// A flat primitive: where it is, its detail level and group, its height in the model.
+        struct Flat {
+            at: (AssetId<GltfNode>, usize),
+            lod: Option<u32>,
+            group: Group,
+            y: f32,
+        }
+        let mut flat: Vec<Flat> = Vec::new();
+        let mut runway = Vec::new();
+        let mut above_runways = false;
+        let mut todo = vec![(root.clone(), None, false)];
+        while let Some((h, lod, in_paint)) = todo.pop() {
             let Some(node) = self.nodes.get(&h) else { continue };
-            if let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m)) {
-                for prim in &mesh.primitives {
-                    pts.extend(self.positions(&prim.mesh));
+            let name = node.name.as_str();
+            let lod = suffix_number(name, "_lod").or(lod);
+            let decl = ground_decl(node);
+            if !decl.runway.is_empty() {
+                runway = decl.runway;
+            }
+            above_runways |= decl.above_runways;
+            let paint = in_paint || decl.paint;
+            if !name.contains("_dots_pal_")
+                && !name.contains("_s1v1")
+                && let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m))
+            {
+                let group = if paint { Group::Paint } else { Group::Surface };
+                for (i, prim) in mesh.primitives.iter().enumerate() {
+                    if let Some((lo, hi)) = self.height_range(&prim.mesh)
+                        && lo > -1.0
+                        && hi < 1.0
+                    {
+                        flat.push(Flat { at: (h.id(), i), lod, group, y: (lo + hi) * 0.5 });
+                    }
                 }
             }
-            stack.extend(node.children.iter().cloned());
+            todo.extend(node.children.iter().map(|c| (c.clone(), lod, paint)));
         }
-        if pts.is_empty() || pts.iter().any(|p| (p.y - MARKS_Y).abs() > 1e-3) {
-            return None;
+        // Painter's order inside each detail level and group, from the converter's stacking.
+        let mut ranks = HashMap::new();
+        let mut sets: Vec<(Option<u32>, Group)> = flat.iter().map(|f| (f.lod, f.group)).collect();
+        sets.sort_by_key(|&(lod, g)| (lod, g as u8));
+        sets.dedup();
+        for (lod, group) in sets {
+            let of: Vec<_> = flat.iter().filter(|f| f.lod == lod && f.group == group).collect();
+            let r = projection::ranks(&of.iter().map(|f| f.y).collect::<Vec<_>>());
+            ranks.extend(of.iter().zip(r).map(|(f, r)| (f.at, (group, r))));
         }
-        let min = pts.iter().fold(Vec2::MAX, |a, p| a.min(p.xz()));
-        let max = pts.iter().fold(Vec2::MIN, |a, p| a.max(p.xz()));
-        Some(RunwayMarks { min, max })
+        TileLayout { key, runway, above_runways, ranks }
+    }
+
+    /// The lowest and highest vertex height of a mesh.
+    fn height_range(&self, mesh: &Handle<Mesh>) -> Option<(f32, f32)> {
+        match self.mesh_data.get(mesh)?.attribute(Mesh::ATTRIBUTE_POSITION)? {
+            bevy::mesh::VertexAttributeValues::Float32x3(v) if !v.is_empty() => Some(
+                v.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[1]), hi.max(p[1]))),
+            ),
+            _ => None,
+        }
     }
 
     fn positions(&self, mesh: &Handle<Mesh>) -> Vec<Vec3> {
@@ -1055,6 +1159,93 @@ pub fn triangle_mesh(tris: &[[Vec3; 3]]) -> Mesh {
 #[cfg(test)]
 mod tests {
     use super::CollisionHull;
+
+    #[test]
+    fn a_models_ground_declaration_is_read() {
+        use super::parse_ground_decl;
+        let runway = parse_ground_decl(r#"{"max_dist":256,"ground":{"runway":[238,239]}}"#);
+        assert_eq!(runway.runway, [238, 239]);
+        assert!(!runway.paint && !runway.above_runways);
+        let paint = parse_ground_decl(r#"{"conds":[[11,0]],"ground":{"layer":"runway_paint"}}"#);
+        assert!(paint.paint && paint.runway.is_empty());
+        assert!(parse_ground_decl(r#"{"ground":{"above_runways":true}}"#).above_runways);
+        // Nothing declared, or something else: an ordinary tile object.
+        for extras in [r#"{"conds":[[1,0]]}"#, r#"{"ground":{"layer":"other"}}"#, "not json"] {
+            let none = parse_ground_decl(extras);
+            assert!(!none.paint && none.runway.is_empty(), "{extras}");
+        }
+    }
+
+    /// The theaters' runways must declare their layers (tools/models/ground_extras.py): a model
+    /// re-exported without them would silently lose its runway layers. The nodes tested are the
+    /// ones runway_marks.py names: the finest level's `_s11v0` marking, under the object's root.
+    #[test]
+    fn every_runway_model_declares_its_ground_layers() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/models");
+        let mut runways = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "glb") {
+                continue;
+            }
+            let bytes = std::fs::read(&path).unwrap();
+            let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+            let json: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
+            let nodes = json["nodes"].as_array().unwrap();
+            let name = |i: usize| nodes[i]["name"].as_str().unwrap_or("");
+            let ground = |i: usize| nodes[i]["extras"]["ground"].clone();
+            for i in (0..nodes.len())
+                .filter(|&i| name(i).ends_with("_s11v0") && name(i).contains("_lod0_"))
+            {
+                let file = path.file_name().unwrap().to_string_lossy();
+                assert_eq!(ground(i)["layer"], "runway_paint", "{file}: {}", name(i));
+                // Its object's root: the ancestor with no `_lodN` in its name.
+                let mut at = i;
+                while name(at).contains("_lod") {
+                    at = (0..nodes.len())
+                        .find(|&p| {
+                            nodes[p]["children"]
+                                .as_array()
+                                .is_some_and(|c| c.iter().any(|c| c.as_u64() == Some(at as u64)))
+                        })
+                        .unwrap_or_else(|| panic!("{file}: {} has no parent", name(at)));
+                }
+                assert!(
+                    ground(at)["runway"].is_array(),
+                    "{file}: {} is not declared a runway",
+                    name(at)
+                );
+                runways += 1;
+            }
+        }
+        assert!(runways >= 14, "{runways} runway models found");
+    }
+
+    #[test]
+    fn a_runways_surfaces_and_paint_take_the_runway_layers() {
+        use super::{Group, TileLayout};
+        use crate::scenery::projection::*;
+        let node = bevy::asset::AssetId::<bevy::gltf::GltfNode>::invalid();
+        let ranks = [((node, 0), (Group::Paint, 2)), ((node, 1), (Group::Surface, 1))].into();
+        let tile_key = tile(1, 3, 0);
+        let runway =
+            TileLayout { key: tile_key, runway: vec![238, 239], above_runways: false, ranks };
+        assert_eq!(runway.key(node, 0, 224), ranked(RUNWAY_PAINT, 2));
+        assert_eq!(runway.key(node, 1, 238), ranked(RUNWAY, 1));
+        assert_eq!(runway.key(node, 1, 239), ranked(RUNWAY, 1));
+        // Any other colour of a runway object, and any primitive of another object, keep the
+        // tile's key plus their rank.
+        assert_eq!(runway.key(node, 1, 57), tile_key + 1);
+        let other = TileLayout { runway: vec![], ..runway };
+        assert_eq!(other.key(node, 1, 238), tile_key + 1);
+        assert_eq!(other.key(node, 5, 238), tile_key);
+        // An apron its model puts over the runways: its surfaces over the runway's, under its
+        // markings; and the same through the runway's own colours, which stay the runway's.
+        let apron = TileLayout { above_runways: true, ..other };
+        assert_eq!(apron.key(node, 1, 57), ranked(APRON_OVER, 1));
+        assert!(RUNWAY + 3 < apron.key(node, 1, 57) && apron.key(node, 1, 57) < PAINT);
+        assert_eq!(apron.key(node, 0, 224), ranked(RUNWAY_PAINT, 2));
+    }
 
     #[test]
     fn real_scale_goes_by_library() {

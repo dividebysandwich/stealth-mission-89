@@ -22,7 +22,7 @@ use crate::palette::Palette;
 use crate::palette_material::{
     ATTRIBUTE_PALETTE_WORD, TAG_HILLS, TAG_VERTEX_HAZE, WORD_FLAT_LIT, mesh_tag,
 };
-use crate::world::{LAYER_STEP_M, WU, WorldAnchor, WorldPos, bevy_to_wu};
+use crate::world::{WU, WorldAnchor, WorldPos, bevy_to_wu};
 
 /// Chunk side (metres): the nearest chunks', and the field blocks'.
 pub const CHUNK: f64 = 4000.0;
@@ -33,8 +33,6 @@ const SPAN: [i32; 4] = [1, 1, 2, 4];
 /// the last distance (the hills further out are not drawn).
 const STEPS: [(f64, f64); 4] =
     [(3000.0, GRID_M), (8000.0, GRID_M * 2.0), (20_000.0, GRID_M * 4.0), (40_000.0, GRID_M * 8.0)];
-/// Lift of each ground polygon above the one below it (metres).
-const LIFT: f32 = 0.05;
 /// Depth of the skirts round a chunk, hiding the cracks to a neighbour on another grid: at
 /// least this, and this share of the grid's spacing (coarser grids cut the hilltops lower).
 const SKIRT: f32 = 6.0;
@@ -71,30 +69,34 @@ pub struct Skin {
 /// (`GROUND`: the ground gradient, `SKIRT_COLOUR` for the skirts).
 pub struct ChunkMesh {
     pos: Vec<Vec3>,
-    colours: Vec<u16>,
+    colours: Vec<u32>,
 }
 
 /// The colour of the open ground: the ground gradient the flat world shows there (the
 /// background's). (Above the flat polygons' colours with their detail bits, `geom::FURROW_X`;
 /// the skin is the hills' ground, `TAG_HILLS`, without `geom::GROUND`.)
-const GROUND: u16 = 0x8000;
+const GROUND: u32 = 0x8000;
 /// Its colour word: OR with nothing.
 const GROUND_WORD: u32 = 0xFD00;
 /// The skirts' colour: the open ground's, lit as flat ground whatever the face (they only show
 /// in the cracks, as ground).
-const SKIRT_COLOUR: u16 = 0x8001;
+const SKIRT_COLOUR: u32 = 0x8001;
 
 /// The model colours of a chunk's vertices, for their words to follow the palette's remap.
 #[derive(Component)]
-pub(super) struct SkinColours(Vec<u16>);
+pub(super) struct SkinColours(Vec<u32>);
 
-fn words(palette: &Palette, colours: &[u16]) -> Vec<u32> {
+fn words(palette: &Palette, colours: &[u32]) -> Vec<u32> {
     colours
         .iter()
         .map(|&c| match c {
             GROUND => GROUND_WORD,
             SKIRT_COLOUR => GROUND_WORD | WORD_FLAT_LIT,
-            c => palette.word(c as u8) as u32 | super::geom::detail_word(c as u32),
+            c => {
+                palette.word(c as u8) as u32
+                    | super::geom::detail_word(c)
+                    | ((c >> 16) << crate::palette_material::WORD_KEY_SHIFT)
+            }
         })
         .collect()
 }
@@ -471,7 +473,7 @@ fn area2(p: &[Vec2]) -> f32 {
 }
 
 /// A polygon cut to the inside of a triangle (counter-clockwise).
-fn clip(poly: &[Vec2], tri: [Vec2; 3]) -> Vec<Vec2> {
+pub(super) fn clip(poly: &[Vec2], tri: [Vec2; 3]) -> Vec<Vec2> {
     let mut out: Vec<Vec2> = poly.to_vec();
     for k in 0..3 {
         if out.is_empty() {
@@ -494,12 +496,11 @@ fn clip(poly: &[Vec2], tri: [Vec2; 3]) -> Vec<Vec2> {
     out
 }
 
-/// A flat ground polygon chunk-local (metres east, north of its corner), the height its flat
-/// copy is drawn at (its painter's order) and its colour (with its detail bits).
+/// Ground polygon in chunk coordinates, colour with priority, and suborder within a tile.
 struct Flat {
     p: [Vec2; 3],
-    lift: f32,
-    colour: u16,
+    colour: u32,
+    suborder: f32,
 }
 
 /// A chunk's mesh on a grid of `step` metres, with the farmland's fields if `fields` (None
@@ -521,18 +522,15 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
         return None;
     }
     let h = |i: usize, j: usize| heights[j * (n + 1) + i];
-    // The ground polygons: the theater's (lifted like `world::stream_tiles` lifts them) and the
-    // farmland's, in painter's order, in buckets.
+    // The same layer order as on level ground.
     let mut flats: Vec<Flat> = sc
         .ground
         .overlays(min, min + side)
         .into_iter()
-        .map(|o| {
-            let (lod, k) = (4 - (o.order >> 28) as i32, (o.order >> 16) & 0xFFF);
-            // Its height as drawn: its object's lift and its own in the model.
-            let lift =
-                ((4 - lod) as f64 * LAYER_STEP_M * 8.0 + k as f64 * LAYER_STEP_M) as f32 + o.y;
-            Flat { p: o.p.map(|v| (v.as_dvec2() - min).as_vec2()), lift, colour: o.colour as u16 }
+        .map(|o| Flat {
+            p: o.p.map(|v| (v.as_dvec2() - min).as_vec2()),
+            colour: (o.key << 16) | o.colour as u32,
+            suborder: o.y,
         })
         .collect();
     if fields != 0 {
@@ -568,13 +566,19 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
                 for t in tris.as_chunks::<3>().0 {
                     let p = t.map(|v| Vec2::new(v.x, -v.z) + off);
                     if inside(&p) {
-                        flats.push(Flat { p, lift: t[0].y, colour });
+                        flats.push(Flat {
+                            p,
+                            colour: colour & !u32::from(super::geom::GROUND),
+                            suborder: 0.0,
+                        });
                     }
                 }
             }
         }
     }
-    flats.sort_by(|a, b| a.lift.total_cmp(&b.lift));
+    flats.sort_by(|a, b| {
+        (a.colour >> 16).cmp(&(b.colour >> 16)).then_with(|| a.suborder.total_cmp(&b.suborder))
+    });
     let local: Vec<[Vec2; 3]> = flats.iter().map(|f| f.p).collect();
     let nb = (side / BUCKET).ceil() as usize;
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); nb * nb];
@@ -595,7 +599,7 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
     };
     let mut out = ChunkMesh { pos: Vec::new(), colours: Vec::new() };
     let mut ids: Vec<u32> = Vec::new();
-    let mut layers: Vec<(Vec<Vec2>, u16)> = Vec::new();
+    let mut layers: Vec<(Vec<Vec2>, u32)> = Vec::new();
     let s = step as f32;
     for j in 0..n {
         for i in 0..n {
@@ -656,11 +660,10 @@ fn build(sc: &Scenery, key: Key, step: f64, fields: u16) -> Option<ChunkMesh> {
                 if !covered {
                     layers.push((tri.to_vec(), base));
                 }
-                for (rank, (p, colour)) in layers.iter().rev().enumerate() {
-                    let lift = rank as f32 * LIFT;
+                for (p, colour) in layers.iter().rev() {
                     for k in 1..p.len() - 1 {
                         for v in [p[0], p[k], p[k + 1]] {
-                            out.pos.push(at(v, y(v) + lift));
+                            out.pos.push(at(v, y(v)));
                             out.colours.push(*colour);
                         }
                     }

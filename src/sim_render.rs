@@ -840,9 +840,7 @@ fn sync_aaa(
                     .as_ref()
                     .filter(|_| u.kind.supply())
                     .and_then(|t| t.roads.deck_height(e, n, VEHICLE_DECK_REACH));
-                // On land a supply truck drives on the road's surface (drawn over the ground).
-                let road = if u.kind.supply() { crate::scenery::ROAD_Y as f64 } else { 0.0 };
-                let at = flat + DVec3::Y * deck.unwrap_or_else(|| ground(flat) + road);
+                let at = flat + DVec3::Y * deck.unwrap_or_else(|| ground(flat));
                 let heading = h0 + turn * a as f32;
                 // Driving (a frame's move, at the simulation's rate): dust behind the hull.
                 let gap = combat.frame_gap.max(1.0) / crate::combat::FS as f32;
@@ -1490,8 +1488,7 @@ pub(crate) fn sync_objects(
             if let Some(depth) = crate::aircraft::gear_depth(model) {
                 let settle =
                     if u.speed == 0 { 1.0 } else { (1.0 - (alt - 12.0) / 48.0).clamp(0.0, 1.0) };
-                pos.0.y -= settle
-                    * (12.0 * crate::world::WU - (depth + crate::aircraft::GEAR_GROUND) as f64);
+                pos.0.y -= settle * (12.0 * crate::world::WU - depth as f64);
             }
             // On a carrier's deck it rides the sea with it.
             let rot = match crate::sea::on_deck(decks, &deck_motion.motion, pos.0) {
@@ -2166,7 +2163,10 @@ fn own_shadow(
                 Transform::from_scale(Vec3::splat(AIRCRAFT_MODEL_SCALE as f32)),
                 Visibility::Hidden,
                 MeshMaterial3d(material),
-                bevy::mesh::MeshTag(mesh_tag(LEVEL_AIRCRAFT, 0, false)),
+                bevy::mesh::MeshTag(
+                    mesh_tag(LEVEL_AIRCRAFT, 0, false)
+                        | crate::scenery::projection::tag(crate::scenery::projection::SHADOW),
+                ),
                 bevy::light::NotShadowCaster,
             ))
             .id();
@@ -2197,8 +2197,7 @@ fn own_shadow(
     vis.set_if_neq(if show { Visibility::Inherited } else { Visibility::Hidden });
     if show {
         let (e, n, _) = crate::world::bevy_to_wu(pos.0);
-        // A little above the ground so it does not fight with the ground overlays.
-        spos.0 = wu_to_bevy(e, n, a.ground_altitude as f64 + 0.6);
+        spos.0 = wu_to_bevy(e, n, a.ground_altitude as f64);
         let (h, _, _) = a.euler();
         tf.rotation = Aircraft::from_euler(h, 0.0, 0.0);
     }
@@ -2336,7 +2335,6 @@ pub fn remote_missile_pose(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sync_remote_pilots(
     mut commands: Commands,
-    scenery: Option<Res<crate::scenery::Scenery>>,
     combat: Res<Combat>,
     mut vis: ResMut<RemoteVisuals>,
     mut library: ResMut<ModelLibrary>,
@@ -2457,14 +2455,6 @@ pub(crate) fn sync_remote_pilots(
         let (pos, rot) = remote_pose(&combat, p);
         if let Ok((mut wp, mut tf, state)) = q.get_mut(v.0) {
             wp.0 = pos + (rot * Vec3::Y * spec.model_lift).as_dvec3();
-            // A helicopter stands on an airfield's paving, as the own (`player::stand_on_paving`).
-            if spec.helicopter
-                && p.on_ground
-                && let Some(sc) = &scenery
-                && pos.y < crate::player::PAVED_BELOW_M
-            {
-                wp.0.y += crate::player::paving_lift(sc, pos, 0.0) as f64;
-            }
             tf.rotation = rot;
             if let Some(mut s) = state {
                 // As the own model: the gear (slots 5, 6: down 3 .. up 0), the bay doors, the

@@ -1,7 +1,8 @@
 """Redraws the runway of every theater master's airbase model: ICAO markings for its size
 (threshold stripes, runway designation numbers from the landing headings, aiming point and
 touchdown zone markings, side stripes, centreline) scaled to fit the runway, and the cratered
-runway it becomes when destroyed. The pad, taxiways, aprons, lights and the coarser detail levels stay as they are.
+runway it becomes when destroyed. The pad, taxiways, aprons, lights and the coarser detail levels stay as they are. The runway's
+object and marking nodes get the `ground` custom property the game reads (ground_extras.py).
 
     blender -b assets-src/blend/<file>.blend --python-exit-code 1 --python tools/models/runway_marks.py
     tools/models/export.sh <file>
@@ -32,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
+import ground_extras  # noqa: E402
 import mklib  # noqa: E402
 from mklib import Geo, Ramp  # noqa: E402
 
@@ -250,6 +252,14 @@ def rebuild(root):
                 mklib.set_geometry(node, night)
             if c.name == lod.name + "_s1v1" and c.type == "MESH":
                 mklib.set_geometry(c, wreck(detail))
+    # What the game reads to draw them in the runway layers (ground_extras.py): the object's
+    # asphalt and tyre marks, and the marking nodes.
+    root["ground"] = {"runway": ground_extras.RUNWAY_COLOURS}
+    for lod in lods[:2]:
+        for suffix in ("_s11v0", "_s11v1"):
+            node = bpy.data.objects.get(lod.name + suffix)
+            if node is not None:
+                node["ground"] = {"layer": "runway_paint"}
 
 
 def main():

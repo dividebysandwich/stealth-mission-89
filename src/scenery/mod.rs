@@ -20,13 +20,13 @@ pub use airfield::{GLIDE_PATH_DEG, PapiSite, approach_to};
 pub use network::Rng;
 pub use obstacles::Obstacle;
 mod content;
-pub(crate) use content::ROAD_Y;
 mod fields;
 mod geom;
 mod ground;
 mod hills_mask;
 mod network;
 mod obstacles;
+pub(crate) mod projection;
 mod skin;
 pub use skin::FlatGround;
 mod style;
@@ -200,16 +200,6 @@ impl Scenery {
     /// The centre of the biggest town or city (metres east, north).
     pub fn biggest_town(&self) -> Option<DVec2> {
         self.net.towns.iter().max_by(|a, b| a.r.total_cmp(&b.r)).map(|t| t.c)
-    }
-
-    /// How high over the ground an airfield's paving is drawn at `p` (metres east, north); 0
-    /// off the airfields.
-    pub fn paved_height(&self, p: DVec2) -> f32 {
-        self.airfields
-            .iter()
-            .filter(|a| a.runway.c.distance_squared(p) < 3000.0f64.powi(2))
-            .find_map(|a| airfield::paved_height(a, p))
-            .unwrap_or(0.0)
     }
 
     /// What the ground is at `p` (metres east, north): water, concrete or land.
@@ -1357,8 +1347,7 @@ fn spawn_geom(
         }
         children.push(e);
     }
-    let flat = geom.flat.into_iter().map(|(k, t)| (k | geom::GROUND, t)).collect();
-    if let Some(m) = multicolour_mesh::<u16>(palette, flat) {
+    if let Some(m) = multicolour_mesh(palette, geom.flat) {
         let e = commands
             .spawn((
                 Mesh3d(meshes.add(m.0)),
@@ -1374,13 +1363,13 @@ fn spawn_geom(
         }
         children.push(e);
     }
-    for (c, lines) in geom.lines {
+    for ((priority, c), lines) in geom.lines {
         children.push(
             commands
                 .spawn((
                     Mesh3d(meshes.add(mesh(PrimitiveTopology::LineList, lines))),
                     MeshMaterial3d(palette.line_material(c)),
-                    tag.clone(),
+                    MeshTag(tag.0 | projection::tag(priority)),
                     bevy::light::NotShadowCaster,
                 ))
                 .id(),

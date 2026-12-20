@@ -72,8 +72,6 @@ const MOUNTAIN_FINE_M: f64 = 12_000.0;
 /// coarse levels is metres, and from the lower polygon's side the step to a higher neighbour
 /// shows the background through as a thin line.
 const OVERLAY_LIFT_M: f64 = 0.5;
-/// Level faces of an airfield model up to this high (model units) are its stacked paving.
-const PAVING_LIFT: f32 = 0.1;
 
 #[allow(clippy::too_many_arguments)]
 fn refine(
@@ -136,19 +134,9 @@ fn refine(
             let mut parts = Vec::new();
             collect(&nodes, lod_node, Mat4::IDENTITY, &mut parts);
             // Destructible or animated models (conditional geometry) are buildings, not terrain.
-            if parts.iter().any(|p| p.mesh.as_ref().is_some_and(|m| done.contains(&m.id()))) {
-                continue;
-            }
-            let lift = OVERLAY_LIFT_M / (LEVEL_UNIT[coarsest[&shape]] * WU);
-            if parts.iter().any(|p| p.cond) {
-                // An airfield: its aprons come down to its runway, for the wheels on them.
-                if lift < 1.0 {
-                    let mut geo = Geometry::read(&parts, &gltf_meshes, &meshes, &colours);
-                    if settle_paving(&mut geo, &parts, lift as f32) {
-                        geo.write(&parts, &mut gltf_meshes, &mut meshes, &materials);
-                        done.extend(parts.iter().filter_map(|p| p.mesh.as_ref().map(|m| m.id())));
-                    }
-                }
+            if parts.iter().any(|p| p.cond)
+                || parts.iter().any(|p| p.mesh.as_ref().is_some_and(|m| done.contains(&m.id())))
+            {
                 continue;
             }
             let mut geo = Geometry::read(&parts, &gltf_meshes, &meshes, &colours);
@@ -178,6 +166,7 @@ fn refine(
                 coasts += 1;
                 changed = true;
             }
+            let lift = OVERLAY_LIFT_M / (LEVEL_UNIT[coarsest[&shape]] * WU);
             if lift < 1.0 && flatten_lifts(&mut geo, lift as f32) {
                 changed = true;
             }
@@ -429,24 +418,6 @@ fn flatten_lifts(geo: &mut Geometry, k: f32) -> bool {
         let tris = prim.tris.iter_mut().filter(|t| flat(&t[..])).flatten();
         let lines = prim.lines.iter_mut().filter(|l| flat(&l[..])).flatten();
         for v in tris.chain(lines) {
-            v.y *= k;
-            prim.changed = true;
-            any = true;
-        }
-    }
-    any
-}
-
-/// Scales the lifts of the level paving of a model with conditional parts (an airfield's
-/// aprons, stacked by fractions of a unit over its runway) by `k`; its markings, lights and
-/// wreckage stay. False when it has none.
-fn settle_paving(geo: &mut Geometry, parts: &[Part], k: f32) -> bool {
-    let mut any = false;
-    for prim in geo.prims.iter_mut().filter(|p| !parts[p.part].cond && !parts[p.part].dots) {
-        let paving = |t: &[Vec3; 3]| {
-            t[0].y > 0.0 && t[0].y < PAVING_LIFT && t.iter().all(|v| (v.y - t[0].y).abs() < 1e-4)
-        };
-        for v in prim.tris.iter_mut().filter(|t| paving(t)).flatten() {
             v.y *= k;
             prim.changed = true;
             any = true;

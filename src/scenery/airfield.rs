@@ -14,15 +14,8 @@ use super::geom::{Geom, PapiLight, rect};
 use super::ground::{Ground, Runway};
 use super::network::{Building, Kind, Rng, Roof, dist_to_segment};
 
-/// Heights of the paved surfaces (metres): just over the theater's own airfield (its runway at
-/// `RUNWAY_Y`, its aprons 1-5 cm higher, `terrain::settle_paving`) and no more, as the aircraft
-/// stand on both at `aircraft::GEAR_GROUND`.
-const RUNWAY_Y: f32 = 0.32;
-const PAD_Y: f32 = 0.38;
-const TAXI_Y: f32 = 0.39;
-const HELIPAD_Y: f32 = 0.40;
-/// Half the side of a helipad (metres).
-const HELIPAD_HALF: f64 = 14.0;
+use super::projection;
+
 const TAXI: u8 = 0xEC;
 /// Depth of the building row behind an apron (metres), on the apron's concrete.
 const BEHIND_APRON: f64 = 50.0;
@@ -532,31 +525,6 @@ pub fn footprint(a: &Airfield) -> Vec<Rect> {
     out
 }
 
-/// How high the airfield's paving is drawn over the ground at `p` (ground metres), if it is
-/// paved there.
-pub fn paved_height(a: &Airfield, p: DVec2) -> Option<f32> {
-    let on_pad = |(c, d): (DVec2, DVec2)| {
-        let r = p - c;
-        r.dot(d).abs() <= HELIPAD_HALF && r.dot(d.perp()).abs() <= HELIPAD_HALF
-    };
-    let on_taxiway =
-        |t: &Taxiway| t.pts.windows(2).any(|s| dist_to_segment(p, s[0], s[1]) <= t.half);
-    let d = p - a.runway.c;
-    if a.helipad.is_some_and(on_pad) {
-        Some(HELIPAD_Y)
-    } else if a.taxiways.iter().any(on_taxiway) {
-        Some(TAXI_Y)
-    } else if a.pads.iter().any(|q| inside_quad(q, p)) {
-        Some(PAD_Y)
-    } else if d.dot(a.runway.axis).abs() <= a.runway.half_len
-        && d.dot(a.runway.axis.perp()).abs() <= a.runway.half_width
-    {
-        Some(RUNWAY_Y)
-    } else {
-        None
-    }
-}
-
 /// The whole airfield's geometry around the runway centre.
 pub fn build(a: &Airfield) -> Geom {
     let rw = &a.runway;
@@ -572,10 +540,10 @@ pub fn build(a: &Airfield) -> Geom {
     // Taxiways: surface, yellow centre line, blue edge lights.
     for (ti, t) in a.taxiways.iter().enumerate() {
         for s in 0..t.pts.len() - 1 {
-            strip(&mut g, &f, &t.pts, s, t.half, TAXI_Y, TAXI);
+            strip(&mut g, &f, &t.pts, s, t.half, projection::TAXI, TAXI);
             let (p, q) = (t.pts[s], t.pts[s + 1]);
             if !on_runway(p) || !on_runway(q) {
-                g.line(MARKING, f.at(p, TAXI_Y + 0.05), f.at(q, TAXI_Y + 0.05));
+                g.paint(projection::PAINT, MARKING, f.at(p, 0.0), f.at(q, 0.0));
             }
             let dir = (q - p).normalize_or_zero();
             let len = p.distance(q);
@@ -593,7 +561,7 @@ pub fn build(a: &Airfield) -> Geom {
                         && !inside_other
                         && !a.pads.iter().any(|pad| inside_quad(pad, lp))
                     {
-                        g.lamp(BLUE, f.at(lp, TAXI_Y + 0.4));
+                        g.lamp(BLUE, f.at(lp, 0.4));
                     }
                 }
                 k += 30.0;
@@ -601,19 +569,15 @@ pub fn build(a: &Airfield) -> Geom {
         }
     }
     for pad in &a.pads {
-        g.ground(PAD, &pad.map(|p| f.at(p, PAD_Y)));
+        g.ground(projection::APRON, PAD, &pad.map(|p| f.at(p, 0.0)));
     }
 
     // Holding points: hold lines across the taxiway and runway guard lights.
     for &(p, d) in &a.holds {
         let n = d.perp();
-        for (off, y) in [(0.0, 0.0), (2.0, 0.0)] {
+        for off in [0.0, 2.0] {
             let c = p + d * off;
-            g.line(
-                MARKING,
-                f.at(c - n * 11.0, TAXI_Y + 0.06 + y),
-                f.at(c + n * 11.0, TAXI_Y + 0.06 + y),
-            );
+            g.paint(projection::PAINT, MARKING, f.at(c - n * 11.0, 0.0), f.at(c + n * 11.0, 0.0));
         }
         for side in [-1.0, 1.0] {
             let base = p + n * side * 15.0;
@@ -716,6 +680,7 @@ fn rubber(g: &mut Geom, f: &Frame, ax: &Axes, l: f64) {
                 let u1 = u0 - end * len;
                 let (v0, v1) = (v, v + skew * len);
                 g.ground(
+                    if wear { projection::WEAR } else { projection::RUBBER },
                     colour,
                     &[
                         ax.at(u0, v0 - half),
@@ -723,7 +688,7 @@ fn rubber(g: &mut Geom, f: &Frame, ax: &Axes, l: f64) {
                         ax.at(u1, v1 + half),
                         ax.at(u0, v0 + half),
                     ]
-                    .map(|p| f.at(p, if wear { RUBBER_Y } else { RUBBER_Y + 0.02 })),
+                    .map(|p| f.at(p, 0.0)),
                 );
             }
         }
@@ -732,14 +697,12 @@ fn rubber(g: &mut Geom, f: &Frame, ax: &Axes, l: f64) {
 
 /// Rubber deposits: per landing direction the worn patches and the streaks (count, colour: the
 /// asphalt's darker neighbour, dark blue-greys as dark in every theater), their spread from the
-/// threshold and off the centreline (metres; the markings are drawn for a runway this wide) and
-/// height (metres: over the asphalt, under the markings).
+/// threshold and off the centreline (metres; the markings are drawn for a runway this wide).
 const RUBBER_WEAR: u8 = 0xEF;
 const RUBBER_KINDS: [(usize, u8); 3] = [(110, RUBBER_WEAR), (40, 0x4E), (16, 0x4F)];
 const RUBBER_FROM: f64 = 140.0;
 const RUBBER_TO: f64 = 700.0;
 const RUBBER_TRACK: (f64, f64) = (2.0, 20.0);
-const RUBBER_Y: f32 = 0.6;
 
 /// A helipad at `c` (metres east, north) facing `d`: square pad, white H and touchdown circle,
 /// green perimeter lights (an airfield's, or a new air defence site's in the field).
@@ -747,22 +710,24 @@ pub(super) fn helipad(g: &mut Geom, f: &Frame, c: DVec2, d: DVec2) {
     let (dx, dy) = (d, d.perp());
     let corner = |x: f64, y: f64| c + dx * x + dy * y;
     g.ground(
+        projection::HELIPAD,
         PAD,
-        &[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
-            .map(|(x, y)| f.at(corner(x * HELIPAD_HALF, y * HELIPAD_HALF), HELIPAD_Y)),
+        &[corner(-14.0, -14.0), corner(14.0, -14.0), corner(14.0, 14.0), corner(-14.0, 14.0)]
+            .map(|p| f.at(p, 0.0)),
     );
-    let y = HELIPAD_Y + 0.05;
+    let y = 0.0;
     for (p, q) in
         [((-4.0, -5.0), (4.0, -5.0)), ((-4.0, 5.0), (4.0, 5.0)), ((0.0, -5.0), (0.0, 5.0))]
     {
-        g.line(WHITE, f.at(corner(p.0, p.1), y), f.at(corner(q.0, q.1), y));
+        g.paint(projection::PAINT, WHITE, f.at(corner(p.0, p.1), y), f.at(corner(q.0, q.1), y));
     }
     for i in 0..16 {
         let (a0, a1) = (
             i as f64 / 16.0 * std::f64::consts::TAU,
             (i + 1) as f64 / 16.0 * std::f64::consts::TAU,
         );
-        g.line(
+        g.paint(
+            projection::PAINT,
             WHITE,
             f.at(c + DVec2::from_angle(a0) * 10.0, y),
             f.at(c + DVec2::from_angle(a1) * 10.0, y),
@@ -770,7 +735,7 @@ pub(super) fn helipad(g: &mut Geom, f: &Frame, c: DVec2, d: DVec2) {
     }
     for i in 0..8 {
         let p = c + DVec2::from_angle(i as f64 / 8.0 * std::f64::consts::TAU) * 14.5;
-        g.lamp(GREEN, f.at(p, PAD_Y + 0.4));
+        g.lamp(GREEN, f.at(p, 0.4));
     }
 }
 
@@ -848,43 +813,51 @@ fn approach(g: &mut Geom, f: &Frame, ax: &Axes, end: f64, l: f64, w: f64) {
 mod tests {
     use super::*;
 
-    /// A north-south runway's southern end (landing northwards) at the origin.
-    fn south_end(friendly: bool) -> PapiSite {
-        PapiSite { aim: DVec2::ZERO, toward: DVec2::NEG_Y, half_width: 40.0, friendly }
-    }
-
-    /// Aircraft stand on every paved surface, not in it or over it.
     #[test]
-    fn wheels_stand_on_the_paving() {
-        for y in [RUNWAY_Y, PAD_Y, TAXI_Y, HELIPAD_Y] {
-            assert!((y - crate::aircraft::GEAR_GROUND).abs() <= 0.055, "paving at {y}");
-        }
-    }
-
-    /// The paving under a helicopter: the topmost of helipad, taxiway, apron and runway.
-    #[test]
-    fn paving_is_found_under_an_aircraft() {
-        let v = DVec2::new;
-        let a = Airfield {
-            runway: Runway { c: DVec2::ZERO, axis: DVec2::Y, half_len: 1000.0, half_width: 40.0 },
-            taxiways: vec![Taxiway { pts: vec![v(100.0, -900.0), v(100.0, 900.0)], half: 12.0 }],
-            pads: vec![[v(105.0, -50.0), v(205.0, -50.0), v(205.0, 50.0), v(105.0, 50.0)]],
+    fn airfield_layers_share_the_wheel_plane() {
+        let c = DVec2::new(340_123.0, -117_123.0);
+        let offset = |x, y| c + DVec2::new(x, y);
+        let g = build(&Airfield {
+            runway: Runway { c, axis: DVec2::Y, half_len: 1100.0, half_width: 40.0 },
+            taxiways: vec![Taxiway { pts: vec![c, offset(110.0, 0.0)], half: 9.0 }],
+            pads: vec![[
+                offset(80.0, -30.0),
+                offset(120.0, -30.0),
+                offset(120.0, 30.0),
+                offset(80.0, 30.0),
+            ]],
+            holds: vec![(offset(70.0, 0.0), DVec2::NEG_X)],
+            helipad: Some((offset(110.0, 10.0), DVec2::Y)),
             buildings: vec![],
-            holds: vec![],
-            helipad: Some((v(180.0, 0.0), DVec2::X)),
             floods: vec![],
             parking: vec![],
             papi: vec![],
-        };
-        for (p, y) in [
-            (v(10.0, 500.0), Some(RUNWAY_Y)),
-            (v(106.0, 0.0), Some(TAXI_Y)),
-            (v(140.0, 0.0), Some(PAD_Y)),
-            (v(185.0, 5.0), Some(HELIPAD_Y)),
-            (v(70.0, 0.0), None),
-        ] {
-            assert_eq!(paved_height(&a, p), y, "at {p}");
+        });
+        let mut priorities = std::collections::BTreeSet::new();
+        for (&key, vertices) in &g.flat {
+            assert!(vertices.iter().all(|v| v.y == 0.0));
+            let word = crate::scenery::geom::detail_word(key);
+            assert_ne!(word & crate::palette_material::WORD_GROUND, 0);
+            assert_eq!(word & crate::palette_material::WORD_WINDOWS, 0);
+            priorities.insert(word >> crate::palette_material::WORD_KEY_SHIFT);
         }
+        use projection::*;
+        assert_eq!(
+            priorities.into_iter().collect::<Vec<_>>(),
+            [APRON, TAXI, HELIPAD, WEAR, RUBBER]
+        );
+        assert!(g.lines.contains_key(&(PAINT, MARKING)));
+        for (&(priority, _), ends) in &g.lines {
+            if priority == PAINT {
+                assert!(ends.iter().all(|p| p.y == 0.0));
+            }
+        }
+        assert!(g.lamps.iter().any(|(_, p)| p.y > 0.0));
+    }
+
+    /// A north-south runway's southern end (landing northwards) at the origin.
+    fn south_end(friendly: bool) -> PapiSite {
+        PapiSite { aim: DVec2::ZERO, toward: DVec2::NEG_Y, half_width: 40.0, friendly }
     }
 
     /// The ILS takes a friendly runway end ahead from 20 nmi out and well off the centreline,

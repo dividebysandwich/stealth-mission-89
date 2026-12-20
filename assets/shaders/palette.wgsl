@@ -29,6 +29,19 @@ const TAG_VERTEX_HAZE: u32 = 1073741824u;
 // The rolling hills' ground (palette_material.rs `TAG_HILLS`): shaded by its slope in the
 // classic look too.
 const TAG_HILLS: u32 = 65536u;
+// scenery/projection.rs (its test `shader_constants_match` keeps these equal): a ground
+// surface's drawing key is 11 bits of the mesh tag from bit 18, or of a ground vertex's colour
+// word from bit 21. Each key moves the surface PRIORITY_STEP of its distance towards the camera,
+// and each key above PRIORITY_KNEE (the generated layers, which follow the terrain exactly)
+// PRIORITY_STEP_HI: the coplanar runway layers are a few keys apart and need that margin.
+const PROJECT_TILE: u32 = 536870912u;
+const PRIORITY_STEP: f32 = 0.0000005;
+const PRIORITY_STEP_HI: f32 = 0.000008;
+const PRIORITY_KNEE: f32 = 368.0;
+const PRIORITY_SHIFT: u32 = 18u;
+const PRIORITY_MASK: u32 = 2047u;
+const WORD_KEY_SHIFT: u32 = 21u;
+const WORD_GROUND: u32 = 524288u;
 // A vertex lit as flat ground whatever the face (palette_material.rs `WORD_FLAT_LIT`, above its
 // colour word: the hills' skirts).
 const WORD_FLAT_LIT: u32 = 65536u;
@@ -340,16 +353,36 @@ fn level_unit(code: u32) -> f32 {
 fn vertex(v: Vertex) -> VertexOutput {
     var out: VertexOutput;
     let world_from_local = mesh_functions::get_world_from_local(v.instance_index);
+    let tag = mesh_functions::get_tag(v.instance_index);
+    var priority = 0.0;
 #ifdef OCEAN_GRID
     let placed = ocean_vertex(v.position);
     let world = placed[0];
     out.ocean = placed[1];
 #else
-    let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0));
+    var local = v.position;
+    if ((tag & (TAG_SMOKE | TAG_DOT_SPOT | 128u)) == 0u) {
+        priority = f32((tag >> PRIORITY_SHIFT) & PRIORITY_MASK);
+        if ((tag & PROJECT_TILE) != 0u) {
+            // Only flat tile primitives carry this tag: the converter stacked their faces
+            // a few hundredths of a unit apart. Their order is in the key (the primitive's
+            // rank, models.rs), so the stacking is flattened onto the tile's plane.
+            local.y = 0.0;
+        }
+#ifdef VERTEX_WORD
+        if ((v.word & WORD_GROUND) != 0u || (tag & TAG_HILLS) != 0u) {
+            priority = f32((v.word >> WORD_KEY_SHIFT) & PRIORITY_MASK);
+        }
+#endif
+    }
+    let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(local, 1.0));
 #endif
     out.world_position = world.xyz;
     out.clip_position = position_world_to_clip(world.xyz);
-    let tag = mesh_functions::get_tag(v.instance_index);
+    // Relative reverse-Z bias: larger priorities win even at long range.
+    // Screen coordinates, lighting, shadows and the physical surface stay put.
+    let bias = min(priority, PRIORITY_KNEE) * PRIORITY_STEP + max(priority - PRIORITY_KNEE, 0.0) * PRIORITY_STEP_HI;
+    out.clip_position.z *= 1.0 + bias;
     out.warm = select(0u, 1u, (tag & (TAG_WARM | 128u)) != 0u) | select(0u, 2u, (tag & 7u) == 5u)
         | select(0u, 4u, (tag & (TAG_DOT_SPOT | 128u)) == (TAG_DOT_SPOT | 128u))
         | select(0u, 8u, (tag & (TAG_HILLS | TAG_SMOKE | TAG_DOT_SPOT | 128u)) == TAG_HILLS)
