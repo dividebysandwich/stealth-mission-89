@@ -210,29 +210,44 @@ mod tests {
         assert!(ranks(&[]).is_empty());
     }
 
-    /// The shader's copy of these numbers is the one that draws: they must be the same.
+    /// The shaders' copies of these numbers are the ones that draw: they must be the same, in
+    /// the palette shader and in the GL VR renderer's (`glvr`).
     #[test]
     fn shader_constants_match() {
-        let wgsl = include_str!("../../assets/shaders/palette.wgsl");
-        let value = |name: &str| -> String {
-            let line = wgsl
-                .lines()
-                .find(|l| l.trim_start().starts_with(&format!("const {name}")))
-                .unwrap_or_else(|| panic!("palette.wgsl has no `{name}`"));
-            line.split('=').nth(1).unwrap().trim().trim_end_matches(';').to_string()
-        };
-        assert_eq!(value("PROJECT_TILE: u32"), format!("{PROJECT_TILE}u"));
-        assert_eq!(value("PRIORITY_STEP: f32").parse::<f32>().unwrap(), STEP);
-        assert_eq!(value("PRIORITY_STEP_HI: f32").parse::<f32>().unwrap(), STEP_HI);
-        assert_eq!(value("PRIORITY_KNEE: f32").parse::<f32>().unwrap(), KNEE);
+        let shaders = [
+            ("palette.wgsl", include_str!("../../assets/shaders/palette.wgsl"), true),
+            ("gl/palette.glsl", include_str!("../../assets/shaders/gl/palette.glsl"), false),
+        ];
+        for (file, src, wgsl) in shaders {
+            let value = |name: &str, ty: &str| -> String {
+                let decl = if wgsl {
+                    format!("const {name}: {ty}")
+                } else {
+                    format!("const {} {name}", if ty == "u32" { "uint" } else { "float" })
+                };
+                let line = src
+                    .lines()
+                    .find(|l| l.trim_start().starts_with(&format!("{decl} ")))
+                    .unwrap_or_else(|| panic!("{file} has no `{name}`"));
+                line.split('=').nth(1).unwrap().trim().trim_end_matches(';').to_string()
+            };
+            let float = |name: &str| value(name, "f32").parse::<f32>().unwrap();
+            assert_eq!(value("PROJECT_TILE", "u32"), format!("{PROJECT_TILE}u"), "{file}");
+            assert_eq!(float("PRIORITY_STEP"), STEP, "{file}");
+            assert_eq!(float("PRIORITY_STEP_HI"), STEP_HI, "{file}");
+            assert_eq!(float("PRIORITY_KNEE"), KNEE, "{file}");
+            let shift = format!("{}u", tag(1).trailing_zeros());
+            assert_eq!(value("PRIORITY_SHIFT", "u32"), shift, "{file}");
+            assert_eq!(value("PRIORITY_MASK", "u32"), format!("{KEY_MAX}u"), "{file}");
+            // A ground vertex's colour word keeps the key from `WORD_KEY_SHIFT` up.
+            let word_shift = crate::palette_material::WORD_KEY_SHIFT;
+            assert_eq!(value("WORD_KEY_SHIFT", "u32"), format!("{word_shift}u"), "{file}");
+            let ground = crate::palette_material::WORD_GROUND;
+            assert_eq!(value("WORD_GROUND", "u32"), format!("{ground}u"), "{file}");
+        }
         // The tile keys all lie below the knee, the generated layers at or above it.
         assert!(tile(0, TILE_SLOTS - 1, TILE_SUB - 1) < KNEE as u32 && ROAD == KNEE as u32);
-        assert_eq!(value("PRIORITY_SHIFT: u32"), format!("{}u", tag(1).trailing_zeros()));
-        assert_eq!(value("PRIORITY_MASK: u32"), format!("{KEY_MAX}u"));
-        // A ground vertex's colour word keeps the key from `WORD_KEY_SHIFT` up.
-        let shift = crate::palette_material::WORD_KEY_SHIFT;
-        assert_eq!(value("WORD_KEY_SHIFT: u32"), format!("{shift}u"));
-        assert!(shift + KEY_BITS <= 32);
+        assert!(crate::palette_material::WORD_KEY_SHIFT + KEY_BITS <= 32);
     }
 
     #[test]

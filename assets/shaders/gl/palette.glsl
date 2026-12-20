@@ -117,6 +117,17 @@ const uint TAG_DOT_FAR = 2147483648u;
 const uint TAG_VERTEX_HAZE = 1073741824u;
 const uint TAG_HILLS = 65536u;
 const uint WORD_FLAT_LIT = 65536u;
+// palette.wgsl's ground drawing keys (scenery/projection.rs, whose `shader_constants_match`
+// test checks these too): a key moves a surface PRIORITY_STEP of its distance towards the eye,
+// PRIORITY_STEP_HI per key above PRIORITY_KNEE.
+const uint PROJECT_TILE = 536870912u;
+const float PRIORITY_STEP = 0.0000005;
+const float PRIORITY_STEP_HI = 0.000008;
+const float PRIORITY_KNEE = 368.0;
+const uint PRIORITY_SHIFT = 18u;
+const uint PRIORITY_MASK = 2047u;
+const uint WORD_KEY_SHIFT = 21u;
+const uint WORD_GROUND = 524288u;
 // palette.wgsl `FLAG_GLOW`: the towns' glowing lamps.
 const uint FLAG_GLOW = 1024u;
 const float DOT_FAR_MIN = 3000.0;
@@ -265,15 +276,30 @@ float level_unit(uint code) {
 
 void main() {
     vec3 eye = u_eye[VIEW];
-    vec4 world = a_model * vec4(a_position, 1.0);
+    uint tag = a_tag;
+    // A ground surface's drawing key (palette.wgsl `vertex`): flat tile primitives flattened
+    // onto their tile's plane, the key's order kept by a relative reversed-depth bias.
+    vec3 local = a_position;
+    float priority = 0.0;
+    if ((u_flags & FLAG_OCEAN) == 0u && (tag & (TAG_SMOKE | TAG_DOT_SPOT | 128u)) == 0u) {
+        priority = float((tag >> PRIORITY_SHIFT) & PRIORITY_MASK);
+        if ((tag & PROJECT_TILE) != 0u) {
+            local.y = 0.0;
+        }
+        if (u_word == WORD_PER_VERTEX && ((a_word & WORD_GROUND) != 0u || (tag & TAG_HILLS) != 0u)) {
+            priority = float((a_word >> WORD_KEY_SHIFT) & PRIORITY_MASK);
+        }
+    }
+    vec4 world = a_model * vec4(local, 1.0);
     v_ocean = vec4(0.0);
     if ((u_flags & FLAG_OCEAN) != 0u) {
         world = ocean_vertex(a_position);
     }
     v_world = world.xyz;
     gl_Position = u_view_proj[VIEW] * world;
+    gl_Position.z *= 1.0 + min(priority, PRIORITY_KNEE) * PRIORITY_STEP
+        + max(priority - PRIORITY_KNEE, 0.0) * PRIORITY_STEP_HI;
     v_word = u_word == WORD_PER_VERTEX ? a_word & 0xFFFFu : u_word;
-    uint tag = a_tag;
     v_warm = ((tag & (TAG_WARM | 128u)) != 0u ? 1u : 0u) | (((tag & 7u) == 5u) ? 2u : 0u)
         | ((tag & (TAG_DOT_SPOT | 128u)) == (TAG_DOT_SPOT | 128u) ? 4u : 0u)
         | ((tag & (TAG_HILLS | TAG_SMOKE | TAG_DOT_SPOT | 128u)) == TAG_HILLS ? 8u : 0u)
