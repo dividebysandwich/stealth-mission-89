@@ -17,6 +17,8 @@ use crate::models::ModelAssets;
 use crate::palette::{VgaPalette, index_from_name};
 use crate::world::{ShapeHandles, Theater, WU};
 
+use super::projection;
+
 /// Bucket size of the spatial indexes (metres).
 pub const CELL: f64 = 500.0;
 /// Clearance around raised tile geometry and concrete (metres).
@@ -94,6 +96,8 @@ struct FlatTri {
     p: [Vec2; 3],
     /// Painter's order: coarse levels first, then the cell's list order.
     order: u32,
+    /// Its drawing key (`projection`).
+    key: u32,
     surface: Surface,
     /// Model colour.
     colour: u8,
@@ -101,11 +105,12 @@ struct FlatTri {
     y: f32,
 }
 
-/// A flat ground polygon of the theater (metres), its painter's order, model colour and height
-/// in its model (metres).
+/// A flat ground polygon of the theater (metres), its drawing key, model colour and height in
+/// its model (metres).
 pub struct Overlay {
     pub p: [Vec2; 3],
-    pub order: u32,
+    /// Its drawing key (`projection`): the same as on level ground.
+    pub key: u32,
     pub colour: u8,
     pub y: f32,
 }
@@ -149,8 +154,13 @@ impl FlatTri {
 /// Geometry of one tile shape that matters here, in model units (x east, y north).
 #[derive(Default)]
 struct ShapeGeom {
-    /// Flat polygons: corners, surface, model colour and height (model units).
-    flat: Vec<([Vec2; 3], Surface, u8, f32)>,
+    /// Flat polygons: corners, surface, model colour, height (model units), and whether a
+    /// runway's marking.
+    flat: Vec<([Vec2; 3], Surface, u8, f32, bool)>,
+    /// The polygons' painter's rank (`projection::ranks`), by kind.
+    ranks: Vec<u32>,
+    /// A runway: its surfaces and markings are drawn in the runway layers.
+    runway: bool,
     /// Footprint of the raised geometry.
     raised: Option<Rect>,
     /// Flat lines in the road greys.
@@ -421,14 +431,13 @@ impl Ground {
         let mut ids: Vec<u32> = self.tri_index.around(min, max).collect();
         ids.sort_unstable();
         ids.dedup();
-        let mut out: Vec<Overlay> = ids
+        let mut tris: Vec<&FlatTri> = ids
             .into_iter()
             .map(|i| &self.tris[i as usize])
             .filter(|t| t.surface != Surface::Water && t.overlaps(lo, hi))
-            .map(|t| Overlay { p: t.p, order: t.order, colour: t.colour, y: t.y })
             .collect();
-        out.sort_by_key(|o| o.order);
-        out
+        tris.sort_by_key(|t| t.order);
+        tris.into_iter().map(|t| Overlay { p: t.p, key: t.key, colour: t.colour, y: t.y }).collect()
     }
 
     /// The footprints of the raised tile objects the hills don't keep flat ground for (smaller
@@ -463,14 +472,22 @@ impl Ground {
         for &Placed { lod, k, shape, origin, scale } in &src.objects {
             let geom = src.shapes.get(&shape).unwrap_or(&none);
             let place = |p: Vec2| origin + p * scale;
-            for (j, (tri, s, colour, y)) in geom.flat.iter().enumerate() {
+            for (j, (tri, s, colour, y, paint)) in geom.flat.iter().enumerate() {
+                let rank = geom.ranks.get(j).copied().unwrap_or(0);
+                let key = match (geom.runway, *paint) {
+                    (true, true) => projection::ranked(projection::RUNWAY_PAINT, rank),
+                    (true, false) if crate::models::is_runway_colour(*colour) => {
+                        projection::ranked(projection::RUNWAY, rank)
+                    }
+                    _ => projection::tile(lod as u32, k as u32, rank),
+                };
                 let p = tri.map(place);
                 let id = g.tris.len() as u32;
                 let (min, max) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
                 g.tri_index.insert(min.as_dvec2(), max.as_dvec2(), id);
                 let order =
                     ((4 - lod as u32) << 28) | ((k as u32 & 0xFFF) << 16) | (j as u32 & 0xFFFF);
-                g.tris.push(FlatTri { p, order, surface: *s, colour: *colour, y: y * scale });
+                g.tris.push(FlatTri { p, order, key, surface: *s, colour: *colour, y: y * scale });
                 if *s == Surface::Solid {
                     g.add_box(Rect::from_corners(min, max).inflate(SOLID_MARGIN), false);
                 }
@@ -657,6 +674,16 @@ fn extract(
     let materials: HashMap<AssetId<GltfMaterial>, &str> =
         gltf.named_materials.iter().map(|(n, h)| (h.id(), n.as_ref())).collect();
     walk(assets, node, Transform::IDENTITY, false, false, &materials, remap, day, &mut geom);
+    // Painter's ranks like the flat world's tile objects (`models::TileLayout`), among the
+    // surfaces and among a runway's markings.
+    geom.ranks = vec![0; geom.flat.len()];
+    for paint in [false, true] {
+        let of: Vec<usize> = (0..geom.flat.len()).filter(|&j| geom.flat[j].4 == paint).collect();
+        let ranks = projection::ranks(&of.iter().map(|&j| geom.flat[j].3).collect::<Vec<_>>());
+        for (&j, r) in of.iter().zip(ranks) {
+            geom.ranks[j] = r;
+        }
+    }
     geom
 }
 
@@ -679,6 +706,8 @@ fn walk(
     if (name.contains("_lod") && !lod0) || name.contains("_s1v1") || name.contains("_dots_") {
         return;
     }
+    geom.runway |= crate::models::is_runway_node(name);
+    let paint = crate::models::is_runway_paint(name);
     let tf = parent.mul_transform(node.transform);
     let forest = in_forest || name.ends_with("_forest");
     if lod0 && let Some(mesh) = node.mesh.as_ref().and_then(|m| assets.meshes.get(m)) {
@@ -738,7 +767,7 @@ fn walk(
                                 geom.runways.push(r);
                             }
                         }
-                        geom.flat.push((q, s, colour, (p[0].y + p[1].y + p[2].y) / 3.0));
+                        geom.flat.push((q, s, colour, (p[0].y + p[1].y + p[2].y) / 3.0, paint));
                     }
                 } else {
                     geom.solid.push(p.map(|v| Vec3::new(v.x, -v.z, v.y)));

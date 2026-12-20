@@ -4,7 +4,8 @@
 //! the rest of the flight (the oldest go once there are `MAX_MARKS`).
 //!
 //! Each mark is one small mesh of several palette colours that follows the rolling hills,
-//! lifted over the theater's flat overlays (over the runways and roads on concrete).
+//! a little over the ground and drawn in the `SCORCH` layer, over the theater's flat overlays
+//! (runways, roads, markings) at any distance.
 
 use std::collections::VecDeque;
 
@@ -14,7 +15,7 @@ use bevy::mesh::{MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 
 use crate::palette::Palette;
-use crate::palette_material::{ATTRIBUTE_PALETTE_WORD, WORD_GROUND, mesh_tag};
+use crate::palette_material::{ATTRIBUTE_PALETTE_WORD, WORD_GROUND, WORD_KEY_SHIFT, mesh_tag};
 use crate::settings::AppState;
 use crate::world::WorldPos;
 
@@ -56,11 +57,10 @@ impl Mark {
 
 /// Marks kept at once.
 const MAX_MARKS: usize = 200;
-/// Height of a mark over the ground (metres): over the fields on land, over the runways,
-/// taxiways, roads and their markings on concrete. Each mark is a little higher than the last,
-/// so overlapping ones don't fight.
-const LAND_Y: f32 = 0.2;
-const CONCRETE_Y: f32 = 1.05;
+/// Height of a mark over the ground (metres). The flat overlays are projected onto the ground
+/// and the mark's layer is over them, so concrete needs no more than land. Each mark is a
+/// little higher than the last, so overlapping ones don't fight.
+const MARK_Y: f32 = 0.2;
 const STEP_Y: f32 = 0.015;
 const STEPS: usize = 8;
 /// Colours: scorched ground (the asphalt's darkest grey), the blackened middle and the crater
@@ -142,7 +142,7 @@ fn spawn_marks(
         }
         let ground =
             |x: f64, z: f64| theater.as_ref().map_or(0.0, |t| t.hills.ground_m(x, -z) as f64);
-        let lift = if concrete { CONCRETE_Y } else { LAND_Y } + STEP_Y * (s.made % STEPS) as f32;
+        let lift = MARK_Y + STEP_Y * (s.made % STEPS) as f32;
         s.made += 1;
         let floor = ground(pos.x, pos.z);
         let centre = DVec3::new(pos.x, floor + lift as f64, pos.z);
@@ -263,7 +263,9 @@ fn mark_mesh(palette: &Palette, tris: Vec<(u8, [Vec3; 3])>) -> Mesh {
             t.swap(1, 2);
         }
         pos.extend(t);
-        let word = palette.word(colour) as u32 | WORD_GROUND;
+        let word = palette.word(colour) as u32
+            | WORD_GROUND
+            | (crate::scenery::projection::SCORCH << WORD_KEY_SHIFT);
         words.extend([word; 3]);
     }
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())

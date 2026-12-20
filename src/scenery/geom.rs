@@ -14,8 +14,9 @@ pub struct Geom {
     pub solid: BTreeMap<u32, Vec<Vec3>>,
     /// Ground-level surfaces (roads, fields), by colour byte and detail bits (`FURROW_X`,
     /// `FURROW_Z`).
-    pub flat: BTreeMap<u16, Vec<Vec3>>,
-    pub lines: BTreeMap<u8, Vec<Vec3>>,
+    pub flat: BTreeMap<u32, Vec<Vec3>>,
+    /// Lines by ground priority (zero for ordinary 3D lines) and colour.
+    pub lines: BTreeMap<(u32, u8), Vec<Vec3>>,
     /// Lights shown at night (street lamps, windows, beacons) with their colours, in drawing
     /// order: where two overlap, the later one is on top.
     pub lamps: Vec<(u8, Vec3)>,
@@ -53,12 +54,12 @@ fn wall_angle(out: Vec3) -> u32 {
 /// The colour word bits of a key's detail bits (`palette_material::WORD_FURROW_X`).
 pub fn detail_word(key: u32) -> u32 {
     use crate::palette_material::{
-        WORD_FURROW_X, WORD_FURROW_Z, WORD_GROUND, WORD_WALL_ANGLE, WORD_WINDOWS,
+        WORD_FURROW_X, WORD_FURROW_Z, WORD_GROUND, WORD_KEY_SHIFT, WORD_WALL_ANGLE, WORD_WINDOWS,
     };
     let key16 = key as u16;
     (if key16 & FURROW_X != 0 { WORD_FURROW_X } else { 0 })
         | (if key16 & FURROW_Z != 0 { WORD_FURROW_Z } else { 0 })
-        | (if key16 & GROUND != 0 { WORD_GROUND } else { 0 })
+        | (if key16 & GROUND != 0 { WORD_GROUND | ((key >> 16) << WORD_KEY_SHIFT) } else { 0 })
         | (if key16 & WINDOWS != 0 { WORD_WINDOWS | ((key >> 16) << WORD_WALL_ANGLE) } else { 0 })
 }
 
@@ -107,17 +108,22 @@ impl Geom {
     }
 
     /// A flat ground polygon (facing up, unshaded, no shadow).
-    pub fn ground(&mut self, c: u8, pts: &[Vec3]) {
-        self.ground_detail(c as u16, pts);
+    pub fn ground(&mut self, priority: u32, c: u8, pts: &[Vec3]) {
+        self.ground_detail(priority, c as u16, pts);
     }
 
     /// A flat ground polygon with detail bits over its colour byte (`FURROW_X`, `FURROW_Z`).
-    pub fn ground_detail(&mut self, key: u16, pts: &[Vec3]) {
+    pub fn ground_detail(&mut self, priority: u32, key: u16, pts: &[Vec3]) {
+        let key = (priority << 16) | u32::from(key | GROUND);
         fan(self.flat.entry(key).or_default(), pts, Vec3::Y);
     }
 
     pub fn line(&mut self, c: u8, a: Vec3, b: Vec3) {
-        self.lines.entry(c).or_default().extend([a, b]);
+        self.paint(0, c, a, b);
+    }
+
+    pub fn paint(&mut self, priority: u32, c: u8, a: Vec3, b: Vec3) {
+        self.lines.entry((priority, c)).or_default().extend([a, b]);
     }
 
     pub fn lamp(&mut self, c: u8, p: Vec3) {

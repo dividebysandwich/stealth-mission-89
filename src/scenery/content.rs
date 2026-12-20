@@ -18,6 +18,7 @@ use super::geom::{self, Geom, rect, ring};
 use super::network::{
     Building, Kind, Network, PowerLine, Rng, RoadKind, Roof, TownKind, hash, noise, street_spacing,
 };
+use super::projection;
 use super::style::{Style, Tree};
 use crate::dots::{GlowKind, GlowTint, glow_word};
 
@@ -28,16 +29,9 @@ pub const FIELD_BLOCK: f64 = 4000.0;
 /// Block size of the coarse tiers (town, distant trees): 2x2 blocks in one mesh, a quarter of
 /// the draws.
 pub const COARSE_BLOCK: f64 = 2000.0;
-/// Heights of the fields and shelterbelt strips: above the coarsest ground overlays (sea,
-/// lakes), below the finer ones (woods, airfields) and the roads.
-const FIELD_Y: f32 = 0.08;
-const BELT_Y: f32 = 0.11;
 const BELT: u8 = 0xAC;
-/// Height of road surfaces above the ground overlays (metres).
-pub(crate) const ROAD_Y: f32 = 0.9;
 /// The built-up ground of towns and cities: concrete in a few shades, between the fields and
 /// the roads.
-const PAVED_Y: f32 = 0.5;
 const PAVED: [u8; 4] = [0xE9, 0xEA, 0xE9, 0xE8];
 /// Paved where a town's core (1 at the centre, 0 at the edge) is above this, give or take
 /// `PAVED_RAGGED` (the edge of the paving wanders), so the outskirts' houses keep gardens.
@@ -769,12 +763,6 @@ mod light_tests {
     }
 }
 
-/// The longest edge of the ground's triangles and lines laid on the hills (metres): well under
-/// the drawn ground's grid (`stealth_sim::hills::GRID_M`), so they follow its slopes.
-const DRAPE_EDGE: f32 = 16.0;
-/// Lines up to this high are on the ground (roads' centre lines), higher ones span between
-/// things standing on it (wires).
-const DRAPE_LINE_Y: f32 = 2.0;
 /// How far a block's geometry may reach past its edge (metres).
 const DRAPE_MARGIN: f64 = 300.0;
 
@@ -787,14 +775,16 @@ pub(super) fn drape(hills: &stealth_sim::hills::Hills, f: &Frame, g: &mut Geom) 
     };
     let raise = |v: &mut Vec3| v.y += patch.ground_m(f.o.x + v.x as f64, f.o.y - v.z as f64);
     for tris in g.flat.values_mut() {
-        *tris = split_tris(tris);
+        *tris = split_tris(tris, f.o);
         tris.iter_mut().for_each(raise);
     }
     for tris in g.solid.values_mut() {
         tris.iter_mut().for_each(raise);
     }
-    for lines in g.lines.values_mut() {
-        *lines = split_lines(lines);
+    for (&(priority, _), lines) in &mut g.lines {
+        if priority != 0 {
+            *lines = split_lines(lines, f.o);
+        }
         lines.iter_mut().for_each(raise);
     }
     g.lamps.iter_mut().for_each(|(_, p)| raise(p));
@@ -803,41 +793,98 @@ pub(super) fn drape(hills: &stealth_sim::hills::Hills, f: &Frame, g: &mut Geom) 
     g.papi.iter_mut().for_each(|l| raise(&mut l.pos));
 }
 
-/// Triangles split at their longest edges until none is longer than `DRAPE_EDGE`.
-fn split_tris(tris: &[Vec3]) -> Vec<Vec3> {
+/// Cut projected surfaces on the same grid and SW-NE diagonal as Patch::ground_m.
+/// Merely subdividing long edges leaves chords cutting through convex slopes.
+fn split_tris(tris: &[Vec3], origin: DVec2) -> Vec<Vec3> {
+    use stealth_sim::hills::GRID_M;
     let mut out = Vec::with_capacity(tris.len());
-    let mut todo: Vec<[Vec3; 3]> = tris.as_chunks::<3>().0.to_vec();
-    while let Some(t) = todo.pop() {
-        let len = [0, 1, 2].map(|k| t[k].xz().distance_squared(t[(k + 1) % 3].xz()));
-        let k = (0..3).max_by(|&a, &b| len[a].total_cmp(&len[b])).unwrap();
-        if len[k] <= DRAPE_EDGE * DRAPE_EDGE {
-            out.extend(t);
-            continue;
+    let offset = origin.rem_euclid(DVec2::splat(GRID_M)).as_vec2();
+    let step = GRID_M as f32;
+    for t in tris.as_chunks::<3>().0 {
+        let p = t.map(|v| Vec2::new(v.x, -v.z));
+        let cell = |v: Vec2| ((v + offset) / step).floor().as_ivec2();
+        let lo = cell(p[0].min(p[1]).min(p[2]));
+        let hi = cell(p[0].max(p[1]).max(p[2]));
+        for y in lo.y..=hi.y {
+            for x in lo.x..=hi.x {
+                let a = Vec2::new(x as f32, y as f32) * step - offset;
+                let b = a + Vec2::X * step;
+                let c = a + Vec2::splat(step);
+                let d = a + Vec2::Y * step;
+                for tri in [[a, b, c], [a, c, d]] {
+                    let poly = super::skin::clip(&p, tri);
+                    for i in 2..poly.len() {
+                        let [u, v, w] = [poly[0], poly[i - 1], poly[i]];
+                        if (v - u).perp_dot(w - u).abs() > 1e-6 {
+                            out.extend([u, v, w].map(|q| Vec3::new(q.x, 0.0, -q.y)));
+                        }
+                    }
+                }
+            }
         }
-        let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
-        let m = (a + b) * 0.5;
-        todo.push([a, m, c]);
-        todo.push([m, b, c]);
     }
     out
 }
 
-/// Ground lines (`DRAPE_LINE_Y`) split into pieces of up to `DRAPE_EDGE`.
-fn split_lines(lines: &[Vec3]) -> Vec<Vec3> {
+/// Split paint at grid lines and diagonals. Wires and other 3D lines keep their endpoints.
+fn split_lines(lines: &[Vec3], origin: DVec2) -> Vec<Vec3> {
+    use stealth_sim::hills::GRID_M;
     let mut out = Vec::with_capacity(lines.len());
-    for l in lines.as_chunks::<2>().0 {
-        let (a, b) = (l[0], l[1]);
-        if a.y.max(b.y) > DRAPE_LINE_Y {
-            out.extend(l);
-            continue;
+    let axes = |p: Vec3| {
+        let v = (origin + DVec2::new(p.x as f64, -p.z as f64)) / GRID_M;
+        [v.x, v.y, v.x - v.y]
+    };
+    let mut cuts = Vec::new();
+    for &[a, b] in lines.as_chunks::<2>().0 {
+        cuts.clear();
+        cuts.extend([0.0f32, 1.0]);
+        for (u, v) in axes(a).into_iter().zip(axes(b)) {
+            for k in (u.min(v).floor() as i64 + 1)..(u.max(v).ceil() as i64) {
+                cuts.push(((k as f64 - u) / (v - u)) as f32);
+            }
         }
-        let n = (a.xz().distance(b.xz()) / DRAPE_EDGE).ceil().max(1.0) as usize;
-        for i in 0..n {
-            out.push(a.lerp(b, i as f32 / n as f32));
-            out.push(a.lerp(b, (i + 1) as f32 / n as f32));
+        cuts.sort_unstable_by(f32::total_cmp);
+        cuts.dedup();
+        for pair in cuts.windows(2) {
+            out.extend([a.lerp(b, pair[0]), a.lerp(b, pair[1])]);
         }
     }
     out
+}
+
+#[test]
+fn projected_geometry_follows_grid_and_diagonal() {
+    use stealth_sim::hills::GRID_M;
+    let origin = DVec2::new(-10007.25, 10010.0);
+    let point = |x: f32, y: f32| Vec3::new(x, 0.0, -y);
+    let (a, b, c) = (point(-30.0, -10.0), point(50.0, -10.0), point(-30.0, 50.0));
+    let tris = split_tris(&[a, b, c], origin);
+    let lines = split_lines(&[a, b], origin);
+    let inside = |vertices: &[Vec3]| {
+        let step = GRID_M as f32;
+        let coords = |p: Vec3| {
+            let v = origin.as_vec2() + Vec2::new(p.x, -p.z);
+            Vec3::new(v.x, v.y, v.x - v.y) / step
+        };
+        let centre = vertices.iter().copied().map(coords).sum::<Vec3>() / vertices.len() as f32;
+        let lo = centre.floor();
+        for &v in vertices {
+            let d = coords(v) - lo;
+            assert!(d.min_element() >= -0.0001 && d.max_element() <= 1.0001);
+        }
+    };
+    let mut area = 0.0;
+    for t in tris.as_chunks::<3>().0 {
+        inside(t);
+        area += (t[1] - t[0]).cross(t[2] - t[0]).y * 0.5;
+    }
+    assert!((area - 2400.0).abs() < 0.01);
+    let mut length = 0.0;
+    for l in lines.as_chunks::<2>().0 {
+        inside(l);
+        length += l[0].distance(l[1]);
+    }
+    assert!((length - 80.0).abs() < 0.001);
 }
 
 /// What a farmland section is used for.
@@ -917,14 +964,15 @@ fn in_field(sc: &Scenery, land: &Farmland, seed: u64, p: DVec2) -> bool {
 fn farmland(sc: &Scenery, f: &Frame, min: DVec2, max: DVec2, g: &mut Geom) {
     let Some(style) = &sc.style else { return };
     let Some(land) = style.farmland else { return };
-    let quad = |g: &mut Geom, lo: DVec2, hi: DVec2, y: f32, c: u16| {
+    let quad = |g: &mut Geom, lo: DVec2, hi: DVec2, priority: u32, c: u16| {
         g.ground_detail(
+            priority,
             c,
             &[
-                f.at(lo, y),
-                f.at(DVec2::new(hi.x, lo.y), y),
-                f.at(hi, y),
-                f.at(DVec2::new(lo.x, hi.y), y),
+                f.at(lo, 0.0),
+                f.at(DVec2::new(hi.x, lo.y), 0.0),
+                f.at(hi, 0.0),
+                f.at(DVec2::new(lo.x, hi.y), 0.0),
             ],
         );
     };
@@ -955,11 +1003,11 @@ fn farmland(sc: &Scenery, f: &Frame, min: DVec2, max: DVec2, g: &mut Geom) {
             // The crop rows run along the field's length.
             let size = hi - lo;
             let rows = if size.x >= size.y { geom::FURROW_X } else { geom::FURROW_Z };
-            quad(g, lo, hi, FIELD_Y, field.colour as u16 | rows);
+            quad(g, lo, hi, projection::FIELD, field.colour as u16 | rows);
         }
         for (a, b) in fields::belts(land, style.seed, sx, sy) {
             if let Some((lo, hi)) = belt_rect(sc, land, a, b) {
-                quad(g, lo, hi, BELT_Y, BELT as u16);
+                quad(g, lo, hi, projection::BELT, BELT as u16);
             }
         }
     }
@@ -995,7 +1043,7 @@ fn paving(sc: &Scenery, f: &Frame, g: &mut Geom) {
                     continue;
                 }
                 let shade = PAVED[(hash(id as u64, i, j, 0x9A) % PAVED.len() as u64) as usize];
-                g.ground(shade, &corners.map(|p| f.at(p, PAVED_Y)));
+                g.ground(projection::PAVING, shade, &corners.map(|p| f.at(p, 0.0)));
             }
         }
     }
@@ -1019,9 +1067,9 @@ fn roads(net: &Network, f: &Frame, g: &mut Geom, tier: Tier) {
         }
         let half = road.width * 0.5;
         if tier != Tier::Lights {
-            strip(g, f, &road.pts, s, half, ROAD_Y, ROAD);
+            strip(g, f, &road.pts, s, half, projection::ROAD, ROAD);
             // Centre line: keeps distant roads visible like the theaters' line roads.
-            g.line(ROAD, f.at(a, ROAD_Y + 0.05), f.at(b, ROAD_Y + 0.05));
+            g.paint(projection::ROAD_LINE, ROAD, f.at(a, 0.0), f.at(b, 0.0));
         }
         if tier == Tier::Town {
             continue;
@@ -1070,7 +1118,7 @@ pub(super) fn strip(
     pts: &[DVec2],
     s: usize,
     half: f64,
-    y: f32,
+    priority: u32,
     colour: u8,
 ) {
     let side = |i: usize| -> DVec2 {
@@ -1083,7 +1131,11 @@ pub(super) fn strip(
     };
     let (a, b) = (pts[s], pts[s + 1]);
     let (na, nb) = (side(s), side(s + 1));
-    g.ground(colour, &[f.at(a - na, y), f.at(b - nb, y), f.at(b + nb, y), f.at(a + na, y)]);
+    g.ground(
+        priority,
+        colour,
+        &[f.at(a - na, 0.0), f.at(b - nb, 0.0), f.at(b + nb, 0.0), f.at(a + na, 0.0)],
+    );
 }
 
 pub(super) fn building(b: &Building, f: &Frame, g: &mut Geom) {

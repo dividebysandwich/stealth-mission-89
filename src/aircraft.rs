@@ -318,12 +318,9 @@ const fn model_point(lift: f32, x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x * s, lift + y * s, z * s)
 }
 
-/// The airfields' ground overlays (theater detail level 2) are lifted 0.32 m and a step per
-/// overlay (world.rs): the wheels stand on them.
-const RUNWAY_Y: f32 = 0.34;
 /// The F-117A's model origin is under its underside's lowest facets, the wheels 1.25 m below
 /// it (tools/models/f117.py `GROUND`).
-const F117_LIFT: f32 = 1.25 + RUNWAY_Y;
+const F117_LIFT: f32 = 1.25;
 /// A point of the F-117A's builder (tools/models/f117.py: metres, x right, s aft of the nose, z
 /// above the underside) in the aircraft frame.
 pub(crate) const fn f117_point(x: f32, s: f32, z: f32) -> Vec3 {
@@ -331,7 +328,7 @@ pub(crate) const fn f117_point(x: f32, s: f32, z: f32) -> Vec3 {
     model_point(F117_LIFT, x * K, z * K, -(10.6 - s) * K)
 }
 /// The F-16's wheels are 1.75 m below its model origin (tools/models/aircraft.py `F16_GROUND`).
-const F16_LIFT: f32 = 1.75 + RUNWAY_Y;
+const F16_LIFT: f32 = 1.75;
 
 /// How far below its origin an aircraft model's gear reaches (metres, tools/models/aircraft.py
 /// `*_GROUND`, f117.py), for the models that have a landing gear.
@@ -340,23 +337,23 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         3 | 26 => Some(1.65),
         7 => Some(1.7),
         21 => Some(1.92),
-        23 => Some(F16_LIFT - RUNWAY_Y),
-        45 => Some(TORNADO_LIFT - RUNWAY_Y),
-        32 => Some(A10_LIFT - RUNWAY_Y),
-        47 => Some(HARRIER_LIFT - RUNWAY_Y),
-        75 => Some(F22_LIFT - RUNWAY_Y),
-        37 => Some(F35C_LIFT - RUNWAY_Y),
-        200 => Some(RAFALE_LIFT - RUNWAY_Y),
-        205 => Some(TYPHOON_LIFT - RUNWAY_Y),
-        79 | 81 => Some(FA18E_LIFT - RUNWAY_Y),
-        27 => Some(A6_LIFT - RUNWAY_Y),
-        5 => Some(F14_LIFT - RUNWAY_Y),
-        29 => Some(F111_LIFT - RUNWAY_Y),
-        8 => Some(F4_LIFT - RUNWAY_Y),
-        34 => Some(F15E_LIFT - RUNWAY_Y),
-        30 => Some(C5_LIFT - RUNWAY_Y),
-        76 => Some(C130_LIFT - RUNWAY_Y),
-        24 => Some(F117_LIFT - RUNWAY_Y),
+        23 => Some(F16_LIFT),
+        45 => Some(TORNADO_LIFT),
+        32 => Some(A10_LIFT),
+        47 => Some(HARRIER_LIFT),
+        75 => Some(F22_LIFT),
+        37 => Some(F35C_LIFT),
+        200 => Some(RAFALE_LIFT),
+        205 => Some(TYPHOON_LIFT),
+        79 | 81 => Some(FA18E_LIFT),
+        27 => Some(A6_LIFT),
+        5 => Some(F14_LIFT),
+        29 => Some(F111_LIFT),
+        8 => Some(F4_LIFT),
+        34 => Some(F15E_LIFT),
+        30 => Some(C5_LIFT),
+        76 => Some(C130_LIFT),
+        24 => Some(F117_LIFT),
         // The eras' MiG-19, Il-28, Su-22, Su-24 and Su-25 (tools/models/aircraft.py `*_GROUND`).
         2 => Some(1.27),
         4 => Some(2.20),
@@ -412,8 +409,6 @@ pub fn landing_light(model: i32) -> Vec3 {
     }
 }
 
-/// Height of the airfields' surfaces over the ground (metres).
-pub const GEAR_GROUND: f32 = RUNWAY_Y;
 /// A point of the F-16's builder (metres: x right, y forward, z up) in the aircraft frame: the
 /// model is centred on its length, 0.09 m behind the builder's origin.
 const fn f16_point(x: f32, y: f32, z: f32) -> Vec3 {
@@ -533,8 +528,8 @@ const fn uh60_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(UH60_LIFT, x * K, z * K, -y * K)
 }
 
-/// The UH-60A's model origin is on the ground under its wheels; clear of the ground overlays.
-const UH60_LIFT: f32 = 0.05;
+/// The UH-60A's model origin is on the ground under its wheels.
+const UH60_LIFT: f32 = 0.0;
 
 static UH60: AircraftSpec = AircraftSpec {
     model: "aircraft_025",
@@ -623,8 +618,8 @@ const fn ah1z_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(AH1Z_LIFT, x * K, z * K, -y * K)
 }
 
-/// The AH-1Z's model origin is on the ground under its skids; clear of the ground overlays.
-const AH1Z_LIFT: f32 = 0.05;
+/// The AH-1Z's model origin is on the ground under its skids.
+const AH1Z_LIFT: f32 = 0.0;
 
 static AH1Z: AircraftSpec = AircraftSpec {
     model: "aircraft_043",
@@ -672,8 +667,8 @@ const fn rah66_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(RAH66_LIFT, x * K, z * K, -y * K)
 }
 
-/// The RAH-66's model origin is on the ground under its wheels; clear of the ground overlays.
-const RAH66_LIFT: f32 = 0.05;
+/// The RAH-66's model origin is on the ground under its wheels.
+const RAH66_LIFT: f32 = 0.0;
 
 static RAH66: AircraftSpec = AircraftSpec {
     model: "aircraft_046",
@@ -728,8 +723,8 @@ const fn oh58_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(OH58_LIFT, x * K, z * K, -y * K)
 }
 
-/// The OH-58D's model origin is on the ground under its skids; clear of the ground overlays.
-const OH58_LIFT: f32 = 0.05;
+/// The OH-58D's model origin is on the ground under its skids.
+const OH58_LIFT: f32 = 0.0;
 
 static OH58: AircraftSpec = AircraftSpec {
     model: "aircraft_048",
@@ -784,8 +779,8 @@ const fn ah64_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(AH64_LIFT, x * K, z * K, -y * K)
 }
 
-/// The AH-64's model origin is on the ground under its wheels; clear of the ground overlays.
-const AH64_LIFT: f32 = 0.05;
+/// The AH-64's model origin is on the ground under its wheels.
+const AH64_LIFT: f32 = 0.0;
 
 static AH64: AircraftSpec = AircraftSpec {
     model: "aircraft_077",
@@ -841,8 +836,8 @@ const fn ch47_point(x: f32, y: f32, z: f32) -> Vec3 {
     model_point(CH47_LIFT, x * K, z * K, -y * K)
 }
 
-/// The CH-47's model origin is on the ground under its wheels; clear of the ground overlays.
-const CH47_LIFT: f32 = 0.05;
+/// The CH-47's model origin is on the ground under its wheels.
+const CH47_LIFT: f32 = 0.0;
 
 static CH47: AircraftSpec = AircraftSpec {
     model: "aircraft_049",
@@ -887,7 +882,7 @@ static CH47: AircraftSpec = AircraftSpec {
 
 /// The Tornado's wheels are 1.90 m below its model origin (tools/models/aircraft.py
 /// `TORNADO_GROUND`).
-const TORNADO_LIFT: f32 = 1.90 + RUNWAY_Y;
+const TORNADO_LIFT: f32 = 1.90;
 /// A point of the Tornado's builder (tools/models/aircraft.py `tornado`: metres, x right, y
 /// forward, z up) in the aircraft frame: the model is centred on its length, 0.285 m behind
 /// the builder's origin (the fin's tip overhangs the nozzles).
@@ -950,7 +945,7 @@ static TORNADO: AircraftSpec = AircraftSpec {
 
 /// The F-111's wheels are 1.53 m below its model origin (tools/models/aircraft.py
 /// `F111_GROUND`).
-const F111_LIFT: f32 = 1.53 + RUNWAY_Y;
+const F111_LIFT: f32 = 1.53;
 /// A point of the F-111's builder (tools/models/aircraft.py `f111`: metres, x right, s aft of
 /// the radome's tip, z up from it) in the aircraft frame: the model is centred on its length,
 /// its middle 10.825 m behind the radome's tip.
@@ -1017,7 +1012,7 @@ static F111: AircraftSpec = AircraftSpec {
 };
 
 /// The F-4E's wheels are 1.54 m below its model origin (tools/models/aircraft.py `F4_GROUND`).
-const F4_LIFT: f32 = 1.54 + RUNWAY_Y;
+const F4_LIFT: f32 = 1.54;
 /// A point of the F-4E's builder (tools/models/aircraft.py `f4e`: metres, x right, s aft of
 /// the radome's tip, z up from it) in the aircraft frame: the model is centred on its length,
 /// its middle 8.975 m behind the radome's tip.
@@ -1081,7 +1076,7 @@ static F4E: AircraftSpec = AircraftSpec {
 };
 
 /// The F-15E's wheels are 1.92 m below its model origin (tools/models/aircraft.py `F15_GROUND`).
-const F15E_LIFT: f32 = 1.92 + RUNWAY_Y;
+const F15E_LIFT: f32 = 1.92;
 /// A point of the F-15E's builder (tools/models/aircraft.py `f15(strike=True)`: metres, x right,
 /// s aft of the radome's tip, z up from it) in the aircraft frame: the model is centred on its
 /// length, its middle 9.695 m behind the radome's tip.
@@ -1144,7 +1139,7 @@ static F15E: AircraftSpec = AircraftSpec {
 };
 
 /// The A-10's wheels are 2.06 m below its model origin (tools/models/aircraft.py `A10_GROUND`).
-const A10_LIFT: f32 = 2.06 + RUNWAY_Y;
+const A10_LIFT: f32 = 2.06;
 /// A point of the A-10's builder (tools/models/aircraft.py `a10`: metres, x right, y forward, z
 /// up) in the aircraft frame: the model is centred on its length, 0.13 m ahead of the builder's
 /// origin.
@@ -1196,7 +1191,7 @@ static A10: AircraftSpec = AircraftSpec {
 
 /// The AV-8B's wheels are 1.56 m below its model origin (tools/models/aircraft.py
 /// `HARRIER_GROUND`), on the ground line of its nose-up attitude.
-const HARRIER_LIFT: f32 = 1.56 + RUNWAY_Y;
+const HARRIER_LIFT: f32 = 1.56;
 /// A point of the AV-8B's builder (tools/models/aircraft.py `harrier`: metres, x right, y
 /// forward, z up) in the aircraft frame: the model is centred on its length at the builder's
 /// origin.
@@ -1250,7 +1245,7 @@ static AV8B: AircraftSpec = AircraftSpec {
 
 /// The F-35C's wheels are 2.45 m below its model origin (tools/models/aircraft.py `F35_LIFT`:
 /// the origin at the nose tip's height).
-const F35C_LIFT: f32 = 2.45 + RUNWAY_Y;
+const F35C_LIFT: f32 = 2.45;
 /// A point of the F-35C's builder (tools/models/aircraft.py `f35c`: metres, x right, s aft of the
 /// nose, z up from the nose tip) in the aircraft frame: the model is centred on its length, its
 /// middle 7.868 m behind the nose.
@@ -1302,7 +1297,7 @@ static F35C: AircraftSpec = AircraftSpec {
 /// The Rafale's wheels are 2.718 m below its model origin (tools/models/aircraft.py
 /// `RAFALE_LIFT`: the origin at the fuselage's middle). (A measured height, not e.)
 #[allow(clippy::approx_constant)]
-const RAFALE_LIFT: f32 = 2.718 + RUNWAY_Y;
+const RAFALE_LIFT: f32 = 2.718;
 /// A point of the Rafale's builder (tools/models/aircraft.py `rafale`: metres, x right, s aft
 /// of the nose, z up from the fuselage's middle) in the aircraft frame: the model is centred
 /// on its length, its middle 7.672 m behind the nose.
@@ -1354,7 +1349,7 @@ static RAFALE: AircraftSpec = AircraftSpec {
 
 /// The Typhoon's wheels are 2.302 m below its model origin (tools/models/aircraft.py
 /// `TYPHOON_LIFT`: the origin at the nose tip's height).
-const TYPHOON_LIFT: f32 = 2.3018 + RUNWAY_Y;
+const TYPHOON_LIFT: f32 = 2.3018;
 /// A point of the Typhoon's builder (tools/models/aircraft.py `typhoon`: metres, x right, s aft
 /// of the nose, z up from the nose tip) in the aircraft frame: the model is centred on its
 /// length, its middle 7.98 m behind the nose.
@@ -1407,7 +1402,7 @@ static TYPHOON: AircraftSpec = AircraftSpec {
 };
 
 /// The F-22A's wheels are 2.05 m below its model origin (tools/models/aircraft.py `F22_GROUND`).
-const F22_LIFT: f32 = 2.05 + RUNWAY_Y;
+const F22_LIFT: f32 = 2.05;
 /// A point of the F-22A's builder (tools/models/aircraft.py `f22`: metres, x right, s aft of the
 /// nose, z up) in the aircraft frame: the model is centred on its length, its middle 9.335 m
 /// behind the nose.
@@ -1460,7 +1455,7 @@ static F22: AircraftSpec = AircraftSpec {
 
 /// The F/A-18E's wheels are 1.80 m below its model origin (tools/models/aircraft.py
 /// `FA18E_GROUND`).
-const FA18E_LIFT: f32 = 1.80 + RUNWAY_Y;
+const FA18E_LIFT: f32 = 1.80;
 /// A point of the F/A-18E's builder (tools/models/aircraft.py `fa18e`: metres, x right, s aft
 /// of the nose, z up from the nose tip) in the aircraft frame: the model is centred on its
 /// length, its middle 9.085 m behind the nose.
@@ -1561,7 +1556,7 @@ static EA18G: AircraftSpec = AircraftSpec {
 };
 
 /// The A-6's wheels are 1.95 m below its model origin (tools/models/aircraft.py `A6_GROUND`).
-const A6_LIFT: f32 = 1.95 + RUNWAY_Y;
+const A6_LIFT: f32 = 1.95;
 /// A point of the A-6's builder (tools/models/aircraft.py `a6`: metres, x right, s aft of the
 /// nose, z up from the nose tip) in the aircraft frame: the model is centred on its length, its
 /// middle 8.19 m behind the nose.
@@ -1621,7 +1616,7 @@ static A6: AircraftSpec = AircraftSpec {
 };
 
 /// The F-14's wheels are 1.80 m below its model origin (tools/models/aircraft.py `F14_GROUND`).
-const F14_LIFT: f32 = 1.80 + RUNWAY_Y;
+const F14_LIFT: f32 = 1.80;
 /// A point of the F-14's builder (tools/models/aircraft.py `f14`: metres, x right, s aft of the
 /// radome's tip, z up from it) in the aircraft frame: the model is centred on its length, its
 /// middle 9.265 m behind the radome's tip.
@@ -1689,7 +1684,7 @@ static F14: AircraftSpec = AircraftSpec {
 };
 
 /// The C-5's wheels are 5.72 m below its model origin (tools/models/aircraft.py `C5_GROUND`).
-const C5_LIFT: f32 = 5.72 + RUNWAY_Y;
+const C5_LIFT: f32 = 5.72;
 /// A point of the C-5's builder (tools/models/aircraft.py `c5`: metres, x right, y forward from
 /// the middle, z up from the fuselage's axis) in the aircraft frame: the model is centred on its
 /// length, 0.04 m behind the builder's origin.
@@ -1752,7 +1747,7 @@ static C5: AircraftSpec = AircraftSpec {
 };
 
 /// The AC-130's wheels are 2.74 m below its model origin (tools/models/c130.py `GROUND`).
-const C130_LIFT: f32 = 2.74 + RUNWAY_Y;
+const C130_LIFT: f32 = 2.74;
 /// A point of the AC-130's builder (tools/models/c130.py: metres, x right, y forward (14.8 m
 /// minus the station aft of the nose), z up from the fuselage's centre line) in the aircraft
 /// frame: the model is centred on its length, 0.255 m ahead of the builder's origin.
@@ -2336,6 +2331,14 @@ pub fn cockpit_files() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn model_lift_only_accounts_for_the_gear() {
+        for spec in [&F16, &F117, &A10] {
+            assert_eq!(Some(spec.model_lift), gear_depth(spec.model_number()));
+        }
+        assert_eq!(UH60_LIFT, 0.0);
+    }
 
     /// The AH-64's stations show their stores: Stingers and Sidearms on the tips, Hellfires and
     /// rocket pods on the pylons.

@@ -801,6 +801,8 @@ pub const WORD_FURROW_Z: u32 = 1 << 18;
 /// the ground detail at any height (elsewhere only the hills and what lies at the flat world's
 /// level take it, not a ship's deck).
 pub const WORD_GROUND: u32 = 1 << 19;
+/// With `WORD_GROUND`: the ground surface's drawing key (`scenery::projection`) from this bit up.
+pub const WORD_KEY_SHIFT: u32 = 21;
 /// Bit of a per-vertex colour word: a building's wall with windows, lit at night
 /// (`FX_CITY`; `scenery::geom::WINDOWS`).
 pub const WORD_WINDOWS: u32 = 1 << 20;
