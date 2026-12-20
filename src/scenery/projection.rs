@@ -57,6 +57,11 @@ pub const KNEE: f32 = 368.0;
 /// (asphalt, tyre marks, paint) are coplanar and seen at a grazing angle: the rasterizer's
 /// depth error on their long triangles is several times `STEP`, and with a smaller margin
 /// the lines flicker. The highest key moves a surface 7e-4 of its distance towards the camera.
+///
+/// What counts is the distance in depth between two layers, not the number of keys: with the
+/// layers 4 keys apart and this step, `tools/ground_order_check.py` measures 0.10 % of the
+/// pixels out of order (0.02 % with them 8 apart), and the step has to double, with the same
+/// highest bias, to get back there. So the layers keep their 8 keys, though their ranks use 4.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const STEP_HI: f32 = 0.000008;
 
