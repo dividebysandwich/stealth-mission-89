@@ -2359,6 +2359,45 @@ fn a_players_kill_names_his_weapon() {
     assert_eq!(killed, Some((Some(0), Some(0))), "his Sidewinder (weapon 0)");
 }
 
+/// Missiles at aircraft that fight back: each goes for its target once. None comes round again
+/// after it has flown past, and none flies on for long with nothing to steer for.
+#[test]
+fn missiles_do_not_circle_their_targets() {
+    use std::collections::BTreeMap;
+    use stealth_sim::ai_missions::TORNADO;
+    // Turned in all (rad), the last velocity, the frames since its target was gone.
+    let mut shots: BTreeMap<(usize, u32), (f64, [f64; 3], i32)> = BTreeMap::new();
+    let len = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>().sqrt().max(1e-9);
+    for (n, at) in [(0x800, 0, -0x4000), (0x500, 0x300, 0x4000), (-0x400, 0x200, 0x4000)]
+        .into_iter()
+        .enumerate()
+    {
+        let (mut sim, i, f) = intercept(TORNADO, 12, at);
+        for k in 0..15 * 180 {
+            // Now and then one more at each of them, from ahead.
+            if k % 300 == 0 {
+                sim.test_missile_at_flight(i, 9000.0);
+                sim.test_missile_at_flight(f, 6000.0);
+            }
+            sim.step(&idle(), 15);
+            for m in sim.ai_missiles().iter().filter(|m| m.ground.is_none()) {
+                let s = shots.entry((n, m.id)).or_insert((0.0, m.vel, 0));
+                let dot: f64 = (0..3).map(|a| s.1[a] * m.vel[a]).sum();
+                s.0 += (dot / len(s.1) / len(m.vel)).clamp(-1.0, 1.0).acos();
+                s.1 = m.vel;
+                let t = sim.flights()[m.target];
+                let gone = t.flags & fflags::DESTROYED != 0 || t.flags & fflags::AIRBORNE == 0;
+                s.2 += (gone || m.lost || m.decoyed) as i32;
+            }
+        }
+    }
+    assert!(shots.len() > 20, "{} missiles", shots.len());
+    for (id, (turned, _, adrift)) in &shots {
+        assert!(*turned < 5.0, "missile {id:?} turned {:.0} degrees", turned.to_degrees());
+        assert!(*adrift <= 5 * 15, "missile {id:?} flew on {adrift} frames");
+    }
+}
+
 /// What an object is, not the place it is named after: a SAM site by its system, also once it
 /// is destroyed; an airfield by its kind.
 #[test]

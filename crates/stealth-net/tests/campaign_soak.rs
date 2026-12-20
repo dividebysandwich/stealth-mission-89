@@ -70,6 +70,42 @@ fn env<T: std::str::FromStr>(k: &str, d: T) -> T {
     std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
 
+/// An AI missile at an aircraft in flight: its last velocity and place, how far it has turned
+/// in all (rad), how near it came, since when (s).
+struct Shot {
+    spec: i32,
+    target: usize,
+    vel: [f64; 3],
+    turned: f64,
+    nearest: f64,
+    since: f64,
+}
+
+fn dot_of(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|k| a[k] * b[k]).sum()
+}
+
+/// What became of the missiles of a type: fired, came within the fuse's reach of the target,
+/// turned more than a full circle, and the seconds they flew in all and the longest.
+#[derive(Default)]
+struct Shots {
+    fired: usize,
+    reached: usize,
+    circled: usize,
+    secs: f64,
+    longest: f64,
+}
+
+impl Shots {
+    fn add(&mut self, s: &Shot, t: f64) {
+        self.fired += 1;
+        self.reached += (s.nearest < 60.0) as usize;
+        self.circled += (s.turned > std::f64::consts::TAU) as usize;
+        self.secs += t - s.since;
+        self.longest = self.longest.max(t - s.since);
+    }
+}
+
 #[test]
 #[ignore]
 fn campaign_soak() {
@@ -125,6 +161,8 @@ fn campaign_soak() {
     let mut t = 0.0f64;
     let mut log: Vec<String> = Vec::new();
     let mut threats: BTreeMap<usize, Vec<i32>> = BTreeMap::new();
+    let mut in_flight: BTreeMap<u32, Shot> = BTreeMap::new();
+    let mut shots: BTreeMap<i32, Shots> = BTreeMap::new();
     let mut news: Vec<String> = Vec::new();
     let mut missions: BTreeMap<u32, stealth_campaign::AiMission> = BTreeMap::new();
     // Air defence: every raid seen, SAM sites destroyed/repaired by owner, and what got them.
@@ -256,6 +294,37 @@ fn campaign_soak() {
             }
         }
         let mut events = sim.step_pilots(&[], FS);
+        let up: std::collections::BTreeSet<u32> = sim.ai_missiles().iter().map(|m| m.id).collect();
+        in_flight.retain(|id, s| {
+            let on = up.contains(id);
+            if !on {
+                shots.entry(s.spec).or_default().add(s, t);
+            }
+            on
+        });
+        for m in sim.ai_missiles().iter().filter(|m| m.ground.is_none() && m.sea.is_none()) {
+            let s = in_flight.entry(m.id).or_insert(Shot {
+                spec: m.spec,
+                target: m.target,
+                vel: m.vel,
+                turned: 0.0,
+                nearest: f64::MAX,
+                since: t,
+            });
+            let len = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>().sqrt().max(1e-9);
+            let dot: f64 = (0..3).map(|k| s.vel[k] * m.vel[k]).sum();
+            s.turned += (dot / len(s.vel) / len(m.vel)).clamp(-1.0, 1.0).acos();
+            s.vel = m.vel;
+            if let Some(u) = sim.flights().get(s.target) {
+                let m_per_wu = stealth_sim::aaa::M_PER_MAP / 32.0;
+                let at = [u.wx, 0x10_0000 - u.wy, u.alt].map(|v| v as f64 * m_per_wu);
+                // (Nearest since the last frame: it passes at up to 80 m a frame.)
+                let rel: [f64; 3] = std::array::from_fn(|k| at[k] - m.pos[k]);
+                let back = (dot_of(rel, m.vel) / len(m.vel).powi(2)).clamp(-dt, dt);
+                let near = len(std::array::from_fn(|k| rel[k] - m.vel[k] * back));
+                s.nearest = s.nearest.min(near);
+            }
+        }
         if let Some(unit) = fac_hit {
             events.push(stealth_sim::PilotEvent {
                 pilot: 0,
@@ -1020,6 +1089,18 @@ fn campaign_soak() {
         host.state.hq_slow(Side::Blue),
         host.state.hq_slow(Side::Red)
     );
+    println!("\n== Missiles at aircraft (fired, reached the target, circled, mean and longest s)");
+    for (spec, s) in &shots {
+        println!(
+            "MISSILE {:4} {:4} {:4} {:4} {:6.1} {:6.1}",
+            spec,
+            s.fired,
+            s.reached,
+            s.circled,
+            s.secs / s.fired as f64,
+            s.longest
+        );
+    }
     println!("\n== News");
     for n in &news {
         println!("{n}");

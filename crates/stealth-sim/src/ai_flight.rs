@@ -748,7 +748,7 @@ impl Sim {
             self.unit_threats.iter().filter(|t| t.unit as usize == i).copied().collect();
         if let Some(c) = self.campaign.as_ref() {
             for (k, m) in c.missiles.iter().enumerate() {
-                if m.target != i || m.ground.is_some() || m.decoyed || m.arm_lost {
+                if m.target != i || m.ground.is_some() || m.decoyed || m.lost || m.arm_lost {
                     continue;
                 }
                 let pos = [
@@ -916,6 +916,7 @@ impl Sim {
             if m.target != i
                 || m.ground.is_some()
                 || m.decoyed
+                || m.lost
                 || ir_seeker(self, m.spec) != (kind == 1)
             {
                 continue;
