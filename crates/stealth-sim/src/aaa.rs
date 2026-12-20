@@ -1581,6 +1581,9 @@ impl Sim {
     /// ZSU-23-4's Gun Dish, the KS-19 battery's Fire Can.
     pub(crate) fn aaa_emitters(&self, out: &mut Vec<Emitter>) {
         let (px, py) = (self.pl.p.mx, self.pl.p.my);
+        // Tracking radars: their dish follows the aircraft overhead, no blind cone there as
+        // the search radars' (`view_z` 0), else the HARM display loses a gun firing from below.
+        let ctx = DetectCtx { view_z: 0, ..self.detect_ctx() };
         for (i, u) in self.units.iter().enumerate() {
             let (threat, lock_range) = match u.kind {
                 GroundKind::Zsu => (GUN_DISH, 3),
@@ -1625,7 +1628,7 @@ impl Sim {
                     + if u.tracking { 120 } else { 0 }
                     + if range < 3 { 60 } else { 0 }
                     + (threat.0 - range) / 4,
-                signal: detect(u.x, u.y, 0, 1, Some(threat), &self.detect_ctx()).0.max(0),
+                signal: detect(u.x, u.y, 0, 1, Some(threat), &ctx).0.max(0),
             });
         }
     }

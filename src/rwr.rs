@@ -106,6 +106,8 @@ pub fn rwr_label(name: &str, air: bool) -> String {
         ("IL76", "AW"),
         ("IL-76", "AW"),
         ("SON-9 FIRE CAN", "FC"),
+        // The Shilka's Gun Dish: the US receivers' AAA symbol (not "4", an SA-4).
+        ("ZSU-23-4", "A"),
         ("SU-30SM", "30"),
     ];
     if let Some((_, l)) = named.iter().find(|(n, _)| up == *n) {
@@ -320,6 +322,7 @@ mod tests {
         assert_eq!(rwr_label("SA-N-6", false), "N6");
         assert_eq!(rwr_label("Hawk", false), "HK");
         assert_eq!(rwr_label("SON-9 Fire Can", false), "FC");
+        assert_eq!(rwr_label("ZSU-23-4", false), "A");
         assert_eq!(rwr_label("IL76", true), "AW");
         assert_eq!(rwr_label("MIG-29", true), "29");
         assert_eq!(rwr_label("F-14", true), "F14");

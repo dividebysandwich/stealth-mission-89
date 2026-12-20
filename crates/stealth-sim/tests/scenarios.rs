@@ -6994,3 +6994,49 @@ fn the_player_starts_on_the_apron_with_apron_start() {
     assert!((100.0..4000.0).contains(&d), "{d:.0} m from the runway start");
     assert!(b.on_ground && b.altitude == 0);
 }
+
+/// The guns' radars reach the RWR and the HARM display (which shows the radars whose signal
+/// passes a threshold) with the aircraft high above them: a Shilka's Gun Dish and a KS-19
+/// battery's Fire Can track it there, no blind cone overhead as the search radars'.
+#[test]
+fn gun_radars_are_heard_overhead() {
+    for kind in [aaa::GroundKind::Zsu, aaa::GroundKind::FireCan] {
+        for (alt, north_km) in [(2000u16, 3), (8000, 2), (15000, 1)] {
+            let d = data();
+            let (m, mut sim) = aaa_mission(d);
+            let (x, y) = sandbox(&mut sim, &m);
+            sim.set_visual_light(Some(255));
+            let unit = |kind, dx: i32, dy: i32| aaa::GroundUnit {
+                kind,
+                x: x + dx,
+                y: y + dy,
+                destroyed: false,
+                tracking: false,
+                aim_az: 0.0,
+                aim_el: 0.0,
+                burst: 0,
+                cooldown: 0,
+                rounds: 0,
+                fine: None,
+                gone: false,
+                cut: 0,
+            };
+            let ks19 = aaa::GroundKind::Ks19;
+            *sim.units_mut() = vec![
+                unit(ks19, -4, 0),
+                unit(ks19, 4, 0),
+                unit(ks19, 0, -4),
+                unit(ks19, 0, 4),
+                unit(kind, 0, 0),
+            ];
+            let mut signal = -1;
+            for _ in 0..15 * 4 {
+                let p = player_at(x, y - north_km * 64, alt, 0x4000, 450);
+                sim.step(&p, 15);
+                let e = sim.emitters().into_iter().find(|e| e.source == EmitterSource::Gun(4));
+                signal = signal.max(e.filter(|e| e.tracking).map_or(-1, |e| e.signal));
+            }
+            assert!(signal >= 20, "{kind:?} at {alt} ft, {north_km} km: signal {signal}");
+        }
+    }
+}
