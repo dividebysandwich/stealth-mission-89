@@ -86,6 +86,7 @@ action-lock-cursor = Lukusta kursori all
 action-swap-soi = Vaheta SOI
 action-pod-to-helmet = Pod kiivrile
 action-kneeboard = Kneeboard
+action-hide-controls = Peida / näita juhtkangi ja gaasihooba
 action-chat = Vestlus
 action-camera-zoom-in = Kaamera suum sisse
 action-camera-zoom-out = Kaamera suum välja

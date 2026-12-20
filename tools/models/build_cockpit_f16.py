@@ -1064,7 +1064,7 @@ for rows, rect in (
     (["k", "t", "K", "r", "t"], (-0.352, -0.292, -0.150, 0.062)),  # and of the ENG & JET START
     (["k", "t", "r", "k"], (-0.354, -0.320, 0.080, 0.360)),  # outboard of the throttle rails
     (["t", "k", "t"], (-0.242, -0.208, 0.190, 0.360)),  # inboard of them
-    (["kk", "tt", "rr", "Kk"], (0.208, 0.260, -0.095, 0.108)),  # inboard of the arm rest
+    (["kk", "tt", "rr", "Kk"], (0.208, 0.260, -0.095, 0.150)),  # inboard of the arm rest
 ):
     console_panel(*rect, rows)
 # Yellow handles on the consoles' inner faces by the pilot's knees (canopy jettison left,
@@ -1100,8 +1100,7 @@ for s in (-1, 1):
 # trigger and its guard in front, the pinky switch behind, the weapon release (red), trim hat
 # and target management switch on top and the display and countermeasures switches under the
 # thumb.
-# (Far enough aft for the pilot to see the SNSR PWR and HUD panels ahead of it past the grip.)
-STICK = Vector((0.28, 0.17, CONSOLE_TOP))
+STICK = Vector((0.28, 0.22, CONSOLE_TOP))
 box("dark", "dark", STICK + Vector((0.0, 0.0, 0.006)), (0.10, 0.10, 0.004))
 X, Y, Z = Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
 boot = [(0.008, 0.042), (0.014, 0.036), (0.019, 0.037), (0.024, 0.029), (0.028, 0.030), (0.033, 0.020), (0.036, 0.014)]
@@ -1135,7 +1134,7 @@ mesh_object("dark", box_mesh("dark", (0.010, 0.008, 0.007), "dark", head + Vecto
 for z, r in ((0.162, 0.0045), (0.142, 0.004)):
     mesh_object("dark", cylinder_mesh("dark", r, 0.006, "dark", axis="-X", centre=spine(z) - X * 0.021), (0, 0, 0), parent=stick)
 # Arm rest behind the stick.
-box("cushion", "cushion", (0.31, 0.005, CONSOLE_TOP + 0.015), (0.09, 0.21, 0.03))
+box("cushion", "cushion", (0.31, 0.03, CONSOLE_TOP + 0.015), (0.09, 0.26, 0.03))
 # Throttle: two rails in a quadrant along the left console (its cheeks with the idle, military
 # and afterburner marks); the handle slides on them from idle (its origin) to full: a slider
 # block, a tapered post and the contoured grip across the console sloping up inboard, with the

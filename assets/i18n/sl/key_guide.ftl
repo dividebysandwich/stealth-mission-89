@@ -118,6 +118,7 @@ kg-view-padlock = Padlock: glava sledi zaklenjenemu cilju (znova: naprej)
 kg-view-fly-by = Kamera preleta: gleda letalo, ko leti mimo, nato spet čaka spredaj
 kg-zoom = Povečava + / -
 kg-wide-angle = Širok kot
+kg-hide-controls = Skrij / pokaži palico in ročico plina
 kg-menu = Meni nastavitev, pavza
 kg-kneeboard = Kneeboard
 kg-chat = Klepet (večigralski način)

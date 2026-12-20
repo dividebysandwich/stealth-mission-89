@@ -118,6 +118,7 @@ kg-view-padlock = 패드록: 고정한 목표를 머리가 따라갑니다 (다�
 kg-view-fly-by = 플라이바이 카메라: 기체가 지나가는 것을 보고 다시 앞에서 기다립니다
 kg-zoom = 확대 / 축소
 kg-wide-angle = 광각
+kg-hide-controls = 조종간과 스로틀 숨기기 / 표시
 kg-menu = 설정 메뉴, 일시 정지
 kg-kneeboard = 니보드
 kg-chat = 채팅 (멀티플레이어)

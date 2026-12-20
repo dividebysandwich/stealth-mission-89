@@ -80,6 +80,17 @@ impl Tip {
         }
     }
 
+    /// A lever's a right click hides (`levers::click_levers`): how, on a line of its own.
+    fn hideable(self) -> Self {
+        let how = t!("tip-hide-control");
+        let detail = if self.detail.is_empty() {
+            how.to_string()
+        } else {
+            format!("{}\n{how}", self.detail)
+        };
+        Self { detail, ..self }
+    }
+
     /// The tooltip reading out what the instrument shows.
     fn reading(self, readout: Readout) -> Self {
         Self { readout: Some(readout), ..self }
@@ -887,7 +898,7 @@ pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
 
 pub(super) fn stick_tip() -> Tip {
     use Action::*;
-    tip("tip-stick", &[PitchDown, PitchUp, RollLeft, RollRight])
+    tip("tip-stick", &[PitchDown, PitchUp, RollLeft, RollRight]).hideable()
 }
 
 /// The air defence console's hand controller (`station`).
@@ -900,12 +911,12 @@ pub(super) fn console_stick_tip() -> Tip {
 /// slews the pod.
 pub(super) fn slew_stick_tip() -> Tip {
     use Action::*;
-    tip("tip-slew-stick", &[PitchDown, PitchUp, RollLeft, RollRight])
+    tip("tip-slew-stick", &[PitchDown, PitchUp, RollLeft, RollRight]).hideable()
 }
 
 pub(super) fn throttle_tip() -> Tip {
     use Action::*;
-    tip("tip-throttle", &[ThrottleUp, ThrottleDown, ThrottleMax, ThrottleIdle])
+    tip("tip-throttle", &[ThrottleUp, ThrottleDown, ThrottleMax, ThrottleIdle]).hideable()
 }
 
 /// A V/STOL type's nozzle lever (the AV-8B's, inboard of the throttle).

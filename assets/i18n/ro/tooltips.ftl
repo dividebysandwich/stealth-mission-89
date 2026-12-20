@@ -636,6 +636,7 @@ tip-f16-eng-cont = Controlul motorului: PRI sau SEC (fără postcombustie). Ridi
 tip-f16-eng-cont-guard = Capacul comutatorului ENG CONT
 tip-f16-cut-off = Tăierea manetei: între OFF (fără combustibil) și ralanti, cu maneta închisă
 tip-knob-back = Clic dreapta (VR: stick la stânga): îl întoarce
+tip-hide-control = Clic dreapta: ascunde; un clic dreapta în același loc readuce
 tip-f15-emd = Afișaj de monitorizare a motoarelor: turația, temperatura, debitul de combustibil, ajutajele și presiunea uleiului ambelor motoare
 # Cabina pilotului F-15E (tip-f15-*).
 tip-f15-hyd = Presiune hidraulică

@@ -119,6 +119,7 @@ kg-view-padlock = Padlock: ir-ras isegwi l-mira maqbuda (għal darb'oħra: 'il q
 kg-view-fly-by = Kamera tal-passaġġ: tara l-ajruplan jgħaddi, imbagħad terġa' tistenna quddiem
 kg-zoom = Zoom 'il ġewwa / 'il barra
 kg-wide-angle = Angolu wiesa'
+kg-hide-controls = Aħbi / uri l-lieva u t-throttle
 kg-menu = Menu tal-issettjar, pawża
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

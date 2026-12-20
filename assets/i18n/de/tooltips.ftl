@@ -637,6 +637,7 @@ tip-f16-eng-cont = Triebwerksregelung: PRI oder SEC (kein Nachbrenner). Zuerst d
 tip-f16-eng-cont-guard = Schutzkappe über dem Schalter ENG CONT
 tip-f16-cut-off = Brennschluss des Schubhebels: zwischen OFF (kein Kraftstoff) und Leerlauf, bei geschlossenem Schubhebel
 tip-knob-back = Rechtsklick (VR: Stick nach links): dreht zurück
+tip-hide-control = Rechtsklick: blendet ihn aus; ein Rechtsklick an seine Stelle holt ihn zurück
 tip-f15-emd = Triebwerksanzeige: Drehzahl, Temperatur, Kraftstofffluss, Düsen und Öldruck beider Triebwerke
 # Das Cockpit des Piloten der F-15E (tip-f15-*).
 tip-f15-hyd = Hydraulikdruck

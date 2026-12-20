@@ -636,6 +636,7 @@ tip-f16-eng-cont = Régulation moteur : PRI, ou SEC (sans postcombustion). Relev
 tip-f16-eng-cont-guard = Cache de l'interrupteur ENG CONT
 tip-f16-cut-off = Coupure de la manette : entre OFF (pas de carburant) et ralenti, manette fermée
 tip-knob-back = Clic droit (VR : stick à gauche) : le ramène
+tip-hide-control = Clic droit : le masque ; un clic droit à son emplacement le ramène
 tip-f15-emd = Écran de surveillance des moteurs : régime, température, débit carburant, tuyères et pression d'huile des deux moteurs
 # Le cockpit du pilote du F-15E (tip-f15-*).
 tip-f15-hyd = Pression hydraulique

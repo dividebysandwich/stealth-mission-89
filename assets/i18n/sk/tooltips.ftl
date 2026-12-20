@@ -636,6 +636,7 @@ tip-f16-eng-cont = Riadenie motora: PRI, alebo SEC (bez forsáže). Najprv zdvih
 tip-f16-eng-cont-guard = Kryt prepínača ENG CONT
 tip-f16-cut-off = Uzáver plynu: medzi OFF (bez paliva) a voľnobehom, pri stiahnutom plyne
 tip-knob-back = Pravé tlačidlo (VR: páčka doľava): vracia späť
+tip-hide-control = Pravý klik: skryje; pravý klik na to isté miesto vráti späť
 tip-f15-emd = Displej sledovania motorov: otáčky, teplota, prietok paliva, dýzy a tlak oleja oboch motorov
 # Kokpit pilota F-15E (tip-f15-*).
 tip-f15-hyd = Hydraulický tlak

@@ -85,6 +85,7 @@ action-lock-cursor = Kunci kursor
 action-swap-soi = Tukar SOI
 action-pod-to-helmet = Pod ke helm
 action-kneeboard = Papan lutut
+action-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 action-chat = Obrolan
 action-camera-zoom-in = Zoom in kamera
 action-camera-zoom-out = Zoom out kamera

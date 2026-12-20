@@ -119,6 +119,7 @@ kg-view-padlock = Padlock: kepala mengikuti target terkunci (lagi: ke depan)
 kg-view-fly-by = Kamera lintas: melihat pesawat lewat, lalu menunggu lagi di depan
 kg-zoom = Perbesar / perkecil
 kg-wide-angle = Sudut lebar
+kg-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 kg-menu = Menu pengaturan, jeda
 kg-kneeboard = Papan lutut
 kg-chat = Obrolan (multipemain)

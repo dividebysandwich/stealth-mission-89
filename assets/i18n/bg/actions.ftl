@@ -86,6 +86,7 @@ action-lock-cursor = Захват под курсора
 action-swap-soi = Смяна на SOI
 action-pod-to-helmet = Шушулка към шлема
 action-kneeboard = Kneeboard
+action-hide-controls = Скриване / показване на ръчката и газта
 action-chat = Чат
 action-camera-zoom-in = Приближаване на камерата
 action-camera-zoom-out = Отдалечаване на камерата

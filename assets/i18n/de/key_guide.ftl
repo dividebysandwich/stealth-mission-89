@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: der Kopf folgt dem aufgeschalteten Ziel (nochmal: ger
 kg-view-fly-by = Vorbeiflugkamera: sieht das Flugzeug vorbeifliegen und wartet dann wieder voraus
 kg-zoom = Zoom ein / aus
 kg-wide-angle = Weitwinkel
+kg-hide-controls = Knüppel und Schubhebel aus- / einblenden
 kg-menu = Einstellungsmenü, Pause
 kg-kneeboard = Kniebrett
 kg-chat = Chat (Mehrspieler)

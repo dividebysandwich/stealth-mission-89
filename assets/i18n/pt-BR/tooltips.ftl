@@ -636,6 +636,7 @@ tip-f16-eng-cont = Controle do motor: PRI, ou SEC (sem pós-combustor). Levante 
 tip-f16-eng-cont-guard = Proteção da chave ENG CONT
 tip-f16-cut-off = Corte da manete: entre OFF (sem combustível) e marcha lenta, com a manete fechada
 tip-knob-back = Botão direito (VR: alavanca para a esquerda): volta
+tip-hide-control = Clique direito: oculta; um clique direito onde estava traz de volta
 tip-f15-emd = Tela de monitoramento dos motores: rotação, temperatura, fluxo de combustível, bocais e pressão do óleo dos dois motores
 # O cockpit do piloto do F-15E (tip-f15-*).
 tip-f15-hyd = Pressão hidráulica

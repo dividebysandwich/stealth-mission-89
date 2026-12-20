@@ -85,6 +85,7 @@ action-lock-cursor = Notvert zem kursora
 action-swap-soi = Mainīt SOI
 action-pod-to-helmet = Pods uz ķiveri
 action-kneeboard = Kneeboard
+action-hide-controls = Paslēpt / rādīt vadības sviru un droseli
 action-chat = Čats
 action-camera-zoom-in = Kameras tuvināšana
 action-camera-zoom-out = Kameras tālināšana

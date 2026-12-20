@@ -637,6 +637,7 @@ tip-f16-eng-cont = Control del motor: PRI, o SEC (sin poscombustión). Levanta a
 tip-f16-eng-cont-guard = Tapa del interruptor ENG CONT
 tip-f16-cut-off = Corte de gases: entre OFF (sin combustible) y ralentí, con los gases cerrados
 tip-knob-back = Clic derecho (VR: palanca a la izquierda): lo devuelve
+tip-hide-control = Clic derecho: lo oculta; un clic derecho donde estaba lo recupera
 tip-f15-emd = Pantalla de control de motores: régimen, temperatura, flujo de combustible, toberas y presión de aceite de ambos motores
 # La cabina del piloto del F-15E (tip-f15-*).
 tip-f15-hyd = Presión hidráulica

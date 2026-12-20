@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: το κεφάλι ακολουθεί τον κλει�
 kg-view-fly-by = Κάμερα διέλευσης: βλέπει το αεροσκάφος να περνά, μετά περιμένει ξανά μπροστά
 kg-zoom = Ζουμ μέσα / έξω
 kg-wide-angle = Ευρεία γωνία
+kg-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
 kg-menu = Μενού ρυθμίσεων, παύση
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

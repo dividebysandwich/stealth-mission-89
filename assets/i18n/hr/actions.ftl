@@ -86,6 +86,7 @@ action-lock-cursor = Zaključaj pod kursorom
 action-swap-soi = Promijeni SOI
 action-pod-to-helmet = Pod prema kacigi
 action-kneeboard = Kneeboard
+action-hide-controls = Sakrij / prikaži palicu i ručicu gasa
 action-chat = Chat
 action-camera-zoom-in = Zum kamere naprijed
 action-camera-zoom-out = Zum kamere natrag

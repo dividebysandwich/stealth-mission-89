@@ -118,6 +118,7 @@ kg-view-padlock = Padlock: glava prati zaključani cilj (ponovno: naprijed)
 kg-view-fly-by = Kamera preleta: gleda kako zrakoplov prolazi, zatim opet čeka naprijed
 kg-zoom = Zum više / manje
 kg-wide-angle = Široki kut
+kg-hide-controls = Sakrij / prikaži palicu i ručicu gasa
 kg-menu = Izbornik postavki, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (više igrača)

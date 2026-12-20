@@ -86,6 +86,7 @@ action-lock-cursor = Illokkja kursur
 action-swap-soi = Biddel is-SOI
 action-pod-to-helmet = Pod lejn l-elmu
 action-kneeboard = Kneeboard
+action-hide-controls = Aħbi / uri l-lieva u t-throttle
 action-chat = Chat
 action-camera-zoom-in = Zoom in tal-kamera
 action-camera-zoom-out = Zoom out tal-kamera

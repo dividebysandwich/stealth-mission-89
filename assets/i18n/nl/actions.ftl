@@ -85,6 +85,7 @@ action-lock-cursor = Vergrendelen onder cursor
 action-swap-soi = SOI wisselen
 action-pod-to-helmet = Pod naar helm
 action-kneeboard = Kneeboard
+action-hide-controls = Stick en gashendel verbergen / tonen
 action-chat = Chat
 action-camera-zoom-in = Camera inzoomen
 action-camera-zoom-out = Camera uitzoomen

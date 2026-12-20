@@ -119,6 +119,7 @@ kg-view-padlock = Seguimiento: la cabeza sigue al blanco fijado (otra vez: al fr
 kg-view-fly-by = Cámara de pasada: ve pasar el avión y luego espera otra vez delante
 kg-zoom = Zoom más / menos
 kg-wide-angle = Gran angular
+kg-hide-controls = Ocultar / mostrar la palanca y el mando de gases
 kg-menu = Menú de ajustes, pausa
 kg-kneeboard = Tablilla de rodilla
 kg-chat = Chat (multijugador)

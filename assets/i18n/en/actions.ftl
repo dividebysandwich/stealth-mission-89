@@ -86,6 +86,7 @@ action-lock-cursor = Lock cursor
 action-swap-soi = Swap soi
 action-pod-to-helmet = Pod to helmet
 action-kneeboard = Kneeboard
+action-hide-controls = Hide / show the stick and throttle
 action-chat = Chat
 action-camera-zoom-in = Camera zoom in
 action-camera-zoom-out = Camera zoom out

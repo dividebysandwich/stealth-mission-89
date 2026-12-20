@@ -85,6 +85,7 @@ action-lock-cursor = Κλείδωμα κάτω από τον κέρσορα
 action-swap-soi = Αλλαγή SOI
 action-pod-to-helmet = Pod στο κράνος
 action-kneeboard = Kneeboard
+action-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
 action-chat = Chat
 action-camera-zoom-in = Ζουμ κάμερας μέσα
 action-camera-zoom-out = Ζουμ κάμερας έξω

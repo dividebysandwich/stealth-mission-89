@@ -130,6 +130,7 @@ kg-pan = Look around (held), as the mouse
 kg-mouse-look = Look around with the mouse (held; outside: orbit the camera), the wheel zooms
 kg-click-control = Press the cockpit switch or button, or the kneeboard tab, under the mouse pointer
 kg-wide-angle = Wide angle
+kg-hide-controls = Hide / show the stick and throttle
 kg-menu = Settings menu, pause
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

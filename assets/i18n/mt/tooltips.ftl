@@ -637,6 +637,7 @@ tip-f16-eng-cont = Kontroll tal-magna: PRI, jew SEC (mingħajr afterburner). L-e
 tip-f16-eng-cont-guard = Għatu tas-swiċċ ENG CONT
 tip-f16-cut-off = Qtugħ tat-throttle: bejn OFF (bla karburant) u idle, bit-throttle magħluq
 tip-knob-back = Ikklikkja bil-lemin (VR: il-lieva lejn ix-xellug): iddawwarha lura
+tip-hide-control = Klikk lemini: taħbi; klikk lemini fl-istess post iġġib lura
 tip-f15-emd = Display tal-monitoraġġ tal-magni: il-veloċità, it-temperatura, il-fluss tal-fjuwil, in-nozzles u l-pressjoni taż-żejt taż-żewġ magni
 # Il-cockpit tal-pilota tal-F-15E (tip-f15-*).
 tip-f15-hyd = Pressjoni idrawlika

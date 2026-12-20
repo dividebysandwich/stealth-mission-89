@@ -636,6 +636,7 @@ tip-f16-eng-cont = Motorstyring: PRI, eller SEC (ingen efterbrænder). Løft fø
 tip-f16-eng-cont-guard = Dæksel over kontakten ENG CONT
 tip-f16-cut-off = Gashåndtagets afbryder: mellem OFF (intet brændstof) og tomgang, med lukket gashåndtag
 tip-knob-back = Højreklik (VR: tommelstik til venstre): drejer tilbage
+tip-hide-control = Højreklik: skjuler; et højreklik samme sted henter tilbage
 tip-f15-emd = Motorovervågningsdisplay: begge motorers omdrejninger, temperatur, brændstofflow, dyser og olietryk
 # F-15E-pilotens cockpit (tip-f15-*).
 tip-f15-hyd = Hydrauliktryk

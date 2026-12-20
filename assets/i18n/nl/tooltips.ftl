@@ -637,6 +637,7 @@ tip-f16-eng-cont = Motorregeling: PRI, of SEC (geen naverbrander). Open eerst de
 tip-f16-eng-cont-guard = Beschermkap over de schakelaar ENG CONT
 tip-f16-cut-off = Afsluiter van de gashendel: tussen OFF (geen brandstof) en stationair, met gesloten gashendel
 tip-knob-back = Rechtsklik (VR: stick naar links): draait terug
+tip-hide-control = Rechtsklik: verbergt; een rechtsklik op dezelfde plek haalt terug
 tip-f15-emd = Motorbewakingsdisplay: toerental, temperatuur, brandstofdoorstroming, straalpijpen en oliedruk van beide motoren
 # De cockpit van de piloot van de F-15E (tip-f15-*).
 tip-f15-hyd = Hydraulische druk

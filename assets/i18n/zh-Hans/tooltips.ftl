@@ -635,6 +635,7 @@ tip-f16-eng-cont = 发动机控制：PRI，或 SEC（无加力）。先打开护
 tip-f16-eng-cont-guard = ENG CONT 开关的护盖
 tip-f16-cut-off = 油门关断：在 OFF（无燃油）和慢车之间切换，油门须收回
 tip-knob-back = 右键（VR：摇杆向左）：使其回转
+tip-hide-control = 右键单击：隐藏；在原处右键单击则恢复
 tip-f15-emd = 发动机监控显示器：两台发动机的转速、温度、燃油流量、喷口和油压
 # F-15E 飞行员座舱（tip-f15-*）。
 tip-f15-hyd = 液压压力

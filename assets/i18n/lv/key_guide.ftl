@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: galva seko noķertajam mērķim (vēlreiz: uz priekš
 kg-view-fly-by = Garāmlidojuma kamera: vēro, kā lidaparāts paskrien garām, tad atkal gaida priekšā
 kg-zoom = Tuvināt / tālināt
 kg-wide-angle = Plaša leņķa skats
+kg-hide-controls = Paslēpt / rādīt vadības sviru un droseli
 kg-menu = Iestatījumu izvēlne, pauze
 kg-kneeboard = Kneeboard
 kg-chat = Čats (daudzspēlētāju režīms)

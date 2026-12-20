@@ -637,6 +637,7 @@ tip-f16-eng-cont = Variklio valdymas: PRI arba SEC (be forsažo). Pirmiausia pak
 tip-f16-eng-cont-guard = Jungiklio ENG CONT dangtelis
 tip-f16-cut-off = Traukos svirties atjungimas: tarp OFF (be degalų) ir tuščiosios eigos, svirčiai esant uždarytai
 tip-knob-back = Dešinysis spustelėjimas (VR: lazdelė kairėn): pasuka atgal
+tip-hide-control = Dešinysis spustelėjimas: paslepia; spustelėjus toje pačioje vietoje grįžta
 tip-f15-emd = Variklių stebėjimo ekranas: abiejų variklių apsukos, temperatūra, degalų srautas, antgaliai ir alyvos slėgis
 # F-15E piloto kabina (tip-f15-*).
 tip-f15-hyd = Hidraulinis slėgis

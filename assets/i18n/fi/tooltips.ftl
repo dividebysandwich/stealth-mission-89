@@ -636,6 +636,7 @@ tip-f16-eng-cont = Moottorin säätö: PRI tai SEC (ei jälkipoltinta). Nosta en
 tip-f16-eng-cont-guard = ENG CONT -kytkimen suojus
 tip-f16-cut-off = Kaasuvivun katkaisu: OFF (ei polttoainetta) ja tyhjäkäynti, kaasu kiinni
 tip-knob-back = Oikea napsautus (VR: peukalotikku vasemmalle): kääntää takaisin
+tip-hide-control = Oikea napsautus: piilottaa; oikea napsautus samaan kohtaan palauttaa
 tip-f15-emd = Moottorinäyttö: molempien moottorien kierrokset, lämpötila, polttoainevirtaus, suuttimet ja öljynpaine
 # F-15E:n ohjaajan ohjaamo (tip-f15-*).
 tip-f15-hyd = Hydraulipaine

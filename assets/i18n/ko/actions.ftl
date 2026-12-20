@@ -85,6 +85,7 @@ action-lock-cursor = 커서 락
 action-swap-soi = SOI 전환
 action-pod-to-helmet = 포드를 헬멧으로
 action-kneeboard = 니보드
+action-hide-controls = 조종간과 스로틀 숨기기 / 표시
 action-chat = 채팅
 action-camera-zoom-in = 카메라 확대
 action-camera-zoom-out = 카메라 축소

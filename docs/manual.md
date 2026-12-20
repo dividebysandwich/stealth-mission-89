@@ -1987,6 +1987,11 @@ has a keyboard equivalent (Appendix A). Rest the mouse on a button, display, ins
 light and a **tooltip** names it, says what it does and shows its keys; parts hidden behind the
 stick, the throttle or the glare shield can't be pointed at.
 
+If the **stick** (or yoke) or the **throttle** is in your way, **right click** it: it disappears, and you
+fly on as before. A right click where it stood brings it back. **Alt K** (*Hide / show the stick and
+throttle*, which you can also bind to a button) hides both, or shows again what is hidden. Holding
+the right button down still looks around.
+
 With head or eye tracking (chapter 1.4) the view follows your head; **Home** recentres it. In VR
 you simply look around, and press the cockpit's buttons with a fingertip. The right controller's
 menu button opens the in-flight menu (and backs out of it like Esc); the left one recentres the
@@ -6282,9 +6287,10 @@ engine control (SEC), which has no afterburner.
 
 The avionics need a generator: wait until the STBY GEN light is out. Their two panels are on the right
 console: **SNSR PWR** by your right knee, ahead of the stick, and **AVIONICS POWER** behind it, beside the
-seat.
+seat. The stick stands in front of the first one: **right click** the stick to hide it, and right click
+where it stood to bring it back (or press **Alt K**).
 
-![By the right knee, ahead of the stick: the SNSR PWR panel and, nearer to you, the HUD control panel](images/f16_knee_panels.png)
+![By the right knee, with the stick hidden: the SNSR PWR panel and, nearer to you, the HUD control panel](images/f16_knee_panels.png)
 
 ![Beside the seat: the AVIONICS POWER panel with its INS and MIDS LVT knobs, the HMCS knob ahead of it](images/f16_power_panels.png)
 
@@ -6463,6 +6469,7 @@ keyboard. The complete table, with the classic game's keys, is in [keys.md](keys
 | | Padlock: the cockpit view's head follows the locked target (again: ahead) | Shift P |
 | | Fly-by camera: watches the aircraft go past, then waits ahead again | Shift F12 |
 | | Zoom / unzoom / wide angle | Z / X / C |
+| | Hide / show the stick and throttle (one alone: right click it) | Alt K |
 | | Look around (cockpit) / orbit (external views) | Right mouse button (bindable as *Mouse look*) |
 | | Zoom in and out (cockpit: up to 6x; external views: the camera distance) | Mouse wheel with the right mouse button held, or hold Numpad `*` / Numpad `/` (bindable to joystick buttons as *View zoom in / out*, or to an axis) |
 | | Recentre head tracking (chapter 1.4) | Home |

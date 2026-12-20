@@ -85,6 +85,7 @@ action-lock-cursor = Glasáil faoin gcúrsóir
 action-swap-soi = Athraigh SOI
 action-pod-to-helmet = Pod chuig an gclogad
 action-kneeboard = Clár glúine
+action-hide-controls = Folaigh / taispeáin an maide agus an scóig
 action-chat = Comhrá
 action-camera-zoom-in = Súmáil an cheamara isteach
 action-camera-zoom-out = Súmáil an cheamara amach

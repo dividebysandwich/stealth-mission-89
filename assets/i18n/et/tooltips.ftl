@@ -637,6 +637,7 @@ tip-f16-eng-cont = Mootori juhtimine: PRI või SEC (järelpõletita). Tõsta enn
 tip-f16-eng-cont-guard = Lüliti ENG CONT kate
 tip-f16-cut-off = Gaasihoova sulgur: OFF (kütuseta) ja tühikäigu vahel, gaas suletud
 tip-knob-back = Parem klõps (VR: pöidlakang vasakule): keerab tagasi
+tip-hide-control = Paremklõps: peidab; paremklõps samas kohas toob tagasi
 tip-f15-emd = Mootorite seirekuva: mõlema mootori pöörded, temperatuur, kütusekulu, düüsid ja õlirõhk
 # F-15E piloodi kabiin (tip-f15-*).
 tip-f15-hyd = Hüdraulika rõhk

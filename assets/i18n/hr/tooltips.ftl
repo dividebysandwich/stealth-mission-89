@@ -636,6 +636,7 @@ tip-f16-eng-cont = Upravljanje motorom: PRI ili SEC (bez naknadnog izgaranja). N
 tip-f16-eng-cont-guard = Poklopac prekidača ENG CONT
 tip-f16-cut-off = Prekid gasa: između OFF (bez goriva) i praznog hoda, uz zatvorenu ručicu
 tip-knob-back = Desni klik (VR: palica ulijevo): vraća natrag
+tip-hide-control = Desni klik: skriva; desni klik na isto mjesto vraća
 tip-f15-emd = Zaslon nadzora motora: okretaji, temperatura, protok goriva, mlaznice i tlak ulja oba motora
 # Kokpit pilota F-15E (tip-f15-*).
 tip-f15-hyd = Hidraulični tlak

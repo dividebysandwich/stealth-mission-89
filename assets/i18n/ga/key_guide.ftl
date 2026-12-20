@@ -118,6 +118,7 @@ kg-view-padlock = Glasáil: leanann an ceann an sprioc glasáilte (arís: chun t
 kg-view-fly-by = Ceamara eitilte thart: féachann sí ar an aerárthach ag dul thart, ansin fanann sí chun tosaigh arís
 kg-zoom = Súmáil isteach / amach
 kg-wide-angle = Uillinn leathan
+kg-hide-controls = Folaigh / taispeáin an maide agus an scóig
 kg-menu = Roghchlár socruithe, sos
 kg-kneeboard = Kneeboard
 kg-chat = Comhrá (illúinteoir)

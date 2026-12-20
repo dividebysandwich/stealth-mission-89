@@ -85,6 +85,7 @@ action-lock-cursor = Lås på markören
 action-swap-soi = Byt SOI
 action-pod-to-helmet = Pod till hjälm
 action-kneeboard = Kneeboard
+action-hide-controls = Dölj / visa spak och gasreglage
 action-chat = Chatt
 action-camera-zoom-in = Kamerazoom in
 action-camera-zoom-out = Kamerazoom ut

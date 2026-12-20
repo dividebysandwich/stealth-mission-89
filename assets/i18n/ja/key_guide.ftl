@@ -118,6 +118,7 @@ kg-view-padlock = パッドロック: 頭がロックした目標を追います
 kg-view-fly-by = フライバイカメラ: 機体の通過を見送り、また前方で待ちます
 kg-zoom = ズームイン / アウト
 kg-wide-angle = 広角
+kg-hide-controls = スティックとスロットルを表示／非表示
 kg-menu = 設定メニュー、一時停止
 kg-kneeboard = ニーボード
 kg-chat = チャット（マルチプレイヤー）

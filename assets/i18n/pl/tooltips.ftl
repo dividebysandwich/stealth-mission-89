@@ -636,6 +636,7 @@ tip-f16-eng-cont = Sterowanie silnikiem: PRI lub SEC (bez dopalacza). Najpierw p
 tip-f16-eng-cont-guard = Osłona przełącznika ENG CONT
 tip-f16-cut-off = Odcięcie przepustnicy: między OFF (bez paliwa) a biegiem jałowym, przy zamkniętej przepustnicy
 tip-knob-back = Prawy przycisk (VR: drążek w lewo): cofa
+tip-hide-control = Prawy przycisk: ukrywa; kliknięcie w to samo miejsce przywraca
 tip-f15-emd = Wyświetlacz kontroli silników: obroty, temperatura, przepływ paliwa, dysze i ciśnienie oleju obu silników
 # Kokpit pilota F-15E (tip-f15-*).
 tip-f15-hyd = Ciśnienie hydrauliczne

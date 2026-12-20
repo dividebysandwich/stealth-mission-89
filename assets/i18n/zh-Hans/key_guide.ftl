@@ -117,6 +117,7 @@ kg-view-padlock = 锁定视角: 头部跟随锁定的目标 (再按: 向前)
 kg-view-fly-by = 飞越镜头: 看着飞机飞过，然后再次在前方等待
 kg-zoom = 放大 / 缩小
 kg-wide-angle = 广角
+kg-hide-controls = 隐藏 / 显示操纵杆和油门
 kg-menu = 设置菜单、暂停
 kg-kneeboard = 膝板
 kg-chat = 聊天（多人游戏）

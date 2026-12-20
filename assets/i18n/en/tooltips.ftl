@@ -637,6 +637,7 @@ tip-f16-eng-cont = Engine control: PRI, or SEC (no afterburner). Raise its guard
 tip-f16-eng-cont-guard = Guard over the ENG CONT switch
 tip-f16-cut-off = Throttle cut-off: between OFF (no fuel) and idle, with the throttle closed
 tip-knob-back = Right click (VR: thumbstick left): turns it back
+tip-hide-control = Right click: hides it; a right click where it stood brings it back
 tip-f15-emd = Engine monitor display: both engines' speed, temperature, fuel flow, nozzles and oil pressure
 # The F-15E pilot's cockpit (tip-f15-*).
 tip-f15-hyd = Hydraulic pressure

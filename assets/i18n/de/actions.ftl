@@ -86,6 +86,7 @@ action-lock-cursor = Unter dem Cursor aufschalten
 action-swap-soi = SOI wechseln
 action-pod-to-helmet = Pod auf Helm
 action-kneeboard = Kniebrett
+action-hide-controls = Knüppel und Schubhebel aus- / einblenden
 action-chat = Chat
 action-camera-zoom-in = Kamera heranzoomen
 action-camera-zoom-out = Kamera herauszoomen

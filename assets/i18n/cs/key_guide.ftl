@@ -118,6 +118,7 @@ kg-view-padlock = Padlock: hlava sleduje zamčený cíl (znovu: dopředu)
 kg-view-fly-by = Kamera průletu: sleduje letoun při průletu, pak čeká znovu vpředu
 kg-zoom = Přiblížit / oddálit
 kg-wide-angle = Širokoúhlý pohled
+kg-hide-controls = Skrýt / zobrazit páku a plyn
 kg-menu = Nabídka nastavení, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

@@ -54,6 +54,161 @@ const TWIST_DEADZONE: f32 = 0.15;
 /// Re-entering needs this much less twist, so hand jitter at the edge doesn't buzz.
 const TWIST_HYSTERESIS: f32 = 0.03;
 
+/// The pilot hid the stick (or yoke) or the throttle, to see the panels behind them: with a
+/// right click on it ([`click_levers`]) or the hide controls key. They work as before, also in a
+/// VR hand.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HiddenLevers {
+    pub stick: bool,
+    pub throttle: bool,
+}
+
+impl HiddenLevers {
+    /// The key: shows what is hidden, else hides both.
+    fn toggle(&mut self) {
+        let hide = !(self.stick || self.throttle);
+        *self = Self { stick: hide, throttle: hide };
+    }
+
+    fn of(&mut self, lever: Lever) -> &mut bool {
+        match lever {
+            Lever::Stick => &mut self.stick,
+            Lever::Throttle => &mut self.throttle,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Lever {
+    Stick,
+    Throttle,
+}
+
+/// The mouse-look button pressed on a lever: a click if let go within `CLICK_SECS` without
+/// moving the mouse more than `CLICK_MOVE` pixels, else a look around.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct LeverPress {
+    lever: Lever,
+    secs: f32,
+    moved: f32,
+}
+
+const CLICK_SECS: f32 = 0.35;
+const CLICK_MOVE: f32 = 8.0;
+
+impl LeverPress {
+    fn click(&self) -> bool {
+        self.secs <= CLICK_SECS && self.moved <= CLICK_MOVE
+    }
+}
+
+/// How near the ray has to pass to where a hidden lever stands to bring it back (m): the
+/// stick's or the yoke's shaft, the throttle's handle.
+const SHAFT_RADIUS: f32 = 0.04;
+const HANDLE_RADIUS: f32 = 0.05;
+
+/// The distance between the ray `o` + t `d` (t >= 0) and the segment from `a` to `b`.
+fn ray_segment(o: Vec3, d: Vec3, a: Vec3, b: Vec3) -> f32 {
+    let (d, s) = (d.normalize_or_zero(), b - a);
+    let w = a - o;
+    let (ss, ds) = (s.length_squared(), d.dot(s));
+    let den = ss - ds * ds;
+    // The nearest point of the segment to the ray's line, then of the ray to it.
+    let k = if den > 1e-9 { (ds * w.dot(d) - w.dot(s)) / den } else { 0.0 }.clamp(0.0, 1.0);
+    let p = a + s * k;
+    let t = (p - o).dot(d).max(0.0);
+    (o + d * t).distance(p)
+}
+
+/// A right click (the mouse-look button, let go at once) on the stick, the yoke or the throttle
+/// hides it, one where it stood brings it back. A knob under the cursor goes first
+/// (`controls::interact`).
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(super) fn click_levers(
+    time: Res<Time<Real>>,
+    view: Res<crate::camera::ViewState>,
+    menu: Res<crate::flight_menu::FlightMenu>,
+    manning: Option<Res<crate::station::Manning>>,
+    pointer: Res<FlightControls>,
+    motion: Res<bevy::input::mouse::AccumulatedMouseMotion>,
+    mut picker: super::pick::Picker,
+    controls: Query<
+        (Entity, &super::controls::Control, &Transform),
+        Without<super::controls::Unused>,
+    >,
+    sticks: Query<(), Or<(With<Stick>, With<Yoke>, With<YokeWheel>)>>,
+    throttle: Query<(Entity, &Transform), With<ThrottleLever>>,
+    anchors: Res<CockpitAnchors>,
+    mut hidden: ResMut<HiddenLevers>,
+    mut press: Local<Option<LeverPress>>,
+) {
+    use super::pick::Pointed;
+    use crate::camera::View;
+    if let Some(p) = &mut *press {
+        p.secs += time.delta_secs();
+        p.moved += motion.delta.length();
+        if !pointer.mouse_look {
+            if p.click() {
+                let h = hidden.of(p.lever);
+                *h = !*h;
+            }
+            *press = None;
+        }
+        return;
+    }
+    let cockpit =
+        matches!(view.view, View::Cockpit | View::LookLeft | View::LookRight | View::LookRear);
+    // (A console's hand controller stays.)
+    if !cockpit || !pointer.mouse_look_pressed || menu.open || manning.is_some_and(|m| !m.cockpit())
+    {
+        return;
+    }
+    let Some(ray) = picker.cursor_ray() else { return };
+    let picked = {
+        let all: Vec<_> = controls.iter().collect();
+        picker.pick(ray, &all, |_| true)
+    };
+    let shown = match picked {
+        Some(Pointed::Tip(e)) if sticks.contains(e) => Some(Lever::Stick),
+        Some(Pointed::Tip(e)) if throttle.contains(e) => Some(Lever::Throttle),
+        _ => None,
+    };
+    let lever = shown.or_else(|| {
+        let (o, d) = picker.in_cockpit(ray)?;
+        let top = anchors.yoke_hub.unwrap_or(anchors.stick_pivot + Vec3::Y * anchors.grip_height);
+        if hidden.stick && ray_segment(o, d, anchors.stick_pivot, top) < SHAFT_RADIUS {
+            return Some(Lever::Stick);
+        }
+        let at = throttle.single().ok()?.1.translation;
+        (hidden.throttle && ray_segment(o, d, at, at) < HANDLE_RADIUS).then_some(Lever::Throttle)
+    });
+    *press = lever.map(|lever| LeverPress { lever, secs: 0.0, moved: 0.0 });
+}
+
+/// The stick, the yoke and the throttle shown or not (`HiddenLevers`), and the key for it. At a
+/// station's console its hand controller is the station's (`console_stick`).
+pub(super) fn hide_levers(
+    mut actions: MessageReader<ActionEvent>,
+    manning: Option<Res<crate::station::Manning>>,
+    mut hidden: ResMut<HiddenLevers>,
+    mut levers: Query<
+        (&mut Visibility, Has<ThrottleLever>),
+        Or<(With<Stick>, With<Yoke>, With<YokeWheel>, With<ThrottleLever>)>,
+    >,
+) {
+    let pressed = actions.read().filter(|a| a.0 == Action::HideControls).count();
+    if manning.is_some_and(|m| !m.cockpit()) {
+        return;
+    }
+    for _ in 0..pressed {
+        hidden.toggle();
+    }
+    for (mut v, throttle) in &mut levers {
+        let hide = if throttle { hidden.throttle } else { hidden.stick };
+        v.set_if_neq(if hide { Visibility::Hidden } else { Visibility::Inherited });
+    }
+}
+
 /// Positions in the cockpit frame taken from the cockpit model: the stick pivot (`stick`
 /// object), the throttle handle at idle (`throttle` object) and at full thrust (the
 /// `throttle_full` anchor), and the ejection handle (the `eject` control). A helicopter's
@@ -1002,6 +1157,37 @@ const CUT_OFF_TRAVEL: f32 = 0.022;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The key hides both levers and shows whatever is hidden; a quick right click counts, a
+    /// look around does not.
+    #[test]
+    fn levers_hide_and_come_back() {
+        let mut h = HiddenLevers::default();
+        h.toggle();
+        assert!(h.stick && h.throttle);
+        h.toggle();
+        assert_eq!(h, HiddenLevers::default());
+        *h.of(Lever::Stick) = true;
+        h.toggle();
+        assert_eq!(h, HiddenLevers::default());
+        let p = LeverPress { lever: Lever::Stick, secs: 0.1, moved: 2.0 };
+        assert!(p.click());
+        assert!(!LeverPress { secs: 0.6, ..p }.click() && !LeverPress { moved: 40.0, ..p }.click());
+    }
+
+    /// A ray past a shaft: beside it, over its top, and one pointing away from it.
+    #[test]
+    fn rays_pass_a_shaft_at_their_distance() {
+        let (a, b) = (Vec3::new(0.0, -1.0, -1.0), Vec3::new(0.0, -0.5, -1.0));
+        let at = |x: f32, y: f32| Vec3::new(x, y, -1.0);
+        assert!(ray_segment(Vec3::ZERO, at(0.0, -0.7), a, b) < 1e-5);
+        let d = ray_segment(Vec3::ZERO, at(0.1, -0.7), a, b);
+        assert!((0.07..0.1).contains(&d), "{d}");
+        assert!(ray_segment(Vec3::ZERO, at(0.0, 0.0), a, b) > 0.4);
+        assert!(ray_segment(Vec3::ZERO, -at(0.0, -0.7), a, b) > 1.0);
+        // A point (the throttle's handle).
+        assert!(ray_segment(Vec3::ZERO, at(0.0, -0.5), b, b) < 1e-5);
+    }
 
     /// The radio button: a tap opens the radio menu without talking, held it talks from
     /// `RADIO_TAP` on and opens nothing when let go.

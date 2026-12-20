@@ -86,6 +86,7 @@ action-lock-cursor = Fijar bajo el cursor
 action-swap-soi = Cambiar de SOI
 action-pod-to-helmet = Pod al casco
 action-kneeboard = Tablilla de rodilla
+action-hide-controls = Ocultar / mostrar la palanca y el mando de gases
 action-chat = Chat
 action-camera-zoom-in = Acercar zoom de la cámara
 action-camera-zoom-out = Alejar zoom de la cámara

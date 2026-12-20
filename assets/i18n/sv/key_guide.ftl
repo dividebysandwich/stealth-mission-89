@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: huvudet följer det låsta målet (igen: framåt)
 kg-view-fly-by = Förbiflygningskamera: ser flygplanet passera och väntar sedan framför igen
 kg-zoom = Zooma in / ut
 kg-wide-angle = Vidvinkel
+kg-hide-controls = Dölj / visa spak och gasreglage
 kg-menu = Inställningsmeny, paus
 kg-kneeboard = Kneeboard
 kg-chat = Chatt (flerspelare)

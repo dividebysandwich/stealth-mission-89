@@ -86,6 +86,7 @@ action-lock-cursor = Blocare cursor
 action-swap-soi = Schimbare SOI
 action-pod-to-helmet = Pod spre cască
 action-kneeboard = Planșetă
+action-hide-controls = Ascunde / arată manșa și maneta de gaze
 action-chat = Chat
 action-camera-zoom-in = Cameră mărire
 action-camera-zoom-out = Cameră micșorare

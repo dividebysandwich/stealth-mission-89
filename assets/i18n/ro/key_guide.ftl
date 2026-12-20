@@ -118,6 +118,7 @@ kg-view-padlock = Padlock: capul urmărește ținta blocată (din nou: înainte)
 kg-view-fly-by = Cameră de trecere: privește avionul trecând, apoi așteaptă din nou în față
 kg-zoom = Mărire / micșorare
 kg-wide-angle = Unghi larg
+kg-hide-controls = Ascunde / arată manșa și maneta de gaze
 kg-menu = Meniul de setări, pauză
 kg-kneeboard = Planșetă (kneeboard)
 kg-chat = Chat (multiplayer)

@@ -233,6 +233,12 @@ impl Picker<'_, '_> {
         best
     }
 
+    /// A world ray in the cockpit frame: its origin and direction.
+    pub fn in_cockpit(&self, ray: Ray3d) -> Option<(Vec3, Vec3)> {
+        let inv = self.root.single().ok()?.affine().inverse();
+        Some((inv.transform_point3(ray.origin), inv.transform_vector3(*ray.direction)))
+    }
+
     /// The segment between two points of the cockpit frame as a world ray, and its length.
     pub fn segment(&self, from: Vec3, to: Vec3) -> Option<(Ray3d, f32)> {
         let root_tf = self.root.single().ok()?;

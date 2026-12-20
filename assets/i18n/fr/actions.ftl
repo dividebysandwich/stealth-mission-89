@@ -85,6 +85,7 @@ action-lock-cursor = Verrouiller sous le curseur
 action-swap-soi = Changer de SOI
 action-pod-to-helmet = Pod vers le casque
 action-kneeboard = Planchette
+action-hide-controls = Masquer / afficher le manche et la manette des gaz
 action-chat = Chat
 action-camera-zoom-in = Zoom avant de la caméra
 action-camera-zoom-out = Zoom arrière de la caméra

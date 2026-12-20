@@ -612,8 +612,8 @@ pub struct InputConfig {
 /// (Shift + P, Shift + F12). 18: the cursor slew keys, fixed before (the keypad). 19: the radar
 /// antenna elevation keys (Alt + PageUp / PageDown). 20: the wing sweep keys (Alt + G / F / H).
 /// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I). 23: the countermeasures
-/// program key (Shift + 1).
-const VERSION: u32 = 23;
+/// program key (Shift + 1). 24: the hide controls key (Alt + K).
+const VERSION: u32 = 24;
 
 impl Default for InputConfig {
     fn default() -> Self {

@@ -637,6 +637,7 @@ tip-f16-eng-cont = Kendali mesin: PRI, atau SEC (tanpa afterburner). Buka dulu p
 tip-f16-eng-cont-guard = Penutup sakelar ENG CONT
 tip-f16-cut-off = Pemutus tuas gas: antara OFF (tanpa bahan bakar) dan idle, dengan tuas gas tertutup
 tip-knob-back = Klik kanan (VR: stik ke kiri): memutarnya kembali
+tip-hide-control = Klik kanan: menyembunyikan; klik kanan di tempat yang sama mengembalikan
 tip-f15-emd = Layar pemantau mesin: putaran, suhu, aliran bahan bakar, nozzle, dan tekanan oli kedua mesin
 # Kokpit pilot F-15E (tip-f15-*).
 tip-f15-hyd = Tekanan hidrolik

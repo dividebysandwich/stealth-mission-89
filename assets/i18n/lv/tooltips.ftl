@@ -636,6 +636,7 @@ tip-f16-eng-cont = Dzinēja vadība: PRI vai SEC (bez pēcdedzes). Vispirms pace
 tip-f16-eng-cont-guard = Slēdža ENG CONT pārsegs
 tip-f16-cut-off = Droseles sviras atslēgšana: starp OFF (bez degvielas) un tukšgaitu, ar aizvērtu sviru
 tip-knob-back = Labais klikšķis (VR: kursorsvira pa kreisi): pagriež atpakaļ
+tip-hide-control = Labais klikšķis: paslēpj; labais klikšķis tajā pašā vietā atgriež
 tip-f15-emd = Dzinēju uzraudzības displejs: abu dzinēju apgriezieni, temperatūra, degvielas plūsma, sprauslas un eļļas spiediens
 # F-15E pilota kabīne (tip-f15-*).
 tip-f15-hyd = Hidrauliskais spiediens

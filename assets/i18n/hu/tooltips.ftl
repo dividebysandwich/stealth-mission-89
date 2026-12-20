@@ -637,6 +637,7 @@ tip-f16-eng-cont = Hajtóműszabályozás: PRI vagy SEC (utánégető nélkül).
 tip-f16-eng-cont-guard = Az ENG CONT kapcsoló védőfedele
 tip-f16-cut-off = Gázkar-elzárás: OFF (nincs üzemanyag) és alapjárat között, behúzott gázkarral
 tip-knob-back = Jobb kattintás (VR: hüvelykkar balra): visszafordítja
+tip-hide-control = Jobb kattintás: elrejti; jobb kattintás ugyanoda visszahozza
 tip-f15-emd = Hajtómű-felügyeleti kijelző: mindkét hajtómű fordulatszáma, hőmérséklete, üzemanyag-átfolyása, fúvócsövei és olajnyomása
 # Az F-15E pilótájának kabinja (tip-f15-*).
 tip-f15-hyd = Hidraulikanyomás

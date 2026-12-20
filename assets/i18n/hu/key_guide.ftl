@@ -119,6 +119,7 @@ kg-view-padlock = Padlock: a fej követi a befogott célt (újra: előre)
 kg-view-fly-by = Elrepülő kamera: nézi, ahogy a gép elhalad, majd újra előtte vár
 kg-zoom = Nagyítás / kicsinyítés
 kg-wide-angle = Nagy látószög
+kg-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
 kg-menu = Beállítások menü, szünet
 kg-kneeboard = Kneeboard
 kg-chat = Csevegés (többjátékos)

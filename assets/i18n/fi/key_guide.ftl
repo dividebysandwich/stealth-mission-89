@@ -118,6 +118,7 @@ kg-view-padlock = Padlock: pää seuraa lukittua maalia (uudelleen: eteen)
 kg-view-fly-by = Ohilentokamera: katsoo koneen ohitusta ja odottaa sitten taas edessä
 kg-zoom = Lähennä / loitonna
 kg-wide-angle = Laajakulma
+kg-hide-controls = Piilota / näytä sauva ja kaasuvipu
 kg-menu = Asetusvalikko, tauko
 kg-kneeboard = Kneeboard
 kg-chat = Chat (moninpeli)

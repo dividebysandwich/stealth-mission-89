@@ -636,6 +636,7 @@ tip-f16-eng-cont = Rialú an innill: PRI, nó SEC (gan iardhóire). Ardaigh an c
 tip-f16-eng-cont-guard = Clúdach an lasca ENG CONT
 tip-f16-cut-off = Gearradh na scóige: idir OFF (gan bhreosla) agus díomhaoin, agus an scóig dúnta
 tip-knob-back = Deaschliceáil (VR: maide ordóige ar chlé): casann ar ais é
+tip-hide-control = Deaschliceáil: folaíonn; deaschliceáil san áit chéanna tugann ar ais
 tip-f15-emd = Taispeáint monatóireachta na n-inneall: luas, teocht, sreabhadh breosla, soic agus brú ola an dá inneall
 # Cockpit phíolóta an F-15E (tip-f15-*).
 tip-f15-hyd = Brú hiodrálach

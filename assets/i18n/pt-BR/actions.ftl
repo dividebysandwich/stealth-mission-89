@@ -85,6 +85,7 @@ action-lock-cursor = Travar sob o cursor
 action-swap-soi = Trocar SOI
 action-pod-to-helmet = Pod para o capacete
 action-kneeboard = Prancheta de perna
+action-hide-controls = Ocultar / mostrar o manche e a manete
 action-chat = Chat
 action-camera-zoom-in = Aproximar a câmera
 action-camera-zoom-out = Afastar a câmera

@@ -637,6 +637,7 @@ tip-f16-eng-cont = エンジン制御：PRI または SEC（アフターバー�
 tip-f16-eng-cont-guard = ENG CONT スイッチのカバー
 tip-f16-cut-off = スロットルの燃料停止：OFF（燃料なし）とアイドルを切り替える。スロットルは閉じておく
 tip-knob-back = 右クリック（VR：スティック左）で戻す
+tip-hide-control = 右クリック：隠す。同じ場所を右クリックで元に戻す
 tip-f15-emd = エンジン・モニター・ディスプレイ：両エンジンの回転数、温度、燃料流量、ノズル、油圧
 # F-15E のパイロットのコックピット（tip-f15-*）。
 tip-f15-hyd = 油圧系統の圧力

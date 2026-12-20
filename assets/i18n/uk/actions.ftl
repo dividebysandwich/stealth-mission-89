@@ -85,6 +85,7 @@ action-lock-cursor = Захоплення курсором
 action-swap-soi = Обмін SOI
 action-pod-to-helmet = Контейнер на шолом
 action-kneeboard = Планшет на коліно
+action-hide-controls = Сховати / показати ручку керування і РУД
 action-chat = Чат
 action-camera-zoom-in = Камера: збільшити
 action-camera-zoom-out = Камера: зменшити

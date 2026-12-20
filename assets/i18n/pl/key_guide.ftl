@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: głowa śledzi namierzony cel (ponownie: na wprost)
 kg-view-fly-by = Kamera przelotu: patrzy, jak samolot przelatuje, potem znów czeka z przodu
 kg-zoom = Zoom więcej / mniej
 kg-wide-angle = Szeroki kąt
+kg-hide-controls = Ukryj / pokaż drążek i przepustnicę
 kg-menu = Menu ustawień, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Czat (gra wieloosobowa)

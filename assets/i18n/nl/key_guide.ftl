@@ -116,6 +116,7 @@ kg-view-padlock = Padlock: het hoofd volgt het vastgezette doel (nogmaals: vooru
 kg-view-fly-by = Langsvluchtcamera: ziet het toestel voorbijkomen en wacht dan weer vooruit
 kg-zoom = In- / uitzoomen
 kg-wide-angle = Groothoek
+kg-hide-controls = Stick en gashendel verbergen / tonen
 kg-menu = Instellingenmenu, pauze
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

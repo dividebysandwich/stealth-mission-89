@@ -636,6 +636,7 @@ tip-f16-eng-cont = 엔진 제어: PRI 또는 SEC(애프터버너 없음). 먼저
 tip-f16-eng-cont-guard = ENG CONT 스위치 덮개
 tip-f16-cut-off = 스로틀 차단: OFF(연료 없음)와 아이들 사이 전환, 스로틀을 닫은 상태에서
 tip-knob-back = 오른쪽 클릭(VR: 스틱 왼쪽)으로 되돌림
+tip-hide-control = 오른쪽 클릭: 숨김. 같은 자리를 오른쪽 클릭하면 다시 표시
 tip-f15-emd = 엔진 모니터 디스플레이: 두 엔진의 회전수, 온도, 연료 유량, 노즐, 오일 압력
 # F-15E 조종사 조종석 (tip-f15-*).
 tip-f15-hyd = 유압
