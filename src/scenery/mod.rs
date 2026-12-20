@@ -204,13 +204,7 @@ impl Scenery {
 
     /// What the ground is at `p` (metres east, north): water, concrete or land.
     pub fn surface(&self, p: DVec2) -> Surface {
-        if !self.ground.is_dry_clear(p, 0.0) {
-            Surface::Water
-        } else if self.ground.is_land(p) {
-            Surface::Land
-        } else {
-            Surface::Concrete
-        }
+        self.ground.surface_at(p)
     }
 
     /// The sea or a lake at `p` (metres east, north).
