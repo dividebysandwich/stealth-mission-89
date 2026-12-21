@@ -203,6 +203,10 @@ fn spawn_player(
         for core in &mut aircraft_state.cores[..crate::flight::start::engines(spec.as_ref())] {
             *core = Some(crate::flight::start::Core::cold());
         }
+        if settings.aircraft.spec().flight().heli.is_some() {
+            aircraft_state.stop_rotor();
+            aircraft_state.rotor_drive = Some(0.0);
+        }
         aircraft_state.brakes = true;
     }
     let aircraft = commands

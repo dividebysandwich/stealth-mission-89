@@ -61,6 +61,7 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::Av8b => 3 * ATLAS,
         PanelStyle::Fa18e => 4 * ATLAS,
         PanelStyle::F15e => 4 * ATLAS,
+        PanelStyle::Ah64 => 2 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.

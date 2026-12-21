@@ -112,3 +112,19 @@ chk-f14-throttle-left = { chk-f4e-throttle-left }
 chk-f14-idle-left = { chk-f4e-idle-left }
 chk-f14-disconnect = { chk-f4e-disconnect }
 chk-f14-ins = 等待 RIO 完成 INS 对准
+
+## AH-64D
+chk-ah64-batt = MSTR IGN: BATT
+chk-ah64-apu = APU: START
+chk-ah64-apu-on = 等待 APU 的 ON 灯
+chk-ah64-rotor-brake = RTR BRK: OFF
+chk-ah64-start-1 = ENG START 1: START
+chk-ah64-lever-1 = PWR LVR 1: IDLE
+chk-ah64-idle-1 = 等待 1 号发动机：NG 66 %，旋翼 49 %
+chk-ah64-start-2 = ENG START 2: START
+chk-ah64-lever-2 = PWR LVR 2: IDLE
+chk-ah64-idle-2 = 等待 2 号发动机：慢车，旋翼 58 %
+chk-ah64-fly = PWR LVR 1, 2: FLY
+chk-ah64-nr = 等待旋翼：101 %
+chk-ah64-apu-off = APU: OFF
+chk-ah64-egi = { chk-a10-egi-aligned }

@@ -524,7 +524,13 @@ impl FlightConstants {
 
     /// AH-64D: the helicopter model; 2500 lb of fuel, bingo 400.
     pub fn ah64() -> Self {
-        Self { fuel: 2500.0, bingo: 400.0, heli: Some(heli::Rotor::AH64), ..default() }
+        Self {
+            fuel: 2500.0,
+            bingo: 400.0,
+            heli: Some(heli::Rotor::AH64),
+            start: Some(crate::cold::apache::T700),
+            ..default()
+        }
     }
 
     /// CH-47F: the helicopter model; 6800 lb of fuel, bingo 1200.
@@ -598,6 +604,10 @@ pub struct Aircraft {
     /// fuel left).
     #[serde(default)]
     pub cores: start::Cores,
+    /// A helicopter's rotor speed its engines drive it to (1 = 100 %) while they are started or
+    /// held back (`cold::apache`: the rotor brake, the power levers at IDLE); None: full speed.
+    #[serde(default)]
+    pub rotor_drive: Option<f32>,
     /// The engine control in its secondary mode (the F-16's ENG CONT switch): no afterburner.
     #[serde(default)]
     pub secondary_control: bool,
@@ -800,6 +810,7 @@ impl Aircraft {
             set_afterburner: None,
             afterburner: 0.0,
             cores: [None; start::MAX_CORES],
+            rotor_drive: None,
             secondary_control: false,
             wing_sweep: 0.0,
             sweep_command: None,

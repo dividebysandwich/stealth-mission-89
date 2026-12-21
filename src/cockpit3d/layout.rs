@@ -1587,6 +1587,8 @@ impl PanelLayout {
                 Placed { rect, ..*p }
             })
             .collect();
+        let mut items: Vec<Placed> = items;
+        ah64_engine_panel(&mut items);
         let ded = a.ded.map(|r| rect(r.x - 2190.0, r.y - 60.0, r.w, r.h));
         Self { style: PanelStyle::Ah64, items, ded, ..a }
     }
@@ -4380,6 +4382,42 @@ const FA18_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 3] = [
     (crate::cold::plates::Plate::Fa18Apu, (3405.0, 241.0)),
     (crate::cold::plates::Plate::Fa18Ins, (3522.0, 122.0)),
 ];
+
+/// The AH-64D's cold start ENGINE panel's top left on the pilot's left console (`cold::apache`;
+/// layout x across the console from its middle at -3500, y aft from its front).
+const AH64_ENGINE: (f32, f32) = (-3575.0, 20.0);
+
+/// The AH-64D's cold start panel: its plate, MSTR IGN, the APU's button and ON light, the rotor
+/// brake, ENG START 1 and 2, the power levers.
+fn ah64_engine_panel(items: &mut Vec<Placed>) {
+    use crate::cold::Key::Ah64 as C;
+    use crate::cold::apache::{self as ah, Key as K};
+    use crate::cold::plates::Plate;
+    let (x, y) = AH64_ENGINE;
+    let mut put = |elem, rect, cap, round| items.push(Placed { elem, rect, cap, round });
+    let size = Plate::Ah64Engine.size();
+    put(Elem::ColdPlate(Plate::Ah64Engine), rect(x, y, size.0, size.1), None, false);
+    let label = |k| Elem::Label(crate::cockpit3d::PanelKey::label(C(k)), 15, 5);
+    for (at, key) in [
+        (ah::BATT, K::Batt),
+        (ah::ROTOR_BRAKE, K::RotorBrake),
+        (ah::LEVERS[0], K::Lever1(true)),
+        (ah::LEVERS[1], K::Lever2(true)),
+    ] {
+        let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+        put(label(key), r, Some(Effect::Cold(C(key))), false);
+    }
+    let d = ah::BUTTON_SIZE;
+    for (at, key) in
+        [(ah::APU_BUTTON, K::Apu), (ah::START[0], K::Start(false)), (ah::START[1], K::Start(true))]
+    {
+        let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+        put(label(key), r, Some(Effect::Cold(C(key))), true);
+    }
+    let (at, d) = (ah::APU_LIGHT, ah::LIGHT_SIZE);
+    let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+    put(Elem::ColdLight(crate::cold::Light::Ah64ApuOn), r, None, true);
+}
 
 /// A cold start plate's top left on the A-10C's panels.
 fn a10_plate(plate: crate::cold::plates::Plate) -> (f32, f32) {

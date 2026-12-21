@@ -35,6 +35,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
@@ -110,9 +111,18 @@ def basis(u):
     return (RIGHT, C_NORMAL, -SLOPE) if console(u) else (RIGHT, NORMAL, UP)
 
 
+# The left side console's flat top (layout x <= -SIDE_U), read looking forward: x across it from
+# its middle at -SIDE_MID, y aft from its front (the cold start panel, `cold::apache`).
+SIDE_U = 3000.0
+SIDE_MID = 3500.0
+
+
 def point(u, v, offset=0.0):
     """A point of the panel or the console: layout millimetres (u right, v down), `offset` m
     off its surface."""
+    if u <= -SIDE_U:
+        x = -(CONSOLE_X[0] + CONSOLE_X[1]) / 2 + (u + SIDE_MID) / 1000
+        return Vector((x, CONSOLE_Y[1] - v / 1000, CONSOLE_TOP + 0.004 + offset))
     if console(u):
         p = CONSOLE_FRONT + RIGHT * ((u - CONSOLE_U) / 1000) + SLOPE * ((v - CONSOLE_V[0]) / 1000)
         return p + C_NORMAL * offset
@@ -120,6 +130,8 @@ def point(u, v, offset=0.0):
 
 
 def rotation(u):
+    if u <= -SIDE_U:
+        return Matrix((RIGHT, Vector((0.0, 0.0, -1.0)), Vector((0.0, 1.0, 0.0)))).transposed().to_quaternion()
     d, n, up = basis(u)
     return Matrix((d, -n, up)).transposed().to_quaternion()
 
@@ -127,6 +139,10 @@ def rotation(u):
 def rect_point(r, offset=0.0):
     x, y, w, h = r
     return point(x + w / 2.0, y + h / 2.0, offset)
+
+
+def rect_rotation(r):
+    return rotation(r[0] + r[2] / 2.0)
 
 
 # --- keep, drop
@@ -468,6 +484,8 @@ for f in layout["faces"]:
             # The tapes' black window frames.
             x, y, w, h = f["rect"]
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), 0.0, PLATE + 0.005)
+    elif cold_panels.build(globals(), f, PLATE):
+        pass
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
     else:
@@ -489,6 +507,11 @@ for sx in (-1, 1):
     box("panel_grey", "panel_grey", (sx * (x0 + x1) / 2, sum(CONSOLE_Y) / 2, (CONSOLE_TOP + FLOOR) / 2),
         (x1 - x0, CONSOLE_Y[1] - CONSOLE_Y[0], CONSOLE_TOP - FLOOR))
     box("dark", "dark", (sx * (x0 + x1) / 2, sum(CONSOLE_Y) / 2, CONSOLE_TOP + 0.002), (x1 - x0 - 0.02, CONSOLE_Y[1] - CONSOLE_Y[0] - 0.02, 0.004))
+# The cold start's ENGINE panel ahead of the target buttons (`cold::apache`): its plate's body (its
+# face the layout's).
+for f in layout["faces"]:
+    if f["key"] == "Item(ColdPlate(Ah64Engine))":
+        panel_box("black", "black", f["rect"], PLATE)
 up = Euler((math.radians(-90.0), 0.0, 0.0)).to_quaternion()
 for i, n in enumerate(["button_NEAR", "button_NEXT", "button_NONE", "button_WPN", "button_DTL"]):
     o = objs[n]

@@ -3,7 +3,7 @@
 # the legends are engraved on it, so the controls have no face of their own).
 #
 # Each function takes the builder's namespace `b` (its globals: empty, mesh_object,
-# cylinder_mesh, box_mesh, rect_point, rect_rotation, bpy, mats) so it builds with the builder's
+# cylinder_mesh (name, r, h, mat, n=), box_mesh, rect_point, rect_rotation, bpy, mats) so it builds with the builder's
 # own placement (`rect_point` knows the builder's panel sections) and materials ("metal",
 # "dark", "highlight").
 import math
@@ -33,7 +33,8 @@ def toggle_control(b, r, offset, effect):
     mo("dark", cyl("dark", 0.0034, 0.0040, "dark", n=12), (0, 0, 0), parent=c)
     moving = b["empty"]("moving", (0, 0, 0), parent=c, props={"moving": True})
     mo("metal", cyl("metal", 0.0016, 0.0140, "metal", n=8), (0, 0, 0), parent=moving)
-    mo("metal", cyl("metal", 0.0026, 0.0035, "metal", centre=(0.0, -0.0140, 0.0), n=10), (0, 0, 0), parent=moving)
+    # (The tip: its own object off the lever's end, not every builder's cylinder takes a centre.)
+    mo("metal", cyl("metal", 0.0026, 0.0035, "metal", n=10), (0.0, -0.0140, 0.0), parent=moving)
     _highlight(b, c, hw, hh)
 
 

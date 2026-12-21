@@ -35,6 +35,8 @@ pub enum Plate {
     F4eElec,
     /// The F-14B's ENGINE START (the pilot's right console).
     F14Engine,
+    /// The AH-64D's engine panel (the pilot's left console).
+    Ah64Engine,
 }
 
 /// Atlas texels per millimetre of a plate (finer than the panel's: its small engraving; the
@@ -71,6 +73,7 @@ impl Plate {
             Plate::F4eEngine => &super::phantom::ENGINE,
             Plate::F4eElec => &super::phantom::ELEC,
             Plate::F14Engine => &super::tomcat::ENGINE,
+            Plate::Ah64Engine => &super::apache::ENGINE,
         }
     }
 
@@ -150,6 +153,7 @@ mod tests {
             Plate::F4eEngine,
             Plate::F4eElec,
             Plate::F14Engine,
+            Plate::Ah64Engine,
         ] {
             let e = plate.engraving();
             for &((x, y), text, h) in e.texts {

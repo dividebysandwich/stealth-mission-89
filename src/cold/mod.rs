@@ -7,6 +7,7 @@
 //! (`power_bus::Bus`, `viper::power::Gates`) and keep its checklist (`flight::checklist`).
 
 pub mod a10;
+pub mod apache;
 pub mod av8b;
 pub mod hornet;
 pub mod phantom;
@@ -29,6 +30,7 @@ pub enum Key {
     F15e(strike_eagle::Key),
     F4e(phantom::Key),
     F14(tomcat::Key),
+    Ah64(apache::Key),
 }
 
 impl Key {
@@ -43,6 +45,7 @@ impl Key {
             "F15e" => strike_eagle::Key::parse(inner).map(Key::F15e),
             "F4e" => phantom::Key::parse(inner).map(Key::F4e),
             "F14" => tomcat::Key::parse(inner).map(Key::F14),
+            "Ah64" => apache::Key::parse(inner).map(Key::Ah64),
             _ => None,
         }
     }
@@ -56,6 +59,7 @@ impl Key {
             Key::F15e(k) => k.back().map(Key::F15e),
             Key::F4e(_) => None,
             Key::F14(k) => k.back().map(Key::F14),
+            Key::Ah64(k) => k.back().map(Key::Ah64),
         }
     }
 
@@ -66,7 +70,7 @@ impl Key {
             Key::Av8b(k) => k.sweep(),
             Key::Hornet(k) => k.sweep(),
             Key::F15e(k) => k.sweep(),
-            Key::F4e(_) | Key::F14(_) => None,
+            Key::F4e(_) | Key::F14(_) | Key::Ah64(_) => None,
         }
     }
 }
@@ -80,6 +84,7 @@ impl PanelKey for Key {
             Key::F15e(k) => k.kind(),
             Key::F4e(k) => k.kind(),
             Key::F14(k) => k.kind(),
+            Key::Ah64(k) => k.kind(),
         }
     }
 
@@ -91,6 +96,7 @@ impl PanelKey for Key {
             Key::F15e(k) => k.label(),
             Key::F4e(k) => k.label(),
             Key::F14(k) => k.label(),
+            Key::Ah64(k) => k.label(),
         }
     }
 
@@ -102,6 +108,7 @@ impl PanelKey for Key {
             Key::F15e(k) => k.tip(),
             Key::F4e(k) => k.tip(),
             Key::F14(k) => k.tip(),
+            Key::Ah64(k) => k.tip(),
         }
     }
 }
@@ -119,6 +126,7 @@ pub struct ColdStart {
     pub strike_eagle: strike_eagle::Start,
     pub phantom: phantom::Start,
     pub tomcat: tomcat::Start,
+    pub apache: apache::Start,
 }
 
 /// A cold start panel's light.
@@ -128,6 +136,8 @@ pub enum Light {
     HornetApuReady,
     /// The F-15E's JFS READY (green).
     F15eJfsReady,
+    /// The AH-64D's APU ON (green).
+    Ah64ApuOn,
 }
 
 impl ColdStart {
@@ -136,6 +146,7 @@ impl ColdStart {
         match light {
             Light::HornetApuReady => self.hornet.ready(),
             Light::F15eJfsReady => self.strike_eagle.ready(),
+            Light::Ah64ApuOn => self.apache.apu_light(),
         }
     }
 }
@@ -157,6 +168,7 @@ impl PanelKeys for ColdStart {
             Key::F15e(k) => self.strike_eagle.press(k),
             Key::F4e(k) => self.phantom.press(k),
             Key::F14(k) => self.tomcat.press(k),
+            Key::Ah64(k) => self.apache.press(k),
         }
         None
     }
@@ -173,6 +185,7 @@ impl PanelKeys for ColdStart {
             Key::F15e(k) => self.strike_eagle.position(k),
             Key::F4e(k) => self.phantom.position(k),
             Key::F14(k) => self.tomcat.position(k),
+            Key::Ah64(k) => self.apache.position(k),
         }
     }
 }
@@ -195,6 +208,7 @@ impl Plugin for ColdPlugin {
                     strike_eagle::electrics,
                     phantom::electrics,
                     tomcat::electrics,
+                    apache::electrics,
                 )
                     .in_set(crate::power_bus::PowerSet),
             );
@@ -217,6 +231,7 @@ fn reset(
             strike_eagle: strike_eagle::Start::warm(),
             phantom: phantom::Start::warm(),
             tomcat: tomcat::Start::warm(),
+            apache: apache::Start::warm(),
         }
     } else {
         ColdStart {
@@ -226,6 +241,7 @@ fn reset(
             strike_eagle: strike_eagle::Start::cold(),
             phantom: phantom::Start::cold(),
             tomcat: tomcat::Start::cold(),
+            apache: apache::Start::cold(),
         }
     };
 }

@@ -165,8 +165,8 @@ pub(crate) fn take_off(
     }
     if !takeoff.active() {
         // Only from where the sortie started: not after a landing; on a cold start once the
-        // engines run (`crew_start`).
-        if !a.on_ground || a.has_flown || !a.engine_running() {
+        // engines run and the rotor turns at full speed (`cold`).
+        if !a.on_ground || a.has_flown || !a.engine_running() || a.rotor_drive.is_some() {
             return;
         }
         let (heading, ..) = a.euler();

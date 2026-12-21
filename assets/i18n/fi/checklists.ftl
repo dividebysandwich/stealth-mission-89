@@ -112,3 +112,19 @@ chk-f14-throttle-left = { chk-f4e-throttle-left }
 chk-f14-idle-left = { chk-f4e-idle-left }
 chk-f14-disconnect = { chk-f4e-disconnect }
 chk-f14-ins = Odota RIO:n INS-kohdistusta
+
+## AH-64D
+chk-ah64-batt = MSTR IGN: BATT
+chk-ah64-apu = APU: START
+chk-ah64-apu-on = Odota APU:n ON-valoa
+chk-ah64-rotor-brake = RTR BRK: OFF
+chk-ah64-start-1 = ENG START 1: START
+chk-ah64-lever-1 = PWR LVR 1: IDLE
+chk-ah64-idle-1 = Odota moottoria 1: NG 66 %, roottori 49 %
+chk-ah64-start-2 = ENG START 2: START
+chk-ah64-lever-2 = PWR LVR 2: IDLE
+chk-ah64-idle-2 = Odota moottoria 2: tyhjäkäynti, roottori 58 %
+chk-ah64-fly = PWR LVR 1, 2: FLY
+chk-ah64-nr = Odota roottoria: 101 %
+chk-ah64-apu-off = APU: OFF
+chk-ah64-egi = { chk-a10-egi-aligned }

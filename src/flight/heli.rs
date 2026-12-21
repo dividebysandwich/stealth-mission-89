@@ -627,6 +627,11 @@ pub(super) fn step(
     } else {
         1.0
     };
+    // Engines being started or held back drive it only so fast (`Aircraft::rotor_drive`).
+    let nr_target = match a.rotor_drive {
+        Some(drive) if a.fuel > 0.0 => nr_target.min(drive),
+        _ => nr_target,
+    };
     let st = &mut a.heli;
     st.nr += (nr_target - st.nr) * (dt / r.rotor_lag).min(1.0);
     st.torque = if a.fuel <= 0.0 { 0.0 } else { torque_need.min(limit) };
@@ -1718,5 +1723,18 @@ mod tests {
         });
         assert!((a.set_thrust - 80.0).abs() < 0.01, "collective {}", a.set_thrust);
         assert!(a.climb_rate > 5.0, "climb {}", a.climb_rate);
+    }
+}
+
+impl Aircraft {
+    /// The rotor standing still (a cold start).
+    pub fn stop_rotor(&mut self) {
+        self.heli.nr = 0.0;
+    }
+
+    /// The rotor's speed eased towards `target` (tests: as `step` does).
+    #[cfg(test)]
+    pub fn spin_rotor_towards(&mut self, target: f32, dt: f32) {
+        self.heli.nr += (target - self.heli.nr) * (dt / 2.0).min(1.0);
     }
 }

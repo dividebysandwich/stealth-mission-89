@@ -605,6 +605,8 @@ fn log_flight(q: Query<(&Aircraft, &crate::world::WorldPos), With<Player>>, mut 
                     )
                 }
                 None => s,
+            }) + &a.rotor_drive.map_or(String::new(), |d| {
+                format!(" nr={:.0} drive={:.0}", a.rotor_speed() * 100.0, d * 100.0)
             }),
             // The terrain following radar: the height of what lies below, the command.
             a.radar_ground.map_or(String::new(), |g| format!(" radar_ground={g:.0}"))

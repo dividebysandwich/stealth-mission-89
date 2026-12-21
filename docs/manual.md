@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E, the F-4E or the F-14B: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.12). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E, the F-4E, the F-14B or the AH-64D: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.13). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -1547,6 +1547,9 @@ Each can fly the helicopter and fire its weapons. Apaches opened the air war ove
 1991, destroying two early warning radars with Hellfires minutes before the first bombs fell. The
 **AH-64D**, built from 1997, has a glass cockpit with MFDs in both seats, more power and, on the
 Longbow version, a millimetre-wave radar above the rotor. The game's AH-64D has no mast radar.
+
+**Cold start.** With *COLD START* (chapter 1.2) the Apache stands with its engines stopped and its
+rotor braked: the APU, the engines and the rotor are yours to start, chapter 16.13.
 
 | **AH-64D APACHE** | |
 |---|---|
@@ -6790,6 +6793,39 @@ aligns the INS as soon as there is power.
 
 With one engine running, the other can be cranked on its bleed air without the cart (crossbleed).
 With the throttle out of OFF before 20 % the start hangs or burns hot: back to OFF, crank again.
+
+## 16.13 THE AH-64D: STARTING UP
+
+With **COLD START** the Apache stands on the apron with its engines stopped, the rotor still and its
+brake on. The APU gives the air for the engines' starters; each engine's power lever brings it to
+idle, the rotor turning slowly, and both levers to FLY bring the rotor up to speed. The kneeboard
+lists the steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6). In the gunner's
+seat the pilot starts the helicopter for you.
+
+| Step | Takes |
+|---|---|
+| Battery and APU | About 25 seconds |
+| Engine 1, then engine 2, to idle | About 30 seconds each |
+| Power levers to FLY, rotor at 101 % | Seconds |
+| EGI alignment | About 4 minutes |
+
+![The engine panel at the front of the left console: MSTR IGN, the APU's button and ON light, RTR BRK, ENG START 1 and 2, the power levers](images/ah64_start_panel.png)
+
+The **ENGINE** panel is at the front of the left side console, ahead of the target buttons.
+
+1. **MSTR IGN** to **BATT**, then the **APU** button: its green **ON** light comes on after some
+   20 seconds, and its generator powers the displays.
+2. **RTR BRK** to **OFF**.
+3. **ENG START 1**: the APU's air turns engine 1's gas generator (NG). Then **PWR LVR 1** to **IDLE**
+   (a click moves it forward, a right click back; in the real cockpit the power levers are on a
+   quadrant). The engine lights, its TGT stays under 851 degrees, the NG settles at 66 % and the rotor
+   turns at 49 %.
+4. **ENG START 2** and **PWR LVR 2** to **IDLE**: the rotor turns at 58 %.
+5. Both power levers to **FLY**: the rotor comes up to 101 %, the main generators take over.
+6. The **APU** button again: it shuts down.
+
+The EGI aligns by itself once there is power, in about four minutes. A power lever back to OFF stops
+its engine; with the rotor brake on the rotor does not turn.
 
 # APPENDICES
 

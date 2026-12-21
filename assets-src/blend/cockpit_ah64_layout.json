@@ -803,6 +803,114 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(ColdPlate(Ah64Engine))",
+      "kind": null,
+      "rect": [
+        -3575.0,
+        20.0,
+        150.0,
+        150.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Ah64(Batt))",
+      "key": "Item(Label(\"MSTR IGN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3557.0,
+        48.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Ah64(RotorBrake))",
+      "key": "Item(Label(\"RTR BRK\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3457.0,
+        48.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Ah64(Lever1(true)))",
+      "key": "Item(Label(\"PWR LVR 1\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3483.0,
+        113.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Ah64(Lever2(true)))",
+      "key": "Item(Label(\"PWR LVR 2\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3455.0,
+        113.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Ah64(Apu))",
+      "key": "Item(Label(\"APU\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3507.0,
+        46.0,
+        14.0,
+        14.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(Ah64(Start(false)))",
+      "key": "Item(Label(\"ENG 1 START\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3554.0,
+        111.0,
+        14.0,
+        14.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(Ah64(Start(true)))",
+      "key": "Item(Label(\"ENG 2 START\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3522.0,
+        111.0,
+        14.0,
+        14.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(ColdLight(Ah64ApuOn))",
+      "kind": null,
+      "rect": [
+        -3504.5,
+        65.5,
+        9.0,
+        9.0
+      ],
+      "round": true
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",
