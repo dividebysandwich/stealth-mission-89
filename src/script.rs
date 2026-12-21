@@ -586,8 +586,14 @@ fn log_flight(q: Query<(&Aircraft, &crate::world::WorldPos), With<Player>>, mut 
             crate::hud::map_units(pos),
             a.ended,
             // The engine being started or shut down.
-            a.core.map_or(String::new(), |c| {
-                format!(" rpm={:.0} temp={:.0} lit={} fault={:?}", c.rpm, c.temp, c.lit, c.fault)
+            a.cores.iter().enumerate().fold(String::new(), |s, (i, c)| match c {
+                Some(c) => {
+                    s + &format!(
+                        " e{i}: rpm={:.0} temp={:.0} lit={} fault={:?}",
+                        c.rpm, c.temp, c.lit, c.fault
+                    )
+                }
+                None => s,
             }),
             // The terrain following radar: the height of what lies below, the command.
             a.radar_ground.map_or(String::new(), |g| format!(" radar_ground={g:.0}"))

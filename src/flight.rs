@@ -19,6 +19,7 @@ use crate::world::{Theater, WU, WorldPos, bevy_to_wu, wu_to_bevy};
 
 pub mod arrest;
 pub mod catapult;
+pub mod checklist;
 pub mod heli;
 pub mod modern;
 pub mod start;
@@ -586,10 +587,10 @@ pub struct Aircraft {
     pub set_afterburner: Option<f32>,
     #[serde(default)]
     pub afterburner: f32,
-    /// The engine not running: being started, or shut down (`start`). None: it runs (with fuel
-    /// left).
+    /// Each engine not running: being started, or shut down (`start`). None: it runs (with
+    /// fuel left).
     #[serde(default)]
-    pub core: Option<start::Core>,
+    pub cores: start::Cores,
     /// The engine control in its secondary mode (the F-16's ENG CONT switch): no afterburner.
     #[serde(default)]
     pub secondary_control: bool,
@@ -791,7 +792,7 @@ impl Aircraft {
             set_thrust: 0.0,
             set_afterburner: None,
             afterburner: 0.0,
-            core: None,
+            cores: [None; start::MAX_CORES],
             secondary_control: false,
             wing_sweep: 0.0,
             sweep_command: None,
@@ -1159,7 +1160,12 @@ fn handle_actions(
             }
             Action::ThrottleCutOff => {
                 if let Some(spec) = &k.start {
-                    a.toggle_cut_off(spec);
+                    a.toggle_cut_off(spec, None);
+                }
+            }
+            Action::ThrottleCutOffLeft | Action::ThrottleCutOffRight => {
+                if let Some(spec) = &k.start {
+                    a.toggle_cut_off(spec, Some((*action == Action::ThrottleCutOffRight) as usize));
                 }
             }
             Action::Gear => {
@@ -1595,12 +1601,19 @@ pub fn fuel_flow(a: &Aircraft, k: &FlightConstants) -> f32 {
     if a.fuel <= 0.0 {
         return 0.0;
     }
-    if let Some(c) = &a.core {
-        return if c.lit { idle_burn(k) * 30.0 * (c.rpm / 60.0).min(1.0) } else { 0.0 };
+    // Engines being started or shut down burn as fast as they turn, if they burn.
+    let n = start::engines(k.start.as_ref()) as f32;
+    let cold: f32 = a
+        .cold_cores()
+        .map(|c| if c.lit { idle_burn(k) * 30.0 * (c.rpm / 60.0).min(1.0) / n } else { 0.0 })
+        .sum();
+    let share = a.running_share(k.start.as_ref());
+    if share <= 0.0 {
+        return cold;
     }
     let ab = (a.afterburner * AB_FUEL * 100.0 * 100.0 / k.fuel_div).floor();
     // Burnt every 2 s.
-    (ab + dry_burn(a, k)) * 30.0
+    (ab + dry_burn(a, k)) * 30.0 * share + cold
 }
 
 /// The fuel (lb) the engine burns in 2 s at the throttle's setting without the afterburner; a
@@ -1648,25 +1661,32 @@ fn engine(a: &mut Aircraft, controls: &FlightControls, k: &FlightConstants, dt: 
     if !ab {
         a.set_afterburner = None;
     }
-    // An engine being started or shut down (`start`): no thrust until it is up to idle.
+    // An engine being started or shut down (`start`): no thrust from it until it is up to
+    // idle.
     let (knots, fuelled) = (a.knots(), a.fuel > 0.0);
-    if let Some((core, spec)) = a.core.as_mut().zip(k.start.as_ref())
-        && core.step(dt, spec, knots, fuelled)
-    {
-        a.core = None;
+    if let Some(spec) = k.start.as_ref() {
+        for core in &mut a.cores {
+            if core.as_mut().is_some_and(|c| c.step(dt, spec, knots, fuelled)) {
+                *core = None;
+            }
+        }
     }
-    if a.core.is_some() {
+    let share =
+        if a.cores.iter().any(Option::is_some) { a.running_share(k.start.as_ref()) } else { 1.0 };
+    if share <= 0.0 {
         a.thrust = (a.thrust - 60.0 * dt).max(0.0);
         a.afterburner = 0.0;
         a.burn(fuel_flow(a, k) / 60.0 * dt);
         a.fuel = a.fuel.max(0.0);
         return;
     }
+    // Some engines running: as much thrust as they give, no afterburner.
     let set = a.damage.throttle_cap.map_or(a.set_thrust, |cap| a.set_thrust.min(cap));
+    let set = if share < 1.0 { set.min(100.0 * share) } else { set };
     // The afterburner lights once the engine is at full dry thrust (not with a damaged one,
     // nor in the secondary engine control mode).
     let burn = match a.set_afterburner {
-        Some(_) if a.secondary_control => 0.0,
+        Some(_) if a.secondary_control || share < 1.0 => 0.0,
         Some(l) if set >= 100.0 && a.thrust >= 95.0 && a.fuel > 0.0 => AB_MIN + (1.0 - AB_MIN) * l,
         _ => 0.0,
     };

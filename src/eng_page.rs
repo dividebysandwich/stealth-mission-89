@@ -136,13 +136,20 @@ impl Eng {
                     ..Default::default()
                 }
             }
-            None => Self::jet(a, hit, fire, k.map_or(0.0, |k| crate::flight::fuel_flow(a, k))),
+            None => {
+                let spec = k.and_then(|k| k.start.as_ref());
+                Self::jet(a, spec, hit, fire, k.map_or(0.0, |k| crate::flight::fuel_flow(a, k)))
+            }
         };
         e.engines = kind.engines();
-        if let Some(c) = &a.core {
-            e.core = [c.rpm; MAX_ENGINES];
-            e.temp = [c.temp; MAX_ENGINES];
-            e.oil = [25.0 * (c.rpm / 60.0).min(1.0); MAX_ENGINES];
+        // Each engine being started or shut down shows its own core.
+        let spec = k.and_then(|k| k.start.as_ref());
+        for i in 0..MAX_ENGINES {
+            if let Some(c) = a.core(i.min(crate::flight::start::MAX_CORES - 1), spec) {
+                e.core[i] = c.rpm;
+                e.temp[i] = c.temp;
+                e.oil[i] = 25.0 * (c.rpm / 60.0).min(1.0);
+            }
         }
         // A single engine shows the hit itself.
         if e.engines == 1 && hit {
@@ -160,13 +167,20 @@ impl Eng {
 
     /// A jet's engines at its thrust (% of military power, more in afterburner); `flow` in lb
     /// a minute.
-    fn jet(a: &Aircraft, hit: bool, fire: bool, flow: f32) -> Self {
-        let running = a.engine_running();
+    fn jet(
+        a: &Aircraft,
+        spec: Option<&crate::flight::start::StartSpec>,
+        hit: bool,
+        fire: bool,
+        flow: f32,
+    ) -> Self {
         let t = a.thrust.clamp(0.0, 120.0);
         let dry = t.min(100.0);
         let ab = (t - 100.0).max(0.0);
         let mut e = Eng { flow: flow * 60.0, ..Default::default() };
         for i in 0..MAX_ENGINES {
+            let running =
+                a.fuel > 0.0 && a.core(i.min(crate::flight::start::MAX_CORES - 1), spec).is_none();
             let (core, fan, temp, oil) = if running {
                 (
                     60.0 + 0.4 * dry + 0.05 * ab,

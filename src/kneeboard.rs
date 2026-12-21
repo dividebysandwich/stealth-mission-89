@@ -656,12 +656,15 @@ fn draw(
     sky: Res<crate::sky::Sky>,
     config: Res<InputConfig>,
     settings: Res<Settings>,
-    orders: Res<crate::mfd::MissionOrders>,
+    (orders, list): (Res<crate::mfd::MissionOrders>, Res<crate::flight::checklist::StartChecklist>),
     loadout: Option<Res<crate::loadout::PlannedLoadout>>,
     mut ticked: Local<[Option<TickedPhoto>; 2]>,
 ) {
     kb.timer += time.delta_secs();
-    if recon.is_changed() || orders.is_changed() || loadout.as_ref().is_some_and(|l| l.is_changed())
+    if recon.is_changed()
+        || orders.is_changed()
+        || list.is_changed()
+        || loadout.as_ref().is_some_and(|l| l.is_changed())
     {
         kb.dirty = true;
     }
@@ -708,6 +711,14 @@ fn draw(
             let mut w = Writer { c, y: TABS + 34.0 };
             w.para(&b.title, WHITE);
             w.para(&b.base_date_line, GREY);
+            // A cold start: its checklist first, ticked as it goes (`flight::checklist`).
+            if !list.complete() {
+                w.heading(ts!("kb-start-checklist"));
+                for (i, line) in list.lines.iter().enumerate() {
+                    let col = if i == list.progress { WHITE } else { GREY };
+                    w.objective(ts!(*line), col, i < list.progress);
+                }
+            }
             w.heading(ts!("kb-objectives"));
             w.objective(
                 &ts!("kb-primary", objective = b.primary_objective.as_str()),

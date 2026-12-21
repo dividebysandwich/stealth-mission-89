@@ -29,6 +29,12 @@ pub struct StartSpec {
     /// The temperature's peak in a good start, and at idle.
     pub peak_temp: f32,
     pub idle_temp: f32,
+    /// How many of these engines the aircraft has (at most `MAX_CORES`), each started by
+    /// itself.
+    pub engines: u8,
+    /// The fuel control puts the fuel in by itself once the engine turns at `fuel_rpm` (with
+    /// the throttle out of OFF): no hot or hung start.
+    pub auto_fuel: bool,
 }
 
 impl StartSpec {
@@ -41,7 +47,20 @@ impl StartSpec {
         run_up_secs: 28.0,
         peak_temp: 690.0,
         idle_temp: 350.0,
+        engines: 1,
+        auto_fuel: false,
     };
+}
+
+/// The engines an aircraft can start one by one.
+pub const MAX_CORES: usize = 2;
+
+/// Each engine's core: None while it runs (`Aircraft::cores`).
+pub type Cores = [Option<Core>; MAX_CORES];
+
+/// How many engines an aircraft with this start has (1 without one: its cores stay None).
+pub fn engines(spec: Option<&StartSpec>) -> usize {
+    spec.map_or(1, |s| (s.engines as usize).clamp(1, MAX_CORES))
 }
 
 /// What turns the engine and feeds its igniters now.
@@ -121,7 +140,9 @@ impl Core {
     /// engine is up to idle.
     pub fn step(&mut self, dt: f32, spec: &StartSpec, knots: f32, fuel: bool) -> bool {
         let windmill = (knots / WINDMILL_KNOTS).min(1.2) * WINDMILL_RPM;
-        if self.cut_off || !fuel {
+        // An automatic fuel control holds the fuel back until the engine turns fast enough.
+        let held = spec.auto_fuel && !self.lit && self.rpm < spec.fuel_rpm;
+        if self.cut_off || !fuel || held {
             (self.lit, self.fault, self.fuelled) = (false, None, 0.0);
         } else if !self.lit {
             // The fuel in: it lights after a moment, if it turns at all.
@@ -178,33 +199,65 @@ impl Core {
 }
 
 impl Aircraft {
-    /// The engine is running: at idle or above, with fuel.
+    /// Every engine is running: at idle or above, with fuel.
     pub fn engine_running(&self) -> bool {
-        self.core.is_none() && self.fuel > 0.0
+        self.cores.iter().all(Option::is_none) && self.fuel > 0.0
     }
 
-    /// The engine's speed (% of full) as its gauge shows it.
-    pub fn engine_rpm(&self, spec: Option<&StartSpec>) -> f32 {
+    /// Some engine is running (of the `spec`'s engines).
+    pub fn any_engine_running(&self, spec: Option<&StartSpec>) -> bool {
+        self.fuel > 0.0 && self.cores[..engines(spec)].iter().any(Option::is_none)
+    }
+
+    /// The share of the engines running (0..1): the thrust they can give.
+    pub fn running_share(&self, spec: Option<&StartSpec>) -> f32 {
+        let n = engines(spec);
+        if self.fuel <= 0.0 {
+            return 0.0;
+        }
+        self.cores[..n].iter().filter(|c| c.is_none()).count() as f32 / n as f32
+    }
+
+    /// Engine `i`'s core, if it is not running (a single engine's for every `i`).
+    pub fn core(&self, i: usize, spec: Option<&StartSpec>) -> Option<&Core> {
+        self.cores[i.min(engines(spec) - 1)].as_ref()
+    }
+
+    /// The cores of the engines not running.
+    pub fn cold_cores(&self) -> impl Iterator<Item = &Core> {
+        self.cores.iter().flatten()
+    }
+
+    /// Engine `i`'s speed (% of full) as its gauge shows it.
+    pub fn engine_rpm(&self, i: usize, spec: Option<&StartSpec>) -> f32 {
         let idle = spec.map_or(60.0, |s| s.idle_rpm);
-        match &self.core {
+        match self.core(i, spec) {
             Some(c) => c.rpm,
             None if self.fuel <= 0.0 => 0.0,
             None => idle + (100.0 - idle) * (self.thrust / 100.0).clamp(0.0, 1.0),
         }
     }
 
-    /// The throttle moved between OFF (the cut-off) and idle: only with its lever back at idle.
-    pub fn toggle_cut_off(&mut self, spec: &StartSpec) {
-        match &mut self.core {
-            Some(c) => c.cut_off = !c.cut_off && self.set_thrust <= 0.0,
-            None if self.set_thrust <= 0.0 => self.core = Some(Core::shut_down(spec)),
-            None => {}
+    /// A throttle moved between OFF (the cut-off) and idle: only with its lever back at idle.
+    /// `engine` None: every engine's (the throttles moved together).
+    pub fn toggle_cut_off(&mut self, spec: &StartSpec, engine: Option<usize>) {
+        let n = engines(Some(spec));
+        let which = engine.map_or(0..n, |i| i.min(n - 1)..i.min(n - 1) + 1);
+        // Together: all to OFF unless they all are, then all to idle.
+        let to_off = !which.clone().all(|i| self.cores[i].is_some_and(|c| c.cut_off));
+        let idle = self.set_thrust <= 0.0;
+        for i in which {
+            match &mut self.cores[i] {
+                Some(c) => c.cut_off = to_off && idle,
+                None if idle && to_off => self.cores[i] = Some(Core::shut_down(spec)),
+                None => {}
+            }
         }
     }
 
-    /// The throttle is at OFF.
-    pub fn cut_off(&self) -> bool {
-        self.core.is_some_and(|c| c.cut_off)
+    /// Every throttle is at OFF (of the `spec`'s engines).
+    pub fn cut_off(&self, spec: Option<&StartSpec>) -> bool {
+        self.cores[..engines(spec)].iter().all(|c| c.is_some_and(|c| c.cut_off))
     }
 }
 

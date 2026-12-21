@@ -199,7 +199,10 @@ fn spawn_player(
         && aircraft_state.on_ground
         && aircraft_state.catapult.is_none()
     {
-        aircraft_state.core = Some(crate::flight::start::Core::cold());
+        let spec = settings.aircraft.spec().flight().start;
+        for core in &mut aircraft_state.cores[..crate::flight::start::engines(spec.as_ref())] {
+            *core = Some(crate::flight::start::Core::cold());
+        }
         aircraft_state.brakes = true;
     }
     let aircraft = commands

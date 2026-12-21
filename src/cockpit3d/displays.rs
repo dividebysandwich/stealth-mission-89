@@ -790,25 +790,29 @@ fn hud_canvas(
     (tex, proj, style)
 }
 
-/// The F-16's HUD glass at its SYM wheel's intensity (`viper`; fully down: off) and its HUD
-/// panel's brightness.
+/// The HUD glass's brightness: the F-16's at its SYM wheel's intensity (`viper`; fully down:
+/// off) and its HUD panel's brightness, another's as its power gives it (`power_bus`).
 pub(super) fn hud_intensity(
     settings: Res<crate::settings::Settings>,
     icp: Res<crate::viper::icp::Icp>,
+    bus: Res<crate::power_bus::Bus>,
     lighting: Res<crate::lighting::LightingState>,
     mut materials: ResMut<Assets<HudGlassMaterial>>,
     q: Query<(&CanvasRole, &MeshMaterial3d<HudGlassMaterial>)>,
 ) {
-    if settings.aircraft != crate::aircraft::AircraftKind::F16 {
-        return;
-    }
+    let f16 = settings.aircraft == crate::aircraft::AircraftKind::F16;
     for (role, mat) in &q {
         if *role != CanvasRole::Hud {
             continue;
         }
         // (Nor without its generators; dimmed by the HUD panel's DAY, AUTO BRT, NIGHT switch.)
-        let sym =
-            if icp.power.ac { icp.sym * icp.hud_panel.brightness(lighting.daylight) } else { 0.0 };
+        let sym = if !f16 {
+            bus.hud
+        } else if icp.power.ac {
+            icp.sym * icp.hud_panel.brightness(lighting.daylight)
+        } else {
+            0.0
+        };
         if materials.get(&mat.0).is_some_and(|m| m.style.y != sym)
             && let Some(mut m) = materials.get_mut(&mat.0)
         {
@@ -989,12 +993,12 @@ pub(super) fn update_displays(
                     CanvasRole::Third => MfdSide::Third,
                     _ => MfdSide::Fourth,
                 };
-                // The F-16's MFDs unpowered: dark; just switched on, their test (`viper`).
-                let power = &d.panel.icp.power;
-                if settings.aircraft == crate::aircraft::AircraftKind::F16 && !power.mfds_ready() {
+                // The MFDs unpowered: dark; just switched on, their test (`power_bus`).
+                let screens = d.panel.bus.screens;
+                if screens != crate::power_bus::Screens::On {
                     tex.transparent = false;
                     tex.canvas.clear(crate::avionics::BLACK);
-                    if power.mfd_bit() {
+                    if screens == crate::power_bus::Screens::Test {
                         let (w, h) = (tex.canvas.w as i32, tex.canvas.h as i32);
                         let x = w / 2 - fonts.width(b"MFD TEST") * 3 / 2;
                         fonts.text_scaled(&mut tex.canvas, x, h / 2 - 8, b"MFD TEST", 10, 3);

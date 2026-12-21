@@ -1,5 +1,6 @@
-//! The F-16's inertial navigation system: its alignment on the ground and the error its
-//! position gathers in flight.
+//! An inertial navigation system: its alignment on the ground and the error its position
+//! gathers in flight. The F-16's (`viper`), and the other jets' with their own times
+//! (`AlignSpec`) and their knobs' positions put as the F-16's knob's (`InsKnob`).
 //!
 //! Alignment (the AVIONICS POWER panel's INS knob):
 //! - NORM aligns in about 8 minutes, STOR HDG (from the heading stored on the last flight) in
@@ -20,12 +21,28 @@
 //! ready) holds it to some 15 m. A FIX over a steerpoint (or with a sensor on it) takes the
 //! error out but for the miss; A-CAL the altitude's.
 
-use super::power::InsKnob;
+pub use crate::viper::power::InsKnob;
 use bevy::math::DVec2;
 
-/// Seconds a NORM alignment takes to status 10, a stored heading one.
+/// Seconds a NORM alignment takes to status 10, a stored heading one (the F-16's).
 pub const NORM_SECS: f32 = 480.0;
 pub const STOR_HDG_SECS: f32 = 90.0;
+
+/// A type's alignment: how long its full (NORM) and its fast (stored heading, carrier, ...)
+/// alignments take, how much faster the fast one drifts, whether the position must be
+/// entered or confirmed during the full one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AlignSpec {
+    pub norm_secs: f32,
+    pub fast_secs: f32,
+    pub fast_drift: f32,
+    pub confirm: bool,
+}
+
+impl AlignSpec {
+    pub const F16: Self =
+        Self { norm_secs: NORM_SECS, fast_secs: STOR_HDG_SECS, fast_drift: 2.5, confirm: true };
+}
 /// Seconds to enter or confirm the position on a NORM alignment.
 pub const CONFIRM_SECS: f32 = 120.0;
 /// Seconds the knob must stay on NORM before it throws a usable alignment away.
@@ -76,6 +93,8 @@ pub struct Ins {
     walk: f32,
     /// A random state for the walk.
     seed: u32,
+    /// The type's times.
+    pub spec: AlignSpec,
 }
 
 impl Default for Ins {
@@ -101,7 +120,18 @@ impl Ins {
             alt_error: 0.0,
             walk: 0.7,
             seed: 0x9e37_79b9,
+            spec: AlignSpec::F16,
         }
+    }
+
+    /// Off and never aligned, a type's (the cold start).
+    pub fn off_with(spec: AlignSpec) -> Self {
+        Self { spec, ..Self::off() }
+    }
+
+    /// Aligned and navigating, a type's.
+    pub fn aligned_with(spec: AlignSpec) -> Self {
+        Self { spec, ..Self::aligned() }
     }
 
     /// Off, never aligned (the cold start).
@@ -141,10 +171,10 @@ impl Ins {
     }
 
     /// The status number of an alignment `t` seconds in.
-    fn status_at(kind: Align, t: f32, degraded: bool) -> u8 {
+    fn status_at(&self, kind: Align, t: f32, degraded: bool) -> u8 {
         let total = match kind {
-            Align::Norm => NORM_SECS,
-            Align::StorHdg => STOR_HDG_SECS,
+            Align::Norm => self.spec.norm_secs,
+            Align::StorHdg => self.spec.fast_secs,
             Align::Inflight => INFLIGHT_SECS,
         };
         // The first steps' share of the whole (99, 90, 79, 70), then 60 down to 10.
@@ -171,7 +201,7 @@ impl Ins {
         let base = self.status.max(10) as f32 / 10.0;
         let kind = match kind {
             Align::Norm => 1.0,
-            Align::StorHdg => 2.5,
+            Align::StorHdg => self.spec.fast_drift,
             Align::Inflight => 1.5,
         };
         base * kind * if self.confirmed { 1.0 } else { 3.0 }
@@ -207,7 +237,7 @@ impl Ins {
                     self.elapsed = head_start;
                     self.interrupted = false;
                     self.nav = None;
-                    self.confirmed = k != Align::Norm || confirmed;
+                    self.confirmed = k != Align::Norm || confirmed || !self.spec.confirm;
                 }
                 // On the ground it must stand still; in the air it needs the GPS.
                 let moving = k != Align::Inflight && !still;
@@ -216,7 +246,7 @@ impl Ins {
                     self.elapsed += dt;
                 }
                 let late = k == Align::Norm && !self.confirmed && self.elapsed > CONFIRM_SECS;
-                self.status = Self::status_at(k, self.elapsed, late);
+                self.status = self.status_at(k, self.elapsed, late);
                 if self.status <= 10 && gps {
                     self.status = 6;
                 }
@@ -233,7 +263,7 @@ impl Ins {
                 match knob {
                     InsKnob::Off => {
                         // Off: the alignment is lost.
-                        *self = Self { seed: self.seed, ..Self::off() };
+                        *self = Self { seed: self.seed, ..Self::off_with(self.spec) };
                     }
                     InsKnob::Att | InsKnob::StorHdg | InsKnob::Norm | InsKnob::InfltAlign => {
                         self.nav = None

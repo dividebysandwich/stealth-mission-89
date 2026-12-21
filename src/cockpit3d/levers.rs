@@ -1137,7 +1137,7 @@ pub(super) fn animate_levers(
         tf.translation = anchors.throttle_handle(t);
         tf.rotation = anchors.throttle_rotation(t);
         // At OFF it stands behind idle.
-        if a.cut_off() {
+        if a.cut_off(k.start.as_ref()) {
             let rail = anchors.throttle_full - anchors.throttle_idle;
             tf.translation -= rail.normalize_or_zero() * CUT_OFF_TRAVEL;
         }

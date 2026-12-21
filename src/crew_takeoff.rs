@@ -164,8 +164,9 @@ pub(crate) fn take_off(
         return;
     }
     if !takeoff.active() {
-        // Only from where the sortie started: not after a landing.
-        if !a.on_ground || a.has_flown {
+        // Only from where the sortie started: not after a landing; on a cold start once the
+        // engines run (`crew_start`).
+        if !a.on_ground || a.has_flown || !a.engine_running() {
             return;
         }
         let (heading, ..) = a.euler();

@@ -7,12 +7,13 @@
 //! the cockpit's own: nothing goes over the network.
 
 mod alow;
+pub mod checklist;
 pub mod cmds;
 pub mod ded;
 pub mod ded_device;
 pub mod hud_panel;
 pub mod icp;
-pub mod ins;
+pub use crate::ins;
 pub mod keys;
 pub mod pages;
 pub mod plates;
@@ -41,8 +42,8 @@ impl Plugin for ViperPlugin {
             .add_systems(
                 Update,
                 (
-                    electrics.before(update),
-                    update,
+                    electrics.in_set(crate::power_bus::PowerSet).before(update),
+                    update.after(crate::power_bus::PowerSet),
                     alow::monitor.after(update),
                     cmds::dispense.before(crate::input::InputSystemsSet),
                     ded_device::send.after(update),
@@ -63,7 +64,7 @@ fn reset(
     player: Query<&Aircraft, With<Player>>,
 ) {
     *icp = default();
-    if player.single().is_ok_and(|a| a.core.is_some()) {
+    if player.single().is_ok_and(|a| a.cores[0].is_some()) {
         icp.power = power::Power::cold();
         icp.ins = ins::Ins::off();
         icp.hmcs = icp::HmcsAlign::unaligned();
@@ -83,6 +84,8 @@ fn electrics(
     mut player: Query<&mut Aircraft, With<Player>>,
     mut msg: ResMut<crate::hud::HudMessages>,
     mut was: Local<Option<(start::Start, Option<crate::flight::start::Fault>)>>,
+    mut bus: ResMut<crate::power_bus::Bus>,
+    mut list: ResMut<crate::flight::checklist::StartChecklist>,
 ) {
     let (true, Ok(mut a)) = (settings.aircraft == AircraftKind::F16, player.single_mut()) else {
         *was = None;
@@ -90,11 +93,11 @@ fn electrics(
     };
     // Another jet (a campaign's next sortie) with its engine running: its switches as handed
     // over, not as the last one was left.
-    if was.is_none() && a.core.is_none() {
+    if was.is_none() && a.cores[0].is_none() {
         icp.start = start::Start::warm();
     }
     let flying = start::Flying {
-        rpm: a.engine_rpm(k.start.as_ref()),
+        rpm: a.engine_rpm(0, k.start.as_ref()),
         on_ground: a.on_ground,
         alt_ft: a.altitude,
         knots: a.knots(),
@@ -102,11 +105,28 @@ fn electrics(
     let supply = icp.start.tick(time.delta_secs(), flying);
     let ac = icp.start.ac();
     icp.power.feed(ac);
+    {
+        use crate::power_bus::{Bus, Screens};
+        let p = &icp.power;
+        let screens = if p.mfds_ready() {
+            Screens::On
+        } else if p.mfd_bit() {
+            Screens::Test
+        } else {
+            Screens::Off
+        };
+        let now = Bus {
+            screens,
+            engine_light: icp.start.engine_light(),
+            ..Bus::of(icp.start.powered(), p.ac)
+        };
+        crate::power_bus::set(&mut bus, now);
+    }
     if a.secondary_control != icp.start.sec {
         a.secondary_control = icp.start.sec;
     }
     let mut fault = None;
-    if let Some(core) = &mut a.core {
+    if let Some(core) = &mut a.cores[0] {
         core.supply = supply;
         core.starter = icp.start.jfs_speed;
         fault = core.fault;
@@ -136,6 +156,7 @@ fn electrics(
     }
     icp.start.jfs_refused = false;
     *was = Some((icp.start, fault));
+    list.drive(time.delta_secs(), &checklist::STEPS, &mut *icp, &mut *a);
 }
 
 /// The fuel flow (lbs/h), smoothed from the fuel's fall: the last fuel seen and the flow.
@@ -170,7 +191,8 @@ fn update(
     ),
 ) {
     let f16 = settings.aircraft == AircraftKind::F16;
-    let open = if f16 { power::Gates::of(&icp.power) } else { power::Gates::default() };
+    // (Another aircraft's electrics set the gates for it, `power_bus`.)
+    let open = if f16 { power::Gates::of(&icp.power) } else { *gates };
     if *gates != open {
         *gates = open;
     }

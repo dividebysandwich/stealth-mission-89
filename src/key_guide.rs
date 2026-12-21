@@ -40,6 +40,8 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[ThrottleMax]), "kg-throttle-max"),
                 (Actions(&[ThrottleIdle]), "kg-throttle-idle"),
                 (Actions(&[ThrottleCutOff]), "kg-throttle-cut-off"),
+                (Actions(&[ThrottleCutOffLeft, ThrottleCutOffRight]), "kg-throttle-cut-off-each"),
+                (Actions(&[AutoStart]), "kg-auto-start"),
                 (Actions(&[NozzleDown, NozzleAft]), "kg-nozzle-down"),
                 (Actions(&[NozzleHover]), "kg-nozzle-hover"),
                 (Actions(&[NozzleFullAft]), "kg-nozzle-full-aft"),

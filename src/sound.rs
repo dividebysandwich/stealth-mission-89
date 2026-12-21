@@ -1214,6 +1214,7 @@ fn jet_sounds(
     mut muffler: Muffler,
     distance: EngineDistance,
     manning: Option<Res<crate::station::Manning>>,
+    k: Option<Res<crate::flight::FlightConstants>>,
 ) {
     let Some((engine, wind)) = bank.as_ref().and_then(|b| b.jet_loops.clone()) else { return };
     let Ok(a) = player.single() else { return };
@@ -1231,12 +1232,15 @@ fn jet_sounds(
     // The engine runs with fuel left, with the throttle closed at idle; it winds up to idle at a
     // steady rate, then follows the thrust.
     let dt = time.delta_secs();
-    let running = a.engine_running();
+    let spec = k.as_ref().and_then(|k| k.start.as_ref());
+    let running = a.any_engine_running(spec);
     let target = JET_IDLE + (1.0 - JET_IDLE) * (a.thrust / 100.0).clamp(0.0, 1.0);
+    // The fastest engine being started or shut down (`flight::start`), none running.
+    let cold = a.cold_cores().map(|c| c.rpm).reduce(f32::max).filter(|_| !running);
     // A flight starts with the engine running.
-    *rpm = if let Some(core) = &a.core {
-        // Being started or shut down (`flight::start`): as fast as it turns.
-        JET_IDLE * (core.rpm / IDLE_RPM).min(1.0)
+    *rpm = if let Some(core_rpm) = cold {
+        // Being started or shut down: as fast as it turns.
+        JET_IDLE * (core_rpm / IDLE_RPM).min(1.0)
     } else if a.time < 0.2 {
         if running { target } else { 0.0 }
     } else if !running {
@@ -1274,7 +1278,7 @@ fn jet_sounds(
     );
     let afterburner = bank.as_ref().and_then(|b| b.afterburner.clone());
     // The starter's small turbine, whining as it runs up.
-    let starter = a.core.map_or(0.0, |c| c.starter);
+    let starter = a.cold_cores().map(|c| c.starter).fold(0.0, f32::max);
     let starter_mix = (
         STARTER_PITCH.0 + (STARTER_PITCH.1 - STARTER_PITCH.0) * starter,
         half * STARTER_VOLUME * starter,

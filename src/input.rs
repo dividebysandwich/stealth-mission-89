@@ -71,6 +71,11 @@ pub enum Action {
     /// The throttle between idle and OFF, its cut-off (aircraft with a start procedure,
     /// `flight::start`).
     ThrottleCutOff,
+    /// One engine's throttle between idle and OFF (twin-engined aircraft).
+    ThrottleCutOffLeft,
+    ThrottleCutOffRight,
+    /// The crew works through the start checklist (`flight::checklist`), or stops.
+    AutoStart,
     /// V/STOL (the Harrier): the nozzle lever a notch back (the nozzles down) or forward (aft),
     /// held: moving; to the hover stop, fully forward (the nozzles aft).
     NozzleDown,
@@ -511,6 +516,9 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Shift, K::Equal, ThrottleMax),
         (Shift, K::Minus, ThrottleIdle),
         (Alt, K::Minus, ThrottleCutOff),
+        (Alt, K::BracketLeft, ThrottleCutOffLeft),
+        (Alt, K::BracketRight, ThrottleCutOffRight),
+        (Alt, K::Equal, AutoStart),
         // Remake: the nozzle lever, left hand beside the rudder keys.
         (None, K::KeyF, NozzleDown),
         (None, K::KeyR, NozzleAft),

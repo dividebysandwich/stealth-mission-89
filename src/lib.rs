@@ -89,6 +89,7 @@ mod i18n;
 mod ifei;
 mod input;
 mod input_dialog;
+pub mod ins;
 mod intruder;
 mod jam_page;
 mod jp233;
@@ -138,6 +139,7 @@ mod planner;
 mod player;
 mod player_labels;
 mod player_notices;
+mod power_bus;
 mod prefs;
 mod profile;
 mod radio_menu;
@@ -438,7 +440,7 @@ pub fn run() {
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
             (strike_eagle::StrikeEaglePlugin, viper::ViperPlugin),
-            ifei::IfeiPlugin,
+            (ifei::IfeiPlugin, power_bus::PowerBusPlugin),
             f35::F35Plugin,
             tornado::TornadoPlugin,
         ))
