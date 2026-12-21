@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Vent på INS: OK (ca. 8 minutter)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Vent på at APU'en slukker af sig selv
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Vent på JFS READY-lyset
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Vent på 26 % på højre motor
+chk-f15e-throttle-right = Højre gashåndtag: IDLE
+chk-f15e-idle-right = Vent på højre motor: tomgang, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Vent på 26 % på venstre motor
+chk-f15e-throttle-left = Venstre gashåndtag: IDLE
+chk-f15e-idle-left = Vent på venstre motor: tomgang
+chk-f15e-jfs-off = Vent på at JFS slukker af sig selv
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Vent på INS: justeret (ca. 4 minutter)
+chk-f15e-ins-nav = INS: NAV

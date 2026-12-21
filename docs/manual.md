@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E or the EA-18G: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.9). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G or the F-15E: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.10). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -1846,6 +1846,10 @@ displays in a row under the glare shield, the standby instruments under them, th
 right.
 
 ![The F-15E's panel from the pilot's seat](images/cockpit_f15e.png)
+
+**Cold start.** With *COLD START* (chapter 1.2) the Strike Eagle stands on the apron with its
+engines stopped. You start them on the jet fuel starter and align the INS yourself, or from the back
+seat the pilot does: chapter 16.10.
 
 **The second seat.** Press the seat switch in the flight menu to move to the back seat: the AI
 pilot flies on, and the stick and throttles in front of you move as it flies. Your hand controller
@@ -6669,6 +6673,52 @@ Click the **INS** knob clockwise, a right click back: **OFF**, **CV**, **GND**, 
    about eight minutes; moving the aircraft interrupts it, and until it is aligned the HUD shows no
    steerpoint.
 2. Then to **NAV**. **IFA** aligns again in the air, with GPS (a mission from 1994 on).
+
+Release the brakes (**0**) and taxi.
+
+## 16.10 THE F-15E: STARTING UP
+
+With **COLD START** the Strike Eagle stands on the apron with its engines stopped and its switches off.
+A jet fuel starter (JFS) turns the engines, one after the other, right engine first. The kneeboard
+lists the steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6). In the back seat the
+pilot starts the aircraft for you.
+
+| Step | Takes |
+|---|---|
+| Generators, engine masters, JFS (16.10.1) | About 15 seconds |
+| Right engine, then left engine (16.10.1) | About a minute each |
+| INS alignment (16.10.2) | 4 minutes (GC) or 40 seconds (STORE) |
+
+![The engine panel on the left console, outboard of the throttle: the masters, JFS ENABLE, the JFS handle with its READY light, the finger lifts](images/f15e_start_panel.png)
+
+### 16.10.1 The engines
+
+The **ENGINE** panel runs along the left console outboard of the throttle; **GENERATORS** is at the aft end
+of the right console, the **INS** knob ahead of it.
+
+1. **L GEN** and **R GEN** to **ON**, **ENG MASTER L** and **R** to **ON**, **JFS ENABLE** to **ON**.
+2. **JFS HANDLE** to **PULL**. The JFS runs up; its green **READY** light comes on within ten seconds.
+3. **FINGER LIFT R**: the JFS turns the right engine (in the real aircraft the finger lifts are on the
+   throttles; here they are two buttons on the panel). The engine's display comes on at 15 %.
+4. At **26 %**, right throttle from OFF to idle (**Alt ]**). The engine lights, the FTIT peaks and settles
+   at about 480 degrees, the RPM at 72 %. The JFS lets go at 55 %, the generator comes on line at 57 %:
+   the MPDs and the HUD come on.
+5. **FINGER LIFT L**, and the same with the left throttle (**Alt [**) at 26 %.
+
+Once both engines run the JFS shuts down by itself.
+
+**If it goes wrong.** A finger lift does nothing before the JFS is READY or with that throttle out of OFF.
+With the throttle out of OFF before 26 % the start hangs, earlier still it burns too hot: back to OFF,
+let the JFS turn the engine up again and try once more. An **ENG MASTER** at OFF stops its engine.
+
+### 16.10.2 The INS
+
+Click the **INS** knob clockwise, a right click back: **OFF**, **STORE**, **GC**, **NAV**.
+
+1. With a generator on line, turn it to **GC** (gyrocompass): the INS aligns standing still in about four
+   minutes. **STORE** (the heading stored on the last flight) takes forty seconds but drifts faster.
+   Moving the aircraft interrupts the alignment, and until it is done the HUD shows no steerpoint.
+2. Then to **NAV**.
 
 Release the brakes (**0**) and taxi.
 

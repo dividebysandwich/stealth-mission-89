@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Așteptați INS: OK (circa 8 minute)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Așteptați ca APU să se oprească singur
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Așteptați lumina JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Așteptați 26 % la motorul drept
+chk-f15e-throttle-right = Maneta dreaptă: IDLE
+chk-f15e-idle-right = Așteptați motorul drept: ralanti, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Așteptați 26 % la motorul stâng
+chk-f15e-throttle-left = Maneta stângă: IDLE
+chk-f15e-idle-left = Așteptați motorul stâng: ralanti
+chk-f15e-jfs-off = Așteptați ca JFS să se oprească singur
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Așteptați INS: aliniat (circa 4 minute)
+chk-f15e-ins-nav = INS: NAV

@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Počkejte na INS: OK (asi 8 minut)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Počkejte, až se APU samo vypne
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Počkejte na světlo JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Počkejte na 26 % pravého motoru
+chk-f15e-throttle-right = Pravý plyn: IDLE
+chk-f15e-idle-right = Počkejte na pravý motor: volnoběh, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Počkejte na 26 % levého motoru
+chk-f15e-throttle-left = Levý plyn: IDLE
+chk-f15e-idle-left = Počkejte na levý motor: volnoběh
+chk-f15e-jfs-off = Počkejte, až se JFS samo vypne
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Počkejte na INS: srovnáno (asi 4 minuty)
+chk-f15e-ins-nav = INS: NAV

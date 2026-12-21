@@ -45,6 +45,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
@@ -176,8 +177,29 @@ LOWER_OUTLINE = [(425.0, LOWER_TOP), (425.0, 282.0), (212.0, 282.0), (212.0, 236
 LOWER_OUTLINE_L = [(-425.0, LOWER_TOP), (-425.0, 292.0), (-250.0, 292.0), (-250.0, 236.0), (-82.0, 236.0), (-82.0, 420.0)]
 
 
+class ConsoleTop:
+    """A console's flat top read looking forward (the cold start panels, `cold::strike_eagle`):
+    layout x across it from its middle at `side` * CONSOLE_MID, y aft from its front."""
+
+    MID = 3500.0
+
+    def __init__(self, side):
+        self.side = side
+        self.rot = Matrix((RIGHT, Vector((0.0, 0.0, -1.0)), Vector((0.0, 1.0, 0.0)))).transposed().to_quaternion()
+
+    def point(self, u, v, offset=0.0):
+        x = self.side * (CONSOLE[0] + CONSOLE[1]) / 2 + (u - self.side * self.MID) / 1000
+        return C(x, CONSOLE[2] + v / 1000, CONSOLE[4] + 0.004 + offset)
+
+
+CONSOLE_TOPS = {s: ConsoleTop(s) for s in (-1, 1)}
+CONSOLE_U = 3000.0
+
+
 def plane_at(u, v):
     """The plane a layout point lies on."""
+    if abs(u) >= CONSOLE_U:
+        return CONSOLE_TOPS[1 if u > 0 else -1]
     if abs(u) <= UFC_HALF and UFC_TOP <= v < UFC_BOTTOM:
         return UFC
     if v >= LOWER_TOP:
@@ -640,13 +662,20 @@ def console_panel(x0, x1, s0, s1, top, rows, h=0.006):
 # miscellaneous panels ahead of the throttle quadrant, the countermeasures and the
 # interior lights behind it; the right one (p72-85): the radios, the IFF and the TEWS'
 # control panels ahead, the oxygen regulator, the lights and the ECS behind.
-console_panel(-0.42, -0.36, 4.38, 4.72, CT, ["t", "k", "T", "k", "t"])
 console_panel(-0.42, -0.23, 4.92, 5.06, CT, ["kKk", "tttt"])
 console_panel(-0.42, -0.23, 5.08, 5.30, CT, ["tgtg", "kkk", "ttt"])
 console_panel(0.23, 0.42, 4.38, 4.58, CT, ["ww", "kKKk", "tttt"])
 console_panel(0.23, 0.42, 4.60, 4.82, CT, ["bbbbb", "bbbbb", "kk"])
-console_panel(0.23, 0.42, 4.84, 5.06, CT, ["tKt", "kkk", "tt"])
-console_panel(0.23, 0.42, 5.08, 5.30, CT, ["kKk", "ttt", "rr"])
+console_panel(0.35, 0.42, 4.84, 5.06, CT, ["k", "t", "k"])
+console_panel(0.23, 0.42, 5.21, 5.30, CT, ["kKk"])
+# The cold start panels (`cold::strike_eagle`): the engine panel outboard of the throttle, the
+# generators and the INS knob's plate on the right console; their plates' bodies (the faces are
+# the layout's) and the EMER GEN switch (not a control).
+for f in layout["faces"]:
+    if f["key"].startswith("Item(ColdPlate(") and abs(f["rect"][0]) >= CONSOLE_U:
+        panel_box("black", "black", f["rect"], PLATE)
+x, y = next(f["rect"] for f in layout["faces"] if f["key"] == "Item(ColdPlate(F15eElec))")[:2]
+toggle(x + 150.0, y + 44.0, PLATE, up=True)
 # The back seat's consoles' plates (dressing seen over the pilot's seat).
 for side in (-1, 1):
     x = sorted((side * 0.23, side * 0.40))
@@ -1006,7 +1035,11 @@ for f in layout["faces"]:
         if key.startswith(("Item(Lamp(", "Item(GearLights", "Item(Label(\"FIRE", "Item(Label(\"BURN", "Item(Label(\"EMIS", "Item(Label(\"LASER")):
             x, y, w, h = r
             frame("black", (x - 1.5, y - 1.5, w + 3.0, h + 3.0), (x, y, w, h), PLATE - 0.001, PLATE + 0.003)
-        face(key, r, PLATE + 0.0005, f["round"])
+        # (A cold start light stands proud of its plate's face.)
+        lift = 0.0015 if key.startswith("Item(ColdLight(") else 0.0
+        face(key, r, PLATE + 0.0005 + lift, f["round"])
+    elif cold_panels.build(globals(), f, PLATE):
+        pass
     elif f["kind"] == "osb":
         control(key, r, BEZEL, f["control"], "osb")
     else:

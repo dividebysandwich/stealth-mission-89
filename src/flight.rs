@@ -356,6 +356,7 @@ impl FlightConstants {
             bingo: 4000.0,
             max_gees: 144.0,
             roll_rate: 1.4,
+            start: Some(crate::cold::strike_eagle::F100),
             aero: modern::Aero::F15E,
             terrain_following: true,
             ..default()

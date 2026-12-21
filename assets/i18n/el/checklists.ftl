@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Αναμονή για το INS: OK (περίπου 8 λεπτά)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Αναμονή να σβήσει μόνο του το APU
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Αναμονή για τη λυχνία JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Αναμονή για 26 % στον δεξιό κινητήρα
+chk-f15e-throttle-right = Δεξιός μοχλός: IDLE
+chk-f15e-idle-right = Αναμονή για τον δεξιό κινητήρα: ρελαντί, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Αναμονή για 26 % στον αριστερό κινητήρα
+chk-f15e-throttle-left = Αριστερός μοχλός: IDLE
+chk-f15e-idle-left = Αναμονή για τον αριστερό κινητήρα: ρελαντί
+chk-f15e-jfs-off = Αναμονή να σβήσει μόνος του ο JFS
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Αναμονή για το INS: ευθυγραμμισμένο (περίπου 4 λεπτά)
+chk-f15e-ins-nav = INS: NAV

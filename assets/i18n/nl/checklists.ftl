@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Wacht op de INS: OK (ongeveer 8 minuten)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Wacht tot de APU vanzelf uitgaat
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Wacht op het lampje JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Wacht op 26 % op de rechtermotor
+chk-f15e-throttle-right = Rechter gashendel: IDLE
+chk-f15e-idle-right = Wacht op de rechtermotor: stationair, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Wacht op 26 % op de linkermotor
+chk-f15e-throttle-left = Linker gashendel: IDLE
+chk-f15e-idle-left = Wacht op de linkermotor: stationair
+chk-f15e-jfs-off = Wacht tot de JFS vanzelf uitgaat
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Wacht op de INS: uitgelijnd (ongeveer 4 minuten)
+chk-f15e-ins-nav = INS: NAV

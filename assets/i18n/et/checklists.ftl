@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Oodake INS-i: OK (umbes 8 minutit)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Oodake, kuni APU ise seiskub
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Oodake JFS READY tuld
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Oodake 26 % paremal mootoril
+chk-f15e-throttle-right = Parem gaasihoob: IDLE
+chk-f15e-idle-right = Oodake paremat mootorit: tühikäik, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Oodake 26 % vasakul mootoril
+chk-f15e-throttle-left = Vasak gaasihoob: IDLE
+chk-f15e-idle-left = Oodake vasakut mootorit: tühikäik
+chk-f15e-jfs-off = Oodake, kuni JFS ise seiskub
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Oodake INS-i: joondatud (umbes 4 minutit)
+chk-f15e-ins-nav = INS: NAV

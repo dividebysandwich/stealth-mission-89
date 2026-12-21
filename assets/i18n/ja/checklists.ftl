@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = INS を待つ: OK（約 8 分）
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = APU の自動停止を待つ
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = JFS READY ライトを待つ
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = 右エンジンの 26 % を待つ
+chk-f15e-throttle-right = 右スロットル: IDLE
+chk-f15e-idle-right = 右エンジンを待つ: アイドル、72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = 左エンジンの 26 % を待つ
+chk-f15e-throttle-left = 左スロットル: IDLE
+chk-f15e-idle-left = 左エンジンを待つ: アイドル
+chk-f15e-jfs-off = JFS の自動停止を待つ
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = INS を待つ: アライメント完了（約 4 分）
+chk-f15e-ins-nav = INS: NAV

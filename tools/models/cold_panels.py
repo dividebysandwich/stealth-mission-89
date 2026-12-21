@@ -80,12 +80,25 @@ def pointer_control(b, r, offset, effect, sweep=None, mount=None):
     _highlight(b, c, rad, rad)
 
 
+def button_control(b, r, offset, effect):
+    """A round push button (the `moving` part goes in when pressed) in a dark ring."""
+    x, y, w, h = r
+    rad = min(w, h) / 2000
+    c = b["empty"](_name(effect), b["rect_point"](r, offset), b["rect_rotation"](r), props={"control": effect, "kind": "button", "half": [rad, rad], "height": 0.006, "travel": 0.003})
+    b["mesh_object"]("dark", b["cylinder_mesh"]("dark", rad + 0.0012, 0.0012, "dark", n=16), (0, 0, 0), parent=c)
+    moving = b["empty"]("moving", (0, 0, 0), parent=c, props={"moving": True})
+    b["mesh_object"]("metal", b["cylinder_mesh"]("metal", rad - 0.0006, 0.006, "metal", n=16), (0, 0, 0), parent=moving)
+    _highlight(b, c, rad, rad)
+
+
 def build(b, f, offset):
     """Builds layout face `f` if it is a cold start control; returns whether it was."""
     if not (f["control"] or "").startswith("Cold("):
         return False
     if f["kind"] == "toggle":
         toggle_control(b, f["rect"], offset, f["control"])
+    elif f["kind"] == "button":
+        button_control(b, f["rect"], offset, f["control"])
     elif f["kind"] == "pointer":
         pointer_control(b, f["rect"], offset, f["control"], f.get("sweep"), f.get("mount"))
     else:

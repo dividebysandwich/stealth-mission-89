@@ -26,6 +26,10 @@ pub enum Plate {
     Fa18Elec,
     Fa18Apu,
     Fa18Ins,
+    /// The F-15E's engine panel (left console), generators and INS knob (right console).
+    F15eEngine,
+    F15eElec,
+    F15eIns,
 }
 
 /// Atlas texels per millimetre of a plate (finer than the panel's: its small engraving; the
@@ -56,6 +60,9 @@ impl Plate {
             Plate::Fa18Elec => &super::hornet::ELEC,
             Plate::Fa18Apu => &super::hornet::APU_PLATE,
             Plate::Fa18Ins => &super::hornet::INS_PLATE,
+            Plate::F15eEngine => &super::strike_eagle::ENGINE,
+            Plate::F15eElec => &super::strike_eagle::ELEC,
+            Plate::F15eIns => &super::strike_eagle::INS_PLATE,
         }
     }
 
@@ -129,6 +136,9 @@ mod tests {
             Plate::Fa18Elec,
             Plate::Fa18Apu,
             Plate::Fa18Ins,
+            Plate::F15eEngine,
+            Plate::F15eElec,
+            Plate::F15eIns,
         ] {
             let e = plate.engraving();
             for &((x, y), text, h) in e.texts {

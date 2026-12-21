@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Fan leis an INS: OK (thart ar 8 nóiméad)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Fan go múchfaidh an APU leis féin
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Fan le solas JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Fan le 26 % ar an inneall deas
+chk-f15e-throttle-right = Scóig dheas: IDLE
+chk-f15e-idle-right = Fan leis an inneall deas: díomhaoin, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Fan le 26 % ar an inneall clé
+chk-f15e-throttle-left = Scóig chlé: IDLE
+chk-f15e-idle-left = Fan leis an inneall clé: díomhaoin
+chk-f15e-jfs-off = Fan go múchfaidh an JFS leis féin
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Fan leis an INS: ailínithe (thart ar 4 nóiméad)
+chk-f15e-ins-nav = INS: NAV

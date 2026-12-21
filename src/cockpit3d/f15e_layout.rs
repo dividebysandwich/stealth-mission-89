@@ -114,6 +114,13 @@ pub(super) fn f15e_osbs(s: PxRect) -> Vec<(u8, PxRect)> {
         .collect()
 }
 
+/// The F-15E's cold start plates' top left (`cold::strike_eagle`).
+const F15E_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 3] = [
+    (crate::cold::plates::Plate::F15eEngine, (-3595.0, 100.0)),
+    (crate::cold::plates::Plate::F15eElec, (3405.0, 790.0)),
+    (crate::cold::plates::Plate::F15eIns, (3405.0, 550.0)),
+];
+
 impl PanelLayout {
     /// The pilot's panel (see the module's doc).
     pub fn f15e() -> Self {
@@ -258,6 +265,47 @@ impl PanelLayout {
         }
         let unit = |side, screen| MfdUnit { side, screen, osbs: true };
         let mpd = 150.0;
+        // The cold start panels (`cold::strike_eagle`; layout x across a console from its
+        // middle at -/+ 3500, y aft from the consoles' front, read looking forward): the
+        // engine panel on the left console outboard of the throttle, the generators aft and the INS
+        // knob ahead on the right one.
+        {
+            use crate::cold::Key::F15e as C;
+            use crate::cold::plates::Plate;
+            use crate::cold::strike_eagle::{self as mud, Key as M};
+            for (plate, at) in F15E_PLATES {
+                let size = plate.size();
+                put(Elem::ColdPlate(plate), rect(at.0, at.1, size.0, size.1), None, false);
+            }
+            let plate_at = |plate| F15E_PLATES.iter().find(|(p, _)| *p == plate).map(|p| p.1);
+            let label = |k| Elem::Label(PanelKey::label(C(k)), 15, 5);
+            for (plate, at, key) in [
+                (Plate::F15eEngine, mud::MASTER[0], M::MasterL),
+                (Plate::F15eEngine, mud::MASTER[1], M::MasterR),
+                (Plate::F15eEngine, mud::JFS_ENABLE, M::JfsEnable),
+                (Plate::F15eEngine, mud::JFS_HANDLE, M::Jfs),
+                (Plate::F15eElec, mud::GEN[0], M::GenL),
+                (Plate::F15eElec, mud::GEN[1], M::GenR),
+            ] {
+                let (x, y) = plate_at(plate).unwrap_or_default();
+                let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+                put(label(key), r, Some(E::Cold(C(key))), false);
+            }
+            let (x, y) = plate_at(Plate::F15eEngine).unwrap_or_default();
+            for (at, key) in mud::LIFT.into_iter().zip([M::Lift(false), M::Lift(true)]) {
+                let d = mud::LIFT_SIZE;
+                let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+                put(label(key), r, Some(E::Cold(C(key))), true);
+            }
+            let (at, d) = (mud::READY, mud::READY_SIZE);
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            put(Elem::ColdLight(crate::cold::Light::F15eJfsReady), r, None, true);
+            let (x, y) = plate_at(Plate::F15eIns).unwrap_or_default();
+            let (at, d) = (mud::INS_KNOB, mud::INS_KNOB_SIZE);
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            put(label(M::Ins(true)), r, Some(E::Cold(C(M::Ins(true)))), true);
+        }
+
         Self {
             style: PanelStyle::F15e,
             items,

@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Attendere l'INS: OK (circa 8 minuti)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Attendere che l'APU si spenga da sola
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Attendere la luce JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Attendere il 26 % sul motore destro
+chk-f15e-throttle-right = Manetta destra: IDLE
+chk-f15e-idle-right = Attendere il motore destro: minimo, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Attendere il 26 % sul motore sinistro
+chk-f15e-throttle-left = Manetta sinistra: IDLE
+chk-f15e-idle-left = Attendere il motore sinistro: minimo
+chk-f15e-jfs-off = Attendere che il JFS si spenga da solo
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Attendere l'INS: allineato (circa 4 minuti)
+chk-f15e-ins-nav = INS: NAV

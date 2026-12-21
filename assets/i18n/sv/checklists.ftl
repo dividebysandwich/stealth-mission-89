@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Vänta på INS: OK (cirka 8 minuter)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Vänta tills APU:n stängs av själv
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Vänta på JFS READY-lampan
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Vänta på 26 % på höger motor
+chk-f15e-throttle-right = Höger gasreglage: IDLE
+chk-f15e-idle-right = Vänta på höger motor: tomgång, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Vänta på 26 % på vänster motor
+chk-f15e-throttle-left = Vänster gasreglage: IDLE
+chk-f15e-idle-left = Vänta på vänster motor: tomgång
+chk-f15e-jfs-off = Vänta tills JFS stängs av själv
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Vänta på INS: inriktad (cirka 4 minuter)
+chk-f15e-ins-nav = INS: NAV

@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Чекати INS: OK (близько 8 хвилин)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Чекати, доки APU вимкнеться сама
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Чекати лампу JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Чекати 26 % на правому двигуні
+chk-f15e-throttle-right = Правий РУД: IDLE
+chk-f15e-idle-right = Чекати правий двигун: малий газ, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Чекати 26 % на лівому двигуні
+chk-f15e-throttle-left = Лівий РУД: IDLE
+chk-f15e-idle-left = Чекати лівий двигун: малий газ
+chk-f15e-jfs-off = Чекати, доки JFS вимкнеться сам
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Чекати INS: виставлена (близько 4 хвилин)
+chk-f15e-ins-nav = INS: NAV

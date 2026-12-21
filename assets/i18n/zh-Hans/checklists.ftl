@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = 等待 INS：OK（约 8 分钟）
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = 等待 APU 自动关闭
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = 等待 JFS READY 灯
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = 等待右发达到 26 %
+chk-f15e-throttle-right = 右油门：IDLE
+chk-f15e-idle-right = 等待右发：慢车，72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = 等待左发达到 26 %
+chk-f15e-throttle-left = 左油门：IDLE
+chk-f15e-idle-left = 等待左发：慢车
+chk-f15e-jfs-off = 等待 JFS 自动关闭
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = 等待 INS：对准完成（约 4 分钟）
+chk-f15e-ins-nav = INS: NAV

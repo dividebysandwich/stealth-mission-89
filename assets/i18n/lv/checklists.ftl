@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Gaidiet INS: OK (apmēram 8 minūtes)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Gaidiet, līdz APU izslēdzas pats
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Gaidiet JFS READY gaismu
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Gaidiet 26 % labajam dzinējam
+chk-f15e-throttle-right = Labā droseles svira: IDLE
+chk-f15e-idle-right = Gaidiet labo dzinēju: tukšgaita, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Gaidiet 26 % kreisajam dzinējam
+chk-f15e-throttle-left = Kreisā droseles svira: IDLE
+chk-f15e-idle-left = Gaidiet kreiso dzinēju: tukšgaita
+chk-f15e-jfs-off = Gaidiet, līdz JFS izslēdzas pats
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Gaidiet INS: izlīdzināts (apmēram 4 minūtes)
+chk-f15e-ins-nav = INS: NAV

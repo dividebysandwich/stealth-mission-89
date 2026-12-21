@@ -1031,6 +1031,163 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(ColdPlate(F15eEngine))",
+      "kind": null,
+      "rect": [
+        -3595.0,
+        100.0,
+        58.0,
+        300.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(F15eElec))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        790.0,
+        190.0,
+        110.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(F15eIns))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        550.0,
+        110.0,
+        120.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(MasterL))",
+      "key": "Item(Label(\"L ENG MASTER\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3587.0,
+        130.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(MasterR))",
+      "key": "Item(Label(\"R ENG MASTER\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3559.0,
+        130.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(JfsEnable))",
+      "key": "Item(Label(\"JFS ENABLE\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3573.0,
+        187.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(Jfs))",
+      "key": "Item(Label(\"JFS\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3573.0,
+        246.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(GenL))",
+      "key": "Item(Label(\"L GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3438.0,
+        825.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(GenR))",
+      "key": "Item(Label(\"R GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3488.0,
+        825.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F15e(Lift(false)))",
+      "key": "Item(Label(\"L FINGER LIFT\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3586.5,
+        339.5,
+        13.0,
+        13.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(F15e(Lift(true)))",
+      "key": "Item(Label(\"R FINGER LIFT\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3558.5,
+        339.5,
+        13.0,
+        13.0
+      ],
+      "round": true
+    },
+    {
+      "control": null,
+      "key": "Item(ColdLight(F15eJfsReady))",
+      "kind": null,
+      "rect": [
+        -3571.0,
+        283.0,
+        10.0,
+        10.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(F15e(Ins(true)))",
+      "key": "Item(Label(\"INS\", 15, 5))",
+      "kind": "pointer",
+      "rect": [
+        3447.0,
+        609.0,
+        26.0,
+        26.0
+      ],
+      "round": true,
+      "sweep": 1.5707963705062866
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",

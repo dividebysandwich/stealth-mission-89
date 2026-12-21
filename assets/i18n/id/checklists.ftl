@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Tunggu INS: OK (sekitar 8 menit)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Tunggu APU mati sendiri
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Tunggu lampu JFS READY
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Tunggu 26 % pada mesin kanan
+chk-f15e-throttle-right = Tuas gas kanan: IDLE
+chk-f15e-idle-right = Tunggu mesin kanan: idle, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Tunggu 26 % pada mesin kiri
+chk-f15e-throttle-left = Tuas gas kiri: IDLE
+chk-f15e-idle-left = Tunggu mesin kiri: idle
+chk-f15e-jfs-off = Tunggu JFS mati sendiri
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Tunggu INS: selaras (sekitar 4 menit)
+chk-f15e-ins-nav = INS: NAV

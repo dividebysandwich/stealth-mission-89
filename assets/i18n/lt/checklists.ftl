@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Palaukite INS: OK (apie 8 minutes)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Palaukite, kol APU išsijungs pats
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Palaukite JFS READY lemputės
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Palaukite 26 % dešiniajame variklyje
+chk-f15e-throttle-right = Dešinė trauka: IDLE
+chk-f15e-idle-right = Palaukite dešiniojo variklio: tuščioji eiga, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Palaukite 26 % kairiajame variklyje
+chk-f15e-throttle-left = Kairė trauka: IDLE
+chk-f15e-idle-left = Palaukite kairiojo variklio: tuščioji eiga
+chk-f15e-jfs-off = Palaukite, kol JFS išsijungs pats
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Palaukite INS: suderinta (apie 4 minutes)
+chk-f15e-ins-nav = INS: NAV

@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Odota INS:ää: OK (noin 8 minuuttia)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Odota, että APU sammuu itse
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Odota JFS READY -valoa
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Odota 26 % oikeassa moottorissa
+chk-f15e-throttle-right = Oikea kaasuvipu: IDLE
+chk-f15e-idle-right = Odota oikeaa moottoria: tyhjäkäynti, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Odota 26 % vasemmassa moottorissa
+chk-f15e-throttle-left = Vasen kaasuvipu: IDLE
+chk-f15e-idle-left = Odota vasenta moottoria: tyhjäkäynti
+chk-f15e-jfs-off = Odota, että JFS sammuu itse
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Odota INS:ää: kohdistettu (noin 4 minuuttia)
+chk-f15e-ins-nav = INS: NAV

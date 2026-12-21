@@ -61,3 +61,22 @@ chk-fa18-ins-gnd = INS: GND
 chk-fa18-ins-ok = Várjon az INS-re: OK (kb. 8 perc)
 chk-fa18-ins-nav = INS: NAV
 chk-fa18-apu-off = Várjon, amíg az APU magától leáll
+
+## F-15E
+chk-f15e-gens = L GEN, R GEN: ON
+chk-f15e-masters = ENG MASTER L, R: ON
+chk-f15e-jfs-enable = JFS ENABLE: ON
+chk-f15e-jfs = JFS HANDLE: PULL
+chk-f15e-jfs-ready = Várjon a JFS READY lámpára
+chk-f15e-lift-right = FINGER LIFT: R
+chk-f15e-rpm-right = Várjon 26 %-ra a jobb hajtóművön
+chk-f15e-throttle-right = Jobb gázkar: IDLE
+chk-f15e-idle-right = Várjon a jobb hajtóműre: alapjárat, 72 %
+chk-f15e-lift-left = FINGER LIFT: L
+chk-f15e-rpm-left = Várjon 26 %-ra a bal hajtóművön
+chk-f15e-throttle-left = Bal gázkar: IDLE
+chk-f15e-idle-left = Várjon a bal hajtóműre: alapjárat
+chk-f15e-jfs-off = Várjon, amíg a JFS magától leáll
+chk-f15e-ins-gc = INS: GC
+chk-f15e-ins-ready = Várjon az INS-re: beállt (kb. 4 perc)
+chk-f15e-ins-nav = INS: NAV
