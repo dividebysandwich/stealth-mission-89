@@ -23,6 +23,8 @@
 //!   moved take it out.
 //! - Auto-hover (`engage_hover`, at most `HOVER_KNOTS`): the autopilot holds the heading and
 //!   the altitude and flies back over the spot where it was engaged, at walking pace.
+//! - Keyboard flying (`FlightControls::keys_fly`, `keys`): a key held sets an attitude, a turn
+//!   rate or a climb rate; released the helicopter levels, holds its speed, heading and altitude.
 //! - Ground: wheels anywhere flat; touching down too hard, too fast or tilted is a crash (none
 //!   with the "no crashes" landing skill). A helicopter needs no runway: the base it lands at is
 //!   its whole airfield (`landing_corridor`).
@@ -31,6 +33,8 @@
 //! `rates` in the body frame (x pitch up, y yaw left, z roll left; rad/s).
 
 use bevy::prelude::*;
+
+mod keys;
 
 use super::{
     Aircraft, FlightConstants, FlightControls, FlightEnd, Theater, WorldPos, bam, bevy_to_wu,
@@ -265,6 +269,9 @@ pub(super) struct State {
     /// The autopilot's, while it is engaged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ap: Option<Autopilot>,
+    /// What keyboard flying holds, while the keys fly it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    keys: Option<keys::Hold>,
 }
 
 /// The autopilot's speed and the integrators of its pitch attitude and pedals.
@@ -539,16 +546,23 @@ pub(super) fn step(
     let mut ap = a.heli.ap;
     let flown = ap.as_mut().map(|ap| autopilot(a, ap, dt));
     a.heli.ap = ap;
-    let c = match flown {
-        Some((.., c)) => c,
-        None => collective(a, controls, dt),
+    // Keyboard flying: the keys' attitudes and rates, the helicopter settling released.
+    let keyed = (flown.is_none() && controls.keys_fly).then(|| keys::fly(a, r, controls, dt));
+    if keyed.is_none() {
+        a.heli.keys = None;
+    } else {
+        a.heli.trim_hold = (None, None);
+    }
+    let c = match (flown, keyed) {
+        (Some((.., c)), _) | (_, Some((.., c))) => c,
+        _ => collective(a, controls, dt),
     };
 
     // --- controls (damaged controls add their bias, jitter while flying)
     // Auto trim: with the cyclic released, the trim takes out the pitch and roll rates, so the
     // attitude stays where it was left (against flapback at speed).
     let (roll_free, pitch_free) = stick_released(controls);
-    if a.auto_trim && !a.on_ground && flown.is_none() {
+    if a.auto_trim && !a.on_ground && flown.is_none() && keyed.is_none() {
         let (_, p, b) = a.euler();
         let rates = a.heli.rates;
         let hold = &mut a.heli.trim_hold;
@@ -566,11 +580,12 @@ pub(super) fn step(
         a.heli.trim_hold.0 = None;
     }
     let (bias_roll, bias_pitch) = a.damage.control_bias(a.time);
-    let (roll, pitch, pedal) = match flown {
-        Some((roll, pitch, pedal, _)) => {
+    let (roll, pitch, pedal) = match (flown, keyed) {
+        (Some((roll, pitch, pedal, _)), _) => {
             (roll + bias_roll, pitch + bias_pitch, pedal + controls.yaw)
         }
-        None => (
+        (None, Some((roll, pitch, pedal, _))) => (roll + bias_roll, pitch + bias_pitch, pedal),
+        (None, None) => (
             controls.roll + bias_roll + a.stick_trim.x,
             controls.pitch + bias_pitch + a.stick_trim.y,
             controls.yaw,
@@ -1473,5 +1488,235 @@ mod tests {
             fly_as(k.clone(), a, 5.0, 1, |_, c| c.throttle = Some(hc)).0.knots()
         };
         assert!(coast(true) < coast(false));
+    }
+
+    /// Flies the UH-60A on the keys: `keys` sets the stick keys (roll, pitch, yaw, collective,
+    /// as the keyboard gives them) at a time.
+    fn keyboard(
+        a: Aircraft,
+        secs: f32,
+        landing: u8,
+        mut keys: impl FnMut(f32) -> (f32, f32, f32, f32),
+    ) -> Aircraft {
+        let mut t = 0.0;
+        fly(a, secs, landing, |_, c| {
+            (c.roll, c.pitch, c.yaw, c.collective_rate) = keys(t);
+            c.keys_fly = true;
+            t += 1.0 / 120.0;
+        })
+        .0
+    }
+
+    const KEY: f32 = crate::input::KEY_DEFLECTION;
+
+    fn knots_over_ground(a: &Aircraft) -> f32 {
+        a.heli.vel.with_y(0.0).length() / KNOT
+    }
+
+    /// Taps on a key never add up: released, the helicopter levels and stops where it is.
+    #[test]
+    fn keyboard_taps_settle() {
+        // Five quick taps left, then hands off.
+        let tapping = |t: f32| (if t < 2.5 && t % 0.5 < 0.15 { -KEY } else { 0.0 }, 0.0, 0.0, 0.0);
+        let a = keyboard(hovering(500.0), 8.0, 1, tapping);
+        let (h, p, b) = a.euler();
+        println!(
+            "after taps: bank {:.1} pitch {:.1} heading {:.1} drift {:.1} kt alt {:.0}",
+            b.to_degrees(),
+            p.to_degrees(),
+            h.to_degrees(),
+            knots_over_ground(&a),
+            a.altitude
+        );
+        assert!(b.abs() < 2f32.to_radians() && p.abs() < 3f32.to_radians(), "bank, pitch");
+        assert!(knots_over_ground(&a) < 3.0, "drift");
+        assert!((a.altitude - 500.0).abs() < 15.0, "altitude");
+        assert!(a.heli.rates.length() < 0.02, "rates {:?}", a.heli.rates);
+    }
+
+    /// Forward held picks up speed; released it holds it; back held slows to a hover, which
+    /// stays put.
+    #[test]
+    fn keyboard_speed_and_hover() {
+        let a = keyboard(hovering(500.0), 10.0, 1, |_| (0.0, -KEY, 0.0, 0.0));
+        let picked = knots_over_ground(&a);
+        let a = keyboard(a, 15.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let held = knots_over_ground(&a);
+        let (h, p, _) = a.euler();
+        println!(
+            "forward: {picked:.0} kt, released {held:.0} kt pitch {:.1} heading {:.1} alt {:.0}",
+            p.to_degrees(),
+            h.to_degrees(),
+            a.altitude
+        );
+        assert!(picked > 40.0, "speed {picked}");
+        assert!((held - picked).abs() < 0.1 * picked, "held {held} of {picked}");
+        assert!((a.altitude - 500.0).abs() < 40.0, "altitude {}", a.altitude);
+        assert!(h.abs() < 5f32.to_radians(), "heading");
+        // Back until slow, then released: a hover.
+        let mut slowed = false;
+        let mut a = a;
+        for _ in 0..600 {
+            if knots_over_ground(&a) < 3.0 {
+                slowed = true;
+                break;
+            }
+            a = keyboard(a, 0.1, 1, |_| (0.0, KEY, 0.0, 0.0));
+        }
+        assert!(slowed, "never slowed: {:.0} kt", knots_over_ground(&a));
+        let a = keyboard(a, 15.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let (_, p, b) = a.euler();
+        println!(
+            "hover: {:.1} kt pitch {:.1} bank {:.1} alt {:.0}",
+            knots_over_ground(&a),
+            p.to_degrees(),
+            b.to_degrees(),
+            a.altitude
+        );
+        assert!(knots_over_ground(&a) < 2.0, "hover drift");
+        assert!(b.abs() < 2f32.to_radians(), "bank");
+    }
+
+    /// A bank held turns at speed; released it rolls out on the new heading, at its speed and
+    /// altitude.
+    #[test]
+    fn keyboard_turns_at_speed() {
+        let a = keyboard(hovering(1000.0), 12.0, 1, |_| (0.0, -KEY, 0.0, 0.0));
+        let a = keyboard(a, 4.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let (h0, ..) = a.euler();
+        let knots = knots_over_ground(&a);
+        let a = keyboard(a, 4.0, 1, |_| (KEY, 0.0, 0.0, 0.0));
+        let a = keyboard(a, 5.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let (h1, _, b) = a.euler();
+        let turned = (h1 - h0).rem_euclid(std::f32::consts::TAU);
+        let (h2, ..) = keyboard(a.clone(), 3.0, 1, |_| (0.0, 0.0, 0.0, 0.0)).euler();
+        println!(
+            "turn: {knots:.0} kt turned {:.0} deg bank {:.1} then {:.1} deg in 3 s, {:.0} kt alt {:.0}",
+            turned.to_degrees(),
+            b.to_degrees(),
+            (h2 - h1).to_degrees(),
+            knots_over_ground(&a),
+            a.altitude
+        );
+        assert!((0.3..2.5).contains(&turned), "turned right {:.0} deg", turned.to_degrees());
+        assert!(b.abs() < 2f32.to_radians(), "rolled out");
+        assert!((h2 - h1).abs() < 2f32.to_radians(), "still turning");
+        assert!((knots_over_ground(&a) - knots).abs() < 0.12 * knots, "speed");
+        assert!((a.altitude - 1000.0).abs() < 60.0, "altitude {}", a.altitude);
+    }
+
+    /// The collective keys climb (the torque swinging no nose), released the altitude holds;
+    /// the pedals turn the nose, released it stops.
+    #[test]
+    fn keyboard_climb_and_pedals() {
+        let a = keyboard(hovering(300.0), 3.0, 1, |_| (0.0, 0.0, 0.0, 1.0));
+        let climbing = a.climb_rate;
+        let a = keyboard(a, 6.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let top = a.altitude;
+        let a = keyboard(a, 5.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let (h, ..) = a.euler();
+        println!(
+            "climb {climbing:.0} ft/s, top {top:.0} then {:.0}, heading {:.1}",
+            a.altitude,
+            h.to_degrees()
+        );
+        assert!(climbing > 15.0, "climb {climbing}");
+        assert!((a.altitude - top).abs() < 5.0 && a.climb_rate.abs() < 1.5, "holds altitude");
+        assert!(h.abs() < 3f32.to_radians(), "torque swung the nose {:.1}", h.to_degrees());
+        let a = keyboard(a, 1.5, 1, |_| (0.0, 0.0, KEY, 0.0));
+        let (h1, ..) = a.euler();
+        let a = keyboard(a, 3.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
+        let (h2, ..) = a.euler();
+        let (h3, ..) = keyboard(a.clone(), 3.0, 1, |_| (0.0, 0.0, 0.0, 0.0)).euler();
+        println!("pedal: {:.0} deg, then {:.1} deg", h1.to_degrees(), (h3 - h2).to_degrees());
+        assert!(h1 > 0.5, "turned right {:.0}", h1.to_degrees());
+        assert!((h3 - h2).abs() < 1f32.to_radians(), "kept turning");
+    }
+
+    /// On the keys alone: up lifts off, down sets it down softly enough for the realistic
+    /// landing skill, released on the ground it stays there.
+    #[test]
+    fn keyboard_lift_off_and_land() {
+        let mut a = Aircraft::new_on_runway(2400.0);
+        a.heli = State::turning();
+        let a = keyboard(a, 4.0, 2, |_| (0.0, 0.0, 0.0, 1.0));
+        let lifted = a.altitude - a.ground_altitude;
+        let a = keyboard(a, 4.0, 2, |_| (0.0, 0.0, 0.0, 0.0));
+        let held = a.altitude - a.ground_altitude;
+        let mut a = a;
+        let (mut t, mut touching) = (0.0, 0.0);
+        while !a.on_ground && t < 60.0 {
+            if a.climb_rate < -0.1 {
+                touching = -a.climb_rate;
+            }
+            a = keyboard(a, 0.1, 2, |_| (0.0, 0.0, 0.0, -1.0));
+            t += 0.1;
+        }
+        println!(
+            "lifted {lifted:.0} ft, held {held:.0} ft, landed after {t:.1} s at {touching:.1} ft/s"
+        );
+        assert!(lifted > 30.0, "lifted {lifted}");
+        assert!(a.on_ground && a.ended.is_none(), "{:?}", a.ended);
+        assert!(touching < 8.0, "touched down at {touching:.1} ft/s");
+        let a = keyboard(a, 5.0, 2, |_| (0.0, 0.0, 0.0, 0.0));
+        assert!(a.on_ground && a.set_thrust == 0.0, "collective {}", a.set_thrust);
+    }
+
+    /// Every helicopter on the keys: a turn at speed rolls out level, a stop ends in a still
+    /// hover at the same altitude, the nose where it was left.
+    #[test]
+    fn keyboard_flies_every_helicopter() {
+        let types = [
+            ("UH-60A", FlightConstants::uh60()),
+            ("AH-1Z", FlightConstants::ah1z()),
+            ("RAH-66", FlightConstants::rah66()),
+            ("OH-58D", FlightConstants::oh58()),
+            ("MH-60R", FlightConstants::mh60r()),
+            ("AH-64D", FlightConstants::ah64()),
+            ("CH-47F", FlightConstants::ch47()),
+        ];
+        for (name, k) in types {
+            let (mut t, mut slowed) = (0.0, false);
+            let (a, _) = fly_as(k, hovering(800.0), 40.0, 1, |a, c| {
+                c.keys_fly = true;
+                (c.roll, c.pitch, c.yaw, c.collective_rate) = (0.0, 0.0, 0.0, 0.0);
+                slowed |= t > 20.0 && knots_over_ground(a) < 3.0;
+                // Forward 12 s, a turn right 3 s, then back until slow.
+                if t < 12.0 {
+                    c.pitch = -KEY;
+                } else if (14.0..17.0).contains(&t) {
+                    c.roll = KEY;
+                } else if t > 20.0 && !slowed {
+                    c.pitch = KEY;
+                }
+                t += 1.0 / 120.0;
+            });
+            let (h, p, b) = a.euler();
+            println!(
+                "{name}: heading {:.0} pitch {:.1} bank {:.1} {:.1} kt alt {:.0} rates {:.3}",
+                h.to_degrees(),
+                p.to_degrees(),
+                b.to_degrees(),
+                knots_over_ground(&a),
+                a.altitude,
+                a.heli.rates.length()
+            );
+            assert!(a.ended.is_none(), "{name} {:?}", a.ended);
+            assert!(knots_over_ground(&a) < 2.0, "{name} drifting");
+            assert!(b.abs() < 2f32.to_radians() && p.abs() < 4f32.to_radians(), "{name} attitude");
+            assert!((a.altitude - 800.0).abs() < 60.0, "{name} altitude {}", a.altitude);
+            assert!(a.heli.rates.length() < 0.02, "{name} rates");
+        }
+    }
+
+    /// Flown on the keys with an analog lever in hand: the lever sets the collective.
+    #[test]
+    fn keyboard_cyclic_with_a_lever() {
+        let (a, _) = fly(hovering(500.0), 2.0, 1, |_, c| {
+            c.keys_fly = true;
+            c.throttle = Some(0.8);
+        });
+        assert!((a.set_thrust - 80.0).abs() < 0.01, "collective {}", a.set_thrust);
+        assert!(a.climb_rate > 5.0, "climb {}", a.climb_rate);
     }
 }

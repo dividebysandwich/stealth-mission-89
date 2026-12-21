@@ -421,8 +421,13 @@ pub struct FlightControls {
     /// control holds it (a nozzle axis, the VR nozzle lever); None = the nozzle keys move it.
     pub nozzle: Option<f32>,
     /// Helicopters: the collective moving while its keys (the throttle keys) or the gamepad
-    /// triggers are held, -1 (down) .. 1 (up).
+    /// triggers are held, -1 (down) .. 1 (up); flown on the keys (`keys_fly`), the climb or
+    /// descent asked for.
     pub collective_rate: f32,
+    /// The keys fly the stick: a stick key was the last stick input, not an analog stick (a
+    /// joystick, the gamepad, a VR controller, a script). A helicopter then flies the keyboard's
+    /// way (`flight::heli::keys`): a key held sets an attitude, released it settles by itself.
+    pub keys_fly: bool,
     /// At a console: the throttle keys held, -1 (back) .. 1 (forward) (a drone flown by hand).
     pub console_throttle: f32,
     /// At a console: the slew keys (the numeric keypad) and axes, -1..1 (x right, y up): a
@@ -633,13 +638,20 @@ struct VirtualStick {
     sensitivity: u8,
     last_key: Option<(KeyCode, f64)>,
     full: bool,
+    /// The keys fly the stick (`FlightControls::keys_fly`): until an analog stick moves.
+    flying: bool,
+    /// The roll and pitch the keys gave last frame (another source's differ).
+    out: Vec2,
 }
 
 impl Default for VirtualStick {
     fn default() -> Self {
-        Self { sensitivity: 2, last_key: None, full: false }
+        Self { sensitivity: 2, last_key: None, full: false, flying: true, out: Vec2::ZERO }
     }
 }
+
+/// How far another source's stick differs from the keys' that it flies the stick instead.
+const ANALOG_TAKEOVER: f32 = 0.15;
 
 /// Double-tap window: 5 BIOS ticks.
 const DOUBLE_TAP_S: f64 = 5.0 / 18.2;
@@ -699,6 +711,14 @@ fn read_keyboard(
     let mods = held_mods(&keys);
     controls.osb.clear();
     controls.icp.clear();
+    // Last frame's stick is what every source made of it: one off the keys' own is an analog
+    // stick's (a stick key pressed below gives the stick back to the keys).
+    let analog = Vec2::new(controls.roll, controls.pitch) - stick.out;
+    if analog.x.abs().max(analog.y.abs()) > ANALOG_TAKEOVER {
+        stick.flying = false;
+    }
+    stick.out = Vec2::ZERO;
+    controls.keys_fly = stick.flying;
     // The free view's movement keys move it, not the aircraft (with Alt they still do).
     let free = view.is_some_and(|v| v.view == crate::camera::View::Free) && mods != Mods::Alt;
     let camera_key = |k: KeyCode| free && crate::camera::FREE_KEYS.contains(&k);
@@ -787,6 +807,7 @@ fn read_keyboard(
             stick.full =
                 matches!(stick.last_key, Some((k, t)) if k == m.key && now - t < DOUBLE_TAP_S);
             stick.last_key = Some((m.key, now));
+            stick.flying = true;
         }
         if keys.pressed(m.key) {
             roll += r;
@@ -800,6 +821,8 @@ fn read_keyboard(
     let scale = deflection * (stick.sensitivity as f32 + 1.0) / 3.0;
     controls.roll = roll.clamp(-1.0, 1.0) * scale;
     controls.pitch = pitch.clamp(-1.0, 1.0) * scale;
+    stick.out = Vec2::new(controls.roll, controls.pitch);
+    controls.keys_fly = stick.flying;
     if !held {
         stick.full = false;
     }
@@ -1052,6 +1075,41 @@ mod tests {
         assert_eq!(stronger(-0.71, 0.06), -0.71);
         assert_eq!(stronger(-0.71, 0.9), 0.9);
         assert_eq!(stronger(0.0, 0.06), 0.06);
+    }
+
+    /// The keys fly the stick until an analog stick moves it, and again from the next stick key.
+    #[test]
+    fn keys_fly_until_a_stick_moves() {
+        let mut app = App::new();
+        app.init_resource::<FlightControls>()
+            .init_resource::<VirtualStick>()
+            .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
+            .init_resource::<ConsoleStick>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Real>>()
+            .insert_resource(crate::hotas::InputConfig::default())
+            .add_message::<ActionEvent>()
+            .add_systems(Update, read_keyboard);
+        let keys_fly = |app: &mut App| {
+            app.update();
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
+            app.world().resource::<FlightControls>().keys_fly
+        };
+        assert!(keys_fly(&mut app), "from the start");
+        // A key held and a joystick resting a little off centre: still the keys'.
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ArrowLeft);
+        assert!(keys_fly(&mut app));
+        app.world_mut().resource_mut::<FlightControls>().roll += 0.05;
+        assert!(keys_fly(&mut app), "resting joystick");
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(KeyCode::ArrowLeft);
+        assert!(keys_fly(&mut app));
+        // The joystick pulled (after the keys read, as `hotas::read_hotas` does).
+        app.world_mut().resource_mut::<FlightControls>().pitch = 0.4;
+        assert!(!keys_fly(&mut app), "joystick");
+        assert!(!keys_fly(&mut app), "joystick centred");
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ArrowUp);
+        assert!(keys_fly(&mut app), "a stick key again");
     }
 
     /// At an air defence console the stick keys and the fire key still pass the block (they

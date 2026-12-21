@@ -908,6 +908,15 @@ nothing) and no ejection seat.
 **AUTO** in a helicopter holds altitude and speed (at least 80 kt) and steers to the waypoint; moving the
 cyclic or the collective disengages it.
 
+**On the keyboard** a helicopter flies the simple way, so taps never add up. The arrow keys tilt it while
+they are held (left and right bank it, up and down pitch it to speed up or slow down). Let go and it rolls
+level, holds the speed it has, and below a few knots stops and hovers on the spot. **Q** / **E** turn the nose
+and stop it when released; nobody has to hold pedal against the torque. The throttle keys (`=` / `-`) climb
+and descend, slowing the descent near the ground for a soft touchdown. Let go and it holds the altitude; on
+the ground the collective goes down. Moving a joystick, gamepad stick or VR stick hands the helicopter back
+to the full flight model (the next arrow key press brings the keyboard flying back), and a throttle lever
+always sets the collective itself.
+
 **Cockpit.** The MH-60R's glass cockpit: four large MFDs (a pair in front of each seat), the up-front caps and the
 countermeasures and cautions on the centre console. No HUD: the helmet display shows speed, altitude and the
 sight (the **HMD** cap under the MFDs steps it through on, auto and off).

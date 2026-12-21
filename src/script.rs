@@ -513,6 +513,8 @@ fn run_script(
     controls.roll = script.axes.roll;
     controls.pitch = script.axes.pitch;
     controls.yaw = script.axes.yaw;
+    // A script holds the stick as an analog stick does (not the keyboard's way of flying).
+    controls.keys_fly = false;
     controls.slew = script.axes.slew;
     controls.console_slew = script.axes.slew;
     if script.axes.antenna.is_some() {
