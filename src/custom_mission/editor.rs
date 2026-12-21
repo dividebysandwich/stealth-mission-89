@@ -1,0 +1,1136 @@
+//! The mission editor: the mission's theater, era, date, time and weather, the palette of units
+//! to place, the map (`map.rs`) where units, routes, airfields' sides and targets are set, and
+//! the card of what is selected.
+
+use bevy_egui::egui;
+use stealth_i18n::{t, t_lines};
+use stealth_mission::custom::{
+    Action, CustomMission, Issue, Owner, SamSite, Side, SnapTo, Start, TargetRef, Unit, UnitKind,
+    Waypoint, snap_to_base,
+};
+use stealth_mission::world::flags as F;
+use stealth_mission::{Era, GameData, MissionWorld};
+use stealth_sim::aaa::GroundKind;
+
+use super::{Tables, dim, map, store};
+use crate::aircraft::AircraftKind;
+use crate::campaign::shell;
+use crate::layout::screen_window;
+use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, icon, section};
+
+/// What the editor's window is to do next.
+pub enum Outcome {
+    Stay,
+    Close,
+    Fly(CustomMission),
+}
+
+/// What is selected (its card at the right).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Selection {
+    #[default]
+    None,
+    Unit(u32),
+    /// An object of the theater: an airfield, a SAM site, a place.
+    Object(usize),
+}
+
+/// What a click on the map does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Tool {
+    /// Selects what is under it.
+    #[default]
+    Select,
+    /// Places a unit of the palette's.
+    Place(Placing),
+    /// Adds waypoints to a unit's route.
+    Route(u32),
+    /// Picks the target of a unit's waypoint `k`.
+    PickTarget(u32, usize),
+}
+
+/// A unit to place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Placing {
+    Aircraft(String),
+    Player(AircraftKind),
+    Ground(GroundKind),
+}
+
+/// The palette's kinds of unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Category {
+    #[default]
+    Aircraft,
+    Helicopters,
+    Player,
+    AirDefence,
+    Armour,
+    Structures,
+}
+
+/// The left column's pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Page {
+    #[default]
+    Mission,
+    Units,
+}
+
+enum Confirm {
+    /// BACK with changes not saved.
+    Leave,
+    /// Another theater or era: the units go.
+    Theater(usize, Era),
+}
+
+/// A mission being edited.
+pub struct Editor {
+    pub mission: CustomMission,
+    /// The file it was saved to, and how it was then.
+    slug: Option<String>,
+    saved: Option<CustomMission>,
+    pub(super) selected: Selection,
+    pub(super) tool: Tool,
+    side: Side,
+    category: Category,
+    page: Page,
+    pub(super) view: map::View,
+    confirm: Option<Confirm>,
+    message: Option<(String, bool)>,
+}
+
+impl Editor {
+    /// A new mission on Central Europe.
+    pub fn blank() -> Self {
+        let mut m = CustomMission {
+            format: stealth_mission::custom::FORMAT,
+            name: String::new(),
+            briefing: String::new(),
+            theater: "central_europe".into(),
+            era: Era::Native,
+            date: (1990, 6, 1),
+            time: (8, 0),
+            weather: Some(stealth_mission::Sky::Clear),
+            cloud_cover: None,
+            wind: None,
+            theater_defences: false,
+            bases: Vec::new(),
+            sam_sites: Vec::new(),
+            units: Vec::new(),
+            primary: Vec::new(),
+            secondary: Vec::new(),
+        };
+        if let Ok(data) = stealth_host::theater::game_data() {
+            m = CustomMission::new(&data, 3, Era::Native);
+        }
+        Self::open(m, None)
+    }
+
+    pub fn open(mission: CustomMission, slug: Option<String>) -> Self {
+        let saved = slug.as_ref().map(|_| mission.clone());
+        Editor {
+            mission,
+            slug,
+            saved,
+            selected: Selection::None,
+            tool: Tool::Select,
+            side: Side::Blue,
+            category: Category::Aircraft,
+            page: Page::Mission,
+            view: map::View::default(),
+            confirm: None,
+            message: None,
+        }
+    }
+
+    /// The palette's page (`--custom-page units`).
+    pub(super) fn show_units(&mut self) {
+        self.page = Page::Units;
+    }
+
+    pub(super) fn fail(&mut self, why: String) {
+        self.message = Some((why, true));
+    }
+
+    fn unsaved(&self) -> bool {
+        self.saved.as_ref() != Some(&self.mission)
+    }
+
+    /// Places a unit at (x, y) (map units), selected.
+    pub(super) fn place(&mut self, p: &Placing, x: i32, y: i32, tables: &Tables) {
+        if self.mission.units.len() >= stealth_mission::custom::MAX_UNITS {
+            return;
+        }
+        let id = self.mission.next_id();
+        let (kind, side, start) = match p {
+            Placing::Aircraft(ty) => {
+                let heli = tables.plane(ty).is_some_and(|p| p.helicopter);
+                let start = if heli {
+                    Start::Airborne { alt_ft: 1500, kts: 120 }
+                } else {
+                    Start::default()
+                };
+                (UnitKind::Aircraft { ty: ty.clone(), count: 1 }, self.side, start)
+            }
+            Placing::Player(a) => {
+                let start = if a.spec().helicopter {
+                    Start::Airborne { alt_ft: 1500, kts: 120 }
+                } else {
+                    Start::default()
+                };
+                (UnitKind::Player { aircraft: a.id().into(), wingmen: 0 }, Side::Blue, start)
+            }
+            Placing::Ground(k) => {
+                let name = serde_json::to_value(k)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                (UnitKind::Ground { kind: name, count: 1 }, self.side, Start::default())
+            }
+        };
+        self.mission.units.push(Unit {
+            id,
+            side,
+            x,
+            y,
+            heading: 0,
+            kind,
+            start,
+            delay_min: 0,
+            route: Vec::new(),
+            looped: false,
+        });
+        self.selected = Selection::Unit(id);
+        self.tool = Tool::Select;
+    }
+
+    /// Unit `id`'s start on a base again (moved, or its side changed): the nearest of its side.
+    pub(super) fn snap(&mut self, id: u32, world: &MissionWorld, tables: &Tables) {
+        let Some(u) = self.mission.unit(id) else { return };
+        let to = match u.start {
+            Start::Ground { .. } => {
+                let heli = match &u.kind {
+                    UnitKind::Aircraft { ty, .. } => tables.plane(ty).is_some_and(|p| p.helicopter),
+                    UnitKind::Player { aircraft, .. } => {
+                        AircraftKind::parse(aircraft).is_some_and(|a| a.spec().helicopter)
+                    }
+                    UnitKind::Ground { .. } => return,
+                };
+                SnapTo::Field { farp: heli }
+            }
+            Start::Carrier { .. } => SnapTo::Carrier,
+            Start::Airborne { .. } => return,
+        };
+        let found = snap_to_base(&self.mission, world, u.x, u.y, u.side, to);
+        let Some(u) = self.mission.unit_mut(id) else { return };
+        match found {
+            Some((b, other)) => {
+                let o = world.objects[b];
+                (u.x, u.y) = (o.x, o.y);
+                u.start = match to {
+                    SnapTo::Carrier => Start::Carrier { base: b as i16 },
+                    SnapTo::Field { .. } => Start::Ground { base: b as i16 },
+                };
+                self.message = other.then(|| (t!("cust-snap-other").to_string(), true));
+            }
+            None => {
+                u.start = Start::default();
+                self.message = Some((t!("cust-snap-none").to_string(), true));
+            }
+        }
+    }
+
+    /// Another theater or era: a fresh mission there (its name and briefing kept).
+    fn set_theater(&mut self, data: &GameData, theater: usize, era: Era) {
+        let mut m = CustomMission::new(data, theater, era);
+        m.name = std::mem::take(&mut self.mission.name);
+        m.briefing = std::mem::take(&mut self.mission.briefing);
+        m.weather = self.mission.weather;
+        m.cloud_cover = self.mission.cloud_cover;
+        m.wind = self.mission.wind;
+        m.time = self.mission.time;
+        self.mission = m;
+        self.selected = Selection::None;
+        self.tool = Tool::Select;
+        self.view = map::View::default();
+    }
+}
+
+/// A unit's name: its type's.
+pub(super) fn unit_name(u: &Unit, tables: &Tables) -> String {
+    match &u.kind {
+        UnitKind::Aircraft { ty, count } => {
+            let name = tables.plane(ty).map_or(ty.as_str(), |p| p.name.as_str()).to_string();
+            if *count > 1 { format!("{count} x {name}") } else { name }
+        }
+        UnitKind::Player { aircraft, .. } => {
+            AircraftKind::parse(aircraft).map_or_else(|| aircraft.clone(), |a| a.name().to_string())
+        }
+        UnitKind::Ground { kind, count } => {
+            let name = super::editor::ground_kind_name(kind);
+            if *count > 1 { format!("{count} x {name}") } else { name }
+        }
+    }
+}
+
+/// A ground unit kind's name ("T-90") from its serde name ("T90").
+pub(super) fn ground_kind_name(kind: &str) -> String {
+    stealth_sim::custom::ground_kind(kind)
+        .map_or_else(|| kind.to_string(), |k| k.name().to_string())
+}
+
+/// A theater object's name: its place's, else its kind's.
+pub(super) fn object_name(w: &MissionWorld, i: usize) -> String {
+    let Some(o) = w.objects.get(i) else { return String::new() };
+    let place = w.name(o.name as i32);
+    let name = if place.is_empty() { w.name(o.shape() as i32) } else { place };
+    crate::mission::clean_text(name)
+}
+
+/// What a target is called on the cards.
+pub(super) fn target_label(
+    m: &CustomMission,
+    w: &MissionWorld,
+    tables: &Tables,
+    t: TargetRef,
+) -> String {
+    match t {
+        TargetRef::Unit(id) => m.unit(id).map_or_else(|| "?".into(), |u| unit_name(u, tables)),
+        TargetRef::Object(i) => object_name(w, i.max(0) as usize),
+    }
+}
+
+/// The editor's window.
+pub fn ui(
+    ctx: &egui::Context,
+    e: &mut Editor,
+    data: &GameData,
+    tables: &Tables,
+    planner: &mut crate::planner::Planner,
+    vr: bool,
+) -> Outcome {
+    let Some(world) = super::world_of(data, &e.mission) else { return Outcome::Close };
+    let mut outcome = Outcome::Stay;
+    // Escape: a tool back to selecting, else the selection off, else BACK.
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !ctx.egui_wants_keyboard_input() {
+        if e.tool != Tool::Select {
+            e.tool = Tool::Select;
+        } else if e.selected != Selection::None {
+            e.selected = Selection::None;
+        } else if e.unsaved() {
+            e.confirm = Some(Confirm::Leave);
+        } else {
+            return Outcome::Close;
+        }
+    }
+    let issues = e.mission.validate(world);
+    let title = if e.mission.name.is_empty() {
+        t!("cust-editor").to_string()
+    } else {
+        e.mission.name.clone()
+    };
+    let note = if e.unsaved() { t!("cust-unsaved") } else { "" };
+    Panel::new(&title).note(note).window(
+        screen_window(ctx, "Custom mission editor", editor_size(ctx)),
+        ctx,
+        |ui| {
+            top_bar(ui, e, &issues, vr, &mut outcome);
+            if let Some(c) = e.confirm.as_ref() {
+                confirm(ui, e, c.kind(), data, &mut outcome);
+            }
+            let height = ui.available_height() - 34.0;
+            let width = ui.available_width();
+            let (left, right) = (300.0, 340.0);
+            ui.horizontal_top(|ui| {
+                column(ui, "cm left", left, height, |ui| match e.page {
+                    Page::Mission => mission_page(ui, e, data),
+                    Page::Units => palette(ui, e, tables),
+                });
+                let map_w =
+                    (width - left - right - 4.0 * ui.spacing().item_spacing.x - 8.0).max(200.0);
+                map::map(ui, e, world, tables, planner, egui::vec2(map_w, height));
+                column(ui, "cm right", right, height, |ui| card(ui, e, world, tables));
+            });
+            issues_line(ui, e, world, tables, &issues);
+        },
+    );
+    outcome
+}
+
+impl Confirm {
+    fn kind(&self) -> ConfirmKind {
+        match *self {
+            Confirm::Leave => ConfirmKind::Leave,
+            Confirm::Theater(t, era) => ConfirmKind::Theater(t, era),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ConfirmKind {
+    Leave,
+    Theater(usize, Era),
+}
+
+/// The editor's size: the screen's, less the panel's margins (`screen_window` leaves them out).
+fn editor_size(ctx: &egui::Context) -> egui::Vec2 {
+    let room =
+        ctx.content_rect().size() - egui::Vec2::splat(2.0 * crate::menu::PANEL_MARGIN + 24.0);
+    room.min(egui::vec2(1900.0, 1100.0))
+}
+
+/// A column `width` wide and `height` high that scrolls.
+fn column(ui: &mut egui::Ui, id: &str, width: f32, height: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, height),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            ui.set_width(width);
+            ui.set_max_width(width);
+            egui::ScrollArea::vertical()
+                .id_salt(id)
+                .max_height(height)
+                .max_width(width)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.set_width(width - 14.0);
+                    ui.set_max_width(width - 14.0);
+                    add(ui)
+                });
+        },
+    );
+}
+
+/// The name, SAVE, FLY, EXPORT and BACK.
+fn top_bar(ui: &mut egui::Ui, e: &mut Editor, issues: &[Issue], vr: bool, outcome: &mut Outcome) {
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(t!("cust-name")).color(AMBER));
+        crate::text_entry::text_field(
+            ui,
+            "custom_mission_name",
+            &mut e.mission.name,
+            store::NAME_MAX,
+            crate::text_entry::Charset::Text,
+            t!("cust-name.hint"),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let fly = ui
+                .add_enabled(
+                    issues.is_empty(),
+                    big_button(t!("menu-fly")).icon(icon::FLY).primary(),
+                )
+                .on_disabled_hover_text(t!("cust-fly.issues"));
+            if facts(fly, t_lines!("cust-fly.facts")).clicked() {
+                *outcome = Outcome::Fly(e.mission.clone());
+            }
+            if facts(
+                ui.add(big_button(t!("cust-export")).icon(icon::DOWNLOAD)),
+                t_lines!("cust-export.facts"),
+            )
+            .clicked()
+            {
+                e.message = Some(match store::export(&e.mission) {
+                    Ok(store::Exported::File(path)) => (t!("cust-exported", path = path), false),
+                    Ok(store::Exported::Download) => (t!("cust-downloaded").to_string(), false),
+                    Ok(store::Exported::Clipboard(text)) => {
+                        ui.ctx().copy_text(text);
+                        (t!("cust-copied").to_string(), false)
+                    }
+                    Err(err) => (format!("{err:#}"), true),
+                });
+            }
+            let named = !e.mission.name.trim().is_empty();
+            let save = ui
+                .add_enabled(named, big_button(t!("cust-save")).icon(icon::SAVE))
+                .on_disabled_hover_text(t!("cust-save.unnamed"));
+            if facts(save, t_lines!("cust-save.facts")).clicked() {
+                e.mission.name = e.mission.name.trim().to_string();
+                match store::save(&e.mission, e.slug.as_deref()) {
+                    Ok(slug) => {
+                        e.slug = Some(slug);
+                        e.saved = Some(e.mission.clone());
+                        e.message = Some((t!("cust-saved").to_string(), false));
+                    }
+                    Err(err) => e.message = Some((format!("{err:#}"), true)),
+                }
+            }
+            if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
+                .clicked()
+            {
+                if e.unsaved() {
+                    e.confirm = Some(Confirm::Leave);
+                } else {
+                    *outcome = Outcome::Close;
+                }
+            }
+        });
+    });
+    if vr {
+        crate::text_entry::virtual_keyboard(
+            ui,
+            "custom_mission_name",
+            crate::text_entry::field_id("custom_mission_name"),
+            &mut e.mission.name,
+            store::NAME_MAX,
+            crate::text_entry::Charset::Text,
+            false,
+        );
+    }
+    if let Some((text, error)) = &e.message {
+        ui.label(egui::RichText::new(text).color(if *error { AMBER } else { GREEN }));
+    }
+}
+
+/// The question of `Confirm`, its answers.
+fn confirm(
+    ui: &mut egui::Ui,
+    e: &mut Editor,
+    c: ConfirmKind,
+    data: &GameData,
+    outcome: &mut Outcome,
+) {
+    egui::Frame::new().stroke(egui::Stroke::new(1.0, AMBER)).inner_margin(8.0).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            let (question, yes) = match c {
+                ConfirmKind::Leave => (t!("cust-leave-unsaved"), t!("cust-leave")),
+                ConfirmKind::Theater(..) => (t!("cust-theater-clears"), t!("cust-change-theater")),
+            };
+            ui.label(egui::RichText::new(question).color(AMBER));
+            if ui.add(big_button(yes).icon(icon::DONE)).clicked() {
+                match c {
+                    ConfirmKind::Leave => *outcome = Outcome::Close,
+                    ConfirmKind::Theater(t, era) => e.set_theater(data, t, era),
+                }
+                e.confirm = None;
+            }
+            if ui.add(big_button(t!("cancel")).icon(icon::CANCEL)).clicked() {
+                e.confirm = None;
+            }
+        });
+    });
+}
+
+/// The left column's pages' switch.
+fn pages(ui: &mut egui::Ui, e: &mut Editor) {
+    let options = [
+        (Page::Mission, None, t!("cust-page-mission")),
+        (Page::Units, None, t!("cust-page-units")),
+    ];
+    if let Some(p) = shell::segmented(ui, e.page, &options, 40.0) {
+        e.page = p;
+    }
+    ui.add_space(4.0);
+}
+
+/// The mission's theater, era, date, time, weather and theater defences, and its briefing.
+fn mission_page(ui: &mut egui::Ui, e: &mut Editor, data: &GameData) {
+    pages(ui, e);
+    let m = &mut e.mission;
+    let theater = m.theater_index().unwrap_or(3);
+    section(ui, t!("section-theater"));
+    let mut pick = theater;
+    egui::ComboBox::from_id_salt("cm theater")
+        .selected_text(crate::era::theater_name(theater, m.era))
+        .width(ui.available_width())
+        .show_ui(ui, |ui| {
+            for i in crate::menu::THEATER_ORDER {
+                ui.selectable_value(&mut pick, i, crate::era::theater_name(i, Era::Native));
+            }
+        });
+    section(ui, t!("section-era"));
+    let mut era = m.era;
+    let th = &data.theaters[theater.min(data.theaters.len() - 1)];
+    egui::ComboBox::from_id_salt("cm era")
+        .selected_text(crate::era::name(m.era))
+        .width(ui.available_width())
+        .show_ui(ui, |ui| {
+            for e in std::iter::once(Era::Native).chain(th.periods()) {
+                ui.selectable_value(&mut era, e, crate::era::name(e));
+            }
+        });
+    if pick != theater || era != m.era {
+        let era = if data.theaters[pick].offers(era) { era } else { Era::Native };
+        if m.units.is_empty() && m.bases.is_empty() && m.sam_sites.is_empty() {
+            e.set_theater(data, pick, era);
+        } else {
+            e.confirm = Some(Confirm::Theater(pick, era));
+        }
+        return;
+    }
+    section(ui, t!("cust-date"));
+    ui.horizontal(|ui| {
+        let (y, mo, d) = &mut m.date;
+        ui.add(egui::DragValue::new(y).range(1950..=2040).prefix(format!("{} ", t!("cust-year"))));
+        ui.add(egui::DragValue::new(mo).range(1..=12).prefix(format!("{} ", t!("cust-month"))));
+        let days = match *mo {
+            2 if y.is_multiple_of(4) => 29,
+            2 => 28,
+            4 | 6 | 9 | 11 => 30,
+            _ => 31,
+        };
+        ui.add(egui::DragValue::new(d).range(1..=days).prefix(format!("{} ", t!("cust-day"))));
+        *d = (*d).min(days);
+    });
+    section(ui, t!("section-start-time"));
+    ui.horizontal(|ui| {
+        let (h, min) = &mut m.time;
+        ui.add(egui::Slider::new(h, 0..=23).custom_formatter(|v, _| format!("{v:02.0} h")));
+        ui.add(egui::DragValue::new(min).range(0..=59).suffix(" min"));
+    });
+    crate::menu::weather_options(ui, &mut m.weather, &mut m.cloud_cover, &mut m.wind);
+    section(ui, t!("cust-defences"));
+    facts(
+        shell::switch(ui, &mut m.theater_defences, t!("cust-defences.switch")),
+        t_lines!("cust-defences.facts"),
+    );
+    section(ui, t!("cust-briefing"));
+    ui.add(
+        egui::TextEdit::multiline(&mut m.briefing)
+            .desired_rows(6)
+            .desired_width(f32::INFINITY)
+            .hint_text(egui::RichText::new(t!("cust-briefing.hint")).color(DIM)),
+    );
+    ui.add_space(8.0);
+    dim(ui, t!("cust-help-mission"));
+}
+
+/// The units to place, by side and kind.
+fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
+    pages(ui, e);
+    let sides = [(Side::Blue, None, t!("cust-blue")), (Side::Red, None, t!("cust-red"))];
+    if let Some(s) = shell::segmented(ui, e.side, &sides, 40.0) {
+        e.side = s;
+    }
+    ui.add_space(4.0);
+    let categories = [
+        (Category::Player, t!("cust-cat-player")),
+        (Category::Aircraft, t!("cust-cat-aircraft")),
+        (Category::Helicopters, t!("cust-cat-helicopters")),
+        (Category::AirDefence, t!("cust-cat-air-defence")),
+        (Category::Armour, t!("cust-cat-armour")),
+        (Category::Structures, t!("cust-cat-structures")),
+    ];
+    ui.horizontal_wrapped(|ui| {
+        for (c, name) in categories {
+            ui.selectable_value(&mut e.category, c, egui::RichText::new(name).size(15.0));
+        }
+    });
+    ui.separator();
+    let year = e.mission.date.0;
+    let item =
+        |ui: &mut egui::Ui, tool: &mut Tool, p: Placing, name: &str, colour: egui::Color32| {
+            let on = *tool == Tool::Place(p.clone());
+            if ui.selectable_label(on, egui::RichText::new(name).color(colour)).clicked() {
+                *tool = if on { Tool::Select } else { Tool::Place(p) };
+            }
+        };
+    let colour = if e.side == Side::Blue {
+        crate::map_draw::FRIENDLY_BLUE
+    } else {
+        crate::map_draw::MISSILE_RED
+    };
+    match e.category {
+        Category::Player => {
+            if e.mission.player().is_some() {
+                dim(ui, t!("cust-player-placed"));
+            }
+            for a in AircraftKind::ALL {
+                item(ui, &mut e.tool, Placing::Player(a), a.name(), crate::map_draw::ENGAGE_YELLOW);
+            }
+        }
+        Category::Aircraft | Category::Helicopters => {
+            let heli = e.category == Category::Helicopters;
+            // The side's own types first, those of the date's years.
+            let mut list: Vec<&super::PlaneType> =
+                tables.planes.iter().filter(|p| p.helicopter == heli).collect();
+            list.sort_by_key(|p| {
+                (p.friendly != (e.side == Side::Blue), !in_service(p.years, year), p.name.clone())
+            });
+            let mut other = false;
+            for p in list {
+                let theirs = p.friendly != (e.side == Side::Blue);
+                if theirs && !other {
+                    other = true;
+                    ui.add_space(4.0);
+                    dim(ui, t!("cust-other-side-types"));
+                }
+                let c = if in_service(p.years, year) { colour } else { colour.gamma_multiply(0.6) };
+                item(ui, &mut e.tool, Placing::Aircraft(p.id.clone()), &p.name, c);
+            }
+        }
+        Category::AirDefence | Category::Armour | Category::Structures => {
+            let kinds = stealth_sim::custom::placeable_kinds(e.side == Side::Blue);
+            for k in kinds.into_iter().filter(|k| match e.category {
+                Category::Structures => k.structure(),
+                Category::Armour => k.armour() || k.supply(),
+                _ => !k.structure() && !k.armour() && !k.supply(),
+            }) {
+                let name = match k.battery_radar() {
+                    Some(_) => t!("cust-battery", system = k.name().trim_end_matches(" radar")),
+                    None => k.name_on(e.side == Side::Blue).to_string(),
+                };
+                item(ui, &mut e.tool, Placing::Ground(k), &name, colour);
+            }
+            if e.category == Category::AirDefence && e.side == Side::Red {
+                ui.add_space(6.0);
+                dim(ui, t!("cust-red-sam-sites"));
+            }
+        }
+    }
+    ui.add_space(8.0);
+    dim(
+        ui,
+        if matches!(e.tool, Tool::Place(_)) {
+            t!("cust-help-place")
+        } else {
+            t!("cust-help-units")
+        },
+    );
+}
+
+/// The selection's card.
+fn card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables) {
+    match e.selected {
+        Selection::None => {
+            ui.label(egui::RichText::new(t!("cust-nothing-selected")).color(BRIGHT));
+            dim(ui, t!("cust-help-select"));
+            targets_summary(ui, e, world, tables);
+        }
+        Selection::Object(i) => object_card(ui, e, world, tables, i),
+        Selection::Unit(id) => unit_card(ui, e, world, tables, id),
+    }
+}
+
+/// The primary and secondary targets, listed.
+fn targets_summary(ui: &mut egui::Ui, e: &Editor, world: &MissionWorld, tables: &Tables) {
+    for (title, list) in
+        [(t!("cust-primary"), &e.mission.primary), (t!("cust-secondary"), &e.mission.secondary)]
+    {
+        section(ui, title);
+        if list.is_empty() {
+            dim(ui, t!("cust-briefing-none"));
+        }
+        for &t in list {
+            ui.label(egui::RichText::new(target_label(&e.mission, world, tables, t)).color(GREEN));
+        }
+    }
+}
+
+/// PRIMARY / SECONDARY switches of a target.
+fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, t: TargetRef) {
+    section(ui, t!("cust-target"));
+    for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary"))] {
+        let list = if primary { &mut m.primary } else { &mut m.secondary };
+        let mut on = list.contains(&t);
+        if shell::switch(ui, &mut on, label).clicked() {
+            list.retain(|x| *x != t);
+            if on {
+                list.push(t);
+                // A target is one or the other.
+                let other = if primary { &mut m.secondary } else { &mut m.primary };
+                other.retain(|x| *x != t);
+            }
+        }
+    }
+}
+
+/// An airfield's side, a SAM site's radar, a place as a target.
+fn object_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, i: usize) {
+    let Some(o) = world.objects.get(i).copied() else { return };
+    ui.label(egui::RichText::new(object_name(world, i)).size(20.0).color(BRIGHT));
+    let base = stealth_mission::custom::is_base(o.flags);
+    let site = stealth_mission::custom::site_slots(world).contains(&i);
+    let kind = if o.flags & F::CARRIER != 0 {
+        t!("mt-carrier")
+    } else if o.flags & F::FARP != 0 {
+        t!("mt-farp")
+    } else if base {
+        t!("mt-airfield")
+    } else if site {
+        t!("cust-sam-site")
+    } else {
+        t!("cust-place")
+    };
+    dim(ui, kind);
+    if base {
+        section(ui, t!("cust-owner"));
+        let owner = e.mission.owner(world, i);
+        let options = [
+            (Owner::Blue, None, t!("cust-blue")),
+            (Owner::Red, None, t!("cust-red")),
+            (Owner::Neutral, None, t!("mt-neutral")),
+        ];
+        if let Some(o) = shell::segmented(ui, owner, &options, 40.0) {
+            e.mission.set_owner(world, i, o);
+        }
+    }
+    if site {
+        section(ui, t!("cust-sam-radar"));
+        let stock = (o.unit_type > 0).then_some(o.unit_type);
+        let chosen =
+            e.mission.sam_sites.iter().find(|s| s.object as usize == i).map(|s| s.radar.clone());
+        let current = match (&chosen, stock) {
+            (Some(r), _) => tables.radar_name(r),
+            (None, Some(_)) if e.mission.theater_defences => t!("cust-site-theater").to_string(),
+            _ => t!("cust-site-off").to_string(),
+        };
+        let mut pick: Option<Option<String>> = None;
+        egui::ComboBox::from_id_salt("cm site radar")
+            .selected_text(current)
+            .width(ui.available_width())
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(chosen.is_none(), t!("cust-site-off")).clicked() {
+                    pick = Some(None);
+                }
+                for r in &tables.radars {
+                    if ui.selectable_label(chosen.as_deref() == Some(&r.id), &r.name).clicked() {
+                        pick = Some(Some(r.id.clone()));
+                    }
+                }
+            });
+        if let Some(p) = pick {
+            e.mission.sam_sites.retain(|s| s.object as usize != i);
+            if let Some(radar) = p {
+                e.mission.sam_sites.push(SamSite { object: i as i16, radar });
+            }
+        }
+        dim(ui, t!("cust-site-help"));
+    }
+    target_switches(ui, &mut e.mission, TargetRef::Object(i as i16));
+}
+
+/// A unit's card: its kind, side, count, start, delay, target switches and route.
+fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, id: u32) {
+    let Some(u) = e.mission.unit(id).cloned() else {
+        e.selected = Selection::None;
+        return;
+    };
+    ui.label(egui::RichText::new(unit_name(&u, tables)).size(20.0).color(BRIGHT));
+    let player = u.kind.is_player();
+    if player {
+        dim(ui, t!("cust-player-unit"));
+    }
+    // Side.
+    if !player {
+        section(ui, t!("cust-side"));
+        let sides = [(Side::Blue, None, t!("cust-blue")), (Side::Red, None, t!("cust-red"))];
+        if let Some(s) = shell::segmented(ui, u.side, &sides, 40.0) {
+            if let Some(u) = e.mission.unit_mut(id) {
+                u.side = s;
+            }
+            e.snap(id, world, tables);
+        }
+    }
+    // Kind and count.
+    let mut snap = false;
+    if let Some(m) = e.mission.unit_mut(id) {
+        match &mut m.kind {
+            UnitKind::Aircraft { count, .. } => {
+                shell::count_picker(
+                    ui,
+                    count,
+                    1,
+                    stealth_mission::custom::MAX_COUNT,
+                    t!("cust-count"),
+                );
+            }
+            UnitKind::Player { aircraft, wingmen } => {
+                section(ui, t!("cust-aircraft"));
+                let mut a = AircraftKind::parse(aircraft).unwrap_or_default();
+                let before = a;
+                egui::ComboBox::from_id_salt("cm player aircraft")
+                    .selected_text(a.name())
+                    .width(ui.available_width())
+                    .show_ui(ui, |ui| {
+                        for k in AircraftKind::ALL {
+                            ui.selectable_value(&mut a, k, k.name());
+                        }
+                    });
+                if a != before {
+                    *aircraft = a.id().into();
+                    snap = true;
+                }
+                shell::count_picker(ui, wingmen, 0, 3, t!("cust-wingmen"));
+            }
+            UnitKind::Ground { kind, count } => {
+                if stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.mobile()) {
+                    // (A number field: eight cells would not fit the card.)
+                    ui.horizontal(|ui| {
+                        let max = stealth_mission::custom::MAX_VEHICLES;
+                        ui.add(egui::DragValue::new(count).range(1..=max));
+                        ui.label(egui::RichText::new(t!("cust-vehicles")).color(BRIGHT));
+                    });
+                }
+            }
+        }
+    }
+    if snap {
+        e.snap(id, world, tables);
+    }
+    let Some(u) = e.mission.unit(id).cloned() else { return };
+    // Start.
+    if u.kind.is_air() {
+        section(ui, t!("cust-start"));
+        let now = match u.start {
+            Start::Airborne { .. } => 0,
+            Start::Ground { .. } => 1,
+            Start::Carrier { .. } => 2,
+        };
+        let options = [
+            (0, None, t!("cust-start-air")),
+            (1, None, t!("cust-start-ground")),
+            (2, None, t!("cust-start-carrier")),
+        ];
+        if let Some(k) = shell::segmented(ui, now, &options, 40.0) {
+            if let Some(u) = e.mission.unit_mut(id) {
+                u.start = match k {
+                    0 => Start::default(),
+                    1 => Start::Ground { base: -1 },
+                    _ => Start::Carrier { base: -1 },
+                };
+            }
+            e.snap(id, world, tables);
+        }
+        if let Some(u) = e.mission.unit_mut(id) {
+            match &mut u.start {
+                Start::Airborne { alt_ft, kts } => {
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::DragValue::new(alt_ft)
+                                .range(100..=50000)
+                                .speed(100)
+                                .suffix(" ft"),
+                        );
+                        ui.add(egui::DragValue::new(kts).range(60..=1200).speed(5).suffix(" kt"));
+                        ui.add(egui::DragValue::new(&mut u.heading).range(0..=359).suffix("°"));
+                    });
+                }
+                Start::Ground { base } | Start::Carrier { base } => {
+                    dim(
+                        ui,
+                        t!("cust-starts-at", base = object_name(world, (*base).max(0) as usize)),
+                    );
+                }
+            }
+        }
+    } else if let Some(u) = e.mission.unit_mut(id) {
+        section(ui, t!("cust-heading"));
+        ui.add(egui::DragValue::new(&mut u.heading).range(0..=359).suffix("°"));
+    }
+    if let Some(u) = e.mission.unit_mut(id) {
+        section(ui, t!("cust-delay"));
+        ui.add(egui::DragValue::new(&mut u.delay_min).range(0..=600).suffix(" min"));
+    }
+    if !player {
+        target_switches(ui, &mut e.mission, TargetRef::Unit(id));
+    }
+    route_card(ui, e, world, tables, id);
+    ui.add_space(10.0);
+    if ui.add(big_button(t!("cust-delete-unit")).icon(icon::DELETE)).clicked() {
+        e.mission.remove_unit(id);
+        e.selected = Selection::None;
+        e.tool = Tool::Select;
+    }
+}
+
+/// A unit's route: its waypoints with their actions, ADD WAYPOINTS, LOOP.
+fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, id: u32) {
+    let Some(u) = e.mission.unit(id).cloned() else { return };
+    // A building stands; a missile battery too.
+    if let UnitKind::Ground { kind, .. } = &u.kind
+        && !stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.mobile())
+    {
+        return;
+    }
+    section(ui, t!("cust-route"));
+    let air = u.kind.is_air();
+    let adding = e.tool == Tool::Route(id);
+    let label = if adding { t!("cust-adding-waypoints") } else { t!("cust-add-waypoints") };
+    if facts(
+        shell::button(ui, Some(icon::PLAN_ROUTE), label, adding, 40.0, None),
+        t_lines!("cust-add-waypoints.facts"),
+    )
+    .clicked()
+    {
+        e.tool = if adding { Tool::Select } else { Tool::Route(id) };
+    }
+    if !u.kind.is_player()
+        && let Some(m) = e.mission.unit_mut(id)
+    {
+        let mut looped = m.looped;
+        if facts(shell::switch(ui, &mut looped, t!("cust-loop")), t_lines!("cust-loop.facts"))
+            .clicked()
+        {
+            m.looped = looped;
+        }
+    }
+    let mut remove = None;
+    let mut pick = None;
+    let kinds: &[&str] = if air { &Action::KINDS } else { &["continue", "hold"] };
+    for k in 0..u.route.len() {
+        let target = match u.route[k].action {
+            Action::Attack(t) => Some(target_label(&e.mission, world, tables, t)),
+            _ => None,
+        };
+        let Some(w) = e.mission.unit_mut(id).and_then(|u| u.route.get_mut(k)) else { break };
+        egui::Frame::new()
+            .stroke(egui::Stroke::new(1.0, crate::menu::FRAME))
+            .inner_margin(4.0)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(format!("{}", k + 1)).color(AMBER).monospace());
+                    let mut kind = w.action.kind();
+                    egui::ComboBox::from_id_salt(("cm action", id, k))
+                        .selected_text(t!(&format!("cust-action-{}", kind.replace('_', "-"))))
+                        .width(140.0)
+                        .show_ui(ui, |ui| {
+                            for &a in kinds {
+                                ui.selectable_value(
+                                    &mut kind,
+                                    a,
+                                    t!(&format!("cust-action-{}", a.replace('_', "-"))),
+                                );
+                            }
+                        });
+                    if kind != w.action.kind() {
+                        w.action = match kind {
+                            "attack" => Action::Attack(TargetRef::Unit(u32::MAX)),
+                            "cap" => Action::Cap { minutes: 20, radius_km: 40 },
+                            "armed_recon" => Action::ArmedRecon { minutes: 15, radius_km: 20 },
+                            "hold" => Action::Hold { minutes: 5 },
+                            "land" => {
+                                let base = stealth_mission::custom::bases(world)
+                                    .into_iter()
+                                    .min_by_key(|&b| {
+                                        let o = world.objects[b];
+                                        ((o.x - w.x) as i64).pow(2) + ((o.y - w.y) as i64).pow(2)
+                                    })
+                                    .unwrap_or(0);
+                                (w.x, w.y) = (world.objects[base].x, world.objects[base].y);
+                                Action::Land { base: base as i16 }
+                            }
+                            _ => Action::Continue,
+                        };
+                        if matches!(w.action, Action::Attack(_)) {
+                            pick = Some(k);
+                        }
+                    }
+                    if ui.small_button("x").on_hover_text(t!("cust-remove-waypoint")).clicked() {
+                        remove = Some(k);
+                    }
+                });
+                match &mut w.action {
+                    Action::Cap { minutes, radius_km }
+                    | Action::ArmedRecon { minutes, radius_km } => {
+                        ui.horizontal(|ui| {
+                            ui.add(egui::DragValue::new(minutes).range(1..=600).suffix(" min"));
+                            ui.add(egui::DragValue::new(radius_km).range(1..=160).suffix(" km"));
+                        });
+                    }
+                    Action::Hold { minutes } => {
+                        ui.add(egui::DragValue::new(minutes).range(1..=600).suffix(" min"));
+                    }
+                    Action::Attack(_) => {
+                        ui.horizontal(|ui| {
+                            let name = target
+                                .clone()
+                                .filter(|s| s != "?")
+                                .unwrap_or_else(|| t!("cust-no-target").into());
+                            ui.label(egui::RichText::new(name).color(GREEN));
+                            if ui.small_button(t!("cust-pick")).clicked() {
+                                pick = Some(k);
+                            }
+                        });
+                    }
+                    Action::Land { base } => {
+                        dim(
+                            ui,
+                            t!("cust-lands-at", base = object_name(world, (*base).max(0) as usize)),
+                        );
+                    }
+                    Action::Continue => {}
+                }
+                if air {
+                    ui.horizontal(|ui| {
+                        let mut set = w.alt_ft.is_some();
+                        if ui.checkbox(&mut set, t!("cust-altitude")).changed() {
+                            w.alt_ft = set.then_some(10000);
+                        }
+                        if let Some(alt) = w.alt_ft.as_mut() {
+                            ui.add(
+                                egui::DragValue::new(alt)
+                                    .range(100..=50000)
+                                    .speed(100)
+                                    .suffix(" ft"),
+                            );
+                        }
+                    });
+                }
+            });
+    }
+    if let Some(k) = remove
+        && let Some(u) = e.mission.unit_mut(id)
+    {
+        u.route.remove(k);
+        if u.route.len() < 2 {
+            u.looped = false;
+        }
+    }
+    if let Some(k) = pick {
+        e.tool = Tool::PickTarget(id, k);
+    }
+    if matches!(e.tool, Tool::PickTarget(t, _) if t == id) {
+        ui.label(egui::RichText::new(t!("cust-help-pick")).color(AMBER));
+    }
+}
+
+/// A type of these service years flies in `year`.
+fn in_service(y: stealth_formats::Years, year: u16) -> bool {
+    year >= y.from && y.to.is_none_or(|t| year <= t)
+}
+
+/// What keeps the mission from flying, under the map.
+fn issues_line(
+    ui: &mut egui::Ui,
+    e: &Editor,
+    world: &MissionWorld,
+    tables: &Tables,
+    issues: &[Issue],
+) {
+    ui.horizontal_wrapped(|ui| {
+        if issues.is_empty() {
+            ui.label(egui::RichText::new(t!("cust-ready")).color(GREEN));
+            return;
+        }
+        ui.label(egui::RichText::new(t!("cust-issues")).color(AMBER));
+        for i in issues {
+            let text = match i {
+                Issue::NoPlayer => t!("cust-issue-no-player").to_string(),
+                Issue::TwoPlayers => t!("cust-issue-two-players").to_string(),
+                Issue::NoPrimary => t!("cust-issue-no-primary").to_string(),
+                Issue::MissingTarget(_) => t!("cust-issue-missing-target").to_string(),
+                Issue::NoBase(id) | Issue::EnemyBase(id) => {
+                    let name =
+                        e.mission.unit(*id).map_or_else(String::new, |u| unit_name(u, tables));
+                    let id = if matches!(i, Issue::NoBase(_)) {
+                        "cust-issue-no-base"
+                    } else {
+                        "cust-issue-enemy-base"
+                    };
+                    t!(id, unit = name)
+                }
+                Issue::PlayerLoop => t!("cust-issue-player-loop").to_string(),
+                Issue::Theater => t!("cust-issue-theater").to_string(),
+            };
+            ui.label(egui::RichText::new(format!("• {text}")).color(AMBER));
+        }
+        let _ = world;
+    });
+}
+
+/// A waypoint for a click at map point (x, y) on a route: an aircraft's at an airfield there
+/// lands at it when it is the last.
+pub(super) fn waypoint_at(x: i32, y: i32) -> Waypoint {
+    Waypoint::at(x, y)
+}

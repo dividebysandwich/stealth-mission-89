@@ -47,6 +47,7 @@ mod crew_wso;
 mod kill_calls;
 mod kill_feedback;
 mod csar_view;
+mod custom_mission;
 mod debrief;
 #[cfg(not(target_arch = "wasm32"))]
 mod dedicated;
@@ -537,6 +538,7 @@ pub fn run() {
         android_keyboard::AndroidKeyboardPlugin,
     ));
     mission::from_args(&mut app);
+    custom_mission::launch::from_args(&mut app);
     campaign::from_args(&mut app);
     savegame::from_args(&mut app);
     if let Some(scale) = std::env::args()

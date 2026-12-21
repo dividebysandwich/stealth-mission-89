@@ -43,12 +43,19 @@ impl Plugin for MenuPlugin {
             .insert_resource(crate::career::CareerWindow::opened(
                 std::env::args().any(|a| a == "--open-career"),
             ))
+            // `--custom-editor [name]`: start in the custom mission editor (screenshots).
+            .insert_resource(crate::custom_mission::CustomMissionWindow::from_args())
             .add_systems(
                 Update,
                 crate::planner::prepare_map
                     .run_if(in_state(AppState::Menu).or_else(in_state(AppState::Debrief))),
             )
             .add_systems(EguiPrimaryContextPass, menu_ui.run_if(in_state(AppState::Menu)));
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(
+            Update,
+            crate::custom_mission::list::dropped_files.run_if(in_state(AppState::Menu)),
+        );
         // `--export-maps <dir>`: write every theater's map picture (the master server's) and exit.
         if let Some(dir) = std::env::args().skip_while(|a| a != "--export-maps").nth(1) {
             app.insert_resource(crate::planner::MapExport::new(dir))
@@ -902,6 +909,8 @@ pub(crate) mod icon {
     pub(crate) const OPTIONS: char = '\u{e29a}'; // sliders-horizontal
     pub(crate) const QUIT: char = '\u{e140}'; // power
     pub(crate) const REFERENCE: char = '\u{e05f}'; // book-open
+    /// CUSTOM MISSION: the player's own missions.
+    pub(crate) const CUSTOM_MISSION: char = '\u{e1f9}'; // pencil
     /// The browser's DOWNLOAD, a voice's DOWNLOAD.
     pub(crate) const DOWNLOAD: char = '\u{e0b2}'; // download
     #[cfg(target_arch = "wasm32")]
@@ -1813,11 +1822,13 @@ fn main_screen(
     campaign: &mut crate::campaign::CampaignWindow,
     multiplayer: &mut crate::multiplayer_menu::MultiplayerWindow,
     reference: &mut crate::reference::ReferenceWindow,
+    custom: &mut crate::custom_mission::CustomMissionWindow,
     vr: bool,
 ) {
     // Every button as wide as the longest label needs, its icon and label at the left.
     let mut labels = vec![
         (t!("menu-single-mission"), icon::SINGLE_MISSION),
+        (t!("menu-custom-mission"), icon::CUSTOM_MISSION),
         (t!("menu-career"), icon::CAREER),
         (t!("menu-campaign"), icon::CAMPAIGN),
         (t!("menu-multiplayer"), icon::MULTIPLAYER),
@@ -1857,6 +1868,14 @@ fn main_screen(
                     state.career = None;
                     state.dirty = true;
                     state.mission_screen = true;
+                }
+                if facts(
+                    ui.add(wide(t!("menu-custom-mission")).icon(icon::CUSTOM_MISSION)),
+                    t_lines!("menu-custom-mission.facts"),
+                )
+                .clicked()
+                {
+                    custom.show();
                 }
                 if facts(
                     ui.add(wide(t!("menu-career")).icon(icon::CAREER)),
@@ -2054,6 +2073,7 @@ pub(crate) fn menu_ui(
         ResMut<crate::savegame::SavesWindow>,
         ResMut<crate::aircraft_preview::AircraftPreview>,
         ResMut<crate::reference::ReferenceWindow>,
+        ResMut<crate::custom_mission::CustomMissionWindow>,
     ),
 ) -> Result {
     let (
@@ -2066,6 +2086,7 @@ pub(crate) fn menu_ui(
         mut saves,
         mut preview,
         mut reference,
+        mut custom,
     ) = windows;
     // Generator data is loaded on first use.
     let Some(data) = data else {
@@ -2184,7 +2205,8 @@ pub(crate) fn menu_ui(
         || career.open
         || campaign.open
         || multiplayer.open
-        || reference.open;
+        || reference.open
+        || custom.open;
     if !state.mission_screen && !dialogs {
         main_screen(
             ctx,
@@ -2194,6 +2216,7 @@ pub(crate) fn menu_ui(
             &mut campaign,
             &mut multiplayer,
             &mut reference,
+            &mut custom,
             settings.vr,
         );
         confirm_quit(ctx, &mut exit);
@@ -2559,6 +2582,21 @@ pub(crate) fn menu_ui(
     );
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
     crate::reference::reference_ui(ctx, &mut reference);
+    crate::custom_mission::ui(ctx, &mut custom, &data, &mut planner, settings.vr);
+    // A custom mission to fly (its list's FLY, the editor's).
+    if let Some(cm) = custom.fly.take() {
+        match crate::custom_mission::launch::fly(
+            &mut commands,
+            &cm,
+            &data,
+            &mut settings,
+            &mut setup,
+            &tables.start_dir,
+        ) {
+            Ok(()) => next.set(AppState::Flight),
+            Err(e) => custom.fail(format!("{e:#}")),
+        }
+    }
     // (A menu video's ULTRA preset is not the player's.)
     if !crate::menu_video::asked() {
         crate::prefs::Prefs::save_if_changed(&state, &settings, &mut saved);

@@ -320,9 +320,10 @@ pub fn prepare_map(
     built: Option<Res<crate::scenery::Scenery>>,
     flight_theater: Option<Res<Theater>>,
     mut layouts: ResMut<crate::scenery::LayoutCache>,
+    custom: Option<Res<crate::custom_mission::CustomMissionWindow>>,
 ) {
     // The planner's mission, the one flown on the debrief's flight map, or the campaign's
-    // theater (its war map).
+    // theater (its war map); the custom mission editor's theater.
     let code = if *app_state.get() == crate::settings::AppState::Flight {
         campaign.map(|c| c.mission.theater_code.clone())
     } else if *app_state.get() == crate::settings::AppState::Debrief {
@@ -333,7 +334,7 @@ pub fn prepare_map(
             _ => None,
         }
     } else {
-        None
+        custom.as_deref().and_then(crate::custom_mission::editing_theater)
     };
     let Some(code) = code else { return };
     let id = code.to_ascii_lowercase();

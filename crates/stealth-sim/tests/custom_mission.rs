@@ -1,0 +1,293 @@
+//! Custom missions (the mission editor's) in the simulation: the aircraft fly their routes and
+//! do what the waypoints say, columns drive theirs round and round, aircraft start on runways
+//! and carrier decks, the player in the air, and the targets are done once destroyed.
+
+use std::sync::OnceLock;
+
+use stealth_mission::custom::*;
+use stealth_mission::world::flags as F;
+use stealth_mission::{GameData, Mission, MissionWorld};
+use stealth_sim::custom::{CustomRun, Phase};
+use stealth_sim::*;
+
+struct Data {
+    sim: SimData,
+    gdata: GameData,
+}
+
+fn data() -> &'static Data {
+    static D: OnceLock<Data> = OnceLock::new();
+    D.get_or_init(|| {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let sim = SimData::load_json(&assets.join("sim")).expect("assets/sim");
+        let gdata = GameData::load_json(&assets.join("mission")).expect("assets/mission");
+        Data { sim, gdata }
+    })
+}
+
+const CE: usize = 3;
+const KM: i32 = 64;
+
+fn world(theater: usize) -> &'static MissionWorld {
+    &data().gdata.theaters[theater].world
+}
+
+/// An airfield (not a carrier) of a side.
+fn field(theater: usize, blue: bool) -> usize {
+    let w = world(theater);
+    bases(w)
+        .into_iter()
+        .find(|&i| {
+            let f = w.objects[i].flags;
+            f & F::AIRFIELD != 0
+                && f & (F::CARRIER | F::NEUTRAL) == 0
+                && (f & F::FRIENDLY != 0) == blue
+        })
+        .expect("an airfield")
+}
+
+/// A mission on a theater with the player in the air far from everything else (south-west of
+/// the first blue field) and the given units; the primary target the first other unit.
+fn mission(theater: usize, units: Vec<Unit>) -> Mission {
+    let mut cm = CustomMission::new(&data().gdata, theater, Default::default());
+    cm.name = "test".into();
+    let b = world(theater).objects[field(theater, true)];
+    cm.units.push(Unit {
+        id: 1,
+        side: Side::Blue,
+        x: b.x,
+        y: b.y,
+        heading: 0,
+        kind: UnitKind::Player { aircraft: "f117".into(), wingmen: 0 },
+        start: Start::Airborne { alt_ft: 20000, kts: 300 },
+        delay_min: 0,
+        route: vec![],
+        looped: false,
+    });
+    cm.primary = vec![TargetRef::Unit(units[0].id)];
+    cm.units.extend(units);
+    to_mission(&data().gdata, &cm, "Pilot").expect("a mission")
+}
+
+fn unit(id: u32, side: Side, x: i32, y: i32, kind: UnitKind) -> Unit {
+    Unit {
+        id,
+        side,
+        x,
+        y,
+        heading: 0,
+        kind,
+        start: Start::Airborne { alt_ft: 8000, kts: 400 },
+        delay_min: 0,
+        route: vec![],
+        looped: false,
+    }
+}
+
+fn jet(id: u32, side: Side, x: i32, y: i32, ty: &str) -> Unit {
+    unit(id, side, x, y, UnitKind::Aircraft { ty: ty.into(), count: 1 })
+}
+
+fn tanks(id: u32, side: Side, x: i32, y: i32, count: u8) -> Unit {
+    unit(id, side, x, y, UnitKind::Ground { kind: "T90".into(), count })
+}
+
+fn sim(m: &Mission) -> Sim {
+    let opts = SimOptions { air_defence: true, ..Default::default() };
+    Sim::with_options(&data().sim, m, opts)
+}
+
+/// Run `secs` seconds with the player holding his start state; `each` sees every second.
+fn run(sim: &mut Sim, secs: u32, mut each: impl FnMut(&Sim, u32) -> bool) {
+    let ps = sim.start_state();
+    for s in 0..secs {
+        for _ in 0..15 {
+            sim.step(&ps, 15);
+        }
+        if each(sim, s) {
+            return;
+        }
+    }
+}
+
+fn custom(sim: &Sim) -> &CustomRun {
+    sim.custom_run().expect("a custom mission")
+}
+
+#[test]
+fn the_player_starts_in_the_air() {
+    let b = world(CE).objects[field(CE, false)];
+    let m = mission(CE, vec![tanks(2, Side::Red, b.x, b.y + 4 * KM, 1)]);
+    let s = sim(&m);
+    let st = s.start_state();
+    assert!(!st.on_ground && st.gear_up);
+    assert_eq!(st.altitude, 20000);
+    assert_eq!(st.velocity, 300 * 27);
+}
+
+#[test]
+fn an_aircraft_flies_its_waypoints_round_and_round() {
+    let b = world(CE).objects[field(CE, true)];
+    let (x, y) = (b.x + 40 * KM, b.y + 40 * KM);
+    let mut f = jet(2, Side::Blue, x, y, "f16");
+    f.route = vec![
+        Waypoint::at(x + 12 * KM, y),
+        Waypoint::at(x + 12 * KM, y + 12 * KM),
+        Waypoint::at(x, y + 12 * KM),
+    ];
+    f.looped = true;
+    let m = mission(CE, vec![f]);
+    let mut s = sim(&m);
+    let mut seen = Vec::new();
+    run(&mut s, 900, |s, _| {
+        let a = custom(s).air[0];
+        if seen.last() != Some(&a.next) {
+            seen.push(a.next);
+        }
+        seen.len() >= 5
+    });
+    assert!(seen.starts_with(&[0, 1, 2, 0, 1]), "waypoints flown: {seen:?}");
+}
+
+#[test]
+fn a_cap_holds_its_minutes_then_flies_on() {
+    let b = world(CE).objects[field(CE, true)];
+    let (x, y) = (b.x + 30 * KM, b.y + 30 * KM);
+    let mut f = jet(2, Side::Blue, x, y, "f15");
+    f.route = vec![
+        Waypoint {
+            action: Action::Cap { minutes: 1, radius_km: 20 },
+            ..Waypoint::at(x + 3 * KM, y)
+        },
+        Waypoint::at(x + 60 * KM, y),
+    ];
+    let m = mission(CE, vec![f]);
+    let mut s = sim(&m);
+    let (mut started, mut ended) = (None, None);
+    run(&mut s, 400, |s, t| {
+        let a = custom(s).air[0];
+        if a.phase == Phase::Acting && started.is_none() {
+            started = Some(t);
+        }
+        if started.is_some() && a.next == 1 {
+            ended = Some(t);
+            return true;
+        }
+        false
+    });
+    let (a, b) = (started.expect("on station"), ended.expect("flew on"));
+    assert!((58..=64).contains(&(b - a)), "on station {}s", b - a);
+}
+
+#[test]
+fn an_attack_destroys_its_target_and_the_aircraft_flies_on() {
+    let b = world(CE).objects[field(CE, true)];
+    let (x, y) = (b.x + 30 * KM, b.y + 20 * KM);
+    let target = tanks(2, Side::Red, x + 15 * KM, y, 1);
+    let mut f = jet(3, Side::Blue, x, y, "a10");
+    f.route = vec![
+        Waypoint { action: Action::Attack(TargetRef::Unit(2)), ..Waypoint::at(x + 10 * KM, y) },
+        Waypoint::at(x - 20 * KM, y),
+    ];
+    let m = mission(CE, vec![target, f]);
+    let mut s = sim(&m);
+    run(&mut s, 900, |s, _| custom(s).air[0].next == 1);
+    let k = custom(&s).ground[0].units[0] as usize;
+    assert!(s.units()[k].destroyed, "the tank stands");
+    assert_eq!(custom(&s).air[0].next, 1);
+    assert!(s.objectives().primary_done, "the primary target is done");
+}
+
+#[test]
+fn a_looped_column_drives_round_and_holds() {
+    let b = world(CE).objects[field(CE, false)];
+    let (x, y) = (b.x + 10 * KM, b.y + 10 * KM);
+    let mut c = tanks(2, Side::Red, x, y, 2);
+    c.route = vec![
+        Waypoint { action: Action::Hold { minutes: 1 }, ..Waypoint::at(x + 3 * KM, y) },
+        Waypoint::at(x + 3 * KM, y + 3 * KM),
+    ];
+    c.looped = true;
+    let m = mission(CE, vec![c]);
+    let mut s = sim(&m);
+    s.set_convoy_speed(100.0);
+    let mut held = 0;
+    run(&mut s, 400, |s, _| {
+        let v = &s.convoys()[0];
+        if v.hold > 0 {
+            held += 1;
+        }
+        custom(s).ground[0].lap >= 2
+    });
+    assert!(custom(&s).ground[0].lap >= 2, "laps {}", custom(&s).ground[0].lap);
+    assert!(held >= 100, "held {held}s");
+}
+
+#[test]
+fn aircraft_start_on_runways_and_carrier_decks() {
+    let red = field(CE, false);
+    let o = world(CE).objects[red];
+    let mut f = jet(2, Side::Red, o.x, o.y, "mig29");
+    f.start = Start::Ground { base: red as i16 };
+    f.route = vec![Waypoint::at(o.x + 20 * KM, o.y)];
+    let m = mission(CE, vec![f]);
+    let s = sim(&m);
+    let a = custom(&s).air[0];
+    let u = s.flights()[a.slot.expect("up")];
+    assert!((u.x - o.x).abs() < 4 && (u.y - o.y).abs() < 40, "on the runway: {u:?}");
+    assert_ne!(u.flags & 0x400, 0, "taking off");
+    // A carrier somewhere: a jet on its deck, on a catapult.
+    let (t, c) = (0..9)
+        .find_map(|t| {
+            let w = world(t);
+            bases(w)
+                .into_iter()
+                .find(|&i| {
+                    w.objects[i].flags & F::CARRIER != 0 && w.objects[i].flags & F::FRIENDLY != 0
+                })
+                .map(|c| (t, c))
+        })
+        .expect("a theater with a carrier");
+    let co = world(t).objects[c];
+    let mut f = jet(2, Side::Blue, co.x, co.y, "f18");
+    f.start = Start::Carrier { base: c as i16 };
+    let m = mission(t, vec![tanks(3, Side::Red, co.x + 50 * KM, co.y, 1), f]);
+    let s = sim(&m);
+    let a = custom(&s).air[0];
+    let u = s.flights()[a.slot.expect("up")];
+    assert!((u.x - co.x).abs() < 16 && (u.y - co.y).abs() < 16, "on the deck: {u:?}");
+    assert_ne!(u.cat, 0, "on a catapult");
+}
+
+#[test]
+fn the_targets_are_done_once_destroyed() {
+    let b = world(CE).objects[field(CE, false)];
+    let m = mission(CE, vec![tanks(2, Side::Red, b.x + 10 * KM, b.y, 2)]);
+    let mut s = sim(&m);
+    run(&mut s, 2, |_, _| false);
+    assert!(!s.objectives().primary_done);
+    let units = custom(&s).ground[0].units.clone();
+    s.units_mut()[units[0] as usize].destroyed = true;
+    run(&mut s, 2, |_, _| false);
+    assert!(!s.objectives().primary_done, "one of two tanks left");
+    s.units_mut()[units[1] as usize].destroyed = true;
+    run(&mut s, 2, |_, _| false);
+    assert!(s.objectives().primary_done);
+}
+
+#[test]
+fn friendly_air_defences_engage_the_enemy_aircraft() {
+    let b = world(CE).objects[field(CE, true)];
+    let (x, y) = (b.x + 20 * KM, b.y + 20 * KM);
+    let patriot =
+        unit(2, Side::Blue, x, y, UnitKind::Ground { kind: "PatriotRadar".into(), count: 1 });
+    let mut f = jet(3, Side::Red, x - 60 * KM, y, "su24");
+    f.route = vec![Waypoint::at(x + 60 * KM, y)];
+    f.start = Start::Airborne { alt_ft: 15000, kts: 450 };
+    let m = mission(CE, vec![f, patriot]);
+    let mut s = sim(&m);
+    // The battery: its radar and three launchers.
+    assert_eq!(custom(&s).ground[0].units.len(), 4);
+    run(&mut s, 400, |s, _| custom(s).air[0].destroyed);
+    assert!(custom(&s).air[0].destroyed, "the Patriots let it through");
+}

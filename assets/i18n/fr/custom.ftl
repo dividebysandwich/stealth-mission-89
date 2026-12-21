@@ -1,0 +1,169 @@
+# Missions personnalisées : MISSION PERSONNALISÉE du menu principal, la liste des missions du joueur et
+# l'éditeur de missions (src/custom_mission/), et le briefing d'une mission personnalisée
+# (crates/stealth-mission/src/custom.rs).
+
+## Menu principal
+
+menu-custom-mission = MISSION PERSONNALISÉE
+    .facts =
+        Des missions que vous créez vous-même dans l'éditeur de missions
+        Placez les unités, tracez leurs routes, choisissez les cibles
+        Enregistrez-les, exportez-les et importez-les sous forme de fichiers
+
+## La liste
+
+cust-list-note = VOS MISSIONS
+cust-none = Aucune mission personnalisée pour l'instant. Appuyez sur NOUVELLE pour en créer une.
+cust-unnamed = (sans nom)
+cust-row = { $theater } · { $date } { $time } · { $units } unités
+cust-row-issues = { $count ->
+    [one] { $count } point à corriger avant de pouvoir la voler
+   *[other] { $count } points à corriger avant de pouvoir la voler
+}
+cust-unreadable = Lecture impossible : { $error }
+cust-new = NOUVELLE
+    .facts =
+        Une nouvelle mission dans l'éditeur
+cust-edit = MODIFIER
+    .facts =
+        Ouvre la mission dans l'éditeur
+cust-copy = COPIER
+    .facts =
+        Enregistre une copie de la mission sous un nouveau nom
+cust-delete = SUPPRIMER
+    .facts =
+        Supprime la mission (demande d'abord)
+cust-delete-confirm = VRAIMENT SUPPRIMER
+cust-export = EXPORTER
+    .facts =
+        Écrit la mission dans un fichier JSON à partager
+cust-import = IMPORTER
+    .facts =
+        Lit une mission depuis un fichier JSON
+        Sur ordinateur : depuis le dossier des exports, ou déposez un fichier sur la fenêtre
+cust-fly = VOLER
+    .facts =
+        Vole la mission
+    .issues = Corrigez d'abord ce que l'éditeur indique
+cust-exported = Exportée vers { $path }
+cust-downloaded = Exportée : le navigateur enregistre le fichier
+cust-copied = Copiée dans le presse-papiers
+cust-import-none = Aucun fichier JSON à importer dans { $path }
+cust-import-pick = Choisissez un fichier à importer :
+cust-paste = Collez le JSON de la mission :
+cust-imported = « { $name } » importée
+cust-import-failed = Import impossible : { $error }
+
+## L'éditeur
+
+cust-editor = ÉDITEUR DE MISSIONS
+cust-unsaved = NON ENREGISTRÉE
+cust-name = Nom
+    .hint = Nom de la mission
+cust-save = ENREGISTRER
+    .facts =
+        Enregistre la mission parmi vos missions
+    .unnamed = Donnez d'abord un nom à la mission
+cust-saved = Enregistrée
+cust-leave-unsaved = La mission a des modifications non enregistrées.
+cust-leave = QUITTER SANS ENREGISTRER
+cust-theater-clears = Un autre théâtre ou une autre époque retire les unités, les camps des aérodromes et les cibles.
+cust-change-theater = CHANGER
+cust-page-mission = MISSION
+cust-page-units = UNITÉS
+cust-date = Date
+cust-year = A
+cust-month = M
+cust-day = J
+cust-defences = Défenses du théâtre
+    .switch = DÉFENSES DU THÉÂTRE
+    .facts =
+        Les sites SAM propres au théâtre et les canons autour des lieux de l'ennemi
+        Chaque site dans le camp de son aérodrome le plus proche
+cust-briefing = Briefing
+    .hint = Ce qu'on dit au pilote avant le vol
+cust-help-mission = Choisissez ici le théâtre, la date et la météo, puis placez les unités sur la page UNITÉS. Cliquez sur un aérodrome de la carte pour choisir son camp.
+cust-blue = BLEU
+cust-red = ROUGE
+cust-cat-player = Votre appareil
+cust-cat-aircraft = Avions
+cust-cat-helicopters = Hélicoptères
+cust-cat-air-defence = Défense aérienne
+cust-cat-armour = Blindés
+cust-cat-structures = Bâtiments
+cust-player-placed = Votre appareil est déjà placé : il faut retirer le second.
+cust-other-side-types = Les types de l'autre camp :
+cust-battery = Batterie { $system }
+cust-red-sam-sites = Les sites SAM de l'ennemi sont là où le théâtre les place : cliquez sur un site SAM de la carte pour l'activer.
+cust-help-place = Cliquez sur la carte pour le placer.
+cust-help-units = Choisissez une unité, puis cliquez sur la carte pour la placer.
+cust-help-route = Cliquez sur la carte pour ajouter des waypoints. ESC pour terminer.
+cust-help-pick = Cliquez sur la cible sur la carte.
+cust-help-select = Cliquez sur une unité, un aérodrome, un site SAM ou un lieu de la carte. Faites glisser les unités et les waypoints pour les déplacer.
+cust-nothing-selected = Rien de sélectionné
+cust-primary = PRINCIPALE
+cust-secondary = SECONDAIRE
+cust-target = Cible
+cust-owner = Camp
+cust-sam-site = Site SAM
+cust-place = Lieu
+cust-sam-radar = Système SAM
+cust-site-off = Désactivé
+cust-site-theater = Celui du théâtre
+cust-site-help = Un site ennemi de ce système se trouve ici au début de la mission.
+cust-player-unit = Votre appareil
+cust-side = Camp
+cust-aircraft = Appareil
+cust-count = appareils
+cust-wingmen = ailiers
+cust-vehicles = véhicules
+cust-start = Départ
+cust-start-air = EN VOL
+cust-start-ground = AÉRODROME
+cust-start-carrier = PORTE-AVIONS
+cust-starts-at = Départ : { $base }
+cust-snap-other = Aucune base de son camp à cet endroit : il part de celle de l'autre camp.
+cust-snap-none = Aucune base de ce type sur le théâtre : il part en vol.
+cust-heading = Cap
+cust-delay = Départ après
+cust-route = Route
+cust-add-waypoints = AJOUTER DES WAYPOINTS
+    .facts =
+        Puis cliquez sur la carte pour ajouter des waypoints
+        Faites glisser les waypoints pour les déplacer, un clic droit en retire un
+cust-adding-waypoints = TERMINÉ
+cust-loop = BOUCLE
+    .facts =
+        Après son dernier waypoint, il vole (roule) à nouveau sur la route
+cust-action-continue = Continuer
+cust-action-attack = Attaquer
+cust-action-cap = CAP
+cust-action-armed-recon = Reconnaissance armée
+cust-action-hold = Attente
+cust-action-land = Atterrir
+cust-remove-waypoint = Retirer le waypoint
+cust-no-target = Pas encore de cible
+cust-pick = CHOISIR
+cust-lands-at = Atterrissage : { $base }
+cust-altitude = Altitude
+cust-delete-unit = SUPPRIMER L'UNITÉ
+cust-ready = Prête à voler.
+cust-issues = À corriger :
+cust-issue-no-player = placez votre appareil (UNITÉS, Votre appareil)
+cust-issue-two-players = un seul appareil peut être le vôtre
+cust-issue-no-primary = choisissez une cible principale
+cust-issue-missing-target = une cible a disparu
+cust-issue-no-base = { $unit } n'a pas de base d'où partir
+cust-issue-enemy-base = { $unit } part de la base de l'autre camp
+cust-issue-player-loop = votre route ne peut pas boucler
+cust-issue-theater = théâtre inconnu
+cust-zoom-in = Zoom avant
+cust-zoom-out = Zoom arrière
+cust-zoom-fit = Tout le théâtre
+
+## Le briefing
+
+cust-briefing-title = Mission personnalisée
+cust-briefing-none = Aucune
+cust-briefing-primary = Détruire : { $targets }
+cust-briefing-secondary = Secondaire : { $targets }

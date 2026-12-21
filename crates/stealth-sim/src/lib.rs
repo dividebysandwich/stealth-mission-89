@@ -10,6 +10,7 @@ pub mod campaign;
 mod cannon;
 pub mod catapult;
 pub mod claims;
+pub mod custom;
 pub mod data;
 pub mod math;
 pub mod rng;
@@ -349,6 +350,9 @@ pub struct Sim {
     /// Realtime dynamic campaign (`SimOptions::campaign`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) campaign: Option<Box<campaign::CampaignSim>>,
+    /// A custom mission's units and routes ([`custom`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) custom: Option<Box<custom::CustomRun>>,
     /// Per-frame seeker acquisition results (range / aim bearing).
     pub(crate) acq_range: i32,
     pub(crate) acq_aim: i32,
@@ -771,6 +775,7 @@ impl Sim {
             }),
             parking: Vec::new(),
             campaign: None,
+            custom: None,
             acq_range: 0,
             acq_aim: 0,
             ended: None,
@@ -842,11 +847,21 @@ impl Sim {
                 sim.start_asw(&s);
             }
         }
+        if let Some(setup) = m.custom.as_ref().filter(|_| !sim.opts.campaign) {
+            let st = data.stores_init.map(|v| v as i32);
+            sim.setup_custom(setup, st, data.gun_ammo_init as i32);
+        }
         // The fleet's Phalanx mounts stand from the start (seen before any threat).
         if !sim.fleet().is_empty() {
             sim.arm_fleet();
         }
         let st = sim.start_state();
+        if !st.on_ground {
+            // A custom mission's start in the air.
+            sim.pl.on_ground = false;
+            sim.pl.prev_on_ground = false;
+            sim.pl.armed_landing = 1;
+        }
         sim.ingest(&st);
         sim.find_nearest_base();
         sim.log_event(8, 0);
@@ -859,6 +874,9 @@ impl Sim {
     /// The player's start state: at the takeoff base, on the ground.
     /// On the apron (`SimOptions::apron_start`) when the base has a free spot there.
     pub fn start_state(&self) -> PlayerState {
+        if let Some(st) = self.custom_start() {
+            return st;
+        }
         let b = self.pl.targets[0].base.clamp(0, self.objects.len() as i32 - 1).max(0) as usize;
         if self.opts.apron_start
             && let Some(st) = self.apron_start_at(b, self.pl.id)
@@ -1222,6 +1240,9 @@ impl Sim {
         if self.campaign.is_some() {
             self.activate(first);
             self.update_campaign();
+            if self.custom.is_some() {
+                self.update_custom();
+            }
         }
         self.update_missiles(&present);
         self.update_sfw();

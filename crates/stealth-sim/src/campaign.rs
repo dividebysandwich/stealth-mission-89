@@ -2265,6 +2265,9 @@ impl Sim {
                 })
             })
             .collect();
+        // A custom mission's CAPs: their own reach.
+        let cap_reach: Vec<Option<i32>> =
+            (0..self.flights.len()).map(|i| self.custom_cap_radius(i)).collect();
         let Some(mut c) = self.campaign.take() else { return };
         let mut rng = c.rng;
         // The nearest aircraft of a side in reach (`low` for a SAM radar's low flyers).
@@ -2293,7 +2296,8 @@ impl Sim {
         let mut launches: Vec<AiMissile> = Vec::new();
         // The air defences fight AI aircraft in the campaign only (a single mission's escort is
         // left to the fighters, as the player is to the classic air defence).
-        let ground_fire = self.opts.campaign;
+        // (A custom mission's side's too: its author set the sides.)
+        let ground_fire = self.opts.campaign || self.custom.is_some();
         // Enemy SAM sites against the friendly aircraft (radar horizon, intelligence).
         for i in 0..self.ground_units * ground_fire as usize {
             let o = self.objects[i];
@@ -2637,14 +2641,16 @@ impl Sim {
             } else {
                 let cap = f.task == FighterTask::Cap;
                 let (ax, ay) = f.anchor;
-                let leashed = cap && approx(u.x - ax, u.y - ay) > CAP_LEASH;
+                let bubble = cap_reach.get(i).copied().flatten().unwrap_or(CAP_BUBBLE);
+                let leash = cap_reach.get(i).copied().flatten().map_or(CAP_LEASH, |r| r + r / 4);
+                let leashed = cap && approx(u.x - ax, u.y - ay) > leash;
                 // A wingman: the enemies round its lead, the one it was told to engage first.
                 let wing = f.wing.map(|w| self.wing_bubble(&w));
                 // An escort keeps to the enemies near what it escorts (its goal follows it).
                 let escort = f.blue && f.hunt.is_some();
                 let (gx, gy) = f.goal;
                 let in_bubble = |j: usize| {
-                    (!cap || approx(xy[j].0 - ax, xy[j].1 - ay) < CAP_BUBBLE)
+                    (!cap || approx(xy[j].0 - ax, xy[j].1 - ay) < bubble)
                         && (!escort || approx(xy[j].0 - gx, xy[j].1 - gy) < ESCORT_BUBBLE)
                         && wing
                             .is_none_or(|((wx, wy), r, _)| approx(xy[j].0 - wx, xy[j].1 - wy) < r)

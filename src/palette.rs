@@ -255,6 +255,10 @@ pub fn index_from_name(name: &str) -> Option<u8> {
     name.get(i + 4..i + 7)?.parse().ok()
 }
 
+/// [`TimeOfDay::seed`] bit: the palette starts settled (a custom mission starting in the
+/// middle of the day or the night, not at dawn or dusk).
+pub const TOD_SETTLED: u8 = 0x10;
+
 /// Mission time of day.
 #[derive(Resource)]
 pub struct TimeOfDay {
@@ -281,6 +285,10 @@ impl TimeOfDay {
     /// The live palette at the start of the mission.
     pub fn initial(&self, p: &TheaterPalettes) -> VgaPalette {
         let (start, target) = self.start_and_target(p);
+        // Settled (`TOD_SETTLED`): the day's or the night's palette from the start.
+        if self.seed & TOD_SETTLED != 0 {
+            return target.clone();
+        }
         let mut cur = start.clone();
         for _ in 0..2 * (self.seed & 15) {
             cur.step_towards(target, 0, 256);

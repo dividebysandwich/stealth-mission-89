@@ -38,6 +38,9 @@ pub struct PlannedRoute {
 impl PlannedRoute {
     /// The mission's own route: midpoint, primary, secondary, landing base.
     pub fn of(m: &Mission) -> Self {
+        if let Some(c) = &m.custom {
+            return Self::of_custom(m, c);
+        }
         // A free flight's places are only points to fly over.
         let kinds = if m.settings.free_flight {
             [RouteKind::Nav, RouteKind::Nav, RouteKind::Nav, RouteKind::Land]
@@ -53,6 +56,34 @@ impl PlannedRoute {
                 .map(|(p, kind)| RoutePoint { x: p.x, y: p.y, kind })
                 .collect(),
         }
+    }
+
+    /// A custom mission's route: its author's waypoints (the ones nearest the targets mark
+    /// them), then the landing base; without waypoints the targets.
+    fn of_custom(m: &Mission, c: &stealth_mission::custom::CustomSetup) -> Self {
+        let mut points: Vec<RoutePoint> =
+            c.route.iter().map(|&(x, y)| RoutePoint { x, y, kind: RouteKind::Nav }).collect();
+        let targets = [
+            (RouteKind::Primary, m.primary.position, !c.primary.is_empty()),
+            (RouteKind::Secondary, m.secondary.position, !c.secondary.is_empty()),
+        ];
+        for (kind, p, any) in targets.into_iter().filter(|t| t.2) {
+            let _ = any;
+            let d = |r: &RoutePoint| ((r.x - p.x) as i64).pow(2) + ((r.y - p.y) as i64).pow(2);
+            let nearest = points
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.kind == RouteKind::Nav)
+                .min_by_key(|(_, r)| d(r))
+                .map(|(i, _)| i);
+            match nearest {
+                Some(i) => points[i].kind = kind,
+                None => points.push(RoutePoint { x: p.x, y: p.y, kind }),
+            }
+        }
+        let l = m.landing.position;
+        points.push(RoutePoint { x: l.x, y: l.y, kind: RouteKind::Land });
+        Self { mission: Self::key(m), points }
     }
 
     pub fn key(m: &Mission) -> (String, u8, u32) {
@@ -125,8 +156,8 @@ pub fn settings_for(s: &mut MissionSettings, aircraft: crate::aircraft::Aircraft
 /// cargo jet's as an airdrop and a delivery, the gunship's as an enemy column to destroy, the
 /// Seahawk's as a submarine hunt from a carrier.
 pub fn for_aircraft(m: &mut Mission, data: &GameData, aircraft: crate::aircraft::AircraftKind) {
-    // A free flight is the same for every aircraft.
-    if m.settings.free_flight {
+    // A free flight is the same for every aircraft; a custom mission is its author's.
+    if m.settings.free_flight || m.custom.is_some() {
         return;
     }
     if aircraft.spec().transport() {
@@ -185,12 +216,24 @@ pub fn start_pose(m: &Mission, start_dir: &[i16]) -> StartPose {
     } else {
         north -= t * 0x708 as f64;
     }
+    // A custom mission's start in the air: where its author put the aircraft.
+    if let Some((alt, kts, heading, x, y)) = m.custom.as_ref().and_then(|c| c.airborne) {
+        return StartPose {
+            east_wu: (x as f64) * 32.0 + 16.0,
+            north_wu: (32768.0 - y as f64) * 32.0,
+            heading: (heading as f32).to_radians(),
+            carrier: false,
+            catapult: 0,
+            airborne: Some((alt as f32, kts as f32)),
+        };
+    }
     StartPose {
         east_wu: east,
         north_wu: north,
         heading: (heading / 65536.0 * std::f64::consts::TAU) as f32,
         carrier: m.takeoff.carrier,
         catapult,
+        airborne: None,
     }
 }
 
@@ -204,7 +247,13 @@ pub fn setup_from_mission(m: &Mission, start_dir: &[i16]) -> MissionSetup {
             .skip_while(|a| a != "--tod-seed")
             .nth(1)
             .and_then(|s| s.parse().ok())
-            .unwrap_or(((m.primary.template + m.secondary.template) & 15) as u8),
+            .unwrap_or(match m.custom {
+                // A custom mission at dawn or dusk fades as a classic one, else it is settled.
+                Some(_) if !matches!(m.time.base_hour, 5..=7 | 17..=19) => {
+                    crate::palette::TOD_SETTLED
+                }
+                _ => ((m.primary.template + m.secondary.template) & 15) as u8,
+            }),
         start_base: Some(m.takeoff.name.clone()),
         start: Some(start_pose(m, start_dir)),
         freecam: false,

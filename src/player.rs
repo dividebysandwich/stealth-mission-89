@@ -89,6 +89,21 @@ fn spawn_player(
             .and_then(|c| crate::flight::catapult::launch_from(s.catapult, c, &constants));
         aircraft_state.flaps |= aircraft_state.catapult.is_some();
     }
+    if let Some((alt, kts)) = setup.start.and_then(|s| s.airborne) {
+        // A custom mission's start in the air: gear up, cruise power.
+        let (e, n, _) = bevy_to_wu(pos);
+        pos = wu_to_bevy(e, n, crate::flight::view_z(alt) as f64);
+        let a = &mut aircraft_state;
+        a.altitude = alt;
+        a.on_ground = false;
+        a.has_flown = true;
+        a.gear_down = false;
+        a.catapult = None;
+        a.flaps = false;
+        a.velocity = kts * 27.0;
+        a.set_thrust = 85.0;
+        a.thrust = 85.0;
+    }
     if let Some((km, alt, kts)) = start_final() {
         // Test aid (`--start-final km[,ft[,kts]]`): on final approach to the take-off runway,
         // gear and flaps down, `km` before the runway start. On a carrier: `km` before the

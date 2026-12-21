@@ -1,5 +1,6 @@
 pub mod airlift;
 pub mod asw;
+pub mod custom;
 pub mod defences;
 pub mod drones;
 pub mod eras;
@@ -537,6 +538,10 @@ pub struct Mission {
     /// ([`eras::Roster`]; none: the simulation's classic choices).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roster: Option<eras::Roster>,
+    /// A custom mission's units, routes and targets ([`custom`]): the simulation spawns and
+    /// judges them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<custom::CustomSetup>,
 }
 
 fn is_zero(n: &u8) -> bool {
@@ -731,6 +736,7 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         column: None,
         hunt: None,
         roster: variant.map(|v| v.roster.clone()),
+        custom: None,
     };
     if s.free_flight {
         free_flight::for_free_flight(&mut m, data);

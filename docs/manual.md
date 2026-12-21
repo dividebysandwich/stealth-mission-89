@@ -45,7 +45,7 @@ centers and remotely pilot recon, attack and interceptor drones, quadrotors and 
 | [5. Sensors and Targeting](#5-sensors-and-targeting) | Locking targets, the targeting pod, the helmet sights, the radar |
 | [6. Arms and Equipment](#6-arms-and-equipment) | Every weapon, its range and how to deliver it |
 | [7. Techniques and Tactics](#7-techniques-and-tactics) | Radar and stealth, defeating missiles, flying low, landing, ejecting |
-| [8. Single Missions and the Career](#8-single-missions-and-the-career) | Mission kinds, the planner, the debrief, the career |
+| [8. Single Missions and the Career](#8-single-missions-and-the-career) | Mission kinds, the planner, the debrief, the career, custom missions and the mission editor |
 | [9. The Dynamic Campaign](#9-the-dynamic-campaign) | The front, the mission board, the ground war, the enemy's moves, air defence, logistics and the strategic facilities |
 | [10. Drone Warfare](#10-drone-warfare) | Geran waves, drone defense, the drone command center and its drones |
 | [11. Multiplayer](#11-multiplayer) | Joining, hosting, dedicated servers |
@@ -158,6 +158,7 @@ On the debrief, Enter or A continues when no button is lit.
 | Button | What it is |
 |---|---|
 | **SINGLE MISSION** | One generated mission in the theater, situation and aircraft you choose (chapter 8). The quickest way into the air. |
+| **CUSTOM MISSION** | Missions you build yourself in the mission editor: the theater, date and time, which side holds each airfield, the units of both sides and their routes, your aircraft and the targets (chapter 8.5). |
 | **CAREER** | A pilot's record over tours of duty of twelve sorties, with promotions, medals and a pilot who can be killed or captured (chapter 8.4). |
 | **DYNAMIC CAMPAIGN** | A whole theater at war, running on in real time: missions from a board, armour columns and helicopter insertions taking ground, an enemy that strikes back (chapter 9). |
 | **MULTIPLAYER** | The dynamic campaign together with up to 64 pilots: join a server or host one (chapter 11). |
@@ -3413,6 +3414,87 @@ Single missions from the menu do not count for any pilot.
 
 
 ---
+
+## 8.5 Custom missions
+
+**CUSTOM MISSION** on the main menu lists the missions you have built, newest first. Each row
+names the theater, date, time and number of units, and says when something still has to be fixed
+before the mission can be flown.
+
+| Button | Function |
+|---|---|
+| NEW | A new mission in the editor (Central Europe; change the theater on its MISSION page). |
+| FLY | Fly the mission (greyed while the editor lists something to fix). |
+| EDIT | Open the mission in the editor. |
+| COPY | Save a copy under a new name ("Name (2)"). |
+| EXPORT | Write the mission as a JSON file to share. On the desktop it goes to the `exports` folder in your files (Appendix: your files); in the browser it is downloaded; on Android it is copied to the clipboard. |
+| DELETE | Delete the mission, after asking. |
+| IMPORT | Read a mission from a JSON file. On the desktop: pick a file in the `exports` folder, or drop a `.json` file on the game's window; in the browser: choose a file; on Android: paste the JSON. A name already taken gets a number. |
+
+### The mission editor
+
+The editor has the mission's name with **SAVE**, **EXPORT** and **FLY** at the top, a column at the
+left with two pages, the map in the middle and the card of what is selected at the right. The line
+under the map says what still keeps the mission from being flown: your aircraft must be placed,
+there must be a primary target, and every aircraft that starts at a base must start at one of its
+own side.
+
+**MISSION** page: the theater and era (another theater or era clears the units, sides and
+targets, after asking), the date (it sets the moon and the stars), the start time, the weather,
+**THEATER DEFENCES** and the briefing text. Without theater defences the theater is a clean slate:
+its airfields, towns and terrain, but no SAM sites, no guns and no fighters on alert. With them,
+the theater's own SAM sites stand (each on the side of the airfield nearest it) and, with the
+*Real* air defence (chapter 1.2), the enemy's places have their guns.
+
+**UNITS** page: choose BLUE or RED, a kind (your aircraft, aircraft, helicopters, air defence,
+armour, buildings), then a type, and click on the map to place it. The other side's aircraft types
+are listed too, under their own side's. The blue air defence is the missile batteries (Patriot,
+NASAMS, I-Hawk: a radar with three launchers), the Gepard, M163, Chaparral and Stinger teams;
+the red one the guns (ZSU-23-4, ZSU-57-2, S-60, KS-19 with its Fire Can radar) and SA-14 teams.
+The enemy's SAM sites stand where the theater has them: click one on the map and choose its system
+on its card (SA-2 to SA-21) to switch it on.
+
+**On the map**: click selects a unit, an airfield, a SAM site or a place; drag a unit or a
+waypoint to move it, drag elsewhere to pan, and the wheel or the + and - buttons zoom. An airfield's
+card sets its side (blue, red, neutral): a friendly or neutral airfield is where a mission can end
+with a landing. Every unit, airfield, SAM site or place can be made the **primary** or the
+**secondary target** on its card: the target is done when everything of it is destroyed (all the
+aircraft of a flight, all the vehicles of a column).
+
+**A unit's card**:
+
+- *Side*, and the *number* of aircraft (1 to 4) or vehicles (1 to 8, driving in column).
+- *Your aircraft*: any aircraft of chapter 3, and up to three AI wingmen.
+- *Start* (aircraft): **IN THE AIR** where it is placed, at the altitude, speed and heading set on
+  the card; **AIRFIELD** on the runway of the nearest airfield of its side (a helicopter also on a
+  FARP); **CARRIER** on the nearest carrier's deck, jets on a catapult. A unit dragged elsewhere
+  takes the base nearest where it is dropped.
+- *Starts after*: minutes after the mission's start that it takes off or sets off. Aircraft of a
+  flight starting at a base take off 25 s apart.
+- *Route*: **ADD WAYPOINTS**, then click on the map (Esc ends); the x on a waypoint's row, or a
+  right click on it, takes it away. **LOOP** flies (drives) the route again and again, the last
+  waypoint back to the first.
+
+**Waypoint actions**, each with an optional altitude for aircraft:
+
+| Action | What the aircraft does there |
+|---|---|
+| Continue | Flies on to the next waypoint. |
+| Attack | Attacks the target picked with PICK (click it on the map): bombs or a missile at a building or an airfield, rockets in passes at vehicles, the missiles and the gun at a flight of aircraft; then flies on. |
+| CAP | A combat air patrol round the waypoint for the minutes set: it engages the other side's aircraft within the radius set (and goes for you), then flies on. |
+| Armed recon | Circles the waypoint for the minutes set and attacks the other side's vehicles it finds within the radius, pass after pass, then flies on. |
+| Hold | Orbits the waypoint for the minutes set (a column halts there). |
+| Land | Flies to the airfield nearest the waypoint and lands. |
+
+An aircraft without a route orbits where it is placed. At the end of a route that does not loop it
+flies home and lands. On their routes the aircraft do not run out of fuel. Ground units drive their
+route along the ground (not the roads), halt to fight what they see, and stand at the end.
+
+The side of a unit decides whom it fights: the blue batteries and guns shoot at red aircraft, red
+guns and SAM sites at blue aircraft and at you. You end a custom mission as any other, landing at a
+friendly or neutral airfield; the debrief scores the targets as a single mission's.
+
+Custom missions are single player. They are saved in the `missions` folder of your files.
 
 # 9. THE DYNAMIC CAMPAIGN
 

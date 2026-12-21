@@ -288,6 +288,8 @@ pub struct StartPose {
     pub carrier: bool,
     /// On a carrier: the catapult it starts on (`PlayerState::catapult`; 0 none).
     pub catapult: u8,
+    /// In the air (a custom mission's start): altitude (feet) and speed (knots).
+    pub airborne: Option<(f32, f32)>,
 }
 
 /// `--weather random|clear|scattered|broken|overcast|storm` (default random).

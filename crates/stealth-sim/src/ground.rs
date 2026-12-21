@@ -77,6 +77,19 @@ pub struct Convoy {
     /// Its road was cut ahead of it: the route now ends short of the gap.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
+    /// A custom mission's column (`crate::custom`): it drives its route (round and round when
+    /// `looped`: the route ends where it starts) and never assaults at its end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub custom: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub looped: bool,
+    /// Frames it stands still yet (a custom mission's hold at a waypoint).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub hold: i32,
+}
+
+fn is_zero(v: &i32) -> bool {
+    *v == 0
 }
 
 impl Convoy {
@@ -85,8 +98,17 @@ impl Convoy {
         point_at(&self.route, s)
     }
 
-    fn length(&self) -> f64 {
+    pub fn length(&self) -> f64 {
         self.route.windows(2).map(|w| dist(w[0], w[1])).sum()
+    }
+
+    /// Point and heading `s` along its route, a looped one's taken round its length.
+    fn at(&self, s: f64, length: f64) -> ([f64; 2], f64) {
+        if self.looped && length > 0.0 {
+            point_at(&self.route, s.rem_euclid(length))
+        } else {
+            point_at(&self.route, s)
+        }
     }
 
     /// Metres between its vehicles.
@@ -469,7 +491,36 @@ impl Sim {
         route: &[(i32, i32)],
     ) {
         let route: Vec<[f64; 2]> = route.iter().map(|&(x, y)| metres_of(x, y)).collect();
-        self.spawn_column(tag, blue, kinds, route, false, 0.0);
+        self.spawn_column(tag, blue, kinds, route, false, 0.0, true);
+    }
+
+    /// A custom mission's column of exactly `kinds` (no era's substitutes) along `route`
+    /// (metres east, north), round and round when `looped`.
+    pub(crate) fn spawn_custom_convoy(
+        &mut self,
+        tag: u32,
+        blue: bool,
+        kinds: &[GroundKind],
+        route: Vec<[f64; 2]>,
+        looped: bool,
+    ) -> Vec<u16> {
+        self.spawn_column(tag, blue, kinds, route, false, 0.0, false);
+        let Some(c) = self.campaign.as_mut() else { return Vec::new() };
+        let Some(v) = c.ground.convoys.iter_mut().find(|v| v.tag == tag) else {
+            return Vec::new();
+        };
+        v.custom = true;
+        v.looped = looped;
+        v.units.clone()
+    }
+
+    /// A custom mission's convoy `tag` stands still for `frames`.
+    pub(crate) fn hold_convoy(&mut self, tag: u32, frames: i32) {
+        if let Some(v) =
+            self.campaign.as_mut().and_then(|c| c.ground.convoys.iter_mut().find(|v| v.tag == tag))
+        {
+            v.hold = frames;
+        }
     }
 
     /// Campaign: a supply convoy of `kinds` (trucks and their escort) drives `route` (metres
@@ -483,9 +534,10 @@ impl Sim {
         route: &[[f64; 2]],
         along: f64,
     ) {
-        self.spawn_column(tag, blue, kinds, route.to_vec(), true, along);
+        self.spawn_column(tag, blue, kinds, route.to_vec(), true, along, true);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn spawn_column(
         &mut self,
         tag: u32,
@@ -494,12 +546,15 @@ impl Sim {
         route: Vec<[f64; 2]>,
         supply: bool,
         start: f64,
+        fielded: bool,
     ) {
         // The era's escorts: a gun it lacks gives way to one it has, else to a truck (the
         // column keeps its length).
         let fielder = self.fielder(blue);
-        let kinds: Vec<GroundKind> =
-            kinds.iter().map(|&k| fielder.kind(k).unwrap_or(GroundKind::ArmyTruck)).collect();
+        let kinds: Vec<GroundKind> = kinds
+            .iter()
+            .map(|&k| if fielded { fielder.kind(k).unwrap_or(GroundKind::ArmyTruck) } else { k })
+            .collect();
         let kinds = &kinds[..];
         let Some(mut c) = self.campaign.take() else { return };
         let n = self.units.len();
@@ -569,6 +624,9 @@ impl Sim {
                 mode: ConvoyMode::March,
                 supply,
                 cut: false,
+                custom: false,
+                looped: false,
+                hold: 0,
             });
         }
         self.campaign = Some(c);
@@ -883,10 +941,16 @@ impl Sim {
             }
             return;
         }
+        // A custom mission's hold at a waypoint.
+        if v.hold > 0 {
+            v.hold -= 1;
+            v.mode = ConvoyMode::Halt;
+            return;
+        }
         if look && v.mode != ConvoyMode::Assault {
             let contact = alive.iter().any(|&k| self.in_contact(k));
             v.mode = if contact { ConvoyMode::Halt } else { ConvoyMode::March };
-            if v.along >= length - ASSAULT_START && !dry {
+            if v.along >= length - ASSAULT_START && !dry && !v.custom {
                 v.mode = ConvoyMode::Assault;
             }
         }
@@ -896,13 +960,16 @@ impl Sim {
         match v.mode {
             ConvoyMode::Halt => {}
             ConvoyMode::March => {
-                v.along = (v.along + speed * dt).min(length);
+                v.along += speed * dt;
+                if !v.looped {
+                    v.along = v.along.min(length);
+                }
                 for (i, &k) in v.units.iter().enumerate() {
                     let k = k as usize;
                     if self.units[k].destroyed {
                         continue;
                     }
-                    let (p, heading) = point_at(&v.route, v.along - i as f64 * GAP);
+                    let (p, heading) = v.at(v.along - i as f64 * GAP, length);
                     let u = &mut self.units[k];
                     place(u, p, heading, span);
                     if u.kind.armour() {

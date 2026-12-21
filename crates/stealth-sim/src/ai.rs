@@ -240,7 +240,12 @@ impl Sim {
         } else {
             mode = 3;
             let (mut x, mut y, mut z);
-            if let Some((gx, gy, gz)) = self.wing_goal(i) {
+            if let Some((gx, gy, gz)) = self.custom_steer(i, &u) {
+                // A custom mission's aircraft on its route.
+                x = gx;
+                y = gy;
+                z = gz;
+            } else if let Some((gx, gy, gz)) = self.wing_goal(i) {
                 // A wingman flies to its station at its lead's height.
                 x = gx;
                 y = gy;

@@ -538,8 +538,9 @@ fn start_combat(
         east_wu: st.x as f64,
         north_wu: st.y as f64,
         heading: bam(st.heading as f32),
-        carrier: m.takeoff.carrier,
+        carrier: m.takeoff.carrier && st.on_ground,
         catapult: st.catapult,
+        airborne: (!st.on_ground).then(|| (st.altitude as f32, st.velocity as f32 / 27.0)),
     });
     orders.set(m.orders.lines.iter().map(|l| (l.color, clean_text(&l.text))).collect());
     // 1 clock tick = 2 s after 06:00 / 18:00.
