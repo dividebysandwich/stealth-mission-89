@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Wait for the JFS to shut down by itself
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Wait for the INS: aligned (about 4 minutes)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, ground crew: connect ground power
+chk-f4e-air = Radio, ground crew: connect start air
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Wait for 10 % on the right engine
+chk-f4e-ignition-right = Right ignition button: hold
+chk-f4e-throttle-right = Right throttle: IDLE
+chk-f4e-idle-right = Wait for the right engine: idle, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Wait for 10 % on the left engine
+chk-f4e-ignition-left = Left ignition button: hold
+chk-f4e-throttle-left = Left throttle: IDLE
+chk-f4e-idle-left = Wait for the left engine: idle
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, ground crew: disconnect
+chk-f4e-ins = Wait for the WSO's INS alignment

@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Lähin oma tukikohta
 radio-atc-title = ATC
 radio-atc-approach = Pyydä lähestymistä
 radio-atc-weather = Pyydä säätiedot
+radio-station-ground = Maahenkilöstö
+radio-ground-power = Kytke maavirta
+radio-ground-air = Kytke käynnistysilma
+radio-ground-disconnect = Irrota
+hud-ground-power = MAA: VIRTA PÄÄLLÄ
+hud-ground-air = MAA: ILMA PÄÄLLÄ
+hud-ground-disconnected = MAA: IRROTETTU
 radio-panel-hint = KOSKETA + LIIPAISIN, TAI SAUVA: YLÖS/ALAS, OIKEA = KUTSU, VASEN = TAKAISIN

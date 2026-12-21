@@ -93,7 +93,8 @@ enum Step {
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
-    /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29 (`radio=1`, `radio=a2`, `radio=t1`).
+    /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29, the ground crew 41..49
+    /// (`radio=1`, `radio=a2`, `radio=t1`, `radio=g2`).
     Radio(u8),
     /// Makes a crew station call (`crew=noe`, `crew=attack-primary`: `crew_orders::CrewCall`).
     Crew(crate::crew_orders::CrewCall),
@@ -213,6 +214,7 @@ fn parse_step(what: &str) -> Option<Step> {
         let (base, n) = match x.as_bytes().first()? {
             b'a' => (10, &x[1..]),
             b't' => (20, &x[1..]),
+            b'g' => (40, &x[1..]),
             _ => (0, x),
         };
         let n: u8 = n.parse().ok()?;
@@ -566,6 +568,7 @@ fn step_name(s: &Step) -> String {
         Step::Radio(k) => match k / 10 {
             1 => format!("radio=a{}", k % 10),
             2 => format!("radio=t{}", k % 10),
+            4 => format!("radio=g{}", k % 10),
             _ => format!("radio={k}"),
         },
         Step::Type(t) => format!("type={t}"),

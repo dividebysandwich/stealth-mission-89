@@ -85,4 +85,11 @@ radio-awacs-nearest-base = An bunáit chairdiúil is gaire
 radio-atc-title = ATC
 radio-atc-approach = Iarr cur chuige
 radio-atc-weather = Iarr an aimsir
+radio-station-ground = Criú talún
+radio-ground-power = Ceangail cumhacht talún
+radio-ground-air = Ceangail aer tosaithe
+radio-ground-disconnect = Dícheangail
+hud-ground-power = TALAMH: CUMHACHT AR SIÚL
+hud-ground-air = TALAMH: AER AR SIÚL
+hud-ground-disconnected = TALAMH: DÍCHEANGAILTE
 radio-panel-hint = TEAGMHÁIL + TRUICEAR, NÓ BATA: SUAS/SÍOS, DEIS = GLAO, CLÉ = SIAR

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Vent på at JFS slukker af sig selv
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Vent på INS: justeret (ca. 4 minutter)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, jordpersonel: tilslut jordstrøm
+chk-f4e-air = Radio, jordpersonel: tilslut startluft
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Vent på 10 % på højre motor
+chk-f4e-ignition-right = Højre tændingsknap: hold
+chk-f4e-throttle-right = Højre gashåndtag: IDLE
+chk-f4e-idle-right = Vent på højre motor: tomgang, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Vent på 10 % på venstre motor
+chk-f4e-ignition-left = Venstre tændingsknap: hold
+chk-f4e-throttle-left = Venstre gashåndtag: IDLE
+chk-f4e-idle-left = Vent på venstre motor: tomgang
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, jordpersonel: frakobl
+chk-f4e-ins = Vent på WSO'ens INS-justering

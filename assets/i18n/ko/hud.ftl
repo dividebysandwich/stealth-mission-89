@@ -85,4 +85,11 @@ radio-awacs-nearest-base = 가장 가까운 아군 기지
 radio-atc-title = ATC
 radio-atc-approach = 접근 요청
 radio-atc-weather = 기상 요청
+radio-station-ground = 지상 요원
+radio-ground-power = 지상 전원 연결
+radio-ground-air = 시동 공기 연결
+radio-ground-disconnect = 분리
+hud-ground-power = 지상: 전원 연결
+hud-ground-air = 지상: 공기 연결
+hud-ground-disconnected = 지상: 분리됨
 radio-panel-hint = 터치 + 트리거, 또는 스틱: 위/아래, 오른쪽 = 호출, 왼쪽 = 뒤로

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Pričekajte da se JFS sam ugasi
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Pričekajte INS: poravnat (oko 4 minute)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, zemaljska posada: priključi napajanje
+chk-f4e-air = Radio, zemaljska posada: priključi zrak za pokretanje
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Pričekajte 10 % na desnom motoru
+chk-f4e-ignition-right = Desni gumb paljenja: držite
+chk-f4e-throttle-right = Desna ručica gasa: IDLE
+chk-f4e-idle-right = Pričekajte desni motor: prazni hod, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Pričekajte 10 % na lijevom motoru
+chk-f4e-ignition-left = Lijevi gumb paljenja: držite
+chk-f4e-throttle-left = Lijeva ručica gasa: IDLE
+chk-f4e-idle-left = Pričekajte lijevi motor: prazni hod
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, zemaljska posada: odspoji
+chk-f4e-ins = Pričekajte da WSO poravna INS

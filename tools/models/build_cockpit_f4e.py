@@ -59,6 +59,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -545,9 +546,25 @@ def rod(name, a, b, radius, mat, parent=root, n=KNOB):
     return mesh_object(name, me, (0, 0, 0), parent=parent)
 
 
-# --- panel helpers (the live panel's layout)
+# --- panel helpers (the live panel's layout; the consoles' flat tops for layout x beyond
+# -/+ CONSOLE_U, read looking forward: x across a console from its middle at -/+ CONSOLE_MID, y
+# aft from its front; the cold start panels, `cold::phantom`)
+CONSOLE_U = 3000.0
+CONSOLE_MID = 3500.0
+CONSOLE_ROT = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0))).transposed().to_quaternion()
+
+
 def point(u, v, offset=0.0):
+    if abs(u) >= CONSOLE_U:
+        s = math.copysign(1, u)
+        x = s * (CONSOLE[0] + CONSOLE[1]) / 2 + (u - s * CONSOLE_MID) / 1000
+        return C(x, CONSOLE[2] + v / 1000, CONSOLE[4] + 0.004 + offset)
     return PANEL.point(u, v, offset)
+
+
+def rect_rotation(r):
+    """The frame a layout rectangle lies in: the panel's, or a console top's."""
+    return CONSOLE_ROT if abs(r[0] + r[2] / 2) >= CONSOLE_U else PANEL.rot
 
 
 def centre(r):
@@ -564,7 +581,7 @@ def panel_box(name, mat, r, raise_m, margin=0.0, base=0.0):
     `margin` mm."""
     x, y, w, h = r
     c = rect_point(r, base + raise_m / 2)
-    return box(name, mat, c, ((w + 2 * margin) / 1000, abs(raise_m), (h + 2 * margin) / 1000), PANEL.rot)
+    return box(name, mat, c, ((w + 2 * margin) / 1000, abs(raise_m), (h + 2 * margin) / 1000), rect_rotation(r))
 
 
 def bezel(r, offset, height=0.008, lip=0.003):
@@ -596,7 +613,7 @@ def face(key, r, offset, round=False):
         offset += 0.0085
     else:
         me = quad_mesh("atlas", w / 1000, h / 1000, "atlas")
-    mesh_object("atlas", me, rect_point(r, offset), PANEL.rot, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    mesh_object("atlas", me, rect_point(r, offset), rect_rotation(r), props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
 
 
 def highlight(c, hw, hh, height):
@@ -1061,11 +1078,15 @@ else:
     # The pilot's left console: the fuel panel and the flaps switch ahead of the throttle, the
     # lights behind it; the right one: the radios, the IFF, the navigation panel.
     console_panel(-0.44, -0.40, 4.34, 4.70, CT, ["t", "k", "T", "k"])
-    console_panel(-0.44, -0.27, 4.74, 4.90, CT, ["kKk", "tttt", "ww"])
     console_panel(-0.44, -0.27, 4.93, 5.08, CT, ["tTtg", "kkk"])
     console_panel(0.27, 0.44, 4.34, 4.62, CT, ["ww", "kKKk", "tttt", "bbbbb"])
     console_panel(0.27, 0.44, 4.66, 4.88, CT, ["tgtg", "KkkK", "kttk"])
-    console_panel(0.27, 0.44, 4.91, 5.08, CT, ["kKk", "ttt"])
+    console_panel(0.27, 0.44, 5.02, 5.08, CT, ["kKk"])
+    # The cold start panels (`cold::phantom`): ENGINE START on the left console, GENERATORS on
+    # the right one (their faces are the layout's; here their plates' bodies).
+    for f in layout["faces"]:
+        if f["key"].startswith("Item(ColdPlate(") and abs(f["rect"][0]) >= CONSOLE_U:
+            panel_box("black", "black", f["rect"], PLATE)
     console_panel(-0.44, -0.27, 5.11, 5.38, CT, ["kkk", "tt", "kk"])
     console_panel(0.27, 0.44, 5.11, 5.38, CT, ["tKt", "kk", "tt"])
 
@@ -1325,6 +1346,8 @@ for f in layout["faces"]:
             # The fuel quantity's and the antenna elevation's black window frames.
             x, y, w, h = r
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)
+    elif cold_panels.build(globals(), f, PLATE):
+        pass
     elif f["kind"] == "osb":
         control(key, r, BEZEL, f["control"], "osb")
     elif f["kind"] == "switch":

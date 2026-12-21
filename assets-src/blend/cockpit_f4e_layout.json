@@ -1387,6 +1387,102 @@
         12.0
       ],
       "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(F4eEngine))",
+      "kind": null,
+      "rect": [
+        -3585.0,
+        440.0,
+        166.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(F4eElec))",
+      "kind": null,
+      "rect": [
+        3419.0,
+        610.0,
+        166.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F4e(MasterL))",
+      "key": "Item(Label(\"L ENG MASTER\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3560.0,
+        475.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F4e(MasterR))",
+      "key": "Item(Label(\"R ENG MASTER\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3524.0,
+        475.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F4e(GenL))",
+      "key": "Item(Label(\"L GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3462.0,
+        645.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F4e(GenR))",
+      "key": "Item(Label(\"R GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3528.0,
+        645.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F4e(Ign(false)))",
+      "key": "Item(Label(\"L IGNITION\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3482.0,
+        475.0,
+        14.0,
+        14.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(F4e(Ign(true)))",
+      "key": "Item(Label(\"R IGNITION\", 15, 5))",
+      "kind": "button",
+      "rect": [
+        -3450.0,
+        475.0,
+        14.0,
+        14.0
+      ],
+      "round": true
     }
   ],
   "screen_instruments": {

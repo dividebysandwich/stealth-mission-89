@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Nejbližší vlastní základna
 radio-atc-title = ATC
 radio-atc-approach = Vyžádat přiblížení
 radio-atc-weather = Vyžádat počasí
+radio-station-ground = Pozemní obsluha
+radio-ground-power = Připojit pozemní zdroj
+radio-ground-air = Připojit spouštěcí vzduch
+radio-ground-disconnect = Odpojit
+hud-ground-power = OBSLUHA: ZDROJ PŘIPOJEN
+hud-ground-air = OBSLUHA: VZDUCH PŘIPOJEN
+hud-ground-disconnected = OBSLUHA: ODPOJENO
 radio-panel-hint = DOTYK + SPOUŠŤ, NEBO PÁČKA: NAHORU/DOLŮ, VPRAVO = VOLAT, VLEVO = ZPĚT

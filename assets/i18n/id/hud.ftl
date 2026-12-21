@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Pangkalan kawan terdekat
 radio-atc-title = ATC
 radio-atc-approach = Minta pendekatan
 radio-atc-weather = Minta cuaca
+radio-station-ground = Kru darat
+radio-ground-power = Sambungkan daya darat
+radio-ground-air = Sambungkan udara start
+radio-ground-disconnect = Lepaskan
+hud-ground-power = DARAT: DAYA TERSAMBUNG
+hud-ground-air = DARAT: UDARA TERSAMBUNG
+hud-ground-disconnected = DARAT: DILEPAS
 radio-panel-hint = SENTUH + PELATUK, ATAU STIK: ATAS/BAWAH, KANAN = PANGGIL, KIRI = KEMBALI

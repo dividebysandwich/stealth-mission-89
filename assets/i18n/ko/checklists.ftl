@@ -80,3 +80,21 @@ chk-f15e-jfs-off = JFS 자동 정지 대기
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = INS 대기: 정렬 완료 (약 4분)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = 무전, 지상 요원: 지상 전원 연결
+chk-f4e-air = 무전, 지상 요원: 시동 공기 연결
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = 오른쪽 엔진 10 % 대기
+chk-f4e-ignition-right = 오른쪽 점화 버튼: 누르고 있기
+chk-f4e-throttle-right = 오른쪽 스로틀: IDLE
+chk-f4e-idle-right = 오른쪽 엔진 대기: 아이들, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = 왼쪽 엔진 10 % 대기
+chk-f4e-ignition-left = 왼쪽 점화 버튼: 누르고 있기
+chk-f4e-throttle-left = 왼쪽 스로틀: IDLE
+chk-f4e-idle-left = 왼쪽 엔진 대기: 아이들
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = 무전, 지상 요원: 분리
+chk-f4e-ins = WSO의 INS 정렬 대기

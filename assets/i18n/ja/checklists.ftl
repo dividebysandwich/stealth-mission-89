@@ -80,3 +80,21 @@ chk-f15e-jfs-off = JFS の自動停止を待つ
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = INS を待つ: アライメント完了（約 4 分）
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = 無線、地上員: 地上電源を接続
+chk-f4e-air = 無線、地上員: 始動用空気を接続
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = 右エンジンの 10 % を待つ
+chk-f4e-ignition-right = 右点火ボタン: 押し続ける
+chk-f4e-throttle-right = 右スロットル: IDLE
+chk-f4e-idle-right = 右エンジンを待つ: アイドル、65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = 左エンジンの 10 % を待つ
+chk-f4e-ignition-left = 左点火ボタン: 押し続ける
+chk-f4e-throttle-left = 左スロットル: IDLE
+chk-f4e-idle-left = 左エンジンを待つ: アイドル
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = 無線、地上員: 切り離し
+chk-f4e-ins = WSO による INS アライメントを待つ

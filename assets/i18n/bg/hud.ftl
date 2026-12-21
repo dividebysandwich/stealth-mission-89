@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Най-близка своя база
 radio-atc-title = ATC
 radio-atc-approach = Поискай подход
 radio-atc-weather = Поискай времето
+radio-station-ground = Наземен екипаж
+radio-ground-power = Включете наземно захранване
+radio-ground-air = Включете въздух за пуск
+radio-ground-disconnect = Изключете
+hud-ground-power = НАЗЕМЕН: ЗАХРАНВАНЕ
+hud-ground-air = НАЗЕМЕН: ВЪЗДУХ
+hud-ground-disconnected = НАЗЕМЕН: ИЗКЛЮЧЕНО
 radio-panel-hint = ДОКОСНИ + СПУСЪК, ИЛИ СТИК: ГОРЕ/ДОЛУ, ДЯСНО = ПОВИКВАНЕ, ЛЯВО = НАЗАД

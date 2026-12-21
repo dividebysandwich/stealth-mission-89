@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Oodake, kuni JFS ise seiskub
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Oodake INS-i: joondatud (umbes 4 minutit)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Raadio, maapersonal: ühenda maatoide
+chk-f4e-air = Raadio, maapersonal: ühenda käivitusõhk
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Oodake 10 % paremal mootoril
+chk-f4e-ignition-right = Parem süütenupp: hoidke
+chk-f4e-throttle-right = Parem gaasihoob: IDLE
+chk-f4e-idle-right = Oodake paremat mootorit: tühikäik, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Oodake 10 % vasakul mootoril
+chk-f4e-ignition-left = Vasak süütenupp: hoidke
+chk-f4e-throttle-left = Vasak gaasihoob: IDLE
+chk-f4e-idle-left = Oodake vasakut mootorit: tühikäik
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Raadio, maapersonal: ühenda lahti
+chk-f4e-ins = Oodake WSO INS-i joondust

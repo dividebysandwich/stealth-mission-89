@@ -49,6 +49,11 @@ const KEY: (u8, u8) = (5, 14);
 const PUSH: (u8, u8) = (47, 38);
 const CAUTION: (u8, u8) = (16, 43);
 const ENGRAVED: (u8, u8) = (15, 5);
+/// The F-4E's cold start plates' top left in the pilot's cockpit (`cold::phantom`).
+const F4E_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 2] = [
+    (crate::cold::plates::Plate::F4eEngine, (-3585.0, 440.0)),
+    (crate::cold::plates::Plate::F4eElec, (3419.0, 610.0)),
+];
 /// The radar scopes: square, the pilot's tube 132 mm across, the back seat's 130 mm.
 const SCOPE_W: f32 = 132.0;
 /// How far below the pilot's panel's top edge its upper instruments start, clear of the
@@ -372,6 +377,38 @@ impl PanelLayout {
                 p.rect.y += SHADE_CLEAR;
             }
         }
+        // The cold start panels (`cold::phantom`; layout x across a console from its middle at
+        // -/+ 3500, y aft from the consoles' front, read looking forward): ENGINE START on the
+        // left console, GENERATORS on the right one.
+        {
+            use crate::cold::Key::F4e as C;
+            use crate::cold::phantom::{self as rhino, Key as P};
+            use crate::cold::plates::Plate;
+            let mut put = |elem, rect, cap, round| it.0.push(Placed { elem, rect, cap, round });
+            for (plate, at) in F4E_PLATES {
+                let size = plate.size();
+                put(Elem::ColdPlate(plate), rect(at.0, at.1, size.0, size.1), None, false);
+            }
+            let plate_at = |plate| F4E_PLATES.iter().find(|(p, _)| *p == plate).map(|p| p.1);
+            let label =
+                |k| Elem::Label(crate::cockpit3d::PanelKey::label(C(k)), ENGRAVED.0, ENGRAVED.1);
+            for (plate, at, key) in [
+                (Plate::F4eEngine, rhino::MASTER[0], P::MasterL),
+                (Plate::F4eEngine, rhino::MASTER[1], P::MasterR),
+                (Plate::F4eElec, rhino::GEN[0], P::GenL),
+                (Plate::F4eElec, rhino::GEN[1], P::GenR),
+            ] {
+                let (x, y) = plate_at(plate).unwrap_or_default();
+                let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+                put(label(key), r, Some(Effect::Cold(C(key))), false);
+            }
+            let (x, y) = plate_at(Plate::F4eEngine).unwrap_or_default();
+            for (at, key) in rhino::IGNITION.into_iter().zip([P::Ign(false), P::Ign(true)]) {
+                let d = rhino::IGNITION_SIZE;
+                let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+                put(label(key), r, Some(Effect::Cold(C(key))), true);
+            }
+        }
         Self {
             style: PanelStyle::F4e,
             items: it.0,
@@ -555,8 +592,13 @@ mod tests {
                 assert!(caps.contains(&e), "{:?}: no {f:?} key", l.style);
             }
             assert!(caps.contains(&Effect::Mfd(MfdCmd::RadarStandby)));
-            let mut rects: Vec<(String, PxRect)> =
-                l.items.iter().map(|p| (format!("{:?}", p.elem), p.rect)).collect();
+            // (The front panel's; the cold start panels are on the consoles, `cold::phantom`.)
+            let mut rects: Vec<(String, PxRect)> = l
+                .items
+                .iter()
+                .filter(|p| p.rect.x.abs() < 3000.0)
+                .map(|p| (format!("{:?}", p.elem), p.rect))
+                .collect();
             rects.push(("scope".into(), scope.screen));
             rects.push(("adi".into(), l.adi));
             rects.push(("hsi".into(), l.hsi.unwrap()));
@@ -576,7 +618,8 @@ mod tests {
                 }
             }
         }
-        let pilot = PanelLayout::f4e();
+        let mut pilot = PanelLayout::f4e();
+        pilot.items.retain(|p| p.rect.x.abs() < 3000.0);
         for p in &pilot.items {
             assert!(p.rect.y + p.rect.h < 215.0, "{:?}", p.elem);
         }

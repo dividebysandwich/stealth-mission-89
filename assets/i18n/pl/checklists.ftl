@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Czekaj, aż JFS wyłączy się sam
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Czekaj na INS: wyrównany (około 4 minut)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, obsługa: podłącz zasilanie lotniskowe
+chk-f4e-air = Radio, obsługa: podłącz powietrze rozruchowe
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Czekaj na 10 % prawego silnika
+chk-f4e-ignition-right = Prawy przycisk zapłonu: trzymaj
+chk-f4e-throttle-right = Prawa przepustnica: IDLE
+chk-f4e-idle-right = Czekaj na prawy silnik: bieg jałowy, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Czekaj na 10 % lewego silnika
+chk-f4e-ignition-left = Lewy przycisk zapłonu: trzymaj
+chk-f4e-throttle-left = Lewa przepustnica: IDLE
+chk-f4e-idle-left = Czekaj na lewy silnik: bieg jałowy
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, obsługa: odłącz
+chk-f4e-ins = Czekaj na ustawienie INS przez WSO

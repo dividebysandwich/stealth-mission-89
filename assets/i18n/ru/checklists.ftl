@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Ждать, пока JFS выключится сам
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Ждать INS: выставлена (около 4 минут)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Радио, наземный персонал: аэродромное питание
+chk-f4e-air = Радио, наземный персонал: воздух запуска
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Ждать 10 % на правом двигателе
+chk-f4e-ignition-right = Правая кнопка зажигания: держать
+chk-f4e-throttle-right = Правый РУД: IDLE
+chk-f4e-idle-right = Ждать правый двигатель: малый газ, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Ждать 10 % на левом двигателе
+chk-f4e-ignition-left = Левая кнопка зажигания: держать
+chk-f4e-throttle-left = Левый РУД: IDLE
+chk-f4e-idle-left = Ждать левый двигатель: малый газ
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Радио, наземный персонал: отключить
+chk-f4e-ins = Ждать выставки INS оператором WSO

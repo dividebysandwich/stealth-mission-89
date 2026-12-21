@@ -91,4 +91,11 @@ radio-awacs-nearest-base = Najbliższa własna baza
 radio-atc-title = ATC
 radio-atc-approach = Poproś o podejście
 radio-atc-weather = Poproś o pogodę
+radio-station-ground = Obsługa naziemna
+radio-ground-power = Podłącz zasilanie lotniskowe
+radio-ground-air = Podłącz powietrze rozruchowe
+radio-ground-disconnect = Odłącz
+hud-ground-power = ZIEMIA: ZASILANIE
+hud-ground-air = ZIEMIA: POWIETRZE
+hud-ground-disconnected = ZIEMIA: ODŁĄCZONO
 radio-panel-hint = DOTKNIJ + SPUST, LUB DRĄŻEK: GÓRA/DÓŁ, PRAWO = WYWOŁAJ, LEWO = WSTECZ

@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Legközelebbi baráti bázis
 radio-atc-title = ATC
 radio-atc-approach = Megközelítés kérése
 radio-atc-weather = Időjárás kérése
+radio-station-ground = Földi személyzet
+radio-ground-power = Földi áram csatlakoztatása
+radio-ground-air = Indítólevegő csatlakoztatása
+radio-ground-disconnect = Lecsatlakoztatás
+hud-ground-power = FÖLD: ÁRAM BE
+hud-ground-air = FÖLD: LEVEGŐ BE
+hud-ground-disconnected = FÖLD: LECSATLAKOZTATVA
 radio-panel-hint = ÉRINTÉS + RAVASZ, VAGY KAR: FEL/LE, JOBBRA = HÍVÁS, BALRA = VISSZA

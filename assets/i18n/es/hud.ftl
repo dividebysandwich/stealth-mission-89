@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Base amiga más cercana
 radio-atc-title = ATC
 radio-atc-approach = Solicitar aproximación
 radio-atc-weather = Solicitar meteorología
+radio-station-ground = Personal de tierra
+radio-ground-power = Conectar energía de tierra
+radio-ground-air = Conectar aire de arranque
+radio-ground-disconnect = Desconectar
+hud-ground-power = TIERRA: ENERGÍA CONECTADA
+hud-ground-air = TIERRA: AIRE CONECTADO
+hud-ground-disconnected = TIERRA: DESCONECTADO
 radio-panel-hint = TOCAR + GATILLO, O STICK: ARRIBA/ABAJO, DERECHA = LLAMAR, IZQUIERDA = ATRÁS

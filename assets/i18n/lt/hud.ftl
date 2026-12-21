@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Artimiausia sava bazė
 radio-atc-title = ATC
 radio-atc-approach = Prašyti artėjimo
 radio-atc-weather = Prašyti orų
+radio-station-ground = Antžeminė įgula
+radio-ground-power = Prijungti antžeminį maitinimą
+radio-ground-air = Prijungti paleidimo orą
+radio-ground-disconnect = Atjungti
+hud-ground-power = ŽEMĖ: MAITINIMAS
+hud-ground-air = ŽEMĖ: ORAS
+hud-ground-disconnected = ŽEMĖ: ATJUNGTA
 radio-panel-hint = PALIESK + GAIDUKAS, ARBA SVIRTIS: AUKŠTYN/ŽEMYN, DEŠINĖN = KVIESTI, KAIRĖN = ATGAL

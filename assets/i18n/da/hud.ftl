@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Nærmeste venlige base
 radio-atc-title = ATC
 radio-atc-approach = Anmod om indflyvning
 radio-atc-weather = Anmod om vejr
+radio-station-ground = Jordpersonel
+radio-ground-power = Tilslut jordstrøm
+radio-ground-air = Tilslut startluft
+radio-ground-disconnect = Frakobl
+hud-ground-power = JORD: STRØM PÅ
+hud-ground-air = JORD: LUFT PÅ
+hud-ground-disconnected = JORD: FRAKOBLET
 radio-panel-hint = BERØR + AFTRÆKKER, ELLER STICK: OP/NED, HØJRE = KALD, VENSTRE = TILBAGE

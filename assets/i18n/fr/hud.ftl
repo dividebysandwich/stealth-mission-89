@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Base amie la plus proche
 radio-atc-title = ATC
 radio-atc-approach = Demander l'approche
 radio-atc-weather = Demander la météo
+radio-station-ground = Mécaniciens
+radio-ground-power = Brancher le groupe électrique
+radio-ground-air = Brancher l'air de démarrage
+radio-ground-disconnect = Débrancher
+hud-ground-power = SOL : COURANT BRANCHÉ
+hud-ground-air = SOL : AIR BRANCHÉ
+hud-ground-disconnected = SOL : DÉBRANCHÉ
 radio-panel-hint = TOUCHER + GÂCHETTE, OU STICK : HAUT/BAS, DROITE = APPELER, GAUCHE = RETOUR

@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Tuvākā draudzīgā bāze
 radio-atc-title = ATC
 radio-atc-approach = Pieprasīt pieeju
 radio-atc-weather = Pieprasīt laikapstākļus
+radio-station-ground = Zemes apkalpe
+radio-ground-power = Pieslēgt zemes barošanu
+radio-ground-air = Pieslēgt palaišanas gaisu
+radio-ground-disconnect = Atslēgt
+hud-ground-power = ZEME: BAROŠANA
+hud-ground-air = ZEME: GAISS
+hud-ground-disconnected = ZEME: ATSLĒGTS
 radio-panel-hint = PIESKARIES + MĒLĪTE, VAI SVIRA: AUGŠUP/LEJUP, PA LABI = SAUKT, PA KREISI = ATPAKAĻ

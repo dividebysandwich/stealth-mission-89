@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Dichtstbijzijnde eigen basis
 radio-atc-title = ATC
 radio-atc-approach = Nadering aanvragen
 radio-atc-weather = Weer aanvragen
+radio-station-ground = Grondpersoneel
+radio-ground-power = Grondstroom aansluiten
+radio-ground-air = Startlucht aansluiten
+radio-ground-disconnect = Afkoppelen
+hud-ground-power = GROND: STROOM AAN
+hud-ground-air = GROND: LUCHT AAN
+hud-ground-disconnected = GROND: AFGEKOPPELD
 radio-panel-hint = AANRAKEN + TREKKER, OF STICK: OP/NEER, RECHTS = OPROEPEN, LINKS = TERUG

@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Najbližja prijateljska baza
 radio-atc-title = ATC
 radio-atc-approach = Zahtevaj prilet
 radio-atc-weather = Zahtevaj vreme
+radio-station-ground = Zemeljska posadka
+radio-ground-power = Priklopi zemeljsko napajanje
+radio-ground-air = Priklopi zagonski zrak
+radio-ground-disconnect = Odklopi
+hud-ground-power = ZEMLJA: NAPAJANJE
+hud-ground-air = ZEMLJA: ZRAK
+hud-ground-disconnected = ZEMLJA: ODKLOPLJENO
 radio-panel-hint = DOTIK + SPROŽILEC, ALI PALICA: GOR/DOL, DESNO = KLIČI, LEVO = NAZAJ

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Palaukite, kol JFS išsijungs pats
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Palaukite INS: suderinta (apie 4 minutes)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radijas, antžeminė įgula: prijungti maitinimą
+chk-f4e-air = Radijas, antžeminė įgula: prijungti paleidimo orą
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Palaukite 10 % dešiniajame variklyje
+chk-f4e-ignition-right = Dešinysis uždegimo mygtukas: laikyti
+chk-f4e-throttle-right = Dešinė trauka: IDLE
+chk-f4e-idle-right = Palaukite dešiniojo variklio: tuščioji eiga, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Palaukite 10 % kairiajame variklyje
+chk-f4e-ignition-left = Kairysis uždegimo mygtukas: laikyti
+chk-f4e-throttle-left = Kairė trauka: IDLE
+chk-f4e-idle-left = Palaukite kairiojo variklio: tuščioji eiga
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radijas, antžeminė įgula: atjungti
+chk-f4e-ins = Palaukite WSO INS suderinimo

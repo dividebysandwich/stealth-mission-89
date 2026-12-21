@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Așteptați ca JFS să se oprească singur
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Așteptați INS: aliniat (circa 4 minute)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, echipa de sol: conectați alimentarea
+chk-f4e-air = Radio, echipa de sol: conectați aerul de pornire
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Așteptați 10 % la motorul drept
+chk-f4e-ignition-right = Butonul de aprindere drept: țineți
+chk-f4e-throttle-right = Maneta dreaptă: IDLE
+chk-f4e-idle-right = Așteptați motorul drept: ralanti, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Așteptați 10 % la motorul stâng
+chk-f4e-ignition-left = Butonul de aprindere stâng: țineți
+chk-f4e-throttle-left = Maneta stângă: IDLE
+chk-f4e-idle-left = Așteptați motorul stâng: ralanti
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, echipa de sol: deconectați
+chk-f4e-ins = Așteptați alinierea INS de către WSO

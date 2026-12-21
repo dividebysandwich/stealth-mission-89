@@ -84,4 +84,11 @@ radio-awacs-nearest-base = 最近的友军基地
 radio-atc-title = ATC
 radio-atc-approach = 请求进近
 radio-atc-weather = 请求天气
+radio-station-ground = 地勤
+radio-ground-power = 接通地面电源
+radio-ground-air = 接通起动气源
+radio-ground-disconnect = 断开
+hud-ground-power = 地勤：电源已接通
+hud-ground-air = 地勤：气源已接通
+hud-ground-disconnected = 地勤：已断开
 radio-panel-hint = 触摸 + 扳机，或摇杆：上/下，右 = 呼叫，左 = 返回

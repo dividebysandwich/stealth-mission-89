@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Odota, että JFS sammuu itse
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Odota INS:ää: kohdistettu (noin 4 minuuttia)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, maahenkilöstö: kytke maavirta
+chk-f4e-air = Radio, maahenkilöstö: kytke käynnistysilma
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Odota 10 % oikeassa moottorissa
+chk-f4e-ignition-right = Oikea sytytysnappi: pidä
+chk-f4e-throttle-right = Oikea kaasuvipu: IDLE
+chk-f4e-idle-right = Odota oikeaa moottoria: tyhjäkäynti, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Odota 10 % vasemmassa moottorissa
+chk-f4e-ignition-left = Vasen sytytysnappi: pidä
+chk-f4e-throttle-left = Vasen kaasuvipu: IDLE
+chk-f4e-idle-left = Odota vasenta moottoria: tyhjäkäynti
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, maahenkilöstö: irrota
+chk-f4e-ins = Odota WSO:n INS-kohdistusta

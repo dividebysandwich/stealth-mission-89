@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Aguarde o JFS desligar sozinho
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Aguarde o INS: alinhado (cerca de 4 minutos)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Rádio, equipe de solo: conectar energia de solo
+chk-f4e-air = Rádio, equipe de solo: conectar ar de partida
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Aguarde 10 % no motor direito
+chk-f4e-ignition-right = Botão de ignição direito: segurar
+chk-f4e-throttle-right = Manete direita: IDLE
+chk-f4e-idle-right = Aguarde o motor direito: marcha lenta, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Aguarde 10 % no motor esquerdo
+chk-f4e-ignition-left = Botão de ignição esquerdo: segurar
+chk-f4e-throttle-left = Manete esquerda: IDLE
+chk-f4e-idle-left = Aguarde o motor esquerdo: marcha lenta
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Rádio, equipe de solo: desconectar
+chk-f4e-ins = Aguarde o alinhamento do INS pelo WSO

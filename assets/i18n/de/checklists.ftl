@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Warten, bis der JFS von selbst abschaltet
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Auf das INS warten: ausgerichtet (etwa 4 Minuten)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Funk, Bodenpersonal: Bodenstrom anschließen
+chk-f4e-air = Funk, Bodenpersonal: Anlassluft anschließen
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Auf 10 % am rechten Triebwerk warten
+chk-f4e-ignition-right = Rechter Zündknopf: halten
+chk-f4e-throttle-right = Rechter Schubhebel: IDLE
+chk-f4e-idle-right = Auf das rechte Triebwerk warten: Leerlauf, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Auf 10 % am linken Triebwerk warten
+chk-f4e-ignition-left = Linker Zündknopf: halten
+chk-f4e-throttle-left = Linker Schubhebel: IDLE
+chk-f4e-idle-left = Auf das linke Triebwerk warten: Leerlauf
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Funk, Bodenpersonal: abkoppeln
+chk-f4e-ins = Auf die INS-Ausrichtung des WSO warten

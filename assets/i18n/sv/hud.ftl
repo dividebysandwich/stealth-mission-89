@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Närmaste egna bas
 radio-atc-title = ATC
 radio-atc-approach = Begär inflygning
 radio-atc-weather = Begär väder
+radio-station-ground = Markpersonal
+radio-ground-power = Anslut markström
+radio-ground-air = Anslut startluft
+radio-ground-disconnect = Koppla bort
+hud-ground-power = MARK: STRÖM PÅ
+hud-ground-air = MARK: LUFT PÅ
+hud-ground-disconnected = MARK: BORTKOPPLAD
 radio-panel-hint = RÖR + AVTRYCKARE, ELLER SPAK: UPP/NER, HÖGER = ANROP, VÄNSTER = TILLBAKA

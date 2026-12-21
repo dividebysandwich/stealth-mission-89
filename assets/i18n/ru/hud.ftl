@@ -84,4 +84,11 @@ radio-awacs-nearest-base = Ближайшая своя база
 radio-atc-title = ATC
 radio-atc-approach = Запросить заход
 radio-atc-weather = Запросить погоду
+radio-station-ground = Наземный персонал
+radio-ground-power = Подключить аэродромное питание
+radio-ground-air = Подключить воздух запуска
+radio-ground-disconnect = Отключить
+hud-ground-power = ЗЕМЛЯ: ПИТАНИЕ
+hud-ground-air = ЗЕМЛЯ: ВОЗДУХ
+hud-ground-disconnected = ЗЕМЛЯ: ОТКЛЮЧЕНО
 radio-panel-hint = КАСАНИЕ + КУРОК, ИЛИ СТИК: ВВЕРХ/ВНИЗ, ВПРАВО = ВЫЗОВ, ВЛЕВО = НАЗАД

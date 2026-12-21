@@ -80,3 +80,21 @@ chk-f15e-jfs-off = 等待 JFS 自动关闭
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = 等待 INS：对准完成（约 4 分钟）
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = 无线电，地勤：接通地面电源
+chk-f4e-air = 无线电，地勤：接通起动气源
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = 等待右发达到 10 %
+chk-f4e-ignition-right = 右点火按钮：按住
+chk-f4e-throttle-right = 右油门：IDLE
+chk-f4e-idle-right = 等待右发：慢车，65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = 等待左发达到 10 %
+chk-f4e-ignition-left = 左点火按钮：按住
+chk-f4e-throttle-left = 左油门：IDLE
+chk-f4e-idle-left = 等待左发：慢车
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = 无线电，地勤：断开
+chk-f4e-ins = 等待 WSO 完成 INS 对准

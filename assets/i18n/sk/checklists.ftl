@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Počkajte, kým sa JFS samo vypne
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Počkajte na INS: zarovnané (asi 4 minúty)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Rádio, pozemná obsluha: pripojiť pozemný zdroj
+chk-f4e-air = Rádio, pozemná obsluha: pripojiť spúšťací vzduch
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Počkajte na 10 % pravého motora
+chk-f4e-ignition-right = Pravé tlačidlo zapaľovania: držať
+chk-f4e-throttle-right = Pravý plyn: IDLE
+chk-f4e-idle-right = Počkajte na pravý motor: voľnobeh, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Počkajte na 10 % ľavého motora
+chk-f4e-ignition-left = Ľavé tlačidlo zapaľovania: držať
+chk-f4e-throttle-left = Ľavý plyn: IDLE
+chk-f4e-idle-left = Počkajte na ľavý motor: voľnobeh
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Rádio, pozemná obsluha: odpojiť
+chk-f4e-ins = Počkajte na zarovnanie INS operátorom WSO

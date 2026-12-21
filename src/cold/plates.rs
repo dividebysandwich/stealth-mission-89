@@ -30,6 +30,9 @@ pub enum Plate {
     F15eEngine,
     F15eElec,
     F15eIns,
+    /// The F-4E's ENGINE START (left console) and GENERATORS (right console).
+    F4eEngine,
+    F4eElec,
 }
 
 /// Atlas texels per millimetre of a plate (finer than the panel's: its small engraving; the
@@ -63,6 +66,8 @@ impl Plate {
             Plate::F15eEngine => &super::strike_eagle::ENGINE,
             Plate::F15eElec => &super::strike_eagle::ELEC,
             Plate::F15eIns => &super::strike_eagle::INS_PLATE,
+            Plate::F4eEngine => &super::phantom::ENGINE,
+            Plate::F4eElec => &super::phantom::ELEC,
         }
     }
 
@@ -139,6 +144,8 @@ mod tests {
             Plate::F15eEngine,
             Plate::F15eElec,
             Plate::F15eIns,
+            Plate::F4eEngine,
+            Plate::F4eElec,
         ] {
             let e = plate.engraving();
             for &((x, y), text, h) in e.texts {

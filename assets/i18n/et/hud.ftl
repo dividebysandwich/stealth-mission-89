@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Lähim oma baas
 radio-atc-title = ATC
 radio-atc-approach = Küsi lähenemist
 radio-atc-weather = Küsi ilma
+radio-station-ground = Maapersonal
+radio-ground-power = Ühenda maatoide
+radio-ground-air = Ühenda käivitusõhk
+radio-ground-disconnect = Ühenda lahti
+hud-ground-power = MAA: TOIDE SEES
+hud-ground-air = MAA: ÕHK SEES
+hud-ground-disconnected = MAA: LAHTI ÜHENDATUD
 radio-panel-hint = PUUDUTA + PÄÄSTIK, VÕI PULK: ÜLES/ALLA, PAREMALE = KUTSU, VASAKULE = TAGASI

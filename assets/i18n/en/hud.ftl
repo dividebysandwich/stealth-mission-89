@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Nearest friendly base
 radio-atc-title = ATC
 radio-atc-approach = Request approach
 radio-atc-weather = Request weather
+radio-station-ground = Ground crew
+radio-ground-power = Connect ground power
+radio-ground-air = Connect start air
+radio-ground-disconnect = Disconnect
+hud-ground-power = GROUND: POWER ON
+hud-ground-air = GROUND: AIR ON
+hud-ground-disconnected = GROUND: DISCONNECTED
 radio-panel-hint = TOUCH + TRIGGER, OR STICK: UP/DOWN, RIGHT = CALL, LEFT = BACK

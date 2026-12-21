@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Πλησιέστερη φίλια βάση
 radio-atc-title = ATC
 radio-atc-approach = Ζήτηση προσέγγισης
 radio-atc-weather = Ζήτηση καιρού
+radio-station-ground = Πλήρωμα εδάφους
+radio-ground-power = Σύνδεση ρεύματος εδάφους
+radio-ground-air = Σύνδεση αέρα εκκίνησης
+radio-ground-disconnect = Αποσύνδεση
+hud-ground-power = ΕΔΑΦΟΣ: ΡΕΥΜΑ
+hud-ground-air = ΕΔΑΦΟΣ: ΑΕΡΑΣ
+hud-ground-disconnected = ΕΔΑΦΟΣ: ΑΠΟΣΥΝΔΕΘΗΚΕ
 radio-panel-hint = ΑΓΓΙΓΜΑ + ΣΚΑΝΔΑΛΗ, Ή ΜΟΧΛΟΣ: ΠΑΝΩ/ΚΑΤΩ, ΔΕΞΙΑ = ΚΛΗΣΗ, ΑΡΙΣΤΕΡΑ = ΠΙΣΩ

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Vänta tills JFS stängs av själv
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Vänta på INS: inriktad (cirka 4 minuter)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, markpersonal: anslut markström
+chk-f4e-air = Radio, markpersonal: anslut startluft
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Vänta på 10 % på höger motor
+chk-f4e-ignition-right = Höger tändknapp: håll
+chk-f4e-throttle-right = Höger gasreglage: IDLE
+chk-f4e-idle-right = Vänta på höger motor: tomgång, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Vänta på 10 % på vänster motor
+chk-f4e-ignition-left = Vänster tändknapp: håll
+chk-f4e-throttle-left = Vänster gasreglage: IDLE
+chk-f4e-idle-left = Vänta på vänster motor: tomgång
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, markpersonal: koppla bort
+chk-f4e-ins = Vänta på WSO:ns INS-inriktning

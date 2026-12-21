@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Cea mai apropiată bază prietenă
 radio-atc-title = ATC
 radio-atc-approach = Cere apropierea
 radio-atc-weather = Cere vremea
+radio-station-ground = Echipa de sol
+radio-ground-power = Conectați alimentarea de la sol
+radio-ground-air = Conectați aerul de pornire
+radio-ground-disconnect = Deconectați
+hud-ground-power = SOL: ALIMENTARE
+hud-ground-air = SOL: AER
+hud-ground-disconnected = SOL: DECONECTAT
 radio-panel-hint = ATINGE + TRĂGACI, SAU MANȘĂ: SUS/JOS, DREAPTA = APEL, STÂNGA = ÎNAPOI

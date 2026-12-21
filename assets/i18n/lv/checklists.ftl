@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Gaidiet, līdz JFS izslēdzas pats
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Gaidiet INS: izlīdzināts (apmēram 4 minūtes)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, zemes apkalpe: pieslēgt barošanu
+chk-f4e-air = Radio, zemes apkalpe: pieslēgt palaišanas gaisu
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Gaidiet 10 % labajam dzinējam
+chk-f4e-ignition-right = Labā aizdedzes poga: turēt
+chk-f4e-throttle-right = Labā droseles svira: IDLE
+chk-f4e-idle-right = Gaidiet labo dzinēju: tukšgaita, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Gaidiet 10 % kreisajam dzinējam
+chk-f4e-ignition-left = Kreisā aizdedzes poga: turēt
+chk-f4e-throttle-left = Kreisā droseles svira: IDLE
+chk-f4e-idle-left = Gaidiet kreiso dzinēju: tukšgaita
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, zemes apkalpe: atslēgt
+chk-f4e-ins = Gaidiet WSO INS izlīdzināšanu

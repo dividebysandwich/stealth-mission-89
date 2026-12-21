@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Várjon, amíg a JFS magától leáll
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Várjon az INS-re: beállt (kb. 4 perc)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Rádió, földi személyzet: földi áram
+chk-f4e-air = Rádió, földi személyzet: indítólevegő
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Várjon 10 %-ra a jobb hajtóművön
+chk-f4e-ignition-right = Jobb gyújtógomb: tartsa
+chk-f4e-throttle-right = Jobb gázkar: IDLE
+chk-f4e-idle-right = Várjon a jobb hajtóműre: alapjárat, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Várjon 10 %-ra a bal hajtóművön
+chk-f4e-ignition-left = Bal gyújtógomb: tartsa
+chk-f4e-throttle-left = Bal gázkar: IDLE
+chk-f4e-idle-left = Várjon a bal hajtóműre: alapjárat
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Rádió, földi személyzet: lecsatlakoztatás
+chk-f4e-ins = Várjon a WSO INS-beállítására

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Tunggu JFS mati sendiri
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Tunggu INS: selaras (sekitar 4 menit)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, kru darat: sambungkan daya darat
+chk-f4e-air = Radio, kru darat: sambungkan udara start
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Tunggu 10 % pada mesin kanan
+chk-f4e-ignition-right = Tombol pengapian kanan: tahan
+chk-f4e-throttle-right = Tuas gas kanan: IDLE
+chk-f4e-idle-right = Tunggu mesin kanan: idle, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Tunggu 10 % pada mesin kiri
+chk-f4e-ignition-left = Tombol pengapian kiri: tahan
+chk-f4e-throttle-left = Tuas gas kiri: IDLE
+chk-f4e-idle-left = Tunggu mesin kiri: idle
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, kru darat: lepaskan
+chk-f4e-ins = Tunggu penyelarasan INS oleh WSO

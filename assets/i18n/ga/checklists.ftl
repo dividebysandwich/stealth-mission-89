@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Fan go múchfaidh an JFS leis féin
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Fan leis an INS: ailínithe (thart ar 4 nóiméad)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Raidió, criú talún: ceangail cumhacht talún
+chk-f4e-air = Raidió, criú talún: ceangail aer tosaithe
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Fan le 10 % ar an inneall deas
+chk-f4e-ignition-right = Cnaipe adhainte deas: coinnigh
+chk-f4e-throttle-right = Scóig dheas: IDLE
+chk-f4e-idle-right = Fan leis an inneall deas: díomhaoin, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Fan le 10 % ar an inneall clé
+chk-f4e-ignition-left = Cnaipe adhainte clé: coinnigh
+chk-f4e-throttle-left = Scóig chlé: IDLE
+chk-f4e-idle-left = Fan leis an inneall clé: díomhaoin
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Raidió, criú talún: dícheangail
+chk-f4e-ins = Fan le hailíniú INS an WSO

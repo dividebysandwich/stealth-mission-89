@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G or the F-15E: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.10). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E or the F-4E: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.11). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -1765,6 +1765,9 @@ left.
 
 ![The F-4E's panel from the pilot's seat](images/cockpit_f4e.png)
 
+**Cold start.** With *COLD START* (chapter 1.2) the Phantom has no starter of its own: you call the
+ground crew for power and air on the radio and start the engines on them, chapter 16.11.
+
 **The second seat.** Press the seat switch in the flight menu to move to the back seat: an AI pilot
 flies on, the stick slews your sensor, and your larger scope shows the radar or the Pave Spike's
 black-and-white picture (**A/A**, **MAP**, **TV**). **NEAR**, **LOCK**, **UNLK**, **WPN SEL** and
@@ -2240,8 +2243,9 @@ target* sends it after the vehicle or point your targeting pod marks.
 
 Press **\\** for the radio menu (beside the HUD, in the headset too), then the station to call:
 **1** your wingmen (while one flies with you or is on his way), **2** the AWACS, **3** the
-controllers (ATC, while their radio is on). Then a number makes the call. **\\** again closes the
-menu.
+controllers (ATC, while their radio is on), **5** the ground crew (in an aircraft that starts on
+their carts, the F-4E, standing still on the ground: chapter 16.11). Then a number makes the call.
+**\\** again closes the menu.
 
 The wingmen's calls:
 
@@ -6721,6 +6725,41 @@ Click the **INS** knob clockwise, a right click back: **OFF**, **STORE**, **GC**
 2. Then to **NAV**.
 
 Release the brakes (**0**) and taxi.
+
+## 16.11 THE F-4E: STARTING UP
+
+The Phantom has no starter of its own. With **COLD START** it stands on the apron with its engines
+stopped; the ground crew brings an external power cart and a start air cart, and you start the
+engines on them, right engine first. The kneeboard lists the steps, and **Alt =** (AUTO START) lets
+the crew do them (chapter 16.6). The WSO aligns the INS as soon as there is power.
+
+| Step | Takes |
+|---|---|
+| Ground power and start air (16.11.1) | About 20 seconds |
+| Right engine, then left engine (16.11.1) | About 40 seconds each |
+| INS alignment (the WSO) | About 3½ minutes |
+
+![ENGINE START on the left console: the engine masters and the ignition buttons](images/f4e_start_panel.png)
+
+### 16.11.1 The engines
+
+**ENGINE START** is on the left console beside the throttles, **GENERATORS** on the right console.
+
+1. Radio menu (**\\**), **5** GROUND CREW, **1** *Connect ground power*. After a few seconds: *GROUND:
+   POWER ON*. Then **5**, **2** *Connect start air*.
+2. **ENG MASTER R** to **ON**. The air turns the right engine: watch its RPM.
+3. At **10 %**, press the right **IGNITION** button (on the throttle in the real cockpit; here a button
+   on the panel, which holds the ignition for some seconds) and bring the right throttle from OFF to
+   idle (**Alt ]**). The engine lights and runs up to 65 %, the EGT settling at 220 to 420 degrees.
+4. **R GEN** to **ON**: from 60 % the generator carries the aircraft.
+5. **ENG MASTER L**, the left **IGNITION** at 10 % and the left throttle (**Alt [**), then **L GEN**.
+6. Radio menu, **5**, **3** *Disconnect*. (The carts come off by themselves if you move.)
+
+**If it goes wrong.** Without the ignition the fuel does not light: back to OFF and try again. With
+the throttle out of OFF too early the start hangs or burns hot. An **ENG MASTER** at OFF stops its
+engine.
+
+Release the brakes (**0**) and taxi once the INS is aligned and the HUD shows the steerpoint.
 
 # APPENDICES
 

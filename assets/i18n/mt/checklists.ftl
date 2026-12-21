@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Stenna li l-JFS jintefa waħdu
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Stenna l-INS: allinjat (madwar 4 minuti)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radju, ekwipaġġ tal-art: qabbad il-qawwa
+chk-f4e-air = Radju, ekwipaġġ tal-art: qabbad l-arja tal-bidu
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Stenna 10 % fuq il-magna tal-lemin
+chk-f4e-ignition-right = Buttuna tat-tqabbid tal-lemin: żomm
+chk-f4e-throttle-right = Throttle tal-lemin: IDLE
+chk-f4e-idle-right = Stenna l-magna tal-lemin: idle, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Stenna 10 % fuq il-magna tax-xellug
+chk-f4e-ignition-left = Buttuna tat-tqabbid tax-xellug: żomm
+chk-f4e-throttle-left = Throttle tax-xellug: IDLE
+chk-f4e-idle-left = Stenna l-magna tax-xellug: idle
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radju, ekwipaġġ tal-art: aqla'
+chk-f4e-ins = Stenna l-allinjament tal-INS mill-WSO

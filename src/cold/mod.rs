@@ -9,6 +9,7 @@
 pub mod a10;
 pub mod av8b;
 pub mod hornet;
+pub mod phantom;
 pub mod plates;
 pub mod strike_eagle;
 
@@ -25,6 +26,7 @@ pub enum Key {
     Av8b(av8b::Key),
     Hornet(hornet::Key),
     F15e(strike_eagle::Key),
+    F4e(phantom::Key),
 }
 
 impl Key {
@@ -37,6 +39,7 @@ impl Key {
             "Av8b" => av8b::Key::parse(inner).map(Key::Av8b),
             "Hornet" => hornet::Key::parse(inner).map(Key::Hornet),
             "F15e" => strike_eagle::Key::parse(inner).map(Key::F15e),
+            "F4e" => phantom::Key::parse(inner).map(Key::F4e),
             _ => None,
         }
     }
@@ -48,6 +51,7 @@ impl Key {
             Key::Av8b(k) => k.back().map(Key::Av8b),
             Key::Hornet(k) => k.back().map(Key::Hornet),
             Key::F15e(k) => k.back().map(Key::F15e),
+            Key::F4e(_) => None,
         }
     }
 
@@ -58,6 +62,7 @@ impl Key {
             Key::Av8b(k) => k.sweep(),
             Key::Hornet(k) => k.sweep(),
             Key::F15e(k) => k.sweep(),
+            Key::F4e(_) => None,
         }
     }
 }
@@ -69,6 +74,7 @@ impl PanelKey for Key {
             Key::Av8b(k) => k.kind(),
             Key::Hornet(k) => k.kind(),
             Key::F15e(k) => k.kind(),
+            Key::F4e(k) => k.kind(),
         }
     }
 
@@ -78,6 +84,7 @@ impl PanelKey for Key {
             Key::Av8b(k) => k.label(),
             Key::Hornet(k) => k.label(),
             Key::F15e(k) => k.label(),
+            Key::F4e(k) => k.label(),
         }
     }
 
@@ -87,6 +94,7 @@ impl PanelKey for Key {
             Key::Av8b(k) => k.tip(),
             Key::Hornet(k) => k.tip(),
             Key::F15e(k) => k.tip(),
+            Key::F4e(k) => k.tip(),
         }
     }
 }
@@ -102,6 +110,7 @@ pub struct ColdStart {
     pub av8b: av8b::Start,
     pub hornet: hornet::Start,
     pub strike_eagle: strike_eagle::Start,
+    pub phantom: phantom::Start,
 }
 
 /// A cold start panel's light.
@@ -138,6 +147,7 @@ impl PanelKeys for ColdStart {
             Key::Av8b(k) => self.av8b.press(k),
             Key::Hornet(k) => self.hornet.press(k),
             Key::F15e(k) => self.strike_eagle.press(k),
+            Key::F4e(k) => self.phantom.press(k),
         }
         None
     }
@@ -152,6 +162,7 @@ impl PanelKeys for ColdStart {
             Key::Av8b(k) => self.av8b.position(k),
             Key::Hornet(k) => self.hornet.position(k),
             Key::F15e(k) => self.strike_eagle.position(k),
+            Key::F4e(k) => self.phantom.position(k),
         }
     }
 }
@@ -161,18 +172,31 @@ pub struct ColdPlugin;
 impl Plugin for ColdPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ColdStart>()
+            .init_resource::<GroundCrew>()
             .add_message::<PressKey>()
             .add_systems(OnEnter(AppState::Flight), reset.after(crate::settings::SetupSet::Spawn))
+            .add_systems(Update, ground_crew.before(crate::power_bus::PowerSet))
             .add_systems(
                 Update,
-                (a10::electrics, av8b::electrics, hornet::electrics, strike_eagle::electrics)
+                (
+                    a10::electrics,
+                    av8b::electrics,
+                    hornet::electrics,
+                    strike_eagle::electrics,
+                    phantom::electrics,
+                )
                     .in_set(crate::power_bus::PowerSet),
             );
     }
 }
 
 /// A new flight: the switches as the ground crew hands the aircraft over, running or cold.
-fn reset(mut cold: ResMut<ColdStart>, player: Query<&Aircraft, With<Player>>) {
+fn reset(
+    mut cold: ResMut<ColdStart>,
+    mut crew: ResMut<GroundCrew>,
+    player: Query<&Aircraft, With<Player>>,
+) {
+    *crew = default();
     let running = player.single().is_ok_and(|a| a.cores.iter().all(Option::is_none));
     *cold = if running {
         ColdStart {
@@ -180,6 +204,7 @@ fn reset(mut cold: ResMut<ColdStart>, player: Query<&Aircraft, With<Player>>) {
             av8b: av8b::Start::warm(),
             hornet: hornet::Start::warm(),
             strike_eagle: strike_eagle::Start::warm(),
+            phantom: phantom::Start::warm(),
         }
     } else {
         ColdStart {
@@ -187,6 +212,88 @@ fn reset(mut cold: ResMut<ColdStart>, player: Query<&Aircraft, With<Player>>) {
             av8b: av8b::Start::cold(),
             hornet: hornet::Start::cold(),
             strike_eagle: strike_eagle::Start::cold(),
+            phantom: phantom::Start::cold(),
         }
     };
+}
+
+/// A call to the ground crew (the radio menu's GROUND CREW station): an external power cart, a
+/// start air cart, both taken away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroundCall {
+    Power,
+    Air,
+    Disconnect,
+}
+
+impl GroundCall {
+    pub const ALL: [GroundCall; 3] = [GroundCall::Power, GroundCall::Air, GroundCall::Disconnect];
+
+    /// The menu's line (hud.ftl).
+    pub fn id(self) -> &'static str {
+        match self {
+            GroundCall::Power => "radio-ground-power",
+            GroundCall::Air => "radio-ground-air",
+            GroundCall::Disconnect => "radio-ground-disconnect",
+        }
+    }
+}
+
+/// Seconds the ground crew takes to bring a cart and plug it in.
+pub const GROUND_SECS: f32 = 8.0;
+
+/// What the ground crew has plugged in: an external power cart, a start air cart (the aircraft
+/// that start on carts: the F-4E, the F-14B); the call they are working on and its seconds left.
+#[derive(Resource, Debug, Clone, Default, PartialEq)]
+pub struct GroundCrew {
+    pub power: bool,
+    pub air: bool,
+    pub working: Option<(GroundCall, f32)>,
+}
+
+impl GroundCrew {
+    pub fn call(&mut self, c: GroundCall) {
+        self.working = Some((c, if c == GroundCall::Disconnect { 2.0 } else { GROUND_SECS }));
+    }
+}
+
+/// The types whose engines start on a ground crew's carts (the radio menu offers the ground
+/// crew in them, on the ground and standing still).
+pub fn needs_carts(kind: crate::aircraft::AircraftKind) -> bool {
+    kind == crate::aircraft::AircraftKind::F4E
+}
+
+/// The ground crew at work: a cart plugged in after a while; the carts taken away as the
+/// aircraft moves.
+fn ground_crew(
+    time: Res<Time>,
+    mut crew: ResMut<GroundCrew>,
+    player: Query<&Aircraft, With<Player>>,
+    mut msg: ResMut<crate::hud::HudMessages>,
+) {
+    let moving = player.single().is_ok_and(|a| !a.on_ground || a.ground_knots() > 2.0);
+    if moving {
+        if crew.power || crew.air || crew.working.is_some() {
+            *crew = GroundCrew::default();
+            msg.show(stealth_i18n::tf!("hud-ground-disconnected"));
+        }
+        return;
+    }
+    let Some((call, left)) = crew.working else { return };
+    let left = left - time.delta_secs();
+    if left > 0.0 {
+        crew.working = Some((call, left));
+        return;
+    }
+    crew.working = None;
+    match call {
+        GroundCall::Power => crew.power = true,
+        GroundCall::Air => crew.air = true,
+        GroundCall::Disconnect => (crew.power, crew.air) = (false, false),
+    }
+    msg.show(stealth_i18n::tf!(match call {
+        GroundCall::Power => "hud-ground-power",
+        GroundCall::Air => "hud-ground-air",
+        GroundCall::Disconnect => "hud-ground-disconnected",
+    }));
 }

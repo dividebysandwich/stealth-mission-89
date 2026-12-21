@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Αναμονή να σβήσει μόνος του ο JFS
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Αναμονή για το INS: ευθυγραμμισμένο (περίπου 4 λεπτά)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Ασύρματος, πλήρωμα εδάφους: ρεύμα εδάφους
+chk-f4e-air = Ασύρματος, πλήρωμα εδάφους: αέρας εκκίνησης
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Αναμονή για 10 % στον δεξιό κινητήρα
+chk-f4e-ignition-right = Δεξί κουμπί ανάφλεξης: κράτημα
+chk-f4e-throttle-right = Δεξιός μοχλός: IDLE
+chk-f4e-idle-right = Αναμονή για τον δεξιό κινητήρα: ρελαντί, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Αναμονή για 10 % στον αριστερό κινητήρα
+chk-f4e-ignition-left = Αριστερό κουμπί ανάφλεξης: κράτημα
+chk-f4e-throttle-left = Αριστερός μοχλός: IDLE
+chk-f4e-idle-left = Αναμονή για τον αριστερό κινητήρα: ρελαντί
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Ασύρματος, πλήρωμα εδάφους: αποσύνδεση
+chk-f4e-ins = Αναμονή για την ευθυγράμμιση του INS από τον WSO

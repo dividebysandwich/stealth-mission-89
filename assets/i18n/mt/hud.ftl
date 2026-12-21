@@ -85,4 +85,11 @@ radio-awacs-nearest-base = L-eqreb bażi ħabiba
 radio-atc-title = ATC
 radio-atc-approach = Itlob l-avviċinament
 radio-atc-weather = Itlob it-temp
+radio-station-ground = Ekwipaġġ tal-art
+radio-ground-power = Qabbad il-qawwa tal-art
+radio-ground-air = Qabbad l-arja tal-bidu
+radio-ground-disconnect = Aqla'
+hud-ground-power = ART: QAWWA MIXGĦULA
+hud-ground-air = ART: ARJA MIXGĦULA
+hud-ground-disconnected = ART: MAQLUGĦ
 radio-panel-hint = MISS + GRILLU, JEW STICK: FUQ/ISFEL, LEMIN = SEJĦA, XELLUG = LURA

@@ -80,3 +80,21 @@ chk-f15e-jfs-off = Attendere che il JFS si spenga da solo
 chk-f15e-ins-gc = INS: GC
 chk-f15e-ins-ready = Attendere l'INS: allineato (circa 4 minuti)
 chk-f15e-ins-nav = INS: NAV
+
+## F-4E
+chk-f4e-power = Radio, personale di terra: collegare l'alimentazione
+chk-f4e-air = Radio, personale di terra: collegare l'aria di avviamento
+chk-f4e-master-right = ENG MASTER R: ON
+chk-f4e-rpm-right = Attendere il 10 % sul motore destro
+chk-f4e-ignition-right = Pulsante di accensione destro: tenere
+chk-f4e-throttle-right = Manetta destra: IDLE
+chk-f4e-idle-right = Attendere il motore destro: minimo, 65 %
+chk-f4e-gen-right = R GEN: ON
+chk-f4e-master-left = ENG MASTER L: ON
+chk-f4e-rpm-left = Attendere il 10 % sul motore sinistro
+chk-f4e-ignition-left = Pulsante di accensione sinistro: tenere
+chk-f4e-throttle-left = Manetta sinistra: IDLE
+chk-f4e-idle-left = Attendere il motore sinistro: minimo
+chk-f4e-gen-left = L GEN: ON
+chk-f4e-disconnect = Radio, personale di terra: scollegare
+chk-f4e-ins = Attendere l'allineamento dell'INS del WSO

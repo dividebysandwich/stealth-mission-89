@@ -85,4 +85,11 @@ radio-awacs-nearest-base = Nächste eigene Basis
 radio-atc-title = ATC
 radio-atc-approach = Anflug anfordern
 radio-atc-weather = Wetter anfordern
+radio-station-ground = Bodenpersonal
+radio-ground-power = Bodenstrom anschließen
+radio-ground-air = Anlassluft anschließen
+radio-ground-disconnect = Abkoppeln
+hud-ground-power = BODEN: STROM AN
+hud-ground-air = BODEN: LUFT AN
+hud-ground-disconnected = BODEN: ABGEKOPPELT
 radio-panel-hint = BERÜHREN + ABZUG, ODER STICK: AUF/AB, RECHTS = RUFEN, LINKS = ZURÜCK

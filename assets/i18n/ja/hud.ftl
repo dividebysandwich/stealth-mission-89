@@ -85,4 +85,11 @@ radio-awacs-nearest-base = 最寄りの友軍基地
 radio-atc-title = ATC
 radio-atc-approach = 進入を要請
 radio-atc-weather = 気象を要請
+radio-station-ground = 地上員
+radio-ground-power = 地上電源を接続
+radio-ground-air = 始動用空気を接続
+radio-ground-disconnect = 切り離す
+hud-ground-power = 地上: 電源接続
+hud-ground-air = 地上: 空気接続
+hud-ground-disconnected = 地上: 切り離し
 radio-panel-hint = タッチ + トリガー、またはスティック：上/下、右 = 呼出、左 = 戻る

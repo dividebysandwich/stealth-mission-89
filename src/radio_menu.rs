@@ -61,10 +61,13 @@ pub enum Station {
     Atc,
     /// The AI in the other seat (`crew_orders`), on the intercom.
     Crew,
+    /// The ground crew and their carts (`cold::GroundCrew`), on the ground.
+    Ground,
 }
 
 impl Station {
-    pub const ALL: [Station; 4] = [Station::Wingman, Station::Awacs, Station::Atc, Station::Crew];
+    pub const ALL: [Station; 5] =
+        [Station::Wingman, Station::Awacs, Station::Atc, Station::Crew, Station::Ground];
 
     fn id(self) -> &'static str {
         match self {
@@ -72,6 +75,7 @@ impl Station {
             Station::Awacs => "radio-station-awacs",
             Station::Atc => "radio-station-atc",
             Station::Crew => "radio-station-crew",
+            Station::Ground => "radio-station-ground",
         }
     }
 
@@ -81,6 +85,7 @@ impl Station {
             Station::Awacs => "radio-awacs-title",
             Station::Atc => "radio-atc-title",
             Station::Crew => "radio-station-crew",
+            Station::Ground => "radio-station-ground",
         }
     }
 
@@ -91,6 +96,7 @@ impl Station {
             Station::Awacs => AwacsCall::ALL.len(),
             Station::Atc => AtcRequest::ALL.len(),
             Station::Crew => 0,
+            Station::Ground => crate::cold::GroundCall::ALL.len(),
         }
     }
 
@@ -100,6 +106,7 @@ impl Station {
             Station::Awacs => AwacsCall::ALL[k].id(),
             Station::Atc => AtcRequest::ALL[k].id(),
             Station::Crew => "",
+            Station::Ground => crate::cold::GroundCall::ALL[k].id(),
         }
     }
 }
@@ -159,6 +166,8 @@ struct Reach {
     atc: bool,
     /// The AI crewman in the other seat.
     crew: Option<Role>,
+    /// The ground crew (an aircraft that starts on carts, on the ground and standing still).
+    ground: bool,
 }
 
 impl Reach {
@@ -168,6 +177,7 @@ impl Reach {
             Station::Awacs => true,
             Station::Atc => self.atc,
             Station::Crew => self.crew.is_some(),
+            Station::Ground => self.ground,
         }
     }
 
@@ -291,9 +301,11 @@ fn radio_menu(
     settings: Res<crate::settings::Settings>,
     places: (Option<Res<crate::mission::ActiveMission>>, Option<Res<crate::scenery::PapiSites>>),
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
-    (mut orders, manning): (
+    (mut orders, manning, mut ground, player): (
         ResMut<crate::crew_orders::CrewOrders>,
         Option<Res<crate::station::Manning>>,
+        ResMut<crate::cold::GroundCrew>,
+        Query<&crate::flight::Aircraft, With<crate::flight::Player>>,
     ),
 ) {
     let now = time.elapsed_secs_f64();
@@ -331,6 +343,8 @@ fn radio_menu(
         wingman: combat.sim.wingman_of(me).is_some() || combat.sim.wingman_pending(me),
         atc: atc.as_ref().is_some_and(|a| a.callsign().is_some()),
         crew: crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), &combat.sim),
+        ground: crate::cold::needs_carts(settings.aircraft)
+            && player.single().is_ok_and(|a| a.on_ground && a.ground_knots() < 1.0),
     };
     let key = menu.open.and_then(|_| {
         RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)).or(match panel {
@@ -461,6 +475,11 @@ fn radio_menu(
                 }
             }
             Station::Crew => {}
+            Station::Ground => {
+                let call = crate::cold::GroundCall::ALL[k];
+                chatter.own(&me_cs, tf!(call.id()).to_string());
+                ground.call(call);
+            }
         }
     }
     let open = menu.open.is_some();
@@ -557,7 +576,13 @@ mod tests {
     /// their keys.
     #[test]
     fn sams_only_with_anti_radiation_missiles() {
-        let none = Reach { wing: Some(Wing::default()), wingman: true, atc: true, crew: None };
+        let none = Reach {
+            wing: Some(Wing::default()),
+            wingman: true,
+            atc: true,
+            crew: None,
+            ground: false,
+        };
         let armed = Reach { wing: Some(Wing { harms: 2, ..default() }), ..none };
         let sams = WingCmd::ALL.iter().position(|&c| c == WingCmd::Sams).unwrap();
         assert!(!Reach { wing: None, ..none }.offers_call(Station::Wingman, sams));
@@ -571,20 +596,28 @@ mod tests {
     /// The first page lists the stations there are to call, each on its own key.
     #[test]
     fn stations_page_lists_who_answers() {
-        let all = Reach { wing: None, wingman: true, atc: true, crew: Some(Role::Rio) };
+        let all =
+            Reach { wing: None, wingman: true, atc: true, crew: Some(Role::Rio), ground: false };
         assert_eq!(lines(None, None, &all).len(), 5);
-        let alone = Reach { wing: None, wingman: false, atc: false, crew: None };
+        let alone = Reach { wing: None, wingman: false, atc: false, crew: None, ground: false };
         let shown = lines(None, None, &alone);
         assert_eq!(shown.len(), 2, "{shown:?}");
         assert!(shown[1].starts_with("2 "), "{shown:?}");
         assert_eq!(lines(Some(Station::Awacs), None, &alone).len(), AwacsCall::ALL.len() + 1);
+        // The ground crew on key 5, with its carts' calls.
+        let carts = Reach { ground: true, ..alone };
+        let shown = lines(None, None, &carts);
+        assert!(shown.last().is_some_and(|l| l.starts_with("5 ")), "{shown:?}");
+        let calls = crate::cold::GroundCall::ALL.len();
+        assert_eq!(lines(Some(Station::Ground), None, &carts).len(), calls + 1);
     }
 
     /// The crew station is on key 4, its pages the crewman's: a jet's back-seater holds no
     /// fire (its key kept for "Resume"), the pilot's sub-pages list their calls.
     #[test]
     fn crew_pages() {
-        let wso = Reach { wing: None, wingman: false, atc: false, crew: Some(Role::Wso) };
+        let wso =
+            Reach { wing: None, wingman: false, atc: false, crew: Some(Role::Wso), ground: false };
         let shown = lines(None, None, &wso);
         assert_eq!(shown.len(), 3, "{shown:?}");
         assert!(shown[2].starts_with("4 "), "{shown:?}");
