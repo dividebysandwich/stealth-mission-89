@@ -2479,6 +2479,44 @@ impl PanelLayout {
             );
         }
 
+        // The cold start panels (`cold::av8b`): ENGINE on the left console ahead of the
+        // throttle and nozzle quadrant, ELECTRICAL aft and the INS mode knob's panel on the right
+        // one (layout x across a console from its middle at -/+ 3500, y aft from the consoles'
+        // front; read looking forward).
+        {
+            use crate::cold::Key::Av8b as C;
+            use crate::cold::av8b::{self as harrier, Key as H};
+            use crate::cold::plates::Plate;
+            for (plate, at) in AV8B_PLATES {
+                let size = plate.size();
+                put(Elem::ColdPlate(plate), rect(at.0, at.1, size.0, size.1), None, false);
+            }
+            let plate_at = |plate| AV8B_PLATES.iter().find(|(p, _)| *p == plate).map(|p| p.1);
+            let switches = [
+                (Plate::Av8bEngine, harrier::ENG_ST, H::EngSt),
+                (Plate::Av8bEngine, harrier::DECS, H::Decs),
+                (Plate::Av8bEngine, harrier::FUEL_SHUTOFF, H::FuelShutoff),
+                (Plate::Av8bElec, harrier::BATTERY, H::Battery),
+                (Plate::Av8bElec, harrier::GEN, H::Gen),
+            ];
+            for (plate, at, key) in switches {
+                let (x, y) = plate_at(plate).unwrap_or_default();
+                let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+                let label = crate::cockpit3d::PanelKey::label(C(key));
+                put(Elem::Label(label, LEGEND.0, LEGEND.1), r, Some(E::Cold(C(key))), false);
+            }
+            let (x, y) = plate_at(Plate::Av8bIns).unwrap_or_default();
+            let (at, d) = (harrier::INS_KNOB, harrier::INS_KNOB_SIZE);
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            let key = C(H::Ins(true));
+            put(
+                Elem::Label(crate::cockpit3d::PanelKey::label(key), LEGEND.0, LEGEND.1),
+                r,
+                Some(E::Cold(key)),
+                true,
+            );
+        }
+
         // The HIRES canvas' shape, 144 mm wide, in square bezels level with each other either
         // side of the controller.
         let (w, h) = (144.0, 144.0 * crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32);
@@ -4290,6 +4328,13 @@ const A10_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 4] = [
     (crate::cold::plates::Plate::A10Elec, (3405.0, 590.0)),
     (crate::cold::plates::Plate::A10Aap, (3515.0, 220.0)),
     (crate::cold::plates::Plate::A10Ahcp, (-319.0, 66.0)),
+];
+
+/// The AV-8B's cold start plates' top left (`cold::av8b`; on its consoles as the A-10C's).
+const AV8B_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 3] = [
+    (crate::cold::plates::Plate::Av8bEngine, (-3595.0, 10.0)),
+    (crate::cold::plates::Plate::Av8bElec, (3405.0, 610.0)),
+    (crate::cold::plates::Plate::Av8bIns, (3510.0, 220.0)),
 ];
 
 /// A cold start plate's top left on the A-10C's panels.

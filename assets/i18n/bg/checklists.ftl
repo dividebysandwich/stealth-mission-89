@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Изчакайте EGI: изравнена (около 4 минути)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Изчакайте оборотите да растат
+chk-av8b-throttle = РУД: наземен IDLE
+chk-av8b-idle = Изчакайте малък газ: 28,5 % обороти, ENG ST обратно на OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Изчакайте INS: QUAL OK (около 3 минути)
+chk-av8b-ins-nav = INS: NAV

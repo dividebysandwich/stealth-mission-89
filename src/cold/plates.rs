@@ -17,6 +17,11 @@ pub enum Plate {
     A10EngStart,
     A10Aap,
     A10Ahcp,
+    /// The AV-8B's ENGINE panel (left console), ELECTRICAL panel and INS mode knob (right
+    /// console).
+    Av8bEngine,
+    Av8bElec,
+    Av8bIns,
 }
 
 /// Atlas texels per millimetre of a plate (finer than the panel's: its small engraving; the
@@ -41,6 +46,9 @@ impl Plate {
             Plate::A10EngStart => &super::a10::ENG_START,
             Plate::A10Aap => &super::a10::AAP,
             Plate::A10Ahcp => &super::a10::AHCP,
+            Plate::Av8bEngine => &super::av8b::ENGINE,
+            Plate::Av8bElec => &super::av8b::ELEC,
+            Plate::Av8bIns => &super::av8b::INS_PLATE,
         }
     }
 
@@ -103,7 +111,15 @@ mod tests {
     /// Every legend lies on its plate.
     #[test]
     fn legends_on_their_plates() {
-        for plate in [Plate::A10Elec, Plate::A10EngStart, Plate::A10Aap, Plate::A10Ahcp] {
+        for plate in [
+            Plate::A10Elec,
+            Plate::A10EngStart,
+            Plate::A10Aap,
+            Plate::A10Ahcp,
+            Plate::Av8bEngine,
+            Plate::Av8bElec,
+            Plate::Av8bIns,
+        ] {
             let e = plate.engraving();
             for &((x, y), text, h) in e.texts {
                 let half = width(text, h) / 2.0;

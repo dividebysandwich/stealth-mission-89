@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Fan leis an EGI: ailínithe (thart ar 4 nóiméad)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Fan go n-ardóidh an RPM
+chk-av8b-throttle = Scóig: IDLE talún
+chk-av8b-idle = Fan le díomhaoin: 28.5 % RPM, ENG ST ar ais ar OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Fan leis an INS: QUAL OK (thart ar 3 nóiméad)
+chk-av8b-ins-nav = INS: NAV

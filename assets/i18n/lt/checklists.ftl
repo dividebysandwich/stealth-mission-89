@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Palaukite EGI: suderinta (apie 4 minutes)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Palaukite, kol apsukos kils
+chk-av8b-throttle = Trauka: antžeminis IDLE
+chk-av8b-idle = Palaukite tuščiosios eigos: 28,5 % apsukų, ENG ST grįžta į OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Palaukite INS: QUAL OK (apie 3 minutes)
+chk-av8b-ins-nav = INS: NAV

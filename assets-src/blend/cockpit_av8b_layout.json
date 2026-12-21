@@ -1123,6 +1123,115 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(ColdPlate(Av8bEngine))",
+      "kind": null,
+      "rect": [
+        -3595.0,
+        10.0,
+        190.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(Av8bElec))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        610.0,
+        190.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(Av8bIns))",
+      "kind": null,
+      "rect": [
+        3510.0,
+        220.0,
+        110.0,
+        120.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(EngSt))",
+      "key": "Item(Label(\"ENG ST\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3542.0,
+        45.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(Decs))",
+      "key": "Item(Label(\"DECS\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3507.0,
+        45.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(FuelShutoff))",
+      "key": "Item(Label(\"FUEL SHUTOFF\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3472.0,
+        45.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(Battery))",
+      "key": "Item(Label(\"BATTERY\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3438.0,
+        645.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(Gen))",
+      "key": "Item(Label(\"GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3493.0,
+        645.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Av8b(Ins(true)))",
+      "key": "Item(Label(\"INS\", 15, 5))",
+      "kind": "pointer",
+      "rect": [
+        3552.0,
+        277.0,
+        26.0,
+        26.0
+      ],
+      "round": true,
+      "sweep": 2.094395160675049
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",

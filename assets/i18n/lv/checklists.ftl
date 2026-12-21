@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Gaidiet EGI: izlīdzināts (apmēram 4 minūtes)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Gaidiet, līdz apgriezieni pieaug
+chk-av8b-throttle = Droseles svira: zemes IDLE
+chk-av8b-idle = Gaidiet tukšgaitu: 28,5 % apgriezienu, ENG ST atpakaļ uz OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Gaidiet INS: QUAL OK (apmēram 3 minūtes)
+chk-av8b-ins-nav = INS: NAV

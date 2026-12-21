@@ -20,7 +20,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | max stick movement | fast double-press of a direction |
 | Throttle | max power / no power | Shift + `=` (`+`) / Shift + `-` |
 | | increase / decrease | `=` / `-` |
-| | throttle OFF / idle: engine cut-off (remake; F-16, A-10C, throttle closed) | Alt `-` |
+| | throttle OFF / idle: engine cut-off (remake; F-16, A-10C, AV-8B, throttle closed) | Alt `-` |
 | | left / right throttle OFF / idle (remake; twin-engined, throttle closed) | Alt `[` / Alt `]` |
 | | AUTO START: the crew works through the start checklist (remake; cold start) | Alt `=` |
 | Weapons | select weapon (the stores, then the gun) | Space |

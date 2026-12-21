@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Așteptați EGI: aliniat (circa 4 minute)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Așteptați să crească turația
+chk-av8b-throttle = Maneta: IDLE la sol
+chk-av8b-idle = Așteptați ralantiul: 28,5 % turație, ENG ST înapoi pe OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Așteptați INS: QUAL OK (circa 3 minute)
+chk-av8b-ins-nav = INS: NAV

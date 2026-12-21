@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Počakajte na EGI: poravnan (približno 4 minute)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Počakajte, da vrtljaji narastejo
+chk-av8b-throttle = Ročica plina: talni IDLE
+chk-av8b-idle = Počakajte na prosti tek: 28,5 % vrtljajev, ENG ST nazaj na OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Počakajte na INS: QUAL OK (približno 3 minute)
+chk-av8b-ins-nav = INS: NAV

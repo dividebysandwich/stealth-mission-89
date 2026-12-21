@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Stenna l-EGI: allinjat (madwar 4 minuti)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Stenna li l-RPM jitla'
+chk-av8b-throttle = Throttle: IDLE tal-art
+chk-av8b-idle = Stenna l-idle: 28.5 % RPM, ENG ST lura għal OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Stenna l-INS: QUAL OK (madwar 3 minuti)
+chk-av8b-ins-nav = INS: NAV

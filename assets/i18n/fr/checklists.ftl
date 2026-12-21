@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Attendre l'EGI : aligné (environ 4 minutes)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Attendre que le régime monte
+chk-av8b-throttle = Manette : IDLE sol
+chk-av8b-idle = Attendre le ralenti : 28,5 % de régime, ENG ST revenu sur OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Attendre l'INS : QUAL OK (environ 3 minutes)
+chk-av8b-ins-nav = INS: NAV

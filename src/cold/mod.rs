@@ -7,6 +7,7 @@
 //! (`power_bus::Bus`, `viper::power::Gates`) and keep its checklist (`flight::checklist`).
 
 pub mod a10;
+pub mod av8b;
 pub mod plates;
 
 use bevy::prelude::*;
@@ -19,6 +20,7 @@ use crate::settings::AppState;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Key {
     A10(a10::Key),
+    Av8b(av8b::Key),
 }
 
 impl Key {
@@ -28,6 +30,7 @@ impl Key {
         let inner = inner.strip_suffix(')')?;
         match name {
             "A10" => a10::Key::parse(inner).map(Key::A10),
+            "Av8b" => av8b::Key::parse(inner).map(Key::Av8b),
             _ => None,
         }
     }
@@ -36,6 +39,15 @@ impl Key {
     pub fn back(self) -> Option<Key> {
         match self {
             Key::A10(k) => k.back().map(Key::A10),
+            Key::Av8b(k) => k.back().map(Key::Av8b),
+        }
+    }
+
+    /// A knob's turn from its first position to its last (rad).
+    pub fn sweep(self) -> Option<f32> {
+        match self {
+            Key::A10(_) => None,
+            Key::Av8b(k) => k.sweep(),
         }
     }
 }
@@ -44,18 +56,21 @@ impl PanelKey for Key {
     fn kind(self) -> &'static str {
         match self {
             Key::A10(k) => k.kind(),
+            Key::Av8b(k) => k.kind(),
         }
     }
 
     fn label(self) -> &'static str {
         match self {
             Key::A10(k) => k.label(),
+            Key::Av8b(k) => k.label(),
         }
     }
 
     fn tip(self) -> &'static str {
         match self {
             Key::A10(k) => k.tip(),
+            Key::Av8b(k) => k.tip(),
         }
     }
 }
@@ -68,6 +83,7 @@ pub struct PressKey(pub Key);
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct ColdStart {
     pub a10: a10::Start,
+    pub av8b: av8b::Start,
 }
 
 impl PanelKeys for ColdStart {
@@ -76,6 +92,7 @@ impl PanelKeys for ColdStart {
     fn press(&mut self, key: Key) -> Option<PanelOut> {
         match key {
             Key::A10(k) => self.a10.press(k),
+            Key::Av8b(k) => self.av8b.press(k),
         }
         None
     }
@@ -87,6 +104,7 @@ impl PanelKeys for ColdStart {
     fn position(&self, key: Key) -> Option<(u8, u8)> {
         match key {
             Key::A10(k) => self.a10.position(k),
+            Key::Av8b(k) => self.av8b.position(k),
         }
     }
 }
@@ -98,12 +116,19 @@ impl Plugin for ColdPlugin {
         app.init_resource::<ColdStart>()
             .add_message::<PressKey>()
             .add_systems(OnEnter(AppState::Flight), reset.after(crate::settings::SetupSet::Spawn))
-            .add_systems(Update, a10::electrics.in_set(crate::power_bus::PowerSet));
+            .add_systems(
+                Update,
+                (a10::electrics, av8b::electrics).in_set(crate::power_bus::PowerSet),
+            );
     }
 }
 
 /// A new flight: the switches as the ground crew hands the aircraft over, running or cold.
 fn reset(mut cold: ResMut<ColdStart>, player: Query<&Aircraft, With<Player>>) {
     let running = player.single().is_ok_and(|a| a.cores.iter().all(Option::is_none));
-    *cold = ColdStart { a10: if running { a10::Start::warm() } else { a10::Start::cold() } };
+    *cold = if running {
+        ColdStart { a10: a10::Start::warm(), av8b: av8b::Start::warm() }
+    } else {
+        ColdStart { a10: a10::Start::cold(), av8b: av8b::Start::cold() }
+    };
 }

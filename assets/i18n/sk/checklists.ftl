@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Počkajte na EGI: zarovnané (asi 4 minúty)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Počkajte, kým otáčky stúpnu
+chk-av8b-throttle = Plyn: pozemný IDLE
+chk-av8b-idle = Počkajte na voľnobeh: 28,5 % otáčok, ENG ST späť na OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Počkajte na INS: QUAL OK (asi 3 minúty)
+chk-av8b-ins-nav = INS: NAV

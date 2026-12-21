@@ -180,12 +180,14 @@ impl Eng {
         let dry = t.min(100.0);
         let ab = (t - 100.0).max(0.0);
         let mut e = Eng { flow: flow * 60.0, ..Default::default() };
+        // The core from its idle (the start's, where the type has one) to 100 %.
+        let idle = spec.map_or(60.0, |s| s.idle_rpm);
         for i in 0..MAX_ENGINES {
             let running =
                 a.fuel > 0.0 && a.core(i.min(crate::flight::start::MAX_CORES - 1), spec).is_none();
             let (core, fan, temp, oil) = if running {
                 (
-                    60.0 + 0.4 * dry + 0.05 * ab,
+                    idle + (100.0 - idle) * dry / 100.0 + 0.05 * ab,
                     35.0 + 0.65 * dry,
                     350.0 + 5.0 * dry + ab,
                     25.0 + 0.4 * dry,

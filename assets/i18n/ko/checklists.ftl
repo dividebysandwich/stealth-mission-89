@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = EGI 대기: 정렬 완료 (약 4분)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = RPM 상승 대기
+chk-av8b-throttle = 스로틀: 지상 IDLE
+chk-av8b-idle = 아이들 대기: RPM 28.5 %, ENG ST가 OFF로 복귀
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = INS 대기: QUAL OK (약 3분)
+chk-av8b-ins-nav = INS: NAV

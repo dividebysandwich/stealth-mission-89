@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C or the A-10C: everything is off and you start the engines and the avionics yourself (chapters 16.6 and 16.7). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C or the AV-8B: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.8). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -860,6 +860,10 @@ the engine panel with the **nozzle angle needle**, the flap switch (CRUISE / AUT
 key) and a fuel panel with BINGO.
 
 ![The AV-8B's cockpit](images/cockpit_av8b.png)
+
+**Cold start.** With *COLD START* (chapter 1.2) the Harrier stands on the apron with its engine
+stopped and everything off. You start the Pegasus on the gas turbine starter and align the INS
+yourself: chapter 16.8 takes you through it.
 
 **Best for.** Close air support (second choice after the A-10C) and escort, from bases close to the
 front, or from a carrier.
@@ -6575,6 +6579,52 @@ throttle at idle turns nothing, and without a generator the battery runs flat.
    seconds the HUD comes on, and the weapons can be released.
 
 When the EGI's steerpoint shows on the HUD, release the brakes (**0**) and taxi.
+
+## 16.8 THE AV-8B: STARTING UP
+
+With **COLD START** the Harrier stands on the apron with its engine stopped and every switch off.
+Its start is short: a gas turbine starter (GTS) spins the Pegasus electrically, and the digital
+engine control (DECS) brings the fuel in. The kneeboard lists the steps, and **Alt =** (AUTO START)
+lets the crew do them (chapter 16.6).
+
+| Step | Takes |
+|---|---|
+| Battery, generator, DECS, fuel (16.8.1) | Seconds |
+| Engine start (16.8.1) | About 30 seconds |
+| INS alignment (16.8.2) | About 3 minutes |
+
+![The ENGINE panel on the left console, ahead of the throttle and the nozzle lever](images/av8b_start_panel.png)
+
+### 16.8.1 The engine
+
+**ELECTRICAL** is at the aft end of the right console, **ENGINE** on the left console ahead of the
+throttle and the nozzle lever.
+
+1. **BATTERY** to **BATT** and **GEN** to **GEN** (ELECTRICAL). The battery feeds the lights, the engine
+   display and the starter; on its own it lasts about ten minutes.
+2. **DECS** to **ON** and **FUEL SHUTOFF** to **ON** (ENGINE). Leave the throttle at OFF.
+3. **ENG ST** to **START**. The GTS lights in about five seconds and spins the engine: watch the RPM rise.
+4. As the RPM rises, bring the throttle to ground idle (**Alt -**). At about 10 % the DECS lets the fuel in
+   and the engine lights; the JPT peaks under 545 degrees. ENG ST springs back to OFF by itself once
+   the engine runs, and the RPM settles at about 28.5 %. The generator comes on line and the MPCDs and
+   the HUD come on.
+
+**If it goes wrong.** ENG ST does nothing with the throttle out of OFF (bring it back with Alt -), without
+DECS, or without power. The GTS gives up if it is not running within 25 seconds, or if the engine does
+not run by itself within 40 seconds of it turning: then the throttle was left at OFF. **FUEL SHUTOFF**
+to OFF stops a running engine.
+
+### 16.8.2 The INS
+
+The **INS** mode knob is on the right console beside the keys. Click turns it clockwise, a right click
+back: **OFF**, **SEA**, **GND**, **NAV**, **IFA**.
+
+1. With the generator on line, turn it to **GND**. The INS aligns standing still in about three minutes
+   (SEA, on a carrier, in two). Moving the aircraft interrupts it, and until it is aligned the HUD shows
+   no steerpoint.
+2. Then to **NAV**. **IFA** aligns again in the air, with GPS (a mission from 1994 on).
+
+Release the brakes (**0**) and taxi.
 
 # APPENDICES
 

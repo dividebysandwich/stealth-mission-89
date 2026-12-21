@@ -451,6 +451,7 @@ impl FlightConstants {
             bingo: 1500.0,
             max_gees: 128.0,
             roll_rate: 1.5,
+            start: Some(crate::cold::av8b::PEGASUS),
             aero: modern::Aero::AV8B,
             ..default()
         }

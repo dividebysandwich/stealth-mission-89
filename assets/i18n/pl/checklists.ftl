@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Czekaj na EGI: wyrównany (około 4 minut)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Czekaj, aż obroty wzrosną
+chk-av8b-throttle = Przepustnica: naziemny IDLE
+chk-av8b-idle = Czekaj na bieg jałowy: 28,5 % obrotów, ENG ST z powrotem na OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Czekaj na INS: QUAL OK (około 3 minut)
+chk-av8b-ins-nav = INS: NAV

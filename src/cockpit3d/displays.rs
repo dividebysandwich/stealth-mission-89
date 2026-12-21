@@ -57,6 +57,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::F16 => 4 * ATLAS,
         // The A-10C's cold start plates (`cold::plates`).
         PanelStyle::A10 => 4 * ATLAS,
+        // The AV-8B's (`cold::plates`).
+        PanelStyle::Av8b => 3 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.

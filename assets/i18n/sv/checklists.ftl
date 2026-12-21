@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Vänta på EGI: inriktad (cirka 4 minuter)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Vänta tills varvtalet stiger
+chk-av8b-throttle = Gasreglage: mark-IDLE
+chk-av8b-idle = Vänta på tomgång: 28,5 % varvtal, ENG ST tillbaka till OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Vänta på INS: QUAL OK (cirka 3 minuter)
+chk-av8b-ins-nav = INS: NAV

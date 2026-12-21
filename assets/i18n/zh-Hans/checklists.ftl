@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = 等待 EGI：对准完成（约 4 分钟）
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = 等待转速上升
+chk-av8b-throttle = 油门：地面 IDLE
+chk-av8b-idle = 等待慢车：转速 28.5 %，ENG ST 回到 OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = 等待 INS：QUAL OK（约 3 分钟）
+chk-av8b-ins-nav = INS: NAV

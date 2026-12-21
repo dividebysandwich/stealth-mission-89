@@ -153,6 +153,7 @@ impl Effect {
         match self {
             Effect::Phantom(k) => k.sweep(),
             Effect::Viper(k) => k.sweep(),
+            Effect::Cold(k) => k.sweep(),
             _ => None,
         }
     }

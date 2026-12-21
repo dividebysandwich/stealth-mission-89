@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = EGI を待つ: アライメント完了（約 4 分）
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = 回転数の上昇を待つ
+chk-av8b-throttle = スロットル: 地上 IDLE
+chk-av8b-idle = アイドルを待つ: 回転数 28.5 %、ENG ST は OFF に戻る
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = INS を待つ: QUAL OK（約 3 分）
+chk-av8b-ins-nav = INS: NAV

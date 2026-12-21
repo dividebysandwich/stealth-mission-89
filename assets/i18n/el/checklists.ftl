@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Αναμονή για το EGI: ευθυγραμμισμένο (περίπου 4 λεπτά)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Αναμονή να ανέβουν οι στροφές
+chk-av8b-throttle = Μοχλός: IDLE εδάφους
+chk-av8b-idle = Αναμονή για ρελαντί: 28,5 % στροφές, το ENG ST πίσω στο OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Αναμονή για το INS: QUAL OK (περίπου 3 λεπτά)
+chk-av8b-ins-nav = INS: NAV

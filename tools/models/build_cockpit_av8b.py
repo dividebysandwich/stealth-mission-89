@@ -38,6 +38,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
@@ -113,15 +114,31 @@ def in_ufc(u, v):
     return abs(u) <= UFC_HALF and v < UFC_LINE
 
 
+# The consoles' flat tops (layout x <= -CONSOLE_U left, >= CONSOLE_U right), read looking forward:
+# layout x across a console from its middle at -/+ CONSOLE_MID, y aft from the consoles' front
+# (the cold start panels, `cold::av8b`).
+CONSOLE_U = 3000.0
+CONSOLE_MID = 3500.0
+FACE_UP = Vector((0.0, 0.0, 1.0))
+FORWARD = Vector((0.0, 1.0, 0.0))
+
+
 def point(u, v, offset=0.0):
     """A panel point: layout millimetres (u right, v down), raised `offset` m off its surface
     (the controller's face UFC_RAISE off the panel)."""
+    if abs(u) >= CONSOLE_U:
+        s = math.copysign(1, u)
+        mid = s * sum(CONSOLE_X) / 2
+        return Vector((mid + (u - s * CONSOLE_MID) / 1000, CONSOLE_Y[1] - v / 1000, CONSOLE_TOP + 0.004)) + FACE_UP * offset
     if in_ufc(u, v):
         offset += UFC_RAISE
     return PANEL_CENTRE + RIGHT * (u / 1000) - UP * (v / 1000) + NORMAL * offset
 
 
 def rotation(u=0.0, v=0.0):
+    if abs(u) >= CONSOLE_U:
+        # Facing up; up the layout = forward.
+        return Matrix((RIGHT, -FACE_UP, FORWARD)).transposed().to_quaternion()
     return Matrix((RIGHT, -NORMAL, UP)).transposed().to_quaternion()
 
 
@@ -718,6 +735,8 @@ for f in layout["faces"]:
         if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), 0.0, PLATE + 0.005)
+    elif cold_panels.build(globals(), f, PLATE):
+        pass
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
     else:
@@ -760,19 +779,35 @@ for s in (-1, 1):
     def side(x0, x1, y0, y1, rows):
         """A panel given for the right console (x outwards), mirrored on the left."""
         console_panel(*sorted((s * x0, s * x1)), y0, y1, [r if s > 0 else r[::-1] for r in rows])
-    side(0.23, 0.47, -0.29, -0.19, ["kKkk", "tgtt"])
+    # (The right console's aft end is the ELECTRICAL panel, `cold::av8b`.)
+    if s < 0:
+        side(0.23, 0.47, -0.29, -0.19, ["kKkk", "tgtt"])
     side(0.23, 0.47, -0.18, -0.08, ["ttttt", "kTkk"] if s > 0 else ["ttttt", "rgrgk"])
 for rows, rect in (
     (["kkk", "TTk", "krk"], (-0.47, -0.23, -0.07, 0.01)),  # behind the throttle quadrant
     (["k", "t", "r", "k"], (-0.47, -0.40, 0.04, 0.30)),  # outboard of the throttle's rails
-    (["kkkk", "tttt"], (-0.47, -0.23, 0.31, 0.41)),  # ahead of the quadrant
-    # The right console: comms, lights, the environmental controls.
+    # (Ahead of the quadrant: the ENGINE panel.) The right console: comms, lights, the
+    # environmental controls (the INS mode knob's panel by the keys).
     (["kKk", "ttt", "rr"], (0.23, 0.47, -0.07, 0.07)),
     (["bbbbb", "bbbbb", "bbbbb", "bbbbb"], (0.23, 0.35, 0.08, 0.20)),
-    (["kk", "tt", "kk"], (0.36, 0.47, 0.08, 0.20)),
     (["tkt", "KkK", "tttt", "kKk"], (0.23, 0.47, 0.21, 0.41)),
 ):
     console_panel(*rect, rows)
+# The cold start panels' plates (their engraved faces are the layout's) and the switches on them
+# that are not controls: ENGINE's APU GEN and EFC, ELECTRICAL's voltmeter knob (`cold::av8b`).
+for f in layout["faces"]:
+    if f["key"].startswith("Item(ColdPlate(") and abs(f["rect"][0]) >= CONSOLE_U:
+        panel_box("black", "black", f["rect"], PLATE)
+for key, dressing in (
+    ("Item(ColdPlate(Av8bEngine))", [("t", 26.0, 44.0), ("t", 164.0, 44.0)]),
+    ("Item(ColdPlate(Av8bElec))", [("k", 150.0, 50.0)]),
+):
+    x, y = faces[key][:2]
+    for c, du, dv in dressing:
+        if c == "t":
+            toggle(x + du, y + dv, PLATE, up=True)
+        else:
+            knob(x + du, y + dv, 0.008, 0.012, "dark", offset=PLATE)
 box("black", "black", (0.35, 0.255, CONSOLE_FACE + 0.007), (0.17, 0.06, 0.004))
 for s, y in ((-1, 0.36), (1, 0.06)):
     box("yellow", "yellow", (s * (CONSOLE_X[0] - 0.022), y, CONSOLE_TOP - 0.07), (0.012, 0.012, 0.08))

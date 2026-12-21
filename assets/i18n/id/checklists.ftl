@@ -31,3 +31,16 @@ chk-a10-cdu-egi = CDU, EGI: ON
 chk-a10-cicu-jtrs = CICU, JTRS: ON
 chk-a10-iffcc = IFFCC: ON
 chk-a10-egi-aligned = Tunggu EGI: selaras (sekitar 4 menit)
+
+## AV-8B
+chk-av8b-battery = BATTERY: BATT
+chk-av8b-gen = GEN: GEN
+chk-av8b-decs = DECS: ON
+chk-av8b-fuel = FUEL SHUTOFF: ON
+chk-av8b-eng-st = ENG ST: START
+chk-av8b-rpm = Tunggu RPM naik
+chk-av8b-throttle = Tuas gas: IDLE darat
+chk-av8b-idle = Tunggu idle: RPM 28,5 %, ENG ST kembali ke OFF
+chk-av8b-ins-gnd = INS: GND
+chk-av8b-ins-ready = Tunggu INS: QUAL OK (sekitar 3 menit)
+chk-av8b-ins-nav = INS: NAV
