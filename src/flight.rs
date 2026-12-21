@@ -17,6 +17,7 @@ use crate::input::{Action, ActionEvent, FlightControls};
 use crate::settings::{Settings, SetupSet};
 use crate::world::{Theater, WU, WorldPos, bevy_to_wu, wu_to_bevy};
 
+pub mod apu;
 pub mod arrest;
 pub mod catapult;
 pub mod checklist;
@@ -400,7 +401,7 @@ impl FlightConstants {
     }
 
     /// A-10C: slow (the classic model's top speed about 380 kt), 7.3 g, 10,700 lb of fuel burnt
-    /// sparingly by its turbofans.
+    /// sparingly by its turbofans, started on the APU's air (`cold::a10`).
     pub fn a10() -> Self {
         Self {
             thrust_to_knots: 5.2,
@@ -411,6 +412,7 @@ impl FlightConstants {
             bingo: 1800.0,
             max_gees: 117.0,
             roll_rate: 1.2,
+            start: Some(crate::cold::a10::TF34),
             aero: modern::Aero::A10,
             ..default()
         }

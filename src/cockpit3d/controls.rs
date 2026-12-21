@@ -125,6 +125,7 @@ impl Effect {
             | Effect::Phantom(_)
             | Effect::StrikeEagle(_)
             | Effect::Viper(_)
+            | Effect::Cold(_)
             | Effect::A10Clock(_)
             | Effect::Ifei(_) => {
                 return None;
@@ -170,6 +171,7 @@ impl Effect {
     pub fn back(self) -> Option<Effect> {
         match self {
             Effect::Viper(k) => k.back().map(Effect::Viper),
+            Effect::Cold(k) => k.back().map(Effect::Cold),
             _ => None,
         }
     }
@@ -183,6 +185,7 @@ impl Effect {
             Effect::Phantom(k) => Some(PanelKey::kind(k)),
             Effect::StrikeEagle(k) => Some(PanelKey::kind(k)),
             Effect::Viper(k) => Some(PanelKey::kind(k)),
+            Effect::Cold(k) => Some(PanelKey::kind(k)),
             _ => None,
         }
     }
@@ -369,6 +372,7 @@ pub(super) fn parse_effect(s: &str) -> Option<Effect> {
         ("Phantom", [key]) => Effect::Phantom(crate::phantom::Key::parse(key)?),
         ("StrikeEagle", [key]) => Effect::StrikeEagle(crate::strike_eagle::ufc::Key::parse(key)?),
         ("Viper", [key]) => Effect::Viper(crate::viper::Key::parse(key)?),
+        ("Cold", [key]) => Effect::Cold(crate::cold::Key::parse(key)?),
         ("A10Clock", [key]) => Effect::A10Clock(crate::warthog::ClockKey::parse(key)?),
         ("Ifei", [key]) => Effect::Ifei(crate::ifei::Key::parse(key)?),
         ("Console", [key, rest @ ..]) => {
@@ -480,6 +484,9 @@ pub(super) struct Fire<'w, 's> {
     /// The F-16's integrated control panel.
     icp: ResMut<'w, crate::viper::icp::Icp>,
     icp_keys: MessageReader<'w, 's, crate::viper::PressKey>,
+    /// The cold start panels of the types after the F-16 (`cold`).
+    cold: ResMut<'w, crate::cold::ColdStart>,
+    cold_keys: MessageReader<'w, 's, crate::cold::PressKey>,
     /// The A-10C's digital clock, timed by the game's clock.
     a10_clock: ResMut<'w, crate::warthog::Clock>,
     /// The F/A-18E's integrated fuel/engine indicator, and the flown aircraft (its own bingo
@@ -568,6 +575,10 @@ impl Fire<'_, '_> {
                 let out = PanelKeys::press(&mut *self.icp, key);
                 self.out(out);
             }
+            Effect::Cold(key) => {
+                let out = PanelKeys::press(&mut *self.cold, key);
+                self.out(out);
+            }
             Effect::Mfd(c) => {
                 self.mfd_commands.write(MfdCommand(c));
             }
@@ -623,6 +634,7 @@ impl Fire<'_, '_> {
             Effect::Phantom(k) => Some(shown(&*self.phantom, k)),
             Effect::StrikeEagle(k) => Some(shown(&*self.ufc, k)),
             Effect::Viper(k) => Some(shown(&*self.icp, k)),
+            Effect::Cold(k) => Some(shown(&*self.cold, k)),
             _ => None,
         }
     }
@@ -729,6 +741,7 @@ pub(super) fn interact(
         .chain(fire.ifei_keys.read().map(|k| Effect::Ifei(k.0)))
         .chain(fire.typhoon_keys.read().map(|k| Effect::Typhoon(k.0)))
         .chain(fire.icp_keys.read().map(|k| Effect::Viper(k.0)))
+        .chain(fire.cold_keys.read().map(|k| Effect::Cold(k.0)))
         // (Bound to a device button or a key: `hotas::ButtonTarget::Viper`.)
         .chain(pointer.icp.iter().map(|&k| Effect::Viper(k)))
         .collect();

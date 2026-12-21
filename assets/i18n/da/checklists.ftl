@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS: NORM, position bekræftet (ENTR)
 chk-f16-ins-ready = Vent på INS: status 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = Vent på APU: 100 % omdrejninger
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = Venstre gashåndtag: IDLE
+chk-a10-idle-left = Vent på venstre motor: tomgang, 56 % kerne
+chk-a10-throttle-right = Højre gashåndtag: IDLE
+chk-a10-idle-right = Vent på højre motor: tomgang
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = Vent på EGI: justeret (ca. 4 minutter)

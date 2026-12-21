@@ -564,7 +564,7 @@ menu-lined-up = IBDA FUQ IR-RUNWAY
         Mitfi: tibda fuq l-apron u tieħu t-taxi sar-runway; il-wingmen tiegħek jiġu warajk
 menu-cold-start = BIDU KIESAĦ
     .facts =
-        Mixgħul: fuq l-apron kollox mitfi: ibda l-magna, ixgħel l-avjonika u allinja l-INS (F-16)
+        Mixgħul: fuq l-apron kollox mitfi: ibda l-magna, ixgħel l-avjonika u allinja l-INS
         Mitfi: kollox mixgħul u allinjat
 menu-fly-vr = ITIR F'VR
     .facts =

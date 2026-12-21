@@ -115,8 +115,8 @@ pub struct Settings {
     /// `--apron-start`: the aircraft starts on the apron and taxies out to the runway (else
     /// lined up on it; single, career and campaign missions).
     pub apron_start: bool,
-    /// `--cold-start`: an F-16 starting on the apron has its avionics off and its INS to align
-    /// (`viper`).
+    /// `--cold-start`: an aircraft with a start procedure (`AircraftKind::cold_startable`)
+    /// starting on the apron has its engines, power and avionics off (`viper`, `cold`).
     pub cold_start: bool,
     /// `--tacview-real-time`: the flight is sent to Tacview while it is flown
     /// (tacview_real_time.rs).

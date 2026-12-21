@@ -564,7 +564,7 @@ menu-lined-up = START PÅ BANEN
         Fra: du starter på forpladsen og taxier ud til banen; dine wingmen taxier efter dig
 menu-cold-start = KOLDSTART
     .facts =
-        Til: på forpladsen er alt slukket: start motoren, tænd avionikken og opret INS (F-16)
+        Til: på forpladsen er alt slukket: start motoren, tænd avionikken og opret INS
         Fra: alt tændt og opretet
 menu-fly-vr = FLYV I VR
     .facts =

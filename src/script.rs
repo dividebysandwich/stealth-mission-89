@@ -277,6 +277,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::ifei::PressKey>,
     MessageWriter<'w, crate::typhoon::PressKey>,
     MessageWriter<'w, crate::viper::PressKey>,
+    MessageWriter<'w, crate::cold::PressKey>,
 );
 
 fn apply(
@@ -370,6 +371,13 @@ fn apply(
             {
                 // An F-16 ICP control (`press=Viper(Digit(4))`, `press=Viper(Entr)`).
                 presses.7.write(crate::viper::PressKey(key));
+            } else if let Some(key) = name
+                .strip_prefix("Cold(")
+                .and_then(|k| k.strip_suffix(')'))
+                .and_then(crate::cold::Key::parse)
+            {
+                // A cold start switch (`press=Cold(A10(Battery))`).
+                presses.8.write(crate::cold::PressKey(key));
             } else {
                 warn!("script: unknown action {name}");
             }

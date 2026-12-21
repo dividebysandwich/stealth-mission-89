@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C: everything is off and you start the engine and the avionics yourself (chapter 16.6). |
+| COLD START | With START LINED UP off, in the F-16C or the A-10C: everything is off and you start the engines and the avionics yourself (chapters 16.6 and 16.7). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -699,6 +699,10 @@ beside it; the countermeasures panel above, the up-front keypad (T-ILS, STPT, TI
 fire handles and caution panel, and a centre stick.
 
 ![The A-10C's cockpit](images/cockpit_a10.png)
+
+**Cold start.** With *COLD START* (chapter 1.2) the A-10C stands on the apron with its engines stopped
+and everything switched off. You start the APU, then the engines on its air, power up the avionics and
+align the EGI yourself: chapter 16.7 takes you through it.
 
 **Best for.** Close air support above all: guns, MANPADS and armour columns. It is the first choice
 for CAS missions, and a good escort for insertions.
@@ -6346,6 +6350,11 @@ three positions go one way with a click and back with a right click (VR: the tri
 thumbstick to the left). Once the HUD is on, it names the new position of the knobs. In OPTIONS >
 CONTROLS you can bind each of them to a button of your own.
 
+**The checklist, and AUTO START.** While you start, the kneeboard's BRIEF page lists the steps of the
+start and ticks them off as you do them. **Alt =** (AUTO START) hands the start to the crew: they work
+through the same checklist, a step every second or two, while you watch. Press it again to take over
+where they are; it stops by itself when the checklist is done.
+
 ### 16.6.1 The engine
 
 The two panels are on the left console behind the throttle: **ENG & JET START**, and **ELEC** aft of it.
@@ -6515,6 +6524,57 @@ to lock a Sidewinder with it, is in chapter 5.3.
 Release the brakes (**0**) and taxi. In a hurry you can take off with the engine running, the MMC on and
 the HUD turned up. You then fly without steerpoints until you align the INS in the air, which needs GPS
 (INFLT ALIGN).
+
+## 16.7 THE A-10C: STARTING UP
+
+With **COLD START** the A-10C stands on the apron with its engines stopped and every switch off, as
+in chapter 16.6 for the F-16C. Its start is simpler: the auxiliary power unit (APU) gives the power
+and the air, and each engine starts itself once its throttle leaves OFF. The kneeboard lists the
+steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6).
+
+| Step | Takes |
+|---|---|
+| Battery, inverter, generators, APU (16.7.1) | About 40 seconds |
+| Left engine, then right engine (16.7.2) | About 40 seconds each |
+| Avionics (16.7.3) | Seconds; the EGI aligns in about 4 minutes |
+
+![The right console: the auxiliary avionics panel (CDU, EGI) by the CDU's keys, ELECTRICAL POWER at the aft end](images/a10_start_panels.png)
+
+### 16.7.1 Power and the APU
+
+**ELECTRICAL POWER** is at the aft end of the right console, **ENGINE START** on the left console ahead
+of the throttle.
+
+1. **BATTERY** to **PWR**. The battery feeds the lights and starts the APU; on its own it lasts about
+   ten minutes.
+2. **INVERTER** to **STBY**: the standby instruments run on the battery.
+3. **AC GEN L** and **R** to **PWR**. They come on line by themselves once their engines idle.
+4. **APU** (ENGINE START) to **START**. Its RPM and EGT gauges, in the bottom row of the engine
+   instruments, come alive: the EGT peaks at about 700 degrees and settles as the RPM reaches 100 %.
+5. At 100 %, **APU GEN** to **PWR**: the avionics have power.
+
+### 16.7.2 The engines
+
+1. Left throttle from OFF to idle (**Alt [**). The APU's air turns the engine; at about 16 % core RPM the
+   fuel and the ignition come on by themselves. The ITT jumps to some 850 degrees and falls back as the
+   core reaches its idle of 56 %. Watch the CORE, FAN and ITT gauges.
+2. Right throttle from OFF to idle (**Alt ]**), the same way. (**Alt -** moves both throttles together.)
+3. With both engines at idle their generators carry the load: **APU GEN** to **OFF** and **APU** to **OFF**.
+
+There is no hot or hung start: the fuel control waits for the right speed. But without the APU's air a
+throttle at idle turns nothing, and without a generator the battery runs flat.
+
+### 16.7.3 The avionics
+
+1. **CDU** and **EGI** to **ON** (the auxiliary avionics panel on the right console, by the CDU's keys).
+   The EGI aligns standing still in about four minutes; until then the HUD shows no steerpoint. Moving
+   the aircraft interrupts it. From 1994 on it also holds its position with GPS.
+2. **CICU** and **JTRS** to **ON** (the bottom row of the armament HUD control panel, left of the left
+   MFCD). The MFCDs run their test and come on; the JTRS brings the datalink.
+3. **IFFCC** to **ON**: a click takes it from OFF to TEST, another to ON (a right click back). After a few
+   seconds the HUD comes on, and the weapons can be released.
+
+When the EGI's steerpoint shows on the HUD, release the brakes (**0**) and taxi.
 
 # APPENDICES
 

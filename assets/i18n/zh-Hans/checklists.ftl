@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS：NORM，确认位置（ENTR）
 chk-f16-ins-ready = 等待 INS：状态 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = 等待 APU：转速 100 %
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = 左油门：IDLE
+chk-a10-idle-left = 等待左发动机：慢车，核心 56 %
+chk-a10-throttle-right = 右油门：IDLE
+chk-a10-idle-right = 等待右发动机：慢车
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = 等待 EGI：对准完成（约 4 分钟）

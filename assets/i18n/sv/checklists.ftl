@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS: NORM, position bekräftad (ENTR)
 chk-f16-ins-ready = Vänta på INS: status 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = Vänta på APU: 100 % varvtal
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = Vänster gasreglage: IDLE
+chk-a10-idle-left = Vänta på vänster motor: tomgång, 56 % kärna
+chk-a10-throttle-right = Höger gasreglage: IDLE
+chk-a10-idle-right = Vänta på höger motor: tomgång
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = Vänta på EGI: inriktad (cirka 4 minuter)

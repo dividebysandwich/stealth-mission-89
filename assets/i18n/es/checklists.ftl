@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS: NORM, posición confirmada (ENTR)
 chk-f16-ins-ready = Esperar al INS: estado 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = Esperar al APU: 100 % de RPM
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = Gases izquierdos: IDLE
+chk-a10-idle-left = Esperar al motor izquierdo: ralentí, 56 % del núcleo
+chk-a10-throttle-right = Gases derechos: IDLE
+chk-a10-idle-right = Esperar al motor derecho: ralentí
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = Esperar al EGI: alineado (unos 4 minutos)

@@ -564,7 +564,7 @@ menu-lined-up = START PE PISTĂ
         Oprit: începi pe platformă și rulezi până la pistă; coechipierii rulează în urma ta
 menu-cold-start = PORNIRE LA RECE
     .facts =
-        Pornit: pe platformă totul este oprit: porniți motorul, alimentați avionica și aliniați INS-ul (F-16)
+        Pornit: pe platformă totul este oprit: porniți motorul, alimentați avionica și aliniați INS-ul
         Inactiv: totul pornit și aliniat
 menu-fly-vr = ZBOARĂ ÎN VR
     .facts =

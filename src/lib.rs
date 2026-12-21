@@ -36,6 +36,7 @@ mod catapult_crew;
 mod chat;
 mod cockpit;
 mod cockpit3d;
+mod cold;
 mod combat;
 mod crash_log;
 mod crew_chatter;
@@ -440,7 +441,7 @@ pub fn run() {
             tomcat::TomcatPlugin,
             phantom::PhantomPlugin,
             (strike_eagle::StrikeEaglePlugin, viper::ViperPlugin),
-            (ifei::IfeiPlugin, power_bus::PowerBusPlugin),
+            (ifei::IfeiPlugin, power_bus::PowerBusPlugin, cold::ColdPlugin),
             f35::F35Plugin,
             tornado::TornadoPlugin,
         ))

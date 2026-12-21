@@ -566,6 +566,15 @@ fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip>
             let panel = if k.left_console() || k.right_console() { "" } else { "ICP " };
             (format!("{panel}{legend}"), detail)
         }
+        // A cold start switch: its legend and what it does (a three-position one: how it turns
+        // back).
+        Effect::Cold(k) => {
+            let mut detail = t!(PanelKey::tip(k)).to_string();
+            if k.back().is_some() {
+                detail = format!("{detail}\n{}", t!("tip-knob-back"));
+            }
+            (PanelKey::label(k).replace('\n', " "), detail)
+        }
         // A display command from a panel cap (the F-4E's scope modes): what it does.
         Effect::Mfd(c) => (cmd_text(c), String::new()),
         // The A-10C's clock buttons: the legend and what it does.
@@ -796,7 +805,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         Elem::Phantom(..)
         | Elem::PhantomPlate(..)
         | Elem::ViperPlate(..)
-        | Elem::ViperLight(..) => return None,
+        | Elem::ViperLight(..)
+        | Elem::ColdPlate(..) => return None,
         // The A-10C's clock (the time of day), the countermeasures set control's windows and
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.

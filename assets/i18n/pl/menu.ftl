@@ -564,7 +564,7 @@ menu-lined-up = START NA PASIE
         Wył.: zaczynasz na płycie postojowej i kołujesz na pas; skrzydłowi kołują za tobą
 menu-cold-start = ZIMNY START
     .facts =
-        Wł.: na płycie wszystko jest wyłączone: uruchom silnik, włącz awionikę i wyrównaj INS (F-16)
+        Wł.: na płycie wszystko jest wyłączone: uruchom silnik, włącz awionikę i wyrównaj INS
         Wył.: wszystko włączone i wyrównane
 menu-fly-vr = LECIEĆ W VR
     .facts =

@@ -539,7 +539,13 @@ pub(super) fn animate_scene(
         return;
     }
     let a = &s.aircraft;
-    let c = crate::panel::DialContext { kind, clock: s.clock, antenna: (0.0, 0.0), power: true };
+    let c = crate::panel::DialContext {
+        kind,
+        clock: s.clock,
+        antenna: (0.0, 0.0),
+        power: true,
+        apu: (0.0, crate::flight::start::AMBIENT),
+    };
     let r = readings(a, &c, (Some(s.waypoint.0), Some(s.waypoint.1)));
     drive(parts.iter_mut(), a, &c, r, time.delta_secs(), &mut meshes);
 }

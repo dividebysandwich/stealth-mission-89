@@ -564,7 +564,7 @@ menu-lined-up = PARTENZA IN PISTA
         No: inizi sul piazzale e rulli fino alla pista; i tuoi gregari rullano dietro di te
 menu-cold-start = AVVIO A FREDDO
     .facts =
-        Sì: sul piazzale è tutto spento: avvia il motore, accendi l'avionica e allinea l'INS (F-16)
+        Sì: sul piazzale è tutto spento: avvia il motore, accendi l'avionica e allinea l'INS
         Disattivo: tutto acceso e allineato
 menu-fly-vr = VOLARE IN VR
     .facts =

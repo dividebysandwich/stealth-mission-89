@@ -109,8 +109,18 @@ UFC_UP = Vector((0.0, math.sin(UFC_TILT), math.cos(UFC_TILT)))
 UFC_NORMAL = Vector((0.0, -math.cos(UFC_TILT), math.sin(UFC_TILT)))
 
 
+# The consoles' flat tops (layout x <= -CONSOLE_U left, >= CONSOLE_U right), read looking forward:
+# layout x across a console from its middle at -/+ CONSOLE_MID, y aft from the consoles' front
+# (the cold start panels, `cold::a10`).
+CONSOLE_U = 3000.0
+CONSOLE_MID = 3500.0
+CONSOLE_FACE = CONSOLE_TOP + 0.004
+
+
 def section(u, v):
-    """1 the up-front controller, 0 the main panel."""
+    """1 the up-front controller, 0 the main panel, -2 / 2 the left / right console's top."""
+    if abs(u) >= CONSOLE_U:
+        return int(math.copysign(2, u))
     return 1 if v < UFC_LINE else 0
 
 
@@ -118,6 +128,9 @@ def basis(sec):
     """(across, normal towards the pilot, up) of a section."""
     if sec == 1:
         return RIGHT, UFC_NORMAL, UFC_UP
+    if abs(sec) == 2:
+        # Facing up; up the layout = forward.
+        return RIGHT, Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0))
     return RIGHT, NORMAL, UP
 
 
@@ -127,6 +140,10 @@ def point(u, v, offset=0.0):
     _, n, up = basis(sec)
     if sec == 1:
         p = UFC_CENTRE + RIGHT * (u / 1000) - up * ((v - UFC_V0) / 1000)
+    elif abs(sec) == 2:
+        s = math.copysign(1, u)
+        mid = s * sum(CONSOLE_X) / 2
+        p = Vector((mid + (u - s * CONSOLE_MID) / 1000, CONSOLE_Y[1] - v / 1000, CONSOLE_FACE))
     else:
         p = PANEL_CENTRE + RIGHT * (u / 1000) - up * (v / 1000)
     return p + n * offset
@@ -363,6 +380,24 @@ def control(key, r, offset, effect, kind):
     t = 0.002
     for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
         mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -height, cz), parent=hl, props={"no_shadow": True})
+
+
+def toggle_control(r, offset, effect):
+    """A toggle switch standing on a panel plate (its legends the plate's): a round nut, the lever
+    (the `moving` part, leaning about the control's X to its position) with a round tip."""
+    x, y, w, h = r
+    hw, hh = w / 2000, h / 2000
+    name = "control_" + "".join(ch if ch.isalnum() else "_" for ch in effect)
+    c = empty(name, rect_point(r, offset), rect_rotation(r), props={"control": effect, "kind": "toggle", "half": [hw, hh], "height": 0.018, "travel": 0.0})
+    mesh_object("metal", cylinder_mesh("metal", 0.0056, 0.0020, "metal", n=12), (0, 0, 0), parent=c)
+    mesh_object("dark", cylinder_mesh("dark", 0.0034, 0.0040, "dark", n=12), (0, 0, 0), parent=c)
+    moving = empty("moving", (0, 0, 0), parent=c, props={"moving": True})
+    mesh_object("metal", cylinder_mesh("metal", 0.0016, 0.0140, "metal", n=8), (0, 0, 0), parent=moving)
+    mesh_object("metal", cylinder_mesh("metal", 0.0026, 0.0035, "metal", centre=(0.0, -0.0140, 0.0), n=10), (0, 0, 0), parent=moving)
+    hl = empty("highlight", (0, 0, 0), parent=c, props={"highlight": True})
+    t = 0.0015
+    for (cx, cz, sx, sz) in ((0, hh + t, 2 * hw + 2 * t, t), (0, -hh - t, 2 * hw + 2 * t, t), (hw + t, 0, t, 2 * hh), (-hw - t, 0, t, 2 * hh)):
+        mesh_object("highlight", box_mesh("highlight", (sx, t, sz), "highlight"), (cx, -0.001, cz), parent=hl, props={"no_shadow": True})
 
 
 def screen(mat, r, offset, behind=None, round=False):
@@ -720,7 +755,8 @@ knob(-376.0, 215.0, 0.007, 0.010, "dark", offset=PLATE)
 for r_ in range(4):
     for c_ in range(3):
         u, v = -298.0 + 32.0 * c_, 92.0 + 40.0 * r_
-        if (r_, c_) in ((0, 2), (1, 2)):
+        # (Row 3's CICU, JTRS and IFFCC are controls: `cold::a10`.)
+        if (r_, c_) in ((0, 2), (1, 2)) or r_ == 3:
             continue
         toggle(u, v, PLATE, up=(r_ + c_) % 2 == 0)
 mesh_object("red", box_mesh("red", (0.014, 0.012, 0.022), "red", (0.0, -0.006, -0.002)), point(-298.0, 92.0, PLATE), rotation(-298.0, 92.0))
@@ -799,12 +835,14 @@ for f in layout["faces"]:
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), 0.0, PLATE + 0.005)
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
+    elif f["kind"] == "toggle":
+        toggle_control(f["rect"], PLATE, f["control"])
     else:
         control(f["key"], f["rect"], PLATE, f["control"], f["kind"])
 
 # --- side console panels: black plates on the consoles' tops round the throttle, the control
-# display unit and switch panels on the right one (dressing; none of them is a control)
-CONSOLE_FACE = CONSOLE_TOP + 0.004
+# display unit and switch panels on the right one (dressing; none of them is a control but the
+# cold start panels' switches, `cold::a10`)
 
 
 def fitting(c, p):
@@ -835,25 +873,39 @@ def console_panel(x0, x1, y0, y1, rows, h=0.006):
             fitting(c, Vector((x0 + (x1 - x0) * (j + 0.5) / len(row), y, CONSOLE_FACE + h)))
 
 
-for s in (-1, 1):
-    def side(x0, x1, y0, y1, rows):
-        """A panel given for the right console (x outwards), mirrored on the left."""
-        console_panel(*sorted((s * x0, s * x1)), y0, y1, [r if s > 0 else r[::-1] for r in rows])
-    # At the back, the width of the console.
-    side(0.23, 0.42, -0.29, -0.19, ["kKk", "tgt"])
-    side(0.23, 0.42, -0.18, -0.08, ["tttt", "kTk"] if s > 0 else ["tttt", "rgrg"])
+# At the back of the left console, the width of the console; the right one's aft end is the
+# ELECTRICAL POWER panel.
+console_panel(-0.42, -0.23, -0.29, -0.19, ["kKk", "tgt"])
+console_panel(-0.42, -0.23, -0.18, -0.08, ["tttt", "grgr"])
+console_panel(0.23, 0.42, -0.16, -0.08, ["tttt", "kTk"])
 for rows, rect in (
     (["kk", "TT", "kr"], (-0.42, -0.23, -0.07, 0.04)),  # behind the throttle
     (["k", "t", "r", "k"], (-0.42, -0.31, 0.06, 0.30)),  # outboard of its rails
     (["t", "k", "t"], (-0.245, -0.226, 0.06, 0.30)),  # inboard of them
-    (["kkk", "ttt"], (-0.42, -0.23, 0.31, 0.41)),  # ahead of them
-    # The right console: the control display unit's keys, switch panels.
+    # The right console: the control display unit's keys, switch panels (the auxiliary
+    # avionics panel right of the keys a cold start panel).
     (["kKk", "ttt", "rr"], (0.23, 0.42, -0.07, 0.07)),
     (["bbbbb", "bbbbb", "bbbbb", "bbbbb"], (0.23, 0.33, 0.08, 0.20)),
-    (["kk", "tt", "kk"], (0.34, 0.42, 0.08, 0.20)),
     (["tkt", "bbbbbb", "bbbbbb", "kKk"], (0.23, 0.42, 0.21, 0.41)),
 ):
     console_panel(*rect, rows)
+# The cold start panels' plates on the consoles (their engraved faces are the layout's), the
+# switches and knobs on them that are not controls: ENGINE START's fuel flow and operation
+# switches, ELECTRICAL POWER's EMER FLOOD, the AAP's STEER PT and PAGE knobs (`cold::a10`).
+for f in layout["faces"]:
+    if f["key"].startswith("Item(ColdPlate(") and abs(f["rect"][0]) >= CONSOLE_U:
+        panel_box("black", "black", f["rect"], PLATE)
+for key, dressing in (
+    ("Item(ColdPlate(A10EngStart))", [("t", 22.0, 44.0), ("t", 50.0, 44.0), ("t", 140.0, 44.0), ("t", 168.0, 44.0)]),
+    ("Item(ColdPlate(A10Elec))", [("t", 118.0, 40.0)]),
+    ("Item(ColdPlate(A10Aap))", [("k", 22.0, 92.0), ("k", 58.0, 92.0)]),
+):
+    x, y = faces[key][:2]
+    for c, du, dv in dressing:
+        if c == "t":
+            toggle(x + du, y + dv, PLATE, up=True)
+        else:
+            knob(x + du, y + dv, 0.008, 0.012, "dark", offset=PLATE)
 # The control display unit's screen on the right console, dark.
 box("black", "black", (0.33, 0.255, CONSOLE_FACE + 0.007), (0.15, 0.06, 0.004))
 # Yellow handles on the consoles' inner faces by the pilot's knees.

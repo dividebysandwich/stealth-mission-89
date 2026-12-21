@@ -564,7 +564,7 @@ menu-lined-up = ŠTART NA DRÁHE
         Vypnuté: začnete na odstavnej ploche a rolujete na dráhu; wingmani rolujú za vami
 menu-cold-start = STUDENÝ ŠTART
     .facts =
-        Zap.: na stojisku je všetko vypnuté: naštartujte motor, zapnite avioniku a vyrovnajte INS (F-16)
+        Zap.: na stojisku je všetko vypnuté: naštartujte motor, zapnite avioniku a vyrovnajte INS
         Vyp.: všetko zapnuté a zrovnané
 menu-fly-vr = LIETAŤ VO VR
     .facts =

@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS: NORM, posisi dikonfirmasi (ENTR)
 chk-f16-ins-ready = Tunggu INS: status 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = Tunggu APU: 100 % RPM
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = Tuas gas kiri: IDLE
+chk-a10-idle-left = Tunggu mesin kiri: idle, inti 56 %
+chk-a10-throttle-right = Tuas gas kanan: IDLE
+chk-a10-idle-right = Tunggu mesin kanan: idle
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = Tunggu EGI: selaras (sekitar 4 menit)

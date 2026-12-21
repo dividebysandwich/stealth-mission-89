@@ -991,6 +991,186 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(ColdPlate(A10EngStart))",
+      "kind": null,
+      "rect": [
+        -3595.0,
+        10.0,
+        190.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(A10Elec))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        590.0,
+        190.0,
+        120.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(A10Aap))",
+      "kind": null,
+      "rect": [
+        3515.0,
+        220.0,
+        80.0,
+        120.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(A10Ahcp))",
+      "kind": null,
+      "rect": [
+        -319.0,
+        66.0,
+        102.0,
+        168.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(ApuGen))",
+      "key": "Item(Label(\"APU GEN\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3424.0,
+        621.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Inverter))",
+      "key": "Item(Label(\"INVERTER\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3470.0,
+        621.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Battery))",
+      "key": "Item(Label(\"BATTERY\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3562.0,
+        621.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(AcGenL))",
+      "key": "Item(Label(\"AC GEN L\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3470.0,
+        673.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(AcGenR))",
+      "key": "Item(Label(\"AC GEN R\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3516.0,
+        673.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Apu))",
+      "key": "Item(Label(\"APU START\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -3507.0,
+        45.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Cdu))",
+      "key": "Item(Label(\"CDU\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3530.0,
+        248.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Egi))",
+      "key": "Item(Label(\"EGI\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3566.0,
+        248.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Cicu))",
+      "key": "Item(Label(\"CICU\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -305.0,
+        203.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Jtrs))",
+      "key": "Item(Label(\"JTRS\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -273.0,
+        203.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(A10(Iffcc(true)))",
+      "key": "Item(Label(\"IFFCC\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        -241.0,
+        203.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",

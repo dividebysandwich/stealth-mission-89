@@ -1239,6 +1239,7 @@ impl PanelParams<'_, '_> {
             clock: self.clock.start_seconds + self.clock.elapsed.unwrap_or(a.time),
             antenna: (self.mfd.av.fcr_el, self.mfd.av.fcr_scan().elevation.to_degrees()),
             power: self.bus.gauges,
+            apu: self.bus.apu.unwrap_or((0.0, crate::flight::start::AMBIENT)),
         }
     }
 
@@ -1427,6 +1428,8 @@ pub struct DialContext {
     pub antenna: (f32, f32),
     /// The instruments have electrical power (the F-16's with its generators on line).
     pub power: bool,
+    /// The APU's speed (%) and exhaust temperature (`power_bus::Bus::apu`).
+    pub apu: (f32, f32),
 }
 
 /// What a needle instrument of aircraft `a` shows (`draw_dial`'s units).
@@ -1496,8 +1499,8 @@ pub fn dial_value_of(a: &Aircraft, c: &DialContext, dial: Dial) -> f32 {
         Dial::EngFan(i) => engines_of(c.kind, a).fan[i as usize],
         Dial::EngOil(i) => engines_of(c.kind, a).oil[i as usize],
         // The APU is shut down in flight: no speed, its exhaust cold.
-        Dial::ApuRpm => 0.0,
-        Dial::ApuEgt => 0.0,
+        Dial::ApuRpm => c.apu.0,
+        Dial::ApuEgt => c.apu.1,
         Dial::Engines => engines_of(c.kind, a).core[0],
         Dial::FuelQuantity => a.fuel.max(0.0),
         // The wing's sweep (degrees: 20 fully forward, 68 fully back).

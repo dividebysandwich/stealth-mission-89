@@ -38,6 +38,8 @@ pub struct Bus {
     pub gauges: bool,
     /// The ENGINE warning light: an engine below idle with the lights powered.
     pub engine_light: bool,
+    /// The APU's speed (%) and exhaust temperature for its gauges (an aircraft with one).
+    pub apu: Option<(f32, f32)>,
 }
 
 impl Default for Bus {
@@ -50,6 +52,7 @@ impl Default for Bus {
             rwr: true,
             gauges: true,
             engine_light: false,
+            apu: None,
         }
     }
 }
@@ -65,6 +68,7 @@ impl Bus {
             rwr: ac,
             gauges: ac,
             engine_light: false,
+            apu: None,
         }
     }
 }

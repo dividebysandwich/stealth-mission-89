@@ -564,7 +564,7 @@ menu-lined-up = TOSAIGH AR AN RÚIDBHEALACH
         As: tosaíonn tú ar an aprún agus tacsálann tú go dtí an rúidbhealach; tacsálann do sciathánaithe i do dhiaidh
 menu-cold-start = TOSÚ FUAR
     .facts =
-        Ar siúl: tá gach rud múchta ar an naprún: dúisigh an t-inneall, cuir an eitleonaic ar siúl agus ailínigh an INS (F-16)
+        Ar siúl: tá gach rud múchta ar an naprún: dúisigh an t-inneall, cuir an eitleonaic ar siúl agus ailínigh an INS
         As: gach rud ar siúl agus ailínithe
 menu-fly-vr = EITIL I VR
     .facts =

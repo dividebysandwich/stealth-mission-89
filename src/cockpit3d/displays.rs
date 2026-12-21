@@ -55,6 +55,8 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::F14 | PanelStyle::F14Rio => 2 * ATLAS,
         // The F-16's panel plates, engraved finer than the rest (`viper::plates`).
         PanelStyle::F16 => 4 * ATLAS,
+        // The A-10C's cold start plates (`cold::plates`).
+        PanelStyle::A10 => 4 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.
@@ -176,6 +178,31 @@ pub(super) struct TrackCamScreen(pub MfdSide);
 const ATLAS_GAP: i32 = 4;
 /// Mip levels of the instrument atlas: the full size, half and quarter.
 const ATLAS_MIPS: usize = 3;
+
+/// The atlas texels each face takes. A 3D instrument's face takes none (`super::instruments`),
+/// nor does a control with no face; a panel's plate takes more texels than the panel's (its
+/// small engraving).
+fn face_sizes(layout: &PanelLayout, faces: &[(Face, PxRect)]) -> Vec<(i32, i32)> {
+    let k = atlas_scale(layout.style);
+    faces
+        .iter()
+        .enumerate()
+        .map(|(i, (f, r))| {
+            if super::instruments::face_model(layout.style, *f).is_some() || faceless(layout, i) {
+                (0, 0)
+            } else if let Face::Item(Elem::ViperPlate(_)) = f {
+                texels(r, crate::viper::plates::TEXELS)
+            } else if let Face::Item(Elem::ColdPlate(_)) = f {
+                let k = crate::cold::plates::TEXELS;
+                ((r.w * k).ceil() as i32, (r.h * k).ceil() as i32)
+            } else if let Face::Item(Elem::ViperLight(l)) = f {
+                texels(r, if crate::viper::plates::panel_light(*l) { 4 } else { k })
+            } else {
+                texels(r, k)
+            }
+        })
+        .collect()
+}
 
 /// Packs rectangles into the atlas in rows, tallest first (rows of similar heights waste
 /// little); the slots come back in the order of `sizes`.
@@ -303,25 +330,7 @@ pub(super) fn panel_materials(
     let faces = atlas_faces(layout);
     let k = atlas_scale(layout.style);
     let rows = atlas_rows(layout.style);
-    // A 3D instrument's face takes no room (`super::instruments`).
-    // Nor does a control with no face; a panel's plate takes more texels than the panel's (its
-    // small engraving).
-    let sizes: Vec<(i32, i32)> = faces
-        .iter()
-        .enumerate()
-        .map(|(i, (f, r))| {
-            if super::instruments::face_model(layout.style, *f).is_some() || faceless(layout, i) {
-                (0, 0)
-            } else if let Face::Item(Elem::ViperPlate(_)) = f {
-                texels(r, crate::viper::plates::TEXELS)
-            } else if let Face::Item(Elem::ViperLight(l)) = f {
-                texels(r, if crate::viper::plates::panel_light(*l) { 4 } else { k })
-            } else {
-                texels(r, k)
-            }
-        })
-        .collect();
-    let slots = pack(&sizes, rows);
+    let slots = pack(&face_sizes(layout, &faces), rows);
     let uv = |s: &[i32; 4]| {
         let n = Vec2::new(ATLAS as f32, rows as f32);
         (
@@ -1360,6 +1369,7 @@ pub(super) fn update_displays(
                 | Elem::Phantom(_)
                 | Elem::PhantomPlate(_)
                 | Elem::ViperPlate(_)
+                | Elem::ColdPlate(_)
                 | Elem::Label(..),
             ) => true,
             Face::Button(id, _) => !lit[id as usize],
@@ -1572,6 +1582,10 @@ pub(super) fn update_displays(
                 crate::viper::plates::draw(c, r, plate);
                 inked
             }
+            Face::Item(Elem::ColdPlate(plate)) => {
+                crate::cold::plates::draw(c, r, plate);
+                inked
+            }
             Face::Item(Elem::ViperLight(light)) => {
                 let on = d.panel.icp.start.lit(light);
                 crate::viper::plates::draw_light(c, &fonts, r, light, on, k, t);
@@ -1760,20 +1774,8 @@ mod tests {
             PanelStyle::F15eWso,
         ] {
             let layout = PanelLayout::for_style(style);
-            let k = atlas_scale(style);
             let rows = atlas_rows(style);
-            // (As `panel_materials`: a 3D instrument's face takes no room.)
-            let sizes: Vec<(i32, i32)> = atlas_faces(&layout)
-                .iter()
-                .map(|(f, r)| {
-                    if super::super::instruments::face_model(style, *f).is_some() {
-                        (0, 0)
-                    } else {
-                        texels(r, k)
-                    }
-                })
-                .collect();
-            let slots = pack(&sizes, rows);
+            let slots = pack(&face_sizes(&layout, &atlas_faces(&layout)), rows);
             let used = slots.iter().map(|s| s[1] + s[3]).max().unwrap_or(0);
             println!("{style:?}: {} faces, atlas rows used {used}/{rows}", slots.len());
         }

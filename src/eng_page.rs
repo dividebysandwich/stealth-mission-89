@@ -146,6 +146,8 @@ impl Eng {
         let spec = k.and_then(|k| k.start.as_ref());
         for i in 0..MAX_ENGINES {
             if let Some(c) = a.core(i.min(crate::flight::start::MAX_CORES - 1), spec) {
+                let idle = spec.map_or(60.0, |s| s.idle_rpm);
+                e.fan[i] = 35.0 * (c.rpm / idle).min(1.0);
                 e.core[i] = c.rpm;
                 e.temp[i] = c.temp;
                 e.oil[i] = 25.0 * (c.rpm / 60.0).min(1.0);

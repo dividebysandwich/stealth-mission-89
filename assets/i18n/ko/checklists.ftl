@@ -14,3 +14,20 @@ chk-f16-sensors = SNSR PWR: RIGHT HDPT, FCR, RDR ALT ON
 chk-f16-ins-norm = INS: NORM, 위치 확인 (ENTR)
 chk-f16-ins-ready = INS 대기: 상태 10
 chk-f16-ins-nav = INS: NAV
+
+## A-10C
+chk-a10-battery = BATTERY: PWR
+chk-a10-inverter = INVERTER: STBY
+chk-a10-ac-gens = AC GEN L, R: PWR
+chk-a10-apu = APU: START
+chk-a10-apu-ready = APU 대기: RPM 100 %
+chk-a10-apu-gen = APU GEN: PWR
+chk-a10-throttle-left = 왼쪽 스로틀: IDLE
+chk-a10-idle-left = 왼쪽 엔진 대기: 아이들, 코어 56 %
+chk-a10-throttle-right = 오른쪽 스로틀: IDLE
+chk-a10-idle-right = 오른쪽 엔진 대기: 아이들
+chk-a10-apu-off = APU GEN: OFF, APU: OFF
+chk-a10-cdu-egi = CDU, EGI: ON
+chk-a10-cicu-jtrs = CICU, JTRS: ON
+chk-a10-iffcc = IFFCC: ON
+chk-a10-egi-aligned = EGI 대기: 정렬 완료 (약 4분)

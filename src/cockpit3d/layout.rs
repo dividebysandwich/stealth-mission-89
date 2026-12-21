@@ -238,6 +238,8 @@ pub enum Effect {
     Typhoon(crate::typhoon::Key),
     /// A control of the F-16's integrated control panel (`viper`).
     Viper(crate::viper::Key),
+    /// A cold start switch of another type (`cold`: the A-10C's power and start panels).
+    Cold(crate::cold::Key),
 }
 
 /// The buttons of an air defence console or the drone command center's (`Console(Fire)`,
@@ -351,6 +353,9 @@ pub enum Elem {
     ViperPlate(crate::viper::plates::Plate),
     /// An F-16 light of its electrics and engine start (`viper::start`).
     ViperLight(crate::viper::start::Light),
+    /// A cold start panel's whole plate with its engraved legends (`cold::plates`), its
+    /// switches standing on it.
+    ColdPlate(crate::cold::plates::Plate),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -2188,6 +2193,39 @@ impl PanelLayout {
             let i = k + 1;
             let r = rect(-74.0 + 37.0 * (i % 4) as f32, 264.0 + 16.0 * (i / 4) as f32, 35.0, 13.0);
             put(elem, r, None, false);
+        }
+
+        // The cold start panels (`cold::a10`): their plates, the switches standing on them.
+        // ENGINE START on the left console's top and ELECTRICAL POWER and the AAP on the
+        // right one's (layout x across a console from its middle at -/+ CONSOLE_MID, y aft
+        // from the consoles' front; read looking forward), the AHCP on the front panel.
+        {
+            use crate::cold::Key::A10 as C;
+            use crate::cold::a10::{self as hog, Key as H};
+            use crate::cold::plates::Plate;
+            for (plate, at) in A10_PLATES {
+                let size = plate.size();
+                put(Elem::ColdPlate(plate), rect(at.0, at.1, size.0, size.1), None, false);
+            }
+            let switches = [
+                (Plate::A10Elec, hog::APU_GEN, H::ApuGen),
+                (Plate::A10Elec, hog::INVERTER, H::Inverter),
+                (Plate::A10Elec, hog::BATTERY, H::Battery),
+                (Plate::A10Elec, hog::AC_GEN[0], H::AcGenL),
+                (Plate::A10Elec, hog::AC_GEN[1], H::AcGenR),
+                (Plate::A10EngStart, hog::APU, H::Apu),
+                (Plate::A10Aap, hog::CDU, H::Cdu),
+                (Plate::A10Aap, hog::EGI, H::Egi),
+                (Plate::A10Ahcp, hog::ahcp_switch(3, 0), H::Cicu),
+                (Plate::A10Ahcp, hog::ahcp_switch(3, 1), H::Jtrs),
+                (Plate::A10Ahcp, hog::ahcp_switch(3, 2), H::Iffcc(true)),
+            ];
+            for (plate, at, key) in switches {
+                let (x, y) = a10_plate(plate);
+                let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+                let label = crate::cockpit3d::PanelKey::label(C(key));
+                put(Elem::Label(label, LEGEND.0, LEGEND.1), r, Some(E::Cold(C(key))), false);
+            }
         }
 
         // The MFCDs' screens: the HIRES canvas' shape, 150 mm wide.
@@ -4244,6 +4282,21 @@ impl PanelLayout {
     }
 }
 
+/// The A-10C's cold start plates' top left (`cold::a10`; on the consoles layout x across a
+/// console from its middle at -/+ 3500, y aft from the consoles' front): ENGINE START ahead of the throttle on the left console, ELECTRICAL POWER aft
+/// and the AAP ahead of the CDU on the right one, the AHCP on the front panel.
+const A10_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 4] = [
+    (crate::cold::plates::Plate::A10EngStart, (-3595.0, 10.0)),
+    (crate::cold::plates::Plate::A10Elec, (3405.0, 590.0)),
+    (crate::cold::plates::Plate::A10Aap, (3515.0, 220.0)),
+    (crate::cold::plates::Plate::A10Ahcp, (-319.0, 66.0)),
+];
+
+/// A cold start plate's top left on the A-10C's panels.
+fn a10_plate(plate: crate::cold::plates::Plate) -> (f32, f32) {
+    A10_PLATES.iter().find(|(p, _)| *p == plate).map_or((0.0, 0.0), |(_, at)| *at)
+}
+
 /// Width of the data entry display on the F-16 and F-117A panels (mm); its height keeps its canvas' shape.
 const DED_W: f32 = 120.0;
 /// The F-16's AVIONICS POWER plate's top left on the right console (`viper::plates::SIZE`
@@ -4362,7 +4415,12 @@ mod tests {
             let mut rects: Vec<PxRect> = l
                 .items
                 .iter()
-                .filter(|p| !matches!(p.elem, Elem::PhantomPlate(_) | Elem::ViperPlate(_)))
+                .filter(|p| {
+                    !matches!(
+                        p.elem,
+                        Elem::PhantomPlate(_) | Elem::ViperPlate(_) | Elem::ColdPlate(_)
+                    )
+                })
                 .map(|p| p.rect)
                 .collect();
             rects.push(l.adi);

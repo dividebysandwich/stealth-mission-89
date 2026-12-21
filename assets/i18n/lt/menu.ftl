@@ -564,7 +564,7 @@ menu-lined-up = PRADĖTI KILIMO TAKE
         Išjungta: pradedate perone ir riedate į kilimo taką; sparnininkai rieda paskui jus
 menu-cold-start = ŠALTAS PALEIDIMAS
     .facts =
-        Įjungta: perone viskas išjungta: paleiskite variklį, įjunkite avioniką ir suderinkite INS (F-16)
+        Įjungta: perone viskas išjungta: paleiskite variklį, įjunkite avioniką ir suderinkite INS
         Išj.: viskas įjungta ir išlyginta
 menu-fly-vr = SKRISTI VR
     .facts =
