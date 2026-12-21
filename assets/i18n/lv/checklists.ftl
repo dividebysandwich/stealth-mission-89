@@ -44,3 +44,20 @@ chk-av8b-idle = Gaidiet tukšgaitu: 28,5 % apgriezienu, ENG ST atpakaļ uz OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Gaidiet INS: QUAL OK (apmēram 3 minūtes)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Gaidiet APU READY gaismu
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Gaidiet 25 % labajam dzinējam
+chk-fa18-throttle-right = Labā droseles svira: IDLE
+chk-fa18-idle-right = Gaidiet labo dzinēju: tukšgaita, ENG CRANK izslēdzas pats
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Gaidiet 25 % kreisajam dzinējam
+chk-fa18-throttle-left = Kreisā droseles svira: IDLE
+chk-fa18-idle-left = Gaidiet kreiso dzinēju: tukšgaita
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Gaidiet INS: OK (apmēram 8 minūtes)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Gaidiet, līdz APU izslēdzas pats

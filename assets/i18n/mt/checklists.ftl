@@ -44,3 +44,20 @@ chk-av8b-idle = Stenna l-idle: 28.5 % RPM, ENG ST lura għal OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Stenna l-INS: QUAL OK (madwar 3 minuti)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Stenna d-dawl READY tal-APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Stenna 25 % fuq il-magna tal-lemin
+chk-fa18-throttle-right = Throttle tal-lemin: IDLE
+chk-fa18-idle-right = Stenna l-magna tal-lemin: idle, ENG CRANK jintefa waħdu
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Stenna 25 % fuq il-magna tax-xellug
+chk-fa18-throttle-left = Throttle tax-xellug: IDLE
+chk-fa18-idle-left = Stenna l-magna tax-xellug: idle
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Stenna l-INS: OK (madwar 8 minuti)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Stenna li l-APU jintefa waħdu

@@ -44,3 +44,20 @@ chk-av8b-idle = Odota tyhjäkäyntiä: 28,5 % kierroksia, ENG ST takaisin OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Odota INS:ää: QUAL OK (noin 3 minuuttia)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Odota APU:n READY-valoa
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Odota 25 % oikeassa moottorissa
+chk-fa18-throttle-right = Oikea kaasuvipu: IDLE
+chk-fa18-idle-right = Odota oikeaa moottoria: tyhjäkäynti, ENG CRANK palaa itse
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Odota 25 % vasemmassa moottorissa
+chk-fa18-throttle-left = Vasen kaasuvipu: IDLE
+chk-fa18-idle-left = Odota vasenta moottoria: tyhjäkäynti
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Odota INS:ää: OK (noin 8 minuuttia)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Odota, että APU sammuu itse

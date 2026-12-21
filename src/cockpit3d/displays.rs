@@ -47,7 +47,7 @@ const ATLAS: usize = 512;
 /// buttons); four times in the F-16's (its panel plates).
 fn atlas_rows(style: PanelStyle) -> usize {
     match style {
-        PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r | PanelStyle::Fa18e => 2 * ATLAS,
+        PanelStyle::Oh58 | PanelStyle::Oh58Cpg | PanelStyle::Mh60r => 2 * ATLAS,
         // The F-117A's instruments are the size of the contributed cockpit's cases.
         PanelStyle::Modern => 2 * ATLAS,
         // The A-6's many round instruments, pushbuttons and legends.
@@ -59,6 +59,7 @@ fn atlas_rows(style: PanelStyle) -> usize {
         PanelStyle::A10 => 4 * ATLAS,
         // The AV-8B's (`cold::plates`).
         PanelStyle::Av8b => 3 * ATLAS,
+        PanelStyle::Fa18e => 4 * ATLAS,
         // The F-111's whole panel in either seat: three MFDs' bezel buttons, the tapes.
         PanelStyle::F111 | PanelStyle::F111Wso => 2 * ATLAS,
         // The F-4E's many round instruments and its knobs' legend plates.
@@ -1471,26 +1472,32 @@ pub(super) fn update_displays(
                     Vec2::new(r[0] as f32, r[1] as f32),
                     Vec2::new((r[0] + r[2]) as f32, (r[1] + r[3]) as f32),
                 );
-                match face {
-                    crate::ifei::Face::Engine => {
-                        if let Ok((a, _)) = d.mfd.aircraft.single() {
-                            let kind = d.mfd.state.av.aircraft;
-                            let e = crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
-                            crate::emd::draw_ifei(c, lo, hi, &e);
+                // (Dark without any power, `power_bus`.)
+                if !d.panel.bus.lamps {
+                    c.fill_rect(r[0], r[1], r[2], r[3], crate::avionics::BLACK);
+                } else {
+                    match face {
+                        crate::ifei::Face::Engine => {
+                            if let Ok((a, _)) = d.mfd.aircraft.single() {
+                                let kind = d.mfd.state.av.aircraft;
+                                let e =
+                                    crate::eng_page::Eng::of(kind, a, d.mfd.constants.as_deref());
+                                crate::emd::draw_ifei(c, lo, hi, &e);
+                            }
                         }
-                    }
-                    crate::ifei::Face::Fuel => {
-                        let (fuel, int) = d
-                            .mfd
-                            .aircraft
-                            .single()
-                            .map_or((0.0, 0.0), |(a, _)| (a.fuel, a.internal_fuel()));
-                        crate::ifei::draw_fuel(c, lo, hi, fuel, int, d.panel.bingo());
-                    }
-                    crate::ifei::Face::Time => {
-                        let day = d.panel.dial_value(Dial::Clock);
-                        let now = d.panel.time.elapsed_secs_f64();
-                        crate::ifei::draw_time(c, lo, hi, day, d.panel.ifei.elapsed(now));
+                        crate::ifei::Face::Fuel => {
+                            let (fuel, int) = d
+                                .mfd
+                                .aircraft
+                                .single()
+                                .map_or((0.0, 0.0), |(a, _)| (a.fuel, a.internal_fuel()));
+                            crate::ifei::draw_fuel(c, lo, hi, fuel, int, d.panel.bingo());
+                        }
+                        crate::ifei::Face::Time => {
+                            let day = d.panel.dial_value(Dial::Clock);
+                            let now = d.panel.time.elapsed_secs_f64();
+                            crate::ifei::draw_time(c, lo, hi, day, d.panel.ifei.elapsed(now));
+                        }
                     }
                 }
                 true
@@ -1587,6 +1594,11 @@ pub(super) fn update_displays(
             Face::Item(Elem::ColdPlate(plate)) => {
                 crate::cold::plates::draw(c, r, plate);
                 inked
+            }
+            Face::Item(Elem::ColdLight(light)) => {
+                let on = d.panel.cold.lit(light);
+                crate::cold::draw_light(c, r, on);
+                on
             }
             Face::Item(Elem::ViperLight(light)) => {
                 let on = d.panel.icp.start.lit(light);

@@ -44,3 +44,20 @@ chk-av8b-idle = Fan le díomhaoin: 28.5 % RPM, ENG ST ar ais ar OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Fan leis an INS: QUAL OK (thart ar 3 nóiméad)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Fan le solas READY an APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Fan le 25 % ar an inneall deas
+chk-fa18-throttle-right = Scóig dheas: IDLE
+chk-fa18-idle-right = Fan leis an inneall deas: díomhaoin, múchann ENG CRANK leis féin
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Fan le 25 % ar an inneall clé
+chk-fa18-throttle-left = Scóig chlé: IDLE
+chk-fa18-idle-left = Fan leis an inneall clé: díomhaoin
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Fan leis an INS: OK (thart ar 8 nóiméad)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Fan go múchfaidh an APU leis féin

@@ -44,3 +44,20 @@ chk-av8b-idle = Pričekajte prazni hod: 28,5 % okretaja, ENG ST natrag na OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Pričekajte INS: QUAL OK (oko 3 minute)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Pričekajte svjetlo READY na APU-u
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Pričekajte 25 % na desnom motoru
+chk-fa18-throttle-right = Desna ručica gasa: IDLE
+chk-fa18-idle-right = Pričekajte desni motor: prazni hod, ENG CRANK se sam isključi
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Pričekajte 25 % na lijevom motoru
+chk-fa18-throttle-left = Lijeva ručica gasa: IDLE
+chk-fa18-idle-left = Pričekajte lijevi motor: prazni hod
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Pričekajte INS: OK (oko 8 minuta)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Pričekajte da se APU sam ugasi

@@ -37,6 +37,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 layout_path, out = sys.argv[sys.argv.index("--") + 1:][:2]
@@ -166,16 +167,29 @@ def raised(u, v):
     return 0.0
 
 
+# The consoles' flat tops (layout x <= -CONSOLE_U left, >= CONSOLE_U right), read looking forward:
+# layout x across a console from its middle (CONSOLE_MID_X) at -/+ CONSOLE_MID, y aft from the
+# consoles' front (the cold start panels, `cold::hornet`).
+CONSOLE_U = 3000.0
+CONSOLE_MID = 3500.0
+CONSOLE_MID_X = 0.33
+
+
 def point(u, v, offset=0.0):
     """A panel point: layout millimetres (u right, v down), raised `offset` m off its surface
     (the upper tier's and the controller's faces `raised` off the panel)."""
+    if abs(u) >= CONSOLE_U:
+        s = math.copysign(1, u)
+        return Vector((s * CONSOLE_MID_X + (u - s * CONSOLE_MID) / 1000, CONSOLE_Y[1] - v / 1000, CONSOLE_TOP + 0.004 + offset))
     offset += raised(u, v)
     return PANEL_CENTRE + RIGHT * (u / 1000) - UP * (v / 1000) + NORMAL * offset
 
 
 def rotation(u=0.0, v=0.0):
     """The panel's frame at (u, v): x right, -y into it, z up it; the controller's face leaning
-    forward UFC_TILT."""
+    forward UFC_TILT; a console's top facing up, forward up it."""
+    if abs(u) >= CONSOLE_U:
+        return Matrix((RIGHT, Vector((0.0, 0.0, -1.0)), Vector((0.0, 1.0, 0.0)))).transposed().to_quaternion()
     up, normal = UP, NORMAL
     if in_ufc(u, v):
         c, s = math.cos(UFC_TILT), math.sin(UFC_TILT)
@@ -749,6 +763,8 @@ for f in layout["faces"]:
         if f["key"].startswith("Item(Dial(") and not f["round"] and f["key"] not in INSTRUMENTS:
             x, y, w, h = f["rect"]
             frame("black", (x - 2.0, y - 2.0, w + 4.0, h + 4.0), (x, y, w, h), 0.0, PLATE + 0.004)
+    elif cold_panels.build(globals(), f, PLATE):
+        pass
     elif f["kind"] == "osb":
         control(f["key"], f["rect"], BEZEL, f["control"], "osb")
     elif on_glass:
@@ -801,16 +817,22 @@ for rows, rect in (
     (["kkk", "TTk", "tgt"], (-0.44, -0.22, -0.08, 0.12)),
     (["k", "t", "r", "k"], (-0.44, -0.37, 0.15, 0.45)),
     (["kkkk", "kTkk"], (-0.44, -0.22, 0.47, 0.54)),
-    # The right console: from the seat forward.
-    (["kKkk", "tgtt"], (0.22, 0.44, -0.33, -0.22)),
+    # The right console: from the seat forward (ELEC at its aft end, the APU panel and the INS
+    # knob's ahead are the cold start panels, `cold::hornet`).
     (["ttttt", "kTkk", "tgtt", "kkrk"], (0.22, 0.44, -0.21, 0.01)),
     (["KkK", "ktk", "TtT"], (0.22, 0.44, 0.03, 0.20)),
-    (["kKk", "rtr"], (0.22, 0.44, 0.22, 0.31)),
     (["bbbbb", "bbbbb"], (0.22, 0.34, 0.33, 0.43)),
-    (["kk", "tt"], (0.35, 0.44, 0.33, 0.43)),
     (["kkkk", "tgtt"], (0.22, 0.44, 0.45, 0.54)),
 ):
     console_panel(*rect, rows)
+# The cold start panels' plates (their engraved faces are the layout's) and the generators'
+# switches on ELEC, not controls.
+for f in layout["faces"]:
+    if f["key"].startswith("Item(ColdPlate(") and abs(f["rect"][0]) >= CONSOLE_U:
+        panel_box("black", "black", f["rect"], PLATE)
+x, y = faces["Item(ColdPlate(Fa18Elec))"][:2]
+for du in (95.0, 140.0):
+    toggle(x + du, y + 45.0, PLATE, up=True)
 # Yellow handles down the consoles' inboard sides.
 for s, y in ((-1, 0.45), (1, 0.45)):
     box("yellow", "yellow", (s * (CONSOLE_X0 - 0.022), y, CONSOLE_TOP - 0.07), (0.012, 0.012, 0.08))

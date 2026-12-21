@@ -44,3 +44,20 @@ chk-av8b-idle = Palaukite tuščiosios eigos: 28,5 % apsukų, ENG ST grįžta į
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Palaukite INS: QUAL OK (apie 3 minutes)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Palaukite APU READY lemputės
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Palaukite 25 % dešiniajame variklyje
+chk-fa18-throttle-right = Dešinė trauka: IDLE
+chk-fa18-idle-right = Palaukite dešiniojo variklio: tuščioji eiga, ENG CRANK išsijungia pats
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Palaukite 25 % kairiajame variklyje
+chk-fa18-throttle-left = Kairė trauka: IDLE
+chk-fa18-idle-left = Palaukite kairiojo variklio: tuščioji eiga
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Palaukite INS: OK (apie 8 minutes)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Palaukite, kol APU išsijungs pats

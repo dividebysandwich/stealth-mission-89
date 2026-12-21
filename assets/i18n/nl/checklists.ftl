@@ -44,3 +44,20 @@ chk-av8b-idle = Wacht op stationair: 28,5 % toerental, ENG ST terug op OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Wacht op de INS: QUAL OK (ongeveer 3 minuten)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Wacht op het READY-lampje van de APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Wacht op 25 % op de rechtermotor
+chk-fa18-throttle-right = Rechter gashendel: IDLE
+chk-fa18-idle-right = Wacht op de rechtermotor: stationair, ENG CRANK valt vanzelf af
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Wacht op 25 % op de linkermotor
+chk-fa18-throttle-left = Linker gashendel: IDLE
+chk-fa18-idle-left = Wacht op de linkermotor: stationair
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Wacht op de INS: OK (ongeveer 8 minuten)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Wacht tot de APU vanzelf uitgaat

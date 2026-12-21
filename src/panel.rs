@@ -844,6 +844,8 @@ pub struct PanelParams<'w, 's> {
     pub icp: Res<'w, crate::viper::icp::Icp>,
     /// What the electrical power feeds (`power_bus`).
     pub bus: Res<'w, crate::power_bus::Bus>,
+    /// The cold start panels (`cold`; their lights).
+    pub cold: Res<'w, crate::cold::ColdStart>,
 }
 
 impl PanelParams<'_, '_> {

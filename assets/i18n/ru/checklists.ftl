@@ -44,3 +44,20 @@ chk-av8b-idle = Ждать малого газа: 28,5 % оборотов, ENG S
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Ждать INS: QUAL OK (около 3 минут)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Ждать лампу READY APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Ждать 25 % на правом двигателе
+chk-fa18-throttle-right = Правый РУД: IDLE
+chk-fa18-idle-right = Ждать правый двигатель: малый газ, ENG CRANK выключается сам
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Ждать 25 % на левом двигателе
+chk-fa18-throttle-left = Левый РУД: IDLE
+chk-fa18-idle-left = Ждать левый двигатель: малый газ
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Ждать INS: OK (около 8 минут)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Ждать, пока APU выключится сама

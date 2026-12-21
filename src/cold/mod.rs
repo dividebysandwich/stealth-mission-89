@@ -8,6 +8,7 @@
 
 pub mod a10;
 pub mod av8b;
+pub mod hornet;
 pub mod plates;
 
 use bevy::prelude::*;
@@ -21,6 +22,7 @@ use crate::settings::AppState;
 pub enum Key {
     A10(a10::Key),
     Av8b(av8b::Key),
+    Hornet(hornet::Key),
 }
 
 impl Key {
@@ -31,6 +33,7 @@ impl Key {
         match name {
             "A10" => a10::Key::parse(inner).map(Key::A10),
             "Av8b" => av8b::Key::parse(inner).map(Key::Av8b),
+            "Hornet" => hornet::Key::parse(inner).map(Key::Hornet),
             _ => None,
         }
     }
@@ -40,6 +43,7 @@ impl Key {
         match self {
             Key::A10(k) => k.back().map(Key::A10),
             Key::Av8b(k) => k.back().map(Key::Av8b),
+            Key::Hornet(k) => k.back().map(Key::Hornet),
         }
     }
 
@@ -48,6 +52,7 @@ impl Key {
         match self {
             Key::A10(_) => None,
             Key::Av8b(k) => k.sweep(),
+            Key::Hornet(k) => k.sweep(),
         }
     }
 }
@@ -57,6 +62,7 @@ impl PanelKey for Key {
         match self {
             Key::A10(k) => k.kind(),
             Key::Av8b(k) => k.kind(),
+            Key::Hornet(k) => k.kind(),
         }
     }
 
@@ -64,6 +70,7 @@ impl PanelKey for Key {
         match self {
             Key::A10(k) => k.label(),
             Key::Av8b(k) => k.label(),
+            Key::Hornet(k) => k.label(),
         }
     }
 
@@ -71,6 +78,7 @@ impl PanelKey for Key {
         match self {
             Key::A10(k) => k.tip(),
             Key::Av8b(k) => k.tip(),
+            Key::Hornet(k) => k.tip(),
         }
     }
 }
@@ -84,6 +92,29 @@ pub struct PressKey(pub Key);
 pub struct ColdStart {
     pub a10: a10::Start,
     pub av8b: av8b::Start,
+    pub hornet: hornet::Start,
+}
+
+/// A cold start panel's light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Light {
+    /// The F/A-18's APU READY (green).
+    HornetApuReady,
+}
+
+impl ColdStart {
+    /// Whether a light is lit.
+    pub fn lit(&self, light: Light) -> bool {
+        match light {
+            Light::HornetApuReady => self.hornet.ready(),
+        }
+    }
+}
+
+/// A light's square, green lit (the palette's).
+pub fn draw_light(c: &mut crate::canvas::Canvas, r: [i32; 4], on: bool) {
+    let [x, y, w, h] = r;
+    c.fill_rect(x, y, w, h, if on { 47 } else { 44 });
 }
 
 impl PanelKeys for ColdStart {
@@ -93,6 +124,7 @@ impl PanelKeys for ColdStart {
         match key {
             Key::A10(k) => self.a10.press(k),
             Key::Av8b(k) => self.av8b.press(k),
+            Key::Hornet(k) => self.hornet.press(k),
         }
         None
     }
@@ -105,6 +137,7 @@ impl PanelKeys for ColdStart {
         match key {
             Key::A10(k) => self.a10.position(k),
             Key::Av8b(k) => self.av8b.position(k),
+            Key::Hornet(k) => self.hornet.position(k),
         }
     }
 }
@@ -118,7 +151,8 @@ impl Plugin for ColdPlugin {
             .add_systems(OnEnter(AppState::Flight), reset.after(crate::settings::SetupSet::Spawn))
             .add_systems(
                 Update,
-                (a10::electrics, av8b::electrics).in_set(crate::power_bus::PowerSet),
+                (a10::electrics, av8b::electrics, hornet::electrics)
+                    .in_set(crate::power_bus::PowerSet),
             );
     }
 }
@@ -127,8 +161,16 @@ impl Plugin for ColdPlugin {
 fn reset(mut cold: ResMut<ColdStart>, player: Query<&Aircraft, With<Player>>) {
     let running = player.single().is_ok_and(|a| a.cores.iter().all(Option::is_none));
     *cold = if running {
-        ColdStart { a10: a10::Start::warm(), av8b: av8b::Start::warm() }
+        ColdStart {
+            a10: a10::Start::warm(),
+            av8b: av8b::Start::warm(),
+            hornet: hornet::Start::warm(),
+        }
     } else {
-        ColdStart { a10: a10::Start::cold(), av8b: av8b::Start::cold() }
+        ColdStart {
+            a10: a10::Start::cold(),
+            av8b: av8b::Start::cold(),
+            hornet: hornet::Start::cold(),
+        }
     };
 }

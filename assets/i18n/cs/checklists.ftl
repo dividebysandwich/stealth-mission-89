@@ -44,3 +44,20 @@ chk-av8b-idle = Počkejte na volnoběh: 28,5 % otáček, ENG ST zpět na OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Počkejte na INS: QUAL OK (asi 3 minuty)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Počkejte na světlo READY u APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Počkejte na 25 % pravého motoru
+chk-fa18-throttle-right = Pravý plyn: IDLE
+chk-fa18-idle-right = Počkejte na pravý motor: volnoběh, ENG CRANK se vypne sám
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Počkejte na 25 % levého motoru
+chk-fa18-throttle-left = Levý plyn: IDLE
+chk-fa18-idle-left = Počkejte na levý motor: volnoběh
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Počkejte na INS: OK (asi 8 minut)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Počkejte, až se APU samo vypne

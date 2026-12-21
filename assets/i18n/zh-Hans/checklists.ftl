@@ -44,3 +44,20 @@ chk-av8b-idle = 等待慢车：转速 28.5 %，ENG ST 回到 OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = 等待 INS：QUAL OK（约 3 分钟）
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = 等待 APU 的 READY 灯
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = 等待右发达到 25 %
+chk-fa18-throttle-right = 右油门：IDLE
+chk-fa18-idle-right = 等待右发：慢车，ENG CRANK 自动断开
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = 等待左发达到 25 %
+chk-fa18-throttle-left = 左油门：IDLE
+chk-fa18-idle-left = 等待左发：慢车
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = 等待 INS：OK（约 8 分钟）
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = 等待 APU 自动关闭

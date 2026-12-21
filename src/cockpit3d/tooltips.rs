@@ -806,7 +806,8 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
         | Elem::PhantomPlate(..)
         | Elem::ViperPlate(..)
         | Elem::ViperLight(..)
-        | Elem::ColdPlate(..) => return None,
+        | Elem::ColdPlate(..)
+        | Elem::ColdLight(..) => return None,
         // The A-10C's clock (the time of day), the countermeasures set control's windows and
         // the UHF repeater: the legend and what they show.
         // The F-15E's engine monitor display.

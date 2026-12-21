@@ -44,3 +44,20 @@ chk-av8b-idle = 아이들 대기: RPM 28.5 %, ENG ST가 OFF로 복귀
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = INS 대기: QUAL OK (약 3분)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = APU READY 등 대기
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = 오른쪽 엔진 25 % 대기
+chk-fa18-throttle-right = 오른쪽 스로틀: IDLE
+chk-fa18-idle-right = 오른쪽 엔진 대기: 아이들, ENG CRANK 자동 해제
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = 왼쪽 엔진 25 % 대기
+chk-fa18-throttle-left = 왼쪽 스로틀: IDLE
+chk-fa18-idle-left = 왼쪽 엔진 대기: 아이들
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = INS 대기: OK (약 8분)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = APU 자동 정지 대기

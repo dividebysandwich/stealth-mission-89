@@ -44,3 +44,20 @@ chk-av8b-idle = Αναμονή για ρελαντί: 28,5 % στροφές, τ�
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Αναμονή για το INS: QUAL OK (περίπου 3 λεπτά)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Αναμονή για τη λυχνία READY του APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Αναμονή για 25 % στον δεξιό κινητήρα
+chk-fa18-throttle-right = Δεξιός μοχλός: IDLE
+chk-fa18-idle-right = Αναμονή για τον δεξιό κινητήρα: ρελαντί, το ENG CRANK κλείνει μόνο του
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Αναμονή για 25 % στον αριστερό κινητήρα
+chk-fa18-throttle-left = Αριστερός μοχλός: IDLE
+chk-fa18-idle-left = Αναμονή για τον αριστερό κινητήρα: ρελαντί
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Αναμονή για το INS: OK (περίπου 8 λεπτά)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Αναμονή να σβήσει μόνο του το APU

@@ -356,6 +356,8 @@ pub enum Elem {
     /// A cold start panel's whole plate with its engraved legends (`cold::plates`), its
     /// switches standing on it.
     ColdPlate(crate::cold::plates::Plate),
+    /// A cold start panel's light (`cold::Light`).
+    ColdLight(crate::cold::Light),
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -2924,6 +2926,40 @@ impl PanelLayout {
         put(Elem::Ifei(crate::ifei::Face::Fuel), rect(-162.0, 38.0, 52.0, 46.0), None, false);
         put(Elem::Ifei(crate::ifei::Face::Time), rect(-162.0, 90.0, 52.0, 28.0), None, false);
 
+        // The cold start panels on the right console (`cold::hornet`; layout x across it from
+        // its middle at 3500, y aft from its front, read looking forward): ELEC aft, the APU
+        // panel and the INS knob's ahead.
+        {
+            use crate::cold::Key::Hornet as C;
+            use crate::cold::hornet::{self as bug, Key as H};
+            use crate::cold::plates::Plate;
+            const LEGEND: (u8, u8) = (15, 5);
+            for (plate, at) in FA18_PLATES {
+                let size = plate.size();
+                put(Elem::ColdPlate(plate), rect(at.0, at.1, size.0, size.1), None, false);
+            }
+            let plate_at = |plate| FA18_PLATES.iter().find(|(p, _)| *p == plate).map(|p| p.1);
+            let label = |k| crate::cockpit3d::PanelKey::label(C(k));
+            for (plate, at, key) in [
+                (Plate::Fa18Elec, bug::BATT, H::Batt),
+                (Plate::Fa18Apu, bug::APU_SWITCH, H::Apu),
+                (Plate::Fa18Apu, bug::CRANK, H::Crank(true)),
+            ] {
+                let (x, y) = plate_at(plate).unwrap_or_default();
+                let r = rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0);
+                put(Elem::Label(label(key), LEGEND.0, LEGEND.1), r, Some(E::Cold(C(key))), false);
+            }
+            let (x, y) = plate_at(Plate::Fa18Apu).unwrap_or_default();
+            let (at, d) = (bug::READY, bug::READY_SIZE);
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            put(Elem::ColdLight(crate::cold::Light::HornetApuReady), r, None, true);
+            let (x, y) = plate_at(Plate::Fa18Ins).unwrap_or_default();
+            let (at, d) = (bug::INS_KNOB, bug::INS_KNOB_SIZE);
+            let r = rect(x + at.0 - d / 2.0, y + at.1 - d / 2.0, d, d);
+            let key = H::Ins(true);
+            put(Elem::Label(label(key), LEGEND.0, LEGEND.1), r, Some(E::Cold(C(key))), true);
+        }
+
         // The HIRES canvas' shape: the DDIs 140 mm wide high either side of the controller,
         // the centre display 170 under it.
         let hires = crate::mfd::HIRES.1 as f32 / crate::mfd::HIRES.0 as f32;
@@ -4335,6 +4371,14 @@ const AV8B_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 3] = [
     (crate::cold::plates::Plate::Av8bEngine, (-3595.0, 10.0)),
     (crate::cold::plates::Plate::Av8bElec, (3405.0, 610.0)),
     (crate::cold::plates::Plate::Av8bIns, (3510.0, 220.0)),
+];
+
+/// The F/A-18E's cold start plates' top left (`cold::hornet`; its consoles' middles at
+/// +/- 3500, their front at y 0).
+const FA18_PLATES: [(crate::cold::plates::Plate, (f32, f32)); 3] = [
+    (crate::cold::plates::Plate::Fa18Elec, (3405.0, 772.0)),
+    (crate::cold::plates::Plate::Fa18Apu, (3405.0, 241.0)),
+    (crate::cold::plates::Plate::Fa18Ins, (3522.0, 122.0)),
 ];
 
 /// A cold start plate's top left on the A-10C's panels.

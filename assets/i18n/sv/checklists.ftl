@@ -44,3 +44,20 @@ chk-av8b-idle = Vänta på tomgång: 28,5 % varvtal, ENG ST tillbaka till OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Vänta på INS: QUAL OK (cirka 3 minuter)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Vänta på APU:ns READY-lampa
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Vänta på 25 % på höger motor
+chk-fa18-throttle-right = Höger gasreglage: IDLE
+chk-fa18-idle-right = Vänta på höger motor: tomgång, ENG CRANK slår ifrån av sig själv
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Vänta på 25 % på vänster motor
+chk-fa18-throttle-left = Vänster gasreglage: IDLE
+chk-fa18-idle-left = Vänta på vänster motor: tomgång
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Vänta på INS: OK (cirka 8 minuter)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Vänta tills APU:n stängs av själv

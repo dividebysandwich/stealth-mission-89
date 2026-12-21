@@ -44,3 +44,20 @@ chk-av8b-idle = Oodake tühikäiku: 28,5 % pöördeid, ENG ST tagasi OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Oodake INS-i: QUAL OK (umbes 3 minutit)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Oodake APU READY tuld
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Oodake 25 % paremal mootoril
+chk-fa18-throttle-right = Parem gaasihoob: IDLE
+chk-fa18-idle-right = Oodake paremat mootorit: tühikäik, ENG CRANK lülitub ise välja
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Oodake 25 % vasakul mootoril
+chk-fa18-throttle-left = Vasak gaasihoob: IDLE
+chk-fa18-idle-left = Oodake vasakut mootorit: tühikäik
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Oodake INS-i: OK (umbes 8 minutit)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Oodake, kuni APU ise seiskub

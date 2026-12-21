@@ -44,3 +44,20 @@ chk-av8b-idle = Attendre le ralenti : 28,5 % de régime, ENG ST revenu sur OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Attendre l'INS : QUAL OK (environ 3 minutes)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Attendre le voyant READY de l'APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Attendre 25 % sur le moteur droit
+chk-fa18-throttle-right = Manette droite : IDLE
+chk-fa18-idle-right = Attendre le moteur droit : ralenti, ENG CRANK revient seul
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Attendre 25 % sur le moteur gauche
+chk-fa18-throttle-left = Manette gauche : IDLE
+chk-fa18-idle-left = Attendre le moteur gauche : ralenti
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Attendre l'INS : OK (environ 8 minutes)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Attendre que l'APU s'arrête seul

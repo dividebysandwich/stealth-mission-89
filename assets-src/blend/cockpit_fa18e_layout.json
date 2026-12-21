@@ -1075,6 +1075,103 @@
       "round": false
     },
     {
+      "control": null,
+      "key": "Item(ColdPlate(Fa18Elec))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        772.0,
+        190.0,
+        105.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(Fa18Apu))",
+      "kind": null,
+      "rect": [
+        3405.0,
+        241.0,
+        190.0,
+        88.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(Fa18Ins))",
+      "kind": null,
+      "rect": [
+        3522.0,
+        122.0,
+        86.0,
+        96.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Hornet(Batt))",
+      "key": "Item(Label(\"BATT\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3443.0,
+        808.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Hornet(Apu))",
+      "key": "Item(Label(\"APU\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3438.0,
+        274.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(Hornet(Crank(true)))",
+      "key": "Item(Label(\"ENG CRANK\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3533.0,
+        274.0,
+        14.0,
+        18.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdLight(HornetApuReady))",
+      "kind": null,
+      "rect": [
+        3477.0,
+        275.0,
+        12.0,
+        12.0
+      ],
+      "round": true
+    },
+    {
+      "control": "Cold(Hornet(Ins(true)))",
+      "key": "Item(Label(\"INS\", 15, 5))",
+      "kind": "pointer",
+      "rect": [
+        3552.0,
+        175.0,
+        26.0,
+        26.0
+      ],
+      "round": true,
+      "sweep": 2.094395160675049
+    },
+    {
       "control": "Osb(Left, 0)",
       "key": "Osb(Left, 0)",
       "kind": "osb",

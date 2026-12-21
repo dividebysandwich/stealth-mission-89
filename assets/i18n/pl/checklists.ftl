@@ -44,3 +44,20 @@ chk-av8b-idle = Czekaj na bieg jałowy: 28,5 % obrotów, ENG ST z powrotem na OF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Czekaj na INS: QUAL OK (około 3 minut)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Czekaj na lampkę READY APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Czekaj na 25 % prawego silnika
+chk-fa18-throttle-right = Prawa przepustnica: IDLE
+chk-fa18-idle-right = Czekaj na prawy silnik: bieg jałowy, ENG CRANK wyłącza się sam
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Czekaj na 25 % lewego silnika
+chk-fa18-throttle-left = Lewa przepustnica: IDLE
+chk-fa18-idle-left = Czekaj na lewy silnik: bieg jałowy
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Czekaj na INS: OK (około 8 minut)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Czekaj, aż APU wyłączy się samo

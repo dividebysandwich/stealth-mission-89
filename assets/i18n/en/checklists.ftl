@@ -44,3 +44,20 @@ chk-av8b-idle = Wait for idle: 28.5 % RPM, ENG ST back to OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Wait for the INS: QUAL OK (about 3 minutes)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Wait for the APU's READY light
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Wait for 25 % on the right engine
+chk-fa18-throttle-right = Right throttle: IDLE
+chk-fa18-idle-right = Wait for the right engine: idle, ENG CRANK off by itself
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Wait for 25 % on the left engine
+chk-fa18-throttle-left = Left throttle: IDLE
+chk-fa18-idle-left = Wait for the left engine: idle
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Wait for the INS: OK (about 8 minutes)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Wait for the APU to shut down by itself

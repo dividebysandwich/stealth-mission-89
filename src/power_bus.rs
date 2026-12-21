@@ -80,7 +80,7 @@ impl Plugin for PowerBusPlugin {
         app.init_resource::<Bus>()
             .init_resource::<crate::flight::checklist::StartChecklist>()
             .add_systems(OnEnter(AppState::Flight), reset)
-            .add_systems(Update, (everything_powered, auto_start).in_set(PowerSet));
+            .add_systems(Update, (everything_powered, auto_start, crew_starts).in_set(PowerSet));
     }
 }
 
@@ -131,5 +131,18 @@ fn auto_start(
                 "hud-auto-start-off"
             }));
         }
+    }
+}
+
+/// The player in another seat of a cold aircraft (the EA-18G's EWO, a WSO, a RIO, a gunner): the
+/// AI pilot starts it by its checklist.
+fn crew_starts(
+    manning: Option<Res<crate::station::Manning>>,
+    k: Res<crate::flight::FlightConstants>,
+    mut list: ResMut<crate::flight::checklist::StartChecklist>,
+) {
+    let back_seat = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
+    if back_seat && k.start.is_some() && !list.complete() && !list.lines.is_empty() && !list.auto {
+        list.auto = true;
     }
 }

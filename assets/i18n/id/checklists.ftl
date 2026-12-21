@@ -44,3 +44,20 @@ chk-av8b-idle = Tunggu idle: RPM 28,5 %, ENG ST kembali ke OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Tunggu INS: QUAL OK (sekitar 3 menit)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Tunggu lampu READY APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Tunggu 25 % pada mesin kanan
+chk-fa18-throttle-right = Tuas gas kanan: IDLE
+chk-fa18-idle-right = Tunggu mesin kanan: idle, ENG CRANK mati sendiri
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Tunggu 25 % pada mesin kiri
+chk-fa18-throttle-left = Tuas gas kiri: IDLE
+chk-fa18-idle-left = Tunggu mesin kiri: idle
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Tunggu INS: OK (sekitar 8 menit)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Tunggu APU mati sendiri

@@ -44,3 +44,20 @@ chk-av8b-idle = Așteptați ralantiul: 28,5 % turație, ENG ST înapoi pe OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Așteptați INS: QUAL OK (circa 3 minute)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Așteptați lumina READY a APU
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Așteptați 25 % la motorul drept
+chk-fa18-throttle-right = Maneta dreaptă: IDLE
+chk-fa18-idle-right = Așteptați motorul drept: ralanti, ENG CRANK se oprește singur
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Așteptați 25 % la motorul stâng
+chk-fa18-throttle-left = Maneta stângă: IDLE
+chk-fa18-idle-left = Așteptați motorul stâng: ralanti
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Așteptați INS: OK (circa 8 minute)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Așteptați ca APU să se oprească singur

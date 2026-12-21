@@ -44,3 +44,20 @@ chk-av8b-idle = アイドルを待つ: 回転数 28.5 %、ENG ST は OFF に戻�
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = INS を待つ: QUAL OK（約 3 分）
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = APU の READY ライトを待つ
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = 右エンジンの 25 % を待つ
+chk-fa18-throttle-right = 右スロットル: IDLE
+chk-fa18-idle-right = 右エンジンを待つ: アイドル、ENG CRANK は自動で OFF
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = 左エンジンの 25 % を待つ
+chk-fa18-throttle-left = 左スロットル: IDLE
+chk-fa18-idle-left = 左エンジンを待つ: アイドル
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = INS を待つ: OK（約 8 分）
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = APU の自動停止を待つ

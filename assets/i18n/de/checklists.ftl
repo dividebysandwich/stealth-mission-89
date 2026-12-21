@@ -44,3 +44,20 @@ chk-av8b-idle = Auf Leerlauf warten: 28,5 % Drehzahl, ENG ST zurück auf OFF
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Auf das INS warten: QUAL OK (etwa 3 Minuten)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Auf die READY-Leuchte der APU warten
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Auf 25 % am rechten Triebwerk warten
+chk-fa18-throttle-right = Rechter Schubhebel: IDLE
+chk-fa18-idle-right = Auf das rechte Triebwerk warten: Leerlauf, ENG CRANK springt selbst zurück
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Auf 25 % am linken Triebwerk warten
+chk-fa18-throttle-left = Linker Schubhebel: IDLE
+chk-fa18-idle-left = Auf das linke Triebwerk warten: Leerlauf
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Auf das INS warten: OK (etwa 8 Minuten)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Warten, bis die APU von selbst abschaltet

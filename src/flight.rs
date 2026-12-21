@@ -299,6 +299,7 @@ impl FlightConstants {
             bingo: 2500.0,
             max_gees: 120.0,
             roll_rate: 1.4,
+            start: Some(crate::cold::hornet::F414),
             aero: modern::Aero::FA18E,
             ..default()
         }

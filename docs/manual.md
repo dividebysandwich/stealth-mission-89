@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C, the A-10C or the AV-8B: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.8). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E or the EA-18G: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.9). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -6622,6 +6622,52 @@ back: **OFF**, **SEA**, **GND**, **NAV**, **IFA**.
 1. With the generator on line, turn it to **GND**. The INS aligns standing still in about three minutes
    (SEA, on a carrier, in two). Moving the aircraft interrupts it, and until it is aligned the HUD shows
    no steerpoint.
+2. Then to **NAV**. **IFA** aligns again in the air, with GPS (a mission from 1994 on).
+
+Release the brakes (**0**) and taxi.
+
+## 16.9 THE F/A-18E AND EA-18G: STARTING UP
+
+With **COLD START** the Super Hornet (and the Growler) stands on the apron with its engines stopped
+and every switch off. The APU gives the air that turns the engines, one after the other, right engine
+first. The kneeboard lists the steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6).
+In the Growler's back seat the pilot starts the aircraft for you.
+
+| Step | Takes |
+|---|---|
+| Battery and APU (16.9.1) | About 20 seconds |
+| Right engine, then left engine (16.9.1) | About 45 seconds each |
+| INS alignment (16.9.2) | About 8 minutes |
+
+![The right console: the INS knob, the APU panel with its green READY light, ELEC at the aft end](images/fa18_start_panels.png)
+
+### 16.9.1 The engines
+
+All three panels are on the right console: **ELEC** at its aft end, the **APU** panel and the **INS**
+knob ahead of it.
+
+1. **BATT** to **ON** (ELEC). The IFEI comes on: it shows each engine's RPM and TEMP during the start.
+2. **APU** to **ON**. Its green **READY** light comes on after about 20 seconds.
+3. **ENG CRANK** to **RIGHT** (a click; a right click turns it towards LEFT). The APU's air turns the right
+   engine: watch its RPM on the IFEI.
+4. At **25 %**, right throttle from OFF to idle (**Alt ]**). The engine lights, the TEMP peaks under 750
+   degrees, the RPM settles at about 63 %. ENG CRANK drops back to OFF by itself at 50 %. The generator
+   comes on line: the DDIs and the HUD come on.
+5. **ENG CRANK** to **LEFT** and the same with the left throttle (**Alt [**) at 25 %.
+
+A minute after both engines idle the APU shuts itself down.
+
+**If it goes wrong.** With the throttle out of OFF before 25 % the start hangs, earlier still it burns
+too hot: back to OFF (Alt [ or Alt ]), crank the engine up to 25 % and try again. ENG CRANK does not hold
+without the APU's air.
+
+### 16.9.2 The INS
+
+Click the **INS** knob clockwise, a right click back: **OFF**, **CV**, **GND**, **NAV**, **IFA**.
+
+1. With a generator on line, turn it to **GND** (**CV** on a carrier). The INS aligns standing still in
+   about eight minutes; moving the aircraft interrupts it, and until it is aligned the HUD shows no
+   steerpoint.
 2. Then to **NAV**. **IFA** aligns again in the air, with GPS (a mission from 1994 on).
 
 Release the brakes (**0**) and taxi.

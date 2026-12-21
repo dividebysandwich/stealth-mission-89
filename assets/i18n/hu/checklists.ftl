@@ -44,3 +44,20 @@ chk-av8b-idle = Várjon alapjáratig: 28,5 % fordulat, ENG ST vissza OFF-ra
 chk-av8b-ins-gnd = INS: GND
 chk-av8b-ins-ready = Várjon az INS-re: QUAL OK (kb. 3 perc)
 chk-av8b-ins-nav = INS: NAV
+
+## F/A-18E, EA-18G
+chk-fa18-batt = BATT: ON
+chk-fa18-apu = APU: ON
+chk-fa18-apu-ready = Várjon az APU READY lámpájára
+chk-fa18-crank-right = ENG CRANK: RIGHT
+chk-fa18-rpm-right = Várjon 25 %-ra a jobb hajtóművön
+chk-fa18-throttle-right = Jobb gázkar: IDLE
+chk-fa18-idle-right = Várjon a jobb hajtóműre: alapjárat, az ENG CRANK magától kikapcsol
+chk-fa18-crank-left = ENG CRANK: LEFT
+chk-fa18-rpm-left = Várjon 25 %-ra a bal hajtóművön
+chk-fa18-throttle-left = Bal gázkar: IDLE
+chk-fa18-idle-left = Várjon a bal hajtóműre: alapjárat
+chk-fa18-ins-gnd = INS: GND
+chk-fa18-ins-ok = Várjon az INS-re: OK (kb. 8 perc)
+chk-fa18-ins-nav = INS: NAV
+chk-fa18-apu-off = Várjon, amíg az APU magától leáll
