@@ -403,21 +403,23 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The Jebel Nafusa escarpment from Nalut past Yafran to Gharyan and Tarhunah
-    (11.25, 31.90, 28, 8, 700, 80), (12.00, 31.98, 30, 8, 900, 80), (12.75, 32.10, 28, 8, 850, 75),
-    (13.40, 32.35, 22, 8, 500, 60),
+    (11.25, 31.90, 28, 8, 700, 80, "escarpment:350"), (12.00, 31.98, 30, 8, 900, 80, "escarpment:350"),
+    (12.75, 32.10, 28, 8, 850, 75, "escarpment:345"), (13.40, 32.35, 22, 8, 500, 60, "escarpment:330"),
     # The Jebel Akhdar from Al Marj to Derna
-    (20.95, 32.50, 28, 14, 600, 70), (21.55, 32.66, 30, 14, 880, 80), (22.20, 32.70, 28, 12, 700, 85),
+    (20.95, 32.50, 28, 14, 600, 70, "escarpment:340"), (21.55, 32.66, 30, 14, 880, 80, "plateau"),
+    (22.20, 32.70, 28, 12, 700, 85, "escarpment:355"),
     # Jabal as Sawda, Jabal Hasawinah, the Haruj volcanic field
-    (15.50, 28.90, 32, 14, 800, 110), (16.30, 28.70, 25, 12, 700, 110), (13.80, 28.30, 30, 12, 800, 80),
-    (17.20, 27.80, 35, 28, 1000, 140), (17.80, 27.30, 35, 28, 1200, 140),
+    (15.50, 28.90, 32, 14, 800, 110, "plateau"), (16.30, 28.70, 25, 12, 700, 110, "cones"),
+    (13.80, 28.30, 30, 12, 800, 80, "plateau"), (17.20, 27.80, 35, 28, 1000, 140, "cones"),
+    (17.80, 27.30, 35, 28, 1200, 140, "cones"),
     # Sicily: the Iblei, the Erei, the Sicani, Etna (its summit just outside the theater's edge)
-    (14.85, 37.10, 22, 14, 986, 40), (14.35, 37.50, 20, 12, 900, 20), (13.35, 37.60, 20, 10, 1500, 80),
-    (15.00, 37.64, 18, 16, 3300, 0),
+    (14.85, 37.10, 22, 14, 986, 40, "plateau"), (14.35, 37.50, 20, 12, 900, 20, "massif"),
+    (13.35, 37.60, 20, 10, 1500, 80, "ridge"), (15.00, 37.64, 18, 16, 3300, 0, "volcano"),
     # The Taygetos in the Peloponnese
-    (22.35, 36.95, 24, 8, 2400, 170),
+    (22.35, 36.95, 24, 8, 2400, 170, "alpine"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1): the juniper and maquis of the

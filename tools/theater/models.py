@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "models"))
 
 import common  # noqa: E402
 import kerch  # noqa: E402
+import mountains  # noqa: E402
 
 geo = common.load(sys.argv[sys.argv.index("--") + 1])
 import mklib  # noqa: E402
@@ -291,74 +292,56 @@ def forest_patches():
 
 
 # ---------------------------------------------------------------------------------------------
-# Mountains, in metres (scaled to LOD4 units): a range along y
+# Mountains, in metres (scaled to LOD4 units): the height fields of mountains.py
 
 
-SNOW = Ramp(0xE0, 0xE2)
-# Slopes by height up to the rock: green, or on sand (the desert theaters, whose 0xA0 ramp is a
-# pure green and whose browns a bright orange) the sand ground's own ramp, darker higher up.
+# The ground of a range's faces (mountains.Range.paint): green slopes, or on sand (the desert
+# theaters, whose 0xA0 ramp is a pure green and whose browns a bright orange) the sand
+# ground's own ramp, darker higher up; grey rock, pale limestone, dark basalt and snow.
 if LAND == 54:
-    ROCK = Ramp(0xE5, 0xEB)
-    SLOPES = [(0.3, Ramp(0x78, 0x7E)), (1.0, Ramp(0x7B, 0x7F))]
+    MOUNTAIN_PAINT = {"low": Ramp(0x78, 0x7E), "slope": Ramp(0x79, 0x7E), "high": Ramp(0x7B, 0x7F),
+                      "rock": Ramp(0xE5, 0xEB), "pale": Ramp(0xE3, 0xE9), "dark": Ramp(0xE8, 0xED)}
 else:
-    ROCK = Ramp(0xE4, 0xEA)
-    SLOPES = [(1.0, Ramp(0xA5, 0xAE))]
-HEIGHT_SCALE = 1.6  # the game's mountains stand out of the squeezed theater
+    MOUNTAIN_PAINT = {"low": Ramp(0xA7, 0xAF), "slope": Ramp(0xA5, 0xAE), "high": Ramp(0xA3, 0xAB),
+                      "rock": Ramp(0xE4, 0xEA), "pale": Ramp(0xE2, 0xE8), "dark": Ramp(0xE7, 0xED)}
+MOUNTAIN_PAINT["snow"] = Ramp(0xE0, 0xE2)
 
 
-def mountain(seed, length, width, height, bearing):
+def triangulate(points, outline):
+    """Triangles over `points` inside the polygon of their first `outline` (indices into
+    `points`)."""
+    verts = [Vector(p) for p in points]
+    face = list(range(outline))
+    out = delaunay_2d_cdt(verts, [], [face], 1, 1e-6)
+    orig = out[3]
+    tris = []
+    for f in out[2]:
+        ids = []
+        for i in f:
+            assert orig[i], "a mountain point the triangulation made up"
+            ids.append(orig[i][0])
+        for k in range(1, len(ids) - 1):
+            tris.append((ids[0], ids[k], ids[k + 1]))
+    return tris
+
+
+def mountain(seed, length, width, height, bearing, style, lat):
     """A mountain range `length` long and `width` wide, its long axis `bearing` degrees from
-    north: rings of the same number of points round an ellipse, rising to a ridge with two or
-    three peaks along the long axis, joined ring to ring (a closed surface without slivers),
-    coloured green (earth in the desert), rock and snow by height."""
-    rng = random.Random(seed)
-    top = height * HEIGHT_SCALE
-    n = 24
-    rings = [1.0, 0.82, 0.64, 0.46, 0.3, 0.16]
-    peaks = [(rng.uniform(-0.55, -0.2), rng.uniform(0.75, 0.95)), (rng.uniform(-0.1, 0.1), 1.0),
-             (rng.uniform(0.2, 0.55), rng.uniform(0.75, 0.95))]
-
-    def z(u, v, s):
-        """Height at (u, v) (along and across, -1..1) on ring `s`."""
-        if s >= 1.0:
-            return 0.0
-        ridge = max(f * math.exp(-((u - c) / 0.35) ** 2) for c, f in peaks)
-        return top * (1.0 - s) ** 0.85 * (0.55 + 0.45 * ridge) * rng.uniform(0.85, 1.1)
-
+    north (mountains.py), as a closed surface on the ground."""
+    r = mountains.build(seed, length, width, height, bearing, style, lat)
+    # Every point off the outline at least 1.6 LOD4 units high: the game takes faces under one
+    # unit for ground overlays.
+    verts, tris = r.mesh(triangulate, 1.6 * LEVEL_M[4])
     b = math.radians(bearing)
 
-    def place(x, y, h):
+    def place(p):
+        x, y, h = p
         return (x * math.cos(b) + y * math.sin(b), -x * math.sin(b) + y * math.cos(b), h)
 
-    grid = []
-    for s_ in rings:
-        ring = []
-        for k in range(n):
-            a = k * math.tau / n
-            jitter = rng.uniform(0.94, 1.04) if s_ < 1.0 else 1.0
-            u, v = math.sin(a) * s_ * jitter, math.cos(a) * s_ * jitter
-            ring.append(place(v * width / 2, u * length / 2, z(u, v, s_)))
-        grid.append(ring)
-    summit = place(0.0, peaks[1][0] * length / 2 * 0.2, top * rng.uniform(0.95, 1.05))
     g = Geo()
-
-    def tri(a, b_, c):
-        # Bands by height, their edges a little ragged; the rock comes down further on the
-        # steep faces.
-        mean = (a[2] + b_[2] + c[2]) / 3 / top + rng.uniform(-0.04, 0.04)
-        steep = 1.0 - abs(mklib.normal([Vector(a), Vector(b_), Vector(c)]).z)
-        slope = next(ramp for limit, ramp in SLOPES if mean <= limit)
-        rock = mean > 0.6 or (mean > 0.45 and steep > 0.6)
-        paint = SNOW if mean > 0.72 and height > 1800 else ROCK if rock else slope
-        g.face([a, b_, c], paint, (0, 0, -top))
-
-    for outer, inner in zip(grid, grid[1:]):
-        for k in range(n):
-            k1 = (k + 1) % n
-            tri(outer[k], outer[k1], inner[k1])
-            tri(outer[k], inner[k1], inner[k])
-    for k in range(n):
-        tri(grid[-1][k], grid[-1][(k + 1) % n], summit)
+    for i, j, k in tris:
+        tri = [verts[i], verts[j], verts[k]]
+        g.face([place(p) for p in tri], MOUNTAIN_PAINT[r.paint(tri)])
     return g
 
 
@@ -1103,8 +1086,8 @@ def main():
         assert MOUNTAIN_BASE + len(geo.MOUNTAINS) <= FARP and FARP not in kerch.MODELS, "the FARP's model number"
         model(FARP, [(farp(0), 2500), (farp(1), 32769)], 5, "_s1v0")
     assert MOUNTAIN_BASE + len(geo.MOUNTAINS) <= WATER_BASE, "at most 18 mountain ranges"
-    for k, (_, _, length, width, height, bearing) in enumerate(geo.MOUNTAINS):
-        g = mountain(7100 + k, length * 1000.0, width * 1000.0, height, bearing)
+    for k, (_, lat, length, width, height, bearing, *style) in enumerate(geo.MOUNTAINS):
+        g = mountain(7100 + k, length * 1000.0, width * 1000.0, height, bearing, style[0] if style else "ridge", lat)
         model(MOUNTAIN_BASE + k, [(scaled(g, LEVEL_M[4]), 32769)], 149, hull=True)
     if "kerch_bridge" in extras:
         assert MOUNTAIN_BASE + len(geo.MOUNTAINS) <= min(kerch.MODELS), "the bridge's model numbers"

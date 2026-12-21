@@ -318,19 +318,21 @@ BOATS = [(12.30, 54.45), (13.95, 54.45), (14.60, 54.25), (16.50, 54.65), (18.95,
          (20.60, 55.40)]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The Alps along the southern edge
-    (10.30, 47.35, 34, 18, 2600, 80), (11.40, 47.40, 34, 18, 2800, 85), (12.60, 47.35, 34, 18, 3000, 90),
-    (13.80, 47.40, 34, 18, 2700, 95), (15.00, 47.45, 30, 16, 2200, 100),
+    (10.30, 47.35, 34, 18, 2600, 80, "alpine"), (11.40, 47.40, 34, 18, 2800, 85, "alpine"),
+    (12.60, 47.35, 34, 18, 3000, 90, "alpine"), (13.80, 47.40, 34, 18, 2700, 95, "alpine"),
+    (15.00, 47.45, 30, 16, 2200, 100, "ridge"),
     # Black Forest, Swabian Jura, Vosges
-    (8.15, 48.20, 26, 14, 1400, 10), (9.50, 48.40, 30, 10, 1000, 60), (7.20, 48.20, 22, 12, 1300, 15),
+    (8.15, 48.20, 26, 14, 1400, 10, "massif"), (9.50, 48.40, 30, 10, 1000, 60, "escarpment:330"),
+    (7.20, 48.20, 22, 12, 1300, 15, "massif"),
     # Harz, Thuringian Forest, Ore Mountains, Bohemian and Bavarian Forest
-    (10.65, 51.75, 18, 10, 1100, 100), (10.80, 50.65, 22, 9, 950, 125), (13.00, 50.55, 30, 10, 1200, 60),
-    (13.40, 49.00, 32, 12, 1400, 130),
+    (10.65, 51.75, 18, 10, 1100, 100, "massif"), (10.80, 50.65, 22, 9, 950, 125, "ridge"),
+    (13.00, 50.55, 30, 10, 1200, 60, "escarpment:150"), (13.40, 49.00, 32, 12, 1400, 130, "massif"),
     # Sudetes with the Giant Mountains, Beskids, Tatras, the Slovak ore mountains
-    (15.70, 50.75, 26, 10, 1600, 115), (19.00, 49.60, 30, 12, 1500, 80), (20.05, 49.20, 20, 12, 2600, 90),
-    (20.30, 48.75, 28, 12, 1400, 75),
+    (15.70, 50.75, 26, 10, 1600, 115, "ridge"), (19.00, 49.60, 30, 12, 1500, 80, "ridge"),
+    (20.05, 49.20, 20, 12, 2600, 90, "alpine"), (20.30, 48.75, 28, 12, 1400, 75, "massif"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1).

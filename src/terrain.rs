@@ -63,10 +63,12 @@ const COAST_ROOM: f64 = 0.45;
 const COAST_CLEAR_M: f64 = 120.0;
 /// Mountain midpoint offsets per subdivision level, as a fraction of the edge length.
 const MOUNTAIN_AMPLITUDE: [f32; 3] = [0.07, 0.045, 0.03];
-/// Smallest mountain (ground extent in metres at its finest detail level) and the size from
-/// which it gets a third subdivision.
+/// Smallest mountain (ground extent in metres at its finest detail level), and the size and
+/// mean edge (metres) from which it gets a third subdivision: the theater builder's ranges have
+/// edges of about a kilometre, two subdivisions take them to the same few hundred metres.
 const MOUNTAIN_MIN_M: f64 = 1400.0;
 const MOUNTAIN_FINE_M: f64 = 12_000.0;
+const MOUNTAIN_COARSE_EDGE_M: f64 = 1500.0;
 /// Height in metres of a model unit of lift between stacked flat overlays, at most: the
 /// converter lifts coplanar polygons by fractions of a unit (painter's order), which on the
 /// coarse levels is metres, and from the lower polygon's side the step to a higher neighbour
@@ -849,9 +851,9 @@ fn segments_touch(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> bool {
 /// Subdivision levels for a large raised terrain model, None for anything else.
 fn mountain_levels(geo: &Geometry, unit_m: f64) -> Option<u32> {
     let tris = || geo.prims.iter().flat_map(|p| p.tris.iter());
-    let raised = tris().any(|t| t.iter().any(|v| v.y > 1.0));
+    let raised: Vec<&[Vec3; 3]> = tris().filter(|t| t.iter().any(|v| v.y > 1.0)).collect();
     let height = tris().flatten().map(|v| v.y).fold(0.0, f32::max);
-    if !raised || height < 32.0 || geo.prims.iter().any(|p| !p.lists) {
+    if raised.is_empty() || height < 32.0 || geo.prims.iter().any(|p| !p.lists) {
         return None;
     }
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
@@ -860,7 +862,13 @@ fn mountain_levels(geo: &Geometry, unit_m: f64) -> Option<u32> {
         hi = hi.max(v.xz());
     }
     let extent_m = (hi - lo).max_element() as f64 * unit_m;
-    (extent_m >= MOUNTAIN_MIN_M).then_some(if extent_m >= MOUNTAIN_FINE_M { 3 } else { 2 })
+    let edges: f32 = raised
+        .iter()
+        .map(|t| t[0].distance(t[1]) + t[1].distance(t[2]) + t[2].distance(t[0]))
+        .sum();
+    let edge_m = edges as f64 / (3 * raised.len()) as f64 * unit_m;
+    let fine = extent_m >= MOUNTAIN_FINE_M && edge_m >= MOUNTAIN_COARSE_EDGE_M;
+    (extent_m >= MOUNTAIN_MIN_M).then_some(if fine { 3 } else { 2 })
 }
 
 type EdgeKey = [i64; 6];

@@ -451,21 +451,24 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The Kurdish ranges north-east of Irbil, Hawraman on the Iranian border
-    (44.45, 36.50, 20, 7, 1900, 125), (45.05, 36.45, 26, 12, 3000, 130), (45.75, 35.55, 24, 10, 2600, 140),
+    (44.45, 36.50, 20, 7, 1900, 125, "folded"), (45.05, 36.45, 26, 12, 3000, 130, "alpine"),
+    (45.75, 35.55, 24, 10, 2600, 140, "alpine"),
     # The Zagros, from Kermanshah to Shiraz, with its front ranges along the Iraqi border
-    (46.55, 34.85, 30, 16, 2800, 135), (47.25, 34.15, 30, 16, 2800, 135), (47.95, 33.55, 30, 16, 3500, 135),
-    (48.70, 32.95, 30, 16, 3500, 135), (49.45, 32.35, 30, 16, 3800, 135), (50.25, 31.65, 30, 16, 3800, 135),
-    (51.00, 30.95, 30, 16, 3600, 135), (51.75, 30.20, 30, 16, 3000, 135), (52.45, 29.50, 30, 16, 2800, 135),
-    (53.10, 28.80, 28, 14, 2500, 130),
-    (46.90, 33.30, 24, 8, 2000, 135), (47.75, 32.70, 22, 8, 1800, 135), (49.10, 31.70, 24, 8, 1500, 135),
+    (46.55, 34.85, 30, 16, 2800, 135, "folded"), (47.25, 34.15, 30, 16, 2800, 135, "folded"),
+    (47.95, 33.55, 30, 16, 3500, 135, "alpine"), (48.70, 32.95, 30, 16, 3500, 135, "ridge"),
+    (49.45, 32.35, 30, 16, 3800, 135, "alpine"), (50.25, 31.65, 30, 16, 3800, 135, "alpine"),
+    (51.00, 30.95, 30, 16, 3600, 135, "ridge"), (51.75, 30.20, 30, 16, 3000, 135, "folded"),
+    (52.45, 29.50, 30, 16, 2800, 135, "folded"), (53.10, 28.80, 28, 14, 2500, 130, "ridge"),
+    (46.90, 33.30, 24, 8, 2000, 135, "folded"), (47.75, 32.70, 22, 8, 1800, 135, "folded"),
+    (49.10, 31.70, 24, 8, 1500, 135, "folded"),
     # Jebel Sinjar and the Hamrin hills in Iraq
-    (41.85, 36.35, 22, 6, 1460, 90), 
+    (41.85, 36.35, 22, 6, 1460, 90, "folded"),
     # Jabal Aja and Jabal Salma by Ha'il, the Tuwaiq escarpment west of Riyadh
-    (41.45, 27.60, 24, 7, 1300, 40), 
-    
+    (41.45, 27.60, 24, 7, 1300, 40, "massif"),
+
 ]
 
 # A desert: no forest regions.

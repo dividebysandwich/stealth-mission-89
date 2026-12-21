@@ -182,7 +182,7 @@ def wu(x_m):
 def in_mountain(x, y, margin=300.0):
     """The point (theater metres) on a mountain range of the region (its footprint, ragged
     out to 1.04 of its ellipse, and `margin` metres round it)."""
-    for lon, lat, length, width, _, bearing in geo.MOUNTAINS:
+    for lon, lat, length, width, _, bearing, *_ in geo.MOUNTAINS:
         cx, cy = geo.ll(lon, lat)
         b = math.radians(bearing)
         along = (x - cx) * math.sin(b) + (y - cy) * math.cos(b)

@@ -461,19 +461,20 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The Zagros from Kabir Kuh and Lorestan down past Zard Kuh, Dena and the Fars ranges
-    (47.30, 33.15, 30, 10, 2700, 125), (49.10, 33.20, 30, 14, 3800, 130), (50.10, 32.35, 32, 14, 4200, 135),
-    (50.40, 31.85, 30, 14, 3500, 135), (50.60, 31.15, 26, 10, 2800, 130), (51.45, 30.90, 32, 14, 4400, 135),
-    (51.85, 29.95, 30, 12, 2800, 135), (52.70, 30.35, 30, 12, 3200, 140), (51.45, 28.70, 28, 10, 2000, 135),
-    (53.20, 28.80, 30, 12, 2500, 115), (54.50, 27.95, 32, 12, 2400, 100), (56.50, 27.55, 26, 10, 2300, 110),
+    (47.30, 33.15, 30, 10, 2700, 125, "folded"), (49.10, 33.20, 30, 14, 3800, 130, "alpine"),
+    (50.10, 32.35, 32, 14, 4200, 135, "alpine"), (50.40, 31.85, 30, 14, 3500, 135, "folded"),
+    (50.60, 31.15, 26, 10, 2800, 130, "folded"), (51.45, 30.90, 32, 14, 4400, 135, "alpine"),
+    (51.85, 29.95, 30, 12, 2800, 135, "folded"), (52.70, 30.35, 30, 12, 3200, 140, "ridge"),
+    (51.45, 28.70, 28, 10, 2000, 135, "folded"), (53.20, 28.80, 30, 12, 2500, 115, "folded"),
+    (54.50, 27.95, 32, 12, 2400, 100, "folded"), (56.50, 27.55, 26, 10, 2300, 110, "ridge"),
     # Central Iran: Karkas, Shir Kuh, Kuh-e Hezar, Jebal Barez
-    (51.80, 33.35, 28, 10, 3800, 135), (54.05, 31.55, 26, 12, 4000, 140), (57.25, 29.50, 32, 14, 4400, 140),
-    (58.10, 28.95, 28, 12, 3700, 140),
+    (51.80, 33.35, 28, 10, 3800, 135, "ridge"), (54.05, 31.55, 26, 12, 4000, 140, "alpine"),
+    (57.25, 29.50, 32, 14, 4400, 140, "alpine"), (58.10, 28.95, 28, 12, 3700, 140, "ridge"),
     # The Hajar: Musandam, the Emirates' east coast, Western Hajar, Jebel Akhdar
-    (56.70, 23.95, 30, 10, 2000, 125),
-    (57.40, 23.15, 30, 12, 3000, 105),
+    (56.70, 23.95, 30, 10, 2000, 125, "alpine"), (57.40, 23.15, 30, 12, 3000, 105, "plateau"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1): the date palms of the Shatt

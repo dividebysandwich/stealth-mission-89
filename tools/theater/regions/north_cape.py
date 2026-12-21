@@ -466,22 +466,24 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # Kola: the Khibiny, the Lovozero massif, the Monche and Chuna tundras, the Lapland reserve's
     # fells, the Kandalaksha hills, the Keivy ridge
-    (33.70, 67.73, 22, 18, 1200, 90), (34.72, 67.83, 15, 10, 1120, 0), (32.45, 67.75, 20, 9, 1000, 20),
-    (31.80, 67.95, 16, 8, 900, 40), (33.20, 67.05, 12, 6, 650, 90), (37.50, 67.60, 30, 8, 400, 100),
+    (33.70, 67.73, 22, 18, 1200, 90, "plateau"), (34.72, 67.83, 15, 10, 1120, 0, "plateau"),
+    (32.45, 67.75, 20, 9, 1000, 20, "ridge"), (31.80, 67.95, 16, 8, 900, 40, "ridge"),
+    (33.20, 67.05, 12, 6, 650, 90, "massif"), (37.50, 67.60, 30, 8, 400, 100, "massif"),
     # Finnish Lapland: Saariselka, Pallas-Ounastunturi, Yllas, Pyha-Luosto, Salla
-    (27.60, 68.40, 18, 10, 718, 110), (24.10, 68.05, 22, 7, 821, 10), (24.20, 67.57, 10, 6, 718, 0),
-    (27.00, 67.10, 14, 6, 540, 30), 
+    (27.60, 68.40, 18, 10, 718, 110, "massif"), (24.10, 68.05, 22, 7, 821, 10, "massif"),
+    (24.20, 67.57, 10, 6, 718, 0, "massif"), (27.00, 67.10, 14, 6, 540, 30, "massif"),
     # Norway: the Lyngen Alps, the Kvaenangen and Oksfjord ice caps, Seiland, Finnmarksvidda,
     # the Varanger peninsula, the Porsanger and Nordkinn plateaus
-    (20.15, 69.65, 20, 7, 1800, 0), (22.20, 70.05, 18, 10, 1200, 40), (23.15, 70.36, 10, 7, 1000, 70),
-    (24.50, 69.30, 30, 18, 600, 60), (26.00, 69.20, 25, 15, 550, 60), (29.50, 70.45, 24, 10, 630, 80),
-    (26.50, 70.55, 15, 8, 500, 30),
+    (20.15, 69.65, 20, 7, 1800, 0, "alpine"), (22.20, 70.05, 18, 10, 1200, 40, "plateau"),
+    (23.15, 70.36, 10, 7, 1000, 70, "plateau"), (24.50, 69.30, 30, 18, 600, 60, "massif"),
+    (26.00, 69.20, 25, 15, 550, 60, "massif"), (29.50, 70.45, 24, 10, 630, 80, "plateau"),
+    (26.50, 70.55, 15, 8, 500, 30, "plateau"),
     # Sweden: the Kebnekaise massif at the western edge
-    (18.60, 67.90, 20, 14, 2100, 0),
+    (18.60, 67.90, 20, 14, 2100, 0, "alpine"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1). Taiga up to about 68.5 N, birch

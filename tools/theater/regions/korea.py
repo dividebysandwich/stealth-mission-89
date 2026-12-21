@@ -394,22 +394,25 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # Paektu and the Hamgyong range along the north-east
-    (128.08, 41.99, 20, 16, 2700, 0), (128.00, 40.75, 32, 12, 2200, 55), (128.55, 41.15, 32, 12, 2500, 50),
-    (129.05, 41.55, 30, 12, 2200, 35), (129.35, 42.00, 24, 10, 1800, 20),
+    (128.08, 41.99, 20, 16, 2700, 0, "volcano"), (128.00, 40.75, 32, 12, 2200, 55, "ridge"),
+    (128.55, 41.15, 32, 12, 2500, 50, "alpine"), (129.05, 41.55, 30, 12, 2200, 35, "alpine"),
+    (129.35, 42.00, 24, 10, 1800, 20, "ridge"),
     # The Nangnim and Pujollyong spine down the middle, the Myohyang range, the Kangnam range
     # along the Yalu
-    (127.10, 40.60, 30, 12, 2100, 10), (126.95, 40.05, 30, 12, 1900, 20), (126.25, 40.00, 22, 10, 1900, 45),
-    (125.70, 40.65, 30, 10, 1500, 60), (126.40, 41.02, 30, 10, 1600, 60),
+    (127.10, 40.60, 30, 12, 2100, 10, "ridge"), (126.95, 40.05, 30, 12, 1900, 20, "alpine"),
+    (126.25, 40.00, 22, 10, 1900, 45, "alpine"), (125.70, 40.65, 30, 10, 1500, 60, "ridge"),
+    (126.40, 41.02, 30, 10, 1600, 60, "massif"),
     # The Taebaek range down the east coast: the Masingryong, Kumgang and Sorak
-    (127.12, 39.28, 24, 10, 1300, 160), (127.80, 38.85, 26, 10, 1400, 150), (128.10, 38.50, 26, 10, 1600, 160),
-    (128.42, 38.05, 26, 10, 1700, 160),
+    (127.12, 39.28, 24, 10, 1300, 160, "ridge"), (127.80, 38.85, 26, 10, 1400, 150, "alpine"),
+    (128.10, 38.50, 26, 10, 1600, 160, "alpine"), (128.42, 38.05, 26, 10, 1700, 160, "escarpment:70"),
     # The Changbai and Longgang mountains in China, the Zhangguangcai north of Yanji
-    (128.45, 42.65, 30, 14, 1600, 40), (126.25, 42.20, 30, 12, 1200, 50), (128.90, 43.80, 30, 12, 1100, 30),
+    (128.45, 42.65, 30, 14, 1600, 40, "plateau"), (126.25, 42.20, 30, 12, 1200, 50, "cones"),
+    (128.90, 43.80, 30, 12, 1100, 30, "massif"),
     # The southern Sikhote-Alin behind Nakhodka
-    (133.00, 43.40, 30, 12, 1300, 35),
+    (133.00, 43.40, 30, 12, 1300, 35, "ridge"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1).

@@ -422,20 +422,23 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The Cordillera de Guaniguanico: Sierra de los Organos and Sierra del Rosario
-    (-83.85, 22.55, 30, 10, 600, 60), (-83.25, 22.75, 30, 10, 700, 70),
+    (-83.85, 22.55, 30, 10, 600, 60, "karst"), (-83.25, 22.75, 30, 10, 700, 70, "ridge"),
     # The Escambray, the hills of Jatibonico, the Sierra de Cubitas
-    (-80.05, 21.98, 28, 14, 1100, 80), (-79.20, 22.25, 18, 8, 450, 95), (-77.75, 21.65, 18, 6, 330, 100),
+    (-80.05, 21.98, 28, 14, 1100, 80, "massif"), (-79.20, 22.25, 18, 8, 450, 95, "karst"),
+    (-77.75, 21.65, 18, 6, 330, 100, "ridge"),
     # The Sierra Maestra from Cabo Cruz past Pico Turquino to the Gran Piedra
-    (-77.45, 20.00, 30, 12, 1300, 80), (-76.95, 20.03, 30, 13, 1970, 90), (-76.40, 20.06, 30, 12, 1400, 95),
-    (-75.65, 20.03, 20, 9, 1200, 85),
+    (-77.45, 20.00, 30, 12, 1300, 80, "escarpment:180"), (-76.95, 20.03, 30, 13, 1970, 90, "alpine"),
+    (-76.40, 20.06, 30, 12, 1400, 95, "escarpment:180"), (-75.65, 20.03, 20, 9, 1200, 85, "ridge"),
     # The Nipe-Sagua-Baracoa mountains: Sierra de Nipe, Sierra del Cristal and Moa, the
     # Cuchillas de Baracoa
-    (-75.70, 20.50, 22, 10, 900, 70), (-75.20, 20.45, 30, 12, 1200, 95), (-74.75, 20.25, 24, 10, 1100, 110),
+    (-75.70, 20.50, 22, 10, 900, 70, "plateau"), (-75.20, 20.45, 30, 12, 1200, 95, "ridge"),
+    (-74.75, 20.25, 24, 10, 1100, 110, "massif"),
     # Jamaica: the central hills and the Blue Mountains; Haiti's Massif de la Hotte
-    (-77.45, 18.20, 30, 14, 900, 95), (-76.60, 18.07, 22, 10, 2250, 100), (-74.05, 18.38, 26, 12, 2300, 95),
+    (-77.45, 18.20, 30, 14, 900, 95, "karst"), (-76.60, 18.07, 22, 10, 2250, 100, "alpine"),
+    (-74.05, 18.38, 26, 12, 2300, 95, "ridge"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1).

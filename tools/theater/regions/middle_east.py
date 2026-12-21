@@ -412,20 +412,22 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # Mount Lebanon, the Anti-Lebanon and Mount Hermon, the Jabal Ansariyah, the Amanos
-    (35.75, 33.75, 26, 9, 2200, 30), (35.98, 34.20, 26, 9, 3000, 30), (35.95, 33.40, 22, 9, 2800, 35),
-    (36.35, 33.85, 28, 9, 2400, 35), (36.30, 36.60, 28, 9, 2200, 25),
+    (35.75, 33.75, 26, 9, 2200, 30, "ridge"), (35.98, 34.20, 26, 9, 3000, 30, "alpine"),
+    (35.95, 33.40, 22, 9, 2800, 35, "massif"), (36.35, 33.85, 28, 9, 2400, 35, "plateau"),
+    (36.30, 36.60, 28, 9, 2200, 25, "ridge"),
     # The Taurus along the north-west, the Anti-Taurus, the south-eastern Taurus and Hakkari
-    (32.60, 36.80, 34, 14, 2500, 70), (33.90, 37.10, 34, 14, 3000, 65), (35.10, 37.60, 34, 14, 3700, 55),
-    (36.70, 38.10, 34, 14, 3000, 45), (39.80, 38.35, 34, 12, 2500, 80), (41.50, 38.20, 34, 14, 2800, 90),
-    (43.50, 37.55, 34, 14, 3800, 100),
+    (32.60, 36.80, 34, 14, 2500, 70, "ridge"), (33.90, 37.10, 34, 14, 3000, 65, "alpine"),
+    (35.10, 37.60, 34, 14, 3700, 55, "alpine"), (36.70, 38.10, 34, 14, 3000, 45, "folded"),
+    (39.80, 38.35, 34, 12, 2500, 80, "ridge"), (41.50, 38.20, 34, 14, 2800, 90, "folded"),
+    (43.50, 37.55, 34, 14, 3800, 100, "alpine"),
     # The Kurdish ranges along the Iranian border, Jabal Sinjar
-    (44.60, 36.65, 30, 12, 3000, 135), (45.05, 35.95, 26, 10, 2600, 140), 
+    (44.60, 36.65, 30, 12, 3000, 135, "folded"), (45.05, 35.95, 26, 10, 2600, 140, "folded"),
     # Troodos, the Palmyrides, Jabal al-Arab, the Edom heights, the Sinai and Hejaz mountains
-    (32.85, 34.95, 26, 12, 1950, 95), 
-    (35.60, 30.60, 32, 10, 1700, 15), (33.95, 28.60, 30, 14, 2600, 135), (35.35, 28.60, 32, 12, 2500, 150),
+    (32.85, 34.95, 26, 12, 1950, 95, "massif"), (35.60, 30.60, 32, 10, 1700, 15, "escarpment:285"),
+    (33.95, 28.60, 30, 14, 2600, 135, "alpine"), (35.35, 28.60, 32, 12, 2500, 150, "escarpment:240"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1): the pine forests of the coastal

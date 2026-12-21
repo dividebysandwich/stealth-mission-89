@@ -414,22 +414,24 @@ SHIPS = [
 ]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north).
+# long axis in degrees from north[, style]); the styles are in tools/theater/mountains.py.
 MOUNTAINS = [
     # The north-west: Hoang Lien Son (Fansipan), the Son La plateau, the Viet Bac, Lang Son
-    (103.90, 22.20, 30, 10, 2800, 130), (103.70, 21.30, 30, 12, 1800, 130), (105.90, 22.10, 28, 14, 1400, 100),
-    
+    (103.90, 22.20, 30, 10, 2800, 130, "alpine"), (103.70, 21.30, 30, 12, 1800, 130, "plateau"),
+    (105.90, 22.10, 28, 14, 1400, 100, "karst"),
+
     # Laos: Phou Bia and the Plain of Jars, the Luang Prabang range on the Thai border
-    (103.00, 19.20, 32, 16, 2500, 150), (101.00, 18.80, 30, 10, 1800, 170),
+    (103.00, 19.20, 32, 16, 2500, 150, "massif"), (101.00, 18.80, 30, 10, 1800, 170, "ridge"),
     # The Annamite chain from Nghe An down to the Central Highlands and Da Lat
-    (104.80, 19.00, 30, 12, 2000, 130), (105.60, 18.10, 30, 12, 1700, 130), (106.40, 17.10, 30, 12, 1500, 145),
-    (107.30, 16.00, 30, 12, 2000, 150), (107.90, 14.90, 30, 14, 2500, 165), (108.40, 13.60, 30, 16, 1400, 0),
-    (108.40, 12.00, 30, 16, 2100, 60),
+    (104.80, 19.00, 30, 12, 2000, 130, "ridge"), (105.60, 18.10, 30, 12, 1700, 130, "karst"),
+    (106.40, 17.10, 30, 12, 1500, 145, "ridge"), (107.30, 16.00, 30, 12, 2000, 150, "massif"),
+    (107.90, 14.90, 30, 14, 2500, 165, "alpine"), (108.40, 13.60, 30, 16, 1400, 0, "plateau"),
+    (108.40, 12.00, 30, 16, 2100, 60, "massif"),
     # The Bolovens plateau, the Cardamoms, the Dangrek escarpment
-    (106.30, 15.10, 20, 16, 1300, 0), (103.30, 12.10, 32, 14, 1700, 135), 
+    (106.30, 15.10, 20, 16, 1300, 0, "plateau"), (103.30, 12.10, 32, 14, 1700, 135, "massif"),
     # Thailand: Phetchabun, the Tenasserim hills, Doi Inthanon; Hainan
-    (101.10, 16.60, 30, 10, 1300, 5), (98.90, 14.80, 35, 10, 1600, 160), (98.70, 18.80, 32, 14, 2400, 0),
-    (109.60, 18.90, 22, 14, 1800, 40),
+    (101.10, 16.60, 30, 10, 1300, 5, "plateau"), (98.90, 14.80, 35, 10, 1600, 160, "ridge"),
+    (98.70, 18.80, 32, 14, 2400, 0, "massif"), (109.60, 18.90, 22, 14, 1800, 40, "alpine"),
 ]
 
 # Forest regions: jungle over the mountains of Laos, the Annamites, the Central Highlands, the

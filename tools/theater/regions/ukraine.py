@@ -472,11 +472,11 @@ SITES = [
 BOATS = [(33.42, 44.66), (37.82, 44.66), (36.95, 46.55), (37.50, 46.95), (36.55, 45.15), (33.20, 45.15)]
 
 # Mountain ranges: (lon, lat, length theater km, width theater km, height m, bearing of the
-# long axis in degrees from north): the Crimean main ridge and the Caucasus foothills behind
-# Novorossiysk.
+# long axis in degrees from north[, style]; the styles are in tools/theater/mountains.py): the
+# Crimean main ridge and the Caucasus foothills behind Novorossiysk.
 MOUNTAINS = [
-    (33.95, 44.58, 30, 10, 1400, 65), (34.55, 44.78, 34, 12, 1500, 70), (35.15, 44.95, 26, 10, 1200, 80),
-    (38.45, 44.55, 34, 14, 1100, 115),
+    (33.95, 44.58, 30, 10, 1400, 65, "escarpment:155"), (34.55, 44.78, 34, 12, 1500, 70, "plateau"),
+    (35.15, 44.95, 26, 10, 1200, 80, "escarpment:170"), (38.45, 44.55, 34, 14, 1100, 115, "ridge"),
 ]
 
 # Forest regions: (lon, lat, radius theater km, density 0..1).
