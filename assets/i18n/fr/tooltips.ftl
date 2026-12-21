@@ -481,6 +481,7 @@ tip-f15e-ins = Mode de l'INS : OFF, STORE (cap mémorisé, 40 secondes), GC (gyr
 tip-f4e-master = Interrupteur principal moteur : carburant ; avec l'air de démarrage branché, le moteur tourne (OFF l'arrête)
 tip-f4e-gen = Génératrice : en ligne à 60 %
 tip-f4e-ignition = Allumage (sur la manette dans le vrai cockpit) : maintenu dès 10 % pendant que la manette passe sur IDLE, jusqu'à l'allumage
+tip-f14-crank = Lancement moteur : l'air du groupe (ou de l'autre moteur) entraîne le moteur gauche ou droit (manette sur IDLE à 20 %) ; revient sur OFF à 50 %
 tip-dial-nozzle-angle = Angle des tuyères
     .desc = Vers le bas depuis l'arrière : 90° stationnaire, 98,5° freinage
 tip-dial-radar-alt = Radioaltimètre

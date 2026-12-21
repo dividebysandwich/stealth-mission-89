@@ -98,3 +98,17 @@ chk-f4e-idle-left = Stenna l-magna tax-xellug: idle
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Radju, ekwipaġġ tal-art: aqla'
 chk-f4e-ins = Stenna l-allinjament tal-INS mill-WSO
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Stenna 20 % fuq il-magna tal-lemin
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Stenna l-magna tal-lemin: idle, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Stenna 20 % fuq il-magna tax-xellug
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Stenna l-allinjament tal-INS mir-RIO

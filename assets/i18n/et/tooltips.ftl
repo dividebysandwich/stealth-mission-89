@@ -482,6 +482,7 @@ tip-f15e-ins = INS-režiim: OFF, STORE (salvestatud kurss, 40 sekundit), GC (gü
 tip-f4e-master = Mootori pealüliti: kütus; ühendatud käivitusõhuga pöörleb mootor (OFF seiskab)
 tip-f4e-gen = Generaator: rakendub 60 % juures
 tip-f4e-ignition = Süüde (päris kabiinis gaasihooval): hoidke 10 % alates, kuni gaasihoob läheb IDLE ja mootor süttib
+tip-f14-crank = Mootori vändamine: käru (või teise mootori) õhk pöörab vasakut või paremat mootorit (gaasihoob IDLE 20 % juures); 50 % juures tagasi OFF
 tip-dial-nozzle-angle = Düüside nurk
     .desc = Tagant allapoole: 90° hõljumine, 98,5° pidurdamine
 tip-dial-radar-alt = Raadiokõrgusmõõtur

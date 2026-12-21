@@ -295,6 +295,21 @@ const HOOK_PLACARD: &str = "EMERG\nDOWN\nPULL\nTURN";
 
 /// The pilot's arresting hook panel: the handle in its slot (up: the hook up; down: lowered)
 /// between UP and DN, HOOK over it, the emergency release's placard left of the slot.
+/// The cold start's ENGINE START panel on the pilot's right console (`cold::tomcat`; layout x
+/// across the console from its middle at 3500, y aft from its front, read looking forward).
+const F14_ENGINE: (f32, f32) = (3425.0, 60.0);
+
+fn cold_start(it: &mut Items) {
+    use crate::cold::Key::F14 as C;
+    use crate::cold::plates::Plate;
+    let ((x, y), size) = (F14_ENGINE, Plate::F14Engine.size());
+    it.put(Elem::ColdPlate(Plate::F14Engine), rect(x, y, size.0, size.1), None, false);
+    let at = crate::cold::tomcat::CRANK;
+    let key = C(crate::cold::tomcat::Key::Crank(true));
+    let label = Elem::Label(crate::cockpit3d::PanelKey::label(key), LEGEND.0, LEGEND.1);
+    it.put(label, rect(x + at.0 - 7.0, y + at.1 - 9.0, 14.0, 18.0), Some(Effect::Cold(key)), false);
+}
+
 fn hook(it: &mut Items) {
     let (x, y, w, _) = HOOK_PANEL;
     let (sx, sy, sw, sh) = HOOK_SLOT;
@@ -538,6 +553,7 @@ impl PanelLayout {
         lower(&mut it);
         displays(&mut it);
         hook(&mut it);
+        cold_start(&mut it);
         Self {
             style: PanelStyle::F14,
             items: it.0,

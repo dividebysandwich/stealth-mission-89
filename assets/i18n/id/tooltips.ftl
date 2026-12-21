@@ -482,6 +482,7 @@ tip-f15e-ins = Mode INS: OFF, STORE (haluan tersimpan, 40 detik), GC (girokompas
 tip-f4e-master = Saklar utama mesin: bahan bakar; dengan udara start tersambung mesin berputar (OFF mematikan)
 tip-f4e-gen = Generator: menyala pada 60 %
 tip-f4e-ignition = Pengapian (di tuas gas pada kokpit asli): tahan sejak 10 % saat tuas ke IDLE, sampai mesin menyala
+tip-f14-crank = Putar mesin: udara kereta (atau mesin lain) memutar mesin kiri atau kanan (tuas gas ke IDLE pada 20 %); kembali ke OFF pada 50 %
 tip-dial-nozzle-angle = Sudut nozzle
     .desc = Ke bawah dari belakang: 90° hover, 98,5° pengereman
 tip-dial-radar-alt = Altimeter radar

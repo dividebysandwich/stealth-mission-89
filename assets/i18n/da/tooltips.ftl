@@ -481,6 +481,7 @@ tip-f15e-ins = INS-tilstand: OFF, STORE (gemt kurs, 40 sekunder), GC (gyrokompas
 tip-f4e-master = Motorhovedafbryder: brændstof; med startluft tilsluttet drejes motoren (OFF standser den)
 tip-f4e-gen = Generator: kobles ind ved 60 %
 tip-f4e-ignition = Tænding (på gashåndtaget i det rigtige cockpit): hold fra 10 %, mens gashåndtaget går til IDLE, til motoren tænder
+tip-f14-crank = Motorkrank: vognens luft (eller den anden motors) drejer venstre eller højre motor (gashåndtag på IDLE ved 20 %); springer tilbage til OFF ved 50 %
 tip-dial-nozzle-angle = Dysernes vinkel
     .desc = Nedad fra bagud: 90° svæv, 98,5° bremsning
 tip-dial-radar-alt = Radarhøjdemåler

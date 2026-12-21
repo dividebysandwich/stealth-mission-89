@@ -481,6 +481,7 @@ tip-f15e-ins = Mód INS: OFF, STORE (ceannteideal stóráilte, 40 soicind), GC (
 tip-f4e-master = Máistir innill: breosla; leis an aer tosaithe ceangailte casann an t-inneall (stopann OFF é)
 tip-f4e-gen = Gineadóir: ar líne ag 60 %
 tip-f4e-ignition = Adhaint (ar an scóig sa chábán fíor): coinnigh ó 10 % fad a théann an scóig go IDLE, go lasann an t-inneall
+tip-f14-crank = Casadh innill: casann aer an chairt (nó an innill eile) an t-inneall clé nó deas (scóig go IDLE ag 20 %); filleann sé ar OFF ag 50 %
 tip-dial-nozzle-angle = Uillinn na ngaibíní
     .desc = Síos ón gcúl: 90° ainliú, 98,5° coscánú
 tip-dial-radar-alt = Airdemhéadar radair

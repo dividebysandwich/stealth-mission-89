@@ -98,3 +98,17 @@ chk-f4e-idle-left = Wait for the left engine: idle
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Radio, ground crew: disconnect
 chk-f4e-ins = Wait for the WSO's INS alignment
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Wait for 20 % on the right engine
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Wait for the right engine: idle, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Wait for 20 % on the left engine
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Wait for the RIO's INS alignment

@@ -481,6 +481,7 @@ tip-f15e-ins = INS režīms: OFF, STORE (saglabātais kurss, 40 sekundes), GC (�
 tip-f4e-master = Dzinēja galvenais slēdzis: degviela; ar pieslēgtu palaišanas gaisu dzinējs griežas (OFF aptur)
 tip-f4e-gen = Ģenerators: pieslēdzas pie 60 %
 tip-f4e-ignition = Aizdedze (īstajā kabīnē uz droseles sviras): turēt no 10 %, kamēr svira iet uz IDLE, līdz aizdegas
+tip-f14-crank = Dzinēja griešana: ratiņu (vai otra dzinēja) gaiss griež kreiso vai labo dzinēju (svira uz IDLE pie 20 %); pie 50 % atgriežas OFF
 tip-dial-nozzle-angle = Sprauslu leņķis
     .desc = Uz leju no aizmugures: 90° karāšanās, 98,5° bremzēšana
 tip-dial-radar-alt = Radioaugstummērs

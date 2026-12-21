@@ -482,6 +482,7 @@ tip-f15e-ins = INS モード: OFF、STORE（記憶方位、40 秒）、GC（ジ�
 tip-f4e-master = エンジンマスター: 燃料。始動用空気接続時はエンジンが回る（OFF で停止）
 tip-f4e-gen = 発電機: 60 % でつながる
 tip-f4e-ignition = 点火（実機ではスロットル上）: 10 % から押し続けスロットルを IDLE に、着火するまで
+tip-f14-crank = エンジンクランク: カート（または他方のエンジン）の空気が左右いずれかのエンジンを回す（20 % でスロットル IDLE）。50 % で OFF に戻る
 tip-dial-nozzle-angle = ノズル角度
     .desc = 後方から下向きへ：90°でホバリング、98.5°で減速
 tip-dial-radar-alt = 電波高度計

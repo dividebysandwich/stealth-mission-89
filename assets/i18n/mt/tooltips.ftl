@@ -482,6 +482,7 @@ tip-f15e-ins = Modalità tal-INS: OFF, STORE (direzzjoni maħżuna, 40 sekonda),
 tip-f4e-master = Swiċċ ewlieni tal-magna: fjuwil; bl-arja tal-bidu mqabbda l-magna ddur (OFF iwaqqafha)
 tip-f4e-gen = Ġeneratur: jidħol f'60 %
 tip-f4e-ignition = Tqabbid (fuq it-throttle fil-cockpit veru): żomm mill-10 % waqt li t-throttle jmur IDLE, sakemm tixgħel
+tip-f14-crank = Tidwir tal-magna: l-arja tal-karrettun (jew tal-magna l-oħra) iddawwar il-magna tax-xellug jew tal-lemin (throttle għal IDLE fl-20 %); terġa' lura għal OFF fil-50 %
 tip-dial-nozzle-angle = Angolu tan-nozzles
     .desc = 'L isfel minn wara: 90° hover, 98,5° ibbrejkjar
 tip-dial-radar-alt = Altimetru tar-radar

@@ -481,6 +481,7 @@ tip-f15e-ins = Modul INS: OFF, STORE (direcție memorată, 40 de secunde), GC (g
 tip-f4e-master = Comutator principal motor: combustibil; cu aerul de pornire conectat motorul se rotește (OFF îl oprește)
 tip-f4e-gen = Generator: intră în rețea la 60 %
 tip-f4e-ignition = Aprindere (pe manetă în cabina reală): țineți de la 10 % cât maneta merge pe IDLE, până la aprindere
+tip-f14-crank = Rotirea motorului: aerul căruciorului (sau al celuilalt motor) rotește motorul stâng sau drept (maneta pe IDLE la 20 %); revine pe OFF la 50 %
 tip-dial-nozzle-angle = Unghiul ajutajelor
     .desc = În jos de la poziția spate: 90° zbor staționar, 98,5° frânare
 tip-dial-radar-alt = Radioaltimetru

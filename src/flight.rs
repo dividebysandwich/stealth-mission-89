@@ -319,6 +319,7 @@ impl FlightConstants {
             bingo: 3000.0,
             max_gees: 120.0,
             roll_rate: 1.2,
+            start: Some(crate::cold::tomcat::F110),
             aero: modern::Aero::F14B,
             ..default()
         }

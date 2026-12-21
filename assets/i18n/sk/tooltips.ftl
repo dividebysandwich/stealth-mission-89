@@ -481,6 +481,7 @@ tip-f15e-ins = Režim INS: OFF, STORE (uložený kurz, 40 sekúnd), GC (gyrokomp
 tip-f4e-master = Hlavný vypínač motora: palivo; s pripojeným vzduchom sa motor pretáča (OFF ho zastaví)
 tip-f4e-gen = Generátor: pripojí sa pri 60 %
 tip-f4e-ignition = Zapaľovanie (v skutočnej kabíne na plyne): držte od 10 %, kým plyn ide na IDLE, kým sa motor nezapáli
+tip-f14-crank = Pretáčanie motora: vzduch z vozíka (alebo z druhého motora) roztočí ľavý alebo pravý motor (plyn na IDLE pri 20 %); pri 50 % sa vráti na OFF
 tip-dial-nozzle-angle = Uhol dýz
     .desc = Dole od polohy vzad: 90° visenie, 98,5° brzdenie
 tip-dial-radar-alt = Rádiovýškomer

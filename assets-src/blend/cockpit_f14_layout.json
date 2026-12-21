@@ -1631,6 +1631,30 @@
         25.0
       ],
       "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(ColdPlate(F14Engine))",
+      "kind": null,
+      "rect": [
+        3425.0,
+        60.0,
+        150.0,
+        100.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Cold(F14(Crank(true)))",
+      "key": "Item(Label(\"ENG CRANK\", 15, 5))",
+      "kind": "toggle",
+      "rect": [
+        3463.0,
+        95.0,
+        14.0,
+        18.0
+      ],
+      "round": false
     }
   ],
   "screen_instruments": {

@@ -51,6 +51,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cold_panels  # noqa: E402
 import instrument_ref  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -565,12 +566,28 @@ def rod(name, a, b, radius, mat, parent=root, n=KNOB):
 SQUARE = True
 
 
+# The pilot's consoles' flat tops for layout x beyond -/+ CONSOLE_U, read looking forward: x
+# across a console from its middle at -/+ CONSOLE_MID, y aft from its front (the cold start
+# panel, `cold::tomcat`).
+CONSOLE_U = 3000.0
+CONSOLE_MID = 3500.0
+CONSOLE_ROT = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0))).transposed().to_quaternion()
+
+
 def point(u, v, offset=0.0):
+    if abs(u) >= CONSOLE_U:
+        s = math.copysign(1, u)
+        x = s * (PILOT_CONSOLE[0] + PILOT_CONSOLE[1]) / 2 + (u - s * CONSOLE_MID) / 1000
+        return C(x, PILOT_CONSOLE[2] + v / 1000, PILOT_CONSOLE[4] + 0.004 + offset)
     return PANEL.point(u, v, offset)
 
 
 def rotation(u=0.0, v=0.0):
-    return PANEL.rot
+    return CONSOLE_ROT if abs(u) >= CONSOLE_U else PANEL.rot
+
+
+def rect_rotation(r):
+    return rotation(r[0] + r[2] / 2)
 
 
 def centre(r):
@@ -587,7 +604,7 @@ def panel_box(name, mat, r, raise_m, margin=0.0, base=0.0):
     `margin` mm."""
     x, y, w, h = r
     c = rect_point(r, base + raise_m / 2)
-    return box(name, mat, c, ((w + 2 * margin) / 1000, abs(raise_m), (h + 2 * margin) / 1000), PANEL.rot)
+    return box(name, mat, c, ((w + 2 * margin) / 1000, abs(raise_m), (h + 2 * margin) / 1000), rect_rotation(r))
 
 
 def bezel(r, offset, height=0.008, lip=0.003, case="dark"):
@@ -626,7 +643,7 @@ def face(key, r, offset, round=False):
         offset += 0.0085
     else:
         me = quad_mesh("atlas", w / 1000, h / 1000, "atlas")
-    mesh_object("atlas", me, rect_point(r, offset), PANEL.rot, props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
+    mesh_object("atlas", me, rect_point(r, offset), rect_rotation(r), props={"atlas_face": key, "atlas_uv": [0.0, 0.0, 1.0, 1.0], "no_shadow": True})
 
 
 def highlight(c, hw, hh, height):
@@ -1091,8 +1108,14 @@ RC = RIO_CONSOLE[4] + 0.004
 console_panel(-0.44, -0.28, 4.96, 5.16, PC, ["kKk", "tttt", "ww"])
 console_panel(-0.44, -0.41, 4.54, 4.92, PC, ["k", "t", "r"])
 console_panel(-0.44, -0.28, 5.20, 5.36, PC, ["tTtg", "kkk"])
-console_panel(0.28, 0.44, 4.54, 4.98, PC, ["ww", "kKKk", "tttt", "bbbbb"])
+console_panel(0.28, 0.44, 4.68, 4.98, PC, ["ww", "kKKk", "bbbbb"])
 console_panel(0.28, 0.44, 5.02, 5.36, PC, ["tgtg", "KkkK", "kttk"])
+# The cold start's ENGINE START panel at the console's front (`cold::tomcat`; its face the pilot layout's):
+# its plate's body and the AIR SOURCE knob (not a control).
+for f in layout["faces"]:
+    if f["key"] == "Item(ColdPlate(F14Engine))":
+        panel_box("black", "black", f["rect"], PLATE)
+        knob(f["rect"][0] + 110.0, f["rect"][1] + 44.0, 0.009, 0.012, "dark", offset=PLATE)
 # The RIO's: his left console's radios and navigation panels, the right one's.
 console_panel(-0.44, -0.26, 6.05, 6.24, RC, ["kKKk", "tttt"])
 console_panel(-0.44, -0.26, 6.28, 6.56, RC, ["kkk", "bbbbb", "bbbbb"])
@@ -1315,6 +1338,8 @@ for f in layout["faces"]:
             # The tapes' and the fuel quantity's black window frames.
             x, y, w, h = r
             frame("black", (x - 3.0, y - 3.0, w + 6.0, h + 6.0), (x, y, w, h), off - 0.001, off + 0.004)
+    elif cold_panels.build(globals(), f, off):
+        pass
     elif f["control"] == "Tomcat(Hook)":
         hook_handle(r, off, f["control"])
     elif f["kind"] == "switch":

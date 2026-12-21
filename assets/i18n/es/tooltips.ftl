@@ -482,6 +482,7 @@ tip-f15e-ins = Modo del INS: OFF, STORE (rumbo guardado, 40 segundos), GC (giroc
 tip-f4e-master = Interruptor maestro del motor: combustible; con el aire de arranque conectado gira el motor (OFF lo para)
 tip-f4e-gen = Generador: entra en línea al 60 %
 tip-f4e-ignition = Encendido (en los gases en la cabina real): mantener desde el 10 % mientras los gases van a IDLE, hasta que encienda
+tip-f14-crank = Giro del motor: el aire del carro (o del otro motor) hace girar el motor izquierdo o derecho (gases a IDLE al 20 %); vuelve a OFF al 50 %
 tip-dial-nozzle-angle = Ángulo de las toberas
     .desc = Hacia abajo desde atrás: 90° estacionario, 98,5° frenado
 tip-dial-radar-alt = Radioaltímetro

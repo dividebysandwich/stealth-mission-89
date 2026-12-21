@@ -482,6 +482,7 @@ tip-f15e-ins = INS-Betriebsart: OFF, STORE (gespeicherter Kurs, 40 Sekunden), GC
 tip-f4e-master = Triebwerkshauptschalter: Kraftstoff; mit angeschlossener Anlassluft dreht sich das Triebwerk (OFF stellt es ab)
 tip-f4e-gen = Generator: schaltet bei 60 % zu
 tip-f4e-ignition = Zündung (im echten Cockpit am Schubhebel): ab 10 % halten, während der Schubhebel auf IDLE geht, bis das Triebwerk zündet
+tip-f14-crank = Triebwerk andrehen: die Luft des Wagens (oder des anderen Triebwerks) dreht das linke oder rechte Triebwerk (Schubhebel bei 20 % auf IDLE); springt bei 50 % auf OFF zurück
 tip-dial-nozzle-angle = Düsenwinkel
     .desc = Von hinten nach unten: 90° Schwebeflug, 98,5° Bremsen
 tip-dial-radar-alt = Radarhöhenmesser

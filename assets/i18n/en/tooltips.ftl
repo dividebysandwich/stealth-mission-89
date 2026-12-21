@@ -498,6 +498,7 @@ tip-f15e-ins = INS mode: OFF, STORE (stored heading, 40 seconds), GC (gyrocompas
 tip-f4e-master = Engine master: fuel for the engine; with the air cart connected it turns the engine (OFF stops it)
 tip-f4e-gen = Generator: on line at 60 %
 tip-f4e-ignition = Ignition (on the throttle in the real cockpit): held from 10 % while the throttle goes to IDLE, until the engine lights
+tip-f14-crank = Engine crank: the cart's air (or the other engine's) turns the left or the right engine (throttle to IDLE at 20 %); springs back to OFF at 50 %
 tip-dial-nozzle-angle = Nozzle angle
     .desc = Down from aft: 90° hover, 98.5° braking
 tip-dial-radar-alt = Radar altimeter

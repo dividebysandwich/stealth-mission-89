@@ -482,6 +482,7 @@ tip-f15e-ins = INS-modus: OFF, STORE (opgeslagen koers, 40 seconden), GC (gyroko
 tip-f4e-master = Motorhoofdschakelaar: brandstof; met startlucht aangesloten draait de motor (OFF zet hem af)
 tip-f4e-gen = Generator: schakelt in bij 60 %
 tip-f4e-ignition = Ontsteking (aan de gashendel in de echte cockpit): vasthouden vanaf 10 % terwijl de hendel naar IDLE gaat, tot de motor ontsteekt
+tip-f14-crank = Motor rondtornen: de lucht van de kar (of van de andere motor) draait de linker- of rechtermotor (gashendel op IDLE bij 20 %); springt bij 50 % terug op OFF
 tip-dial-nozzle-angle = Hoek van de straalpijpen
     .desc = Omlaag vanaf achterwaarts: 90° zweven, 98,5° remmen
 tip-dial-radar-alt = Radarhoogtemeter

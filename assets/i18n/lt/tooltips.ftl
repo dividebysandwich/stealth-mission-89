@@ -482,6 +482,7 @@ tip-f15e-ins = INS režimas: OFF, STORE (išsaugotas kursas, 40 sekundžių), GC
 tip-f4e-master = Variklio pagrindinis jungiklis: kuras; prijungus paleidimo orą variklis sukasi (OFF sustabdo)
 tip-f4e-gen = Generatorius: prisijungia ties 60 %
 tip-f4e-ignition = Uždegimas (tikroje kabinoje ant traukos rankenos): laikyti nuo 10 %, kol trauka eina į IDLE, iki užsidegimo
+tip-f14-crank = Variklio sukimas: vežimėlio (ar kito variklio) oras suka kairįjį arba dešinįjį variklį (trauka į IDLE ties 20 %); ties 50 % grįžta į OFF
 tip-dial-nozzle-angle = Antgalių kampas
     .desc = Žemyn nuo padėties atgal: 90° kabojimas, 98,5° stabdymas
 tip-dial-radar-alt = Radijo aukštimatis

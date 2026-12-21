@@ -481,6 +481,7 @@ tip-f15e-ins = Način INS: OFF, STORE (shranjena smer, 40 sekund), GC (žirokomp
 tip-f4e-master = Glavno stikalo motorja: gorivo; s priklopljenim zrakom se motor vrti (OFF ga ustavi)
 tip-f4e-gen = Generator: vklopi se pri 60 %
 tip-f4e-ignition = Vžig (na ročici plina v pravi kabini): držite od 10 %, ko gre ročica na IDLE, do vžiga
+tip-f14-crank = Vrtenje motorja: zrak vozička (ali drugega motorja) vrti levi ali desni motor (ročica plina na IDLE pri 20 %); pri 50 % se vrne na OFF
 tip-dial-nozzle-angle = Kot šob
     .desc = Navzdol od položaja zadaj: 90° lebdenje, 98,5° zaviranje
 tip-dial-radar-alt = Radarski višinomer

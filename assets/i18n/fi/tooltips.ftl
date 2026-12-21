@@ -481,6 +481,7 @@ tip-f15e-ins = INS-tila: OFF, STORE (tallennettu suunta, 40 sekuntia), GC (gyrok
 tip-f4e-master = Moottorin pääkytkin: polttoaine; käynnistysilma kytkettynä moottori pyörii (OFF sammuttaa)
 tip-f4e-gen = Generaattori: kytkeytyy 60 %:ssa
 tip-f4e-ignition = Sytytys (oikeassa ohjaamossa kaasuvivussa): pidä 10 %:sta, kun kaasuvipu viedään IDLE, kunnes moottori syttyy
+tip-f14-crank = Moottorin pyöritys: vaunun (tai toisen moottorin) ilma pyörittää vasenta tai oikeaa moottoria (kaasuvipu IDLE 20 %:ssa); palaa OFF-asentoon 50 %:ssa
 tip-dial-nozzle-angle = Suuttimien kulma
     .desc = Alas takaa: 90° leijunta, 98,5° jarrutus
 tip-dial-radar-alt = Tutkakorkeusmittari

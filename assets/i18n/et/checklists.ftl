@@ -98,3 +98,17 @@ chk-f4e-idle-left = Oodake vasakut mootorit: tühikäik
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Raadio, maapersonal: ühenda lahti
 chk-f4e-ins = Oodake WSO INS-i joondust
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Oodake 20 % paremal mootoril
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Oodake paremat mootorit: tühikäik, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Oodake 20 % vasakul mootoril
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Oodake RIO INS-i joondust

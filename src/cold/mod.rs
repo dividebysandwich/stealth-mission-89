@@ -12,6 +12,7 @@ pub mod hornet;
 pub mod phantom;
 pub mod plates;
 pub mod strike_eagle;
+pub mod tomcat;
 
 use bevy::prelude::*;
 
@@ -27,6 +28,7 @@ pub enum Key {
     Hornet(hornet::Key),
     F15e(strike_eagle::Key),
     F4e(phantom::Key),
+    F14(tomcat::Key),
 }
 
 impl Key {
@@ -40,6 +42,7 @@ impl Key {
             "Hornet" => hornet::Key::parse(inner).map(Key::Hornet),
             "F15e" => strike_eagle::Key::parse(inner).map(Key::F15e),
             "F4e" => phantom::Key::parse(inner).map(Key::F4e),
+            "F14" => tomcat::Key::parse(inner).map(Key::F14),
             _ => None,
         }
     }
@@ -52,6 +55,7 @@ impl Key {
             Key::Hornet(k) => k.back().map(Key::Hornet),
             Key::F15e(k) => k.back().map(Key::F15e),
             Key::F4e(_) => None,
+            Key::F14(k) => k.back().map(Key::F14),
         }
     }
 
@@ -62,7 +66,7 @@ impl Key {
             Key::Av8b(k) => k.sweep(),
             Key::Hornet(k) => k.sweep(),
             Key::F15e(k) => k.sweep(),
-            Key::F4e(_) => None,
+            Key::F4e(_) | Key::F14(_) => None,
         }
     }
 }
@@ -75,6 +79,7 @@ impl PanelKey for Key {
             Key::Hornet(k) => k.kind(),
             Key::F15e(k) => k.kind(),
             Key::F4e(k) => k.kind(),
+            Key::F14(k) => k.kind(),
         }
     }
 
@@ -85,6 +90,7 @@ impl PanelKey for Key {
             Key::Hornet(k) => k.label(),
             Key::F15e(k) => k.label(),
             Key::F4e(k) => k.label(),
+            Key::F14(k) => k.label(),
         }
     }
 
@@ -95,6 +101,7 @@ impl PanelKey for Key {
             Key::Hornet(k) => k.tip(),
             Key::F15e(k) => k.tip(),
             Key::F4e(k) => k.tip(),
+            Key::F14(k) => k.tip(),
         }
     }
 }
@@ -111,6 +118,7 @@ pub struct ColdStart {
     pub hornet: hornet::Start,
     pub strike_eagle: strike_eagle::Start,
     pub phantom: phantom::Start,
+    pub tomcat: tomcat::Start,
 }
 
 /// A cold start panel's light.
@@ -148,6 +156,7 @@ impl PanelKeys for ColdStart {
             Key::Hornet(k) => self.hornet.press(k),
             Key::F15e(k) => self.strike_eagle.press(k),
             Key::F4e(k) => self.phantom.press(k),
+            Key::F14(k) => self.tomcat.press(k),
         }
         None
     }
@@ -163,6 +172,7 @@ impl PanelKeys for ColdStart {
             Key::Hornet(k) => self.hornet.position(k),
             Key::F15e(k) => self.strike_eagle.position(k),
             Key::F4e(k) => self.phantom.position(k),
+            Key::F14(k) => self.tomcat.position(k),
         }
     }
 }
@@ -184,6 +194,7 @@ impl Plugin for ColdPlugin {
                     hornet::electrics,
                     strike_eagle::electrics,
                     phantom::electrics,
+                    tomcat::electrics,
                 )
                     .in_set(crate::power_bus::PowerSet),
             );
@@ -205,6 +216,7 @@ fn reset(
             hornet: hornet::Start::warm(),
             strike_eagle: strike_eagle::Start::warm(),
             phantom: phantom::Start::warm(),
+            tomcat: tomcat::Start::warm(),
         }
     } else {
         ColdStart {
@@ -213,6 +225,7 @@ fn reset(
             hornet: hornet::Start::cold(),
             strike_eagle: strike_eagle::Start::cold(),
             phantom: phantom::Start::cold(),
+            tomcat: tomcat::Start::cold(),
         }
     };
 }
@@ -260,7 +273,8 @@ impl GroundCrew {
 /// The types whose engines start on a ground crew's carts (the radio menu offers the ground
 /// crew in them, on the ground and standing still).
 pub fn needs_carts(kind: crate::aircraft::AircraftKind) -> bool {
-    kind == crate::aircraft::AircraftKind::F4E
+    use crate::aircraft::AircraftKind as K;
+    matches!(kind, K::F4E | K::F14)
 }
 
 /// The ground crew at work: a cart plugged in after a while; the carts taken away as the

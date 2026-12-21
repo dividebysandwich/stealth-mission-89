@@ -480,6 +480,7 @@ tip-f15e-ins = INS 方式：OFF、STORE（存储航向，40 秒）、GC（陀螺
 tip-f4e-master = 发动机主开关：燃油；接通起动气源后发动机转动（OFF 关停）
 tip-f4e-gen = 发电机：60 % 时接通
 tip-f4e-ignition = 点火（真实座舱中在油门上）：从 10 % 起按住，同时油门置 IDLE，直到点燃
+tip-f14-crank = 发动机冷转：气源车（或另一台发动机）的空气带转左发或右发（20 % 时油门置 IDLE）；50 % 时弹回 OFF
 tip-dial-nozzle-angle = 喷口角度
     .desc = 从向后转向向下：90° 悬停，98.5° 制动
 tip-dial-radar-alt = 雷达高度表

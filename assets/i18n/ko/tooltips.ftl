@@ -481,6 +481,7 @@ tip-f15e-ins = INS 모드: OFF, STORE (저장 방위, 40초), GC (자이로컴�
 tip-f4e-master = 엔진 마스터: 연료, 시동 공기가 연결되면 엔진이 돈다 (OFF면 정지)
 tip-f4e-gen = 발전기: 60 %에서 연결
 tip-f4e-ignition = 점화 (실제 조종석에서는 스로틀에 있음): 10 %부터 누른 채 스로틀을 IDLE로, 점화될 때까지
+tip-f14-crank = 엔진 크랭크: 카트(또는 다른 엔진)의 공기가 왼쪽 또는 오른쪽 엔진을 돌림 (20 %에서 스로틀 IDLE), 50 %에서 OFF로 복귀
 tip-dial-nozzle-angle = 노즐 각도
     .desc = 후방에서 아래쪽으로: 90° 호버링, 98.5° 제동
 tip-dial-radar-alt = 전파 고도계

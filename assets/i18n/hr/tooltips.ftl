@@ -481,6 +481,7 @@ tip-f15e-ins = Način INS-a: OFF, STORE (spremljeni kurs, 40 sekundi), GC (žiro
 tip-f4e-master = Glavna sklopka motora: gorivo; s priključenim zrakom motor se okreće (OFF ga gasi)
 tip-f4e-gen = Generator: uključuje se pri 60 %
 tip-f4e-ignition = Paljenje (na ručici gasa u pravoj kabini): držite od 10 % dok ručica ide na IDLE, dok se motor ne upali
+tip-f14-crank = Okretanje motora: zrak iz kolica (ili drugog motora) okreće lijevi ili desni motor (ručica gasa na IDLE pri 20 %); vraća se na OFF pri 50 %
 tip-dial-nozzle-angle = Kut mlaznica
     .desc = Dolje od položaja straga: 90° lebdenje, 98,5° kočenje
 tip-dial-radar-alt = Radarski visinomjer

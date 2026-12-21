@@ -481,6 +481,7 @@ tip-f15e-ins = INS-läge: OFF, STORE (lagrad kurs, 40 sekunder), GC (gyrokompass
 tip-f4e-master = Motorhuvudbrytare: bränsle; med startluft ansluten dras motorn runt (OFF stänger av den)
 tip-f4e-gen = Generator: kopplas in vid 60 %
 tip-f4e-ignition = Tändning (på gasreglaget i den riktiga cockpiten): håll från 10 % medan reglaget går till IDLE, tills motorn tänder
+tip-f14-crank = Motordragning: vagnens (eller den andra motorns) luft drar runt vänster eller höger motor (gasreglaget till IDLE vid 20 %); fjädrar tillbaka till OFF vid 50 %
 tip-dial-nozzle-angle = Munstyckenas vinkel
     .desc = Nedåt från bakåt: 90° hovring, 98,5° bromsning
 tip-dial-radar-alt = Radarhöjdmätare

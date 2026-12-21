@@ -202,7 +202,7 @@ mouse on an option for a short description.
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
-| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E or the F-4E: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.11). |
+| COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E, the F-4E or the F-14B: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.12). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
@@ -2244,7 +2244,7 @@ target* sends it after the vehicle or point your targeting pod marks.
 Press **\\** for the radio menu (beside the HUD, in the headset too), then the station to call:
 **1** your wingmen (while one flies with you or is on his way), **2** the AWACS, **3** the
 controllers (ATC, while their radio is on), **5** the ground crew (in an aircraft that starts on
-their carts, the F-4E, standing still on the ground: chapter 16.11). Then a number makes the call.
+their carts, the F-4E and the F-14B, standing still on the ground: chapters 16.11 and 16.12). Then a number makes the call.
 **\\** again closes the menu.
 
 The wingmen's calls:
@@ -5717,6 +5717,9 @@ mission against a target on the ground or at sea comes with laser-guided bombs i
 the LANTIRN to guide, whatever weapon the briefing names; one against aircraft with Phoenixes
 there.
 
+**Cold start.** With *COLD START* (chapter 1.2) the Tomcat starts on the ground crew's carts and
+the RIO aligns the INS: chapter 16.12.
+
 ### 16.2.1 The wings
 
 The wings sweep by themselves: forward (20 degrees) below Mach 0.6, fully aft (68 degrees) by
@@ -6760,6 +6763,33 @@ the throttle out of OFF too early the start hangs or burns hot. An **ENG MASTER*
 engine.
 
 Release the brakes (**0**) and taxi once the INS is aligned and the HUD shows the steerpoint.
+
+## 16.12 THE F-14B: STARTING UP
+
+With **COLD START** the Tomcat stands on the apron with its engines stopped. Like the F-4E it starts
+on the ground crew's carts: power, and air for its engines' starters, right engine first. The
+kneeboard lists the steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6). The RIO
+aligns the INS as soon as there is power.
+
+| Step | Takes |
+|---|---|
+| Ground power and start air | About 20 seconds |
+| Right engine, then left engine | About 50 seconds each |
+| INS alignment (the RIO) | About 6 minutes |
+
+![ENGINE START at the front of the right console: ENG CRANK (L forward, R aft)](images/f14_start_panel.png)
+
+1. Radio menu (**\\**), **5** GROUND CREW, **1** *Connect ground power*, then **5**, **2** *Connect
+   start air*.
+2. **ENG CRANK** to **R** (a right click turns it towards L): the air turns the right engine.
+3. At **20 %**, right throttle from OFF to idle (**Alt ]**). The EGT rises within 5 to 15 seconds; at
+   50 % ENG CRANK springs back to OFF; the engine idles at about 70 %, its EGT about 500 degrees, and its
+   generator comes on line.
+4. **ENG CRANK** to **L**, the left throttle (**Alt [**) at 20 %.
+5. Radio menu, **5**, **3** *Disconnect*.
+
+With one engine running, the other can be cranked on its bleed air without the cart (crossbleed).
+With the throttle out of OFF before 20 % the start hangs or burns hot: back to OFF, crank again.
 
 # APPENDICES
 

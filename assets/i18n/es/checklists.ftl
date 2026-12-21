@@ -98,3 +98,17 @@ chk-f4e-idle-left = Esperar al motor izquierdo: ralentí
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Radio, personal de tierra: desconectar
 chk-f4e-ins = Esperar la alineación del INS del WSO
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Esperar al 20 % en el motor derecho
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Esperar al motor derecho: ralentí, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Esperar al 20 % en el motor izquierdo
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Esperar la alineación del INS del RIO

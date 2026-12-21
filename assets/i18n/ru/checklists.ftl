@@ -98,3 +98,17 @@ chk-f4e-idle-left = Ждать левый двигатель: малый газ
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Радио, наземный персонал: отключить
 chk-f4e-ins = Ждать выставки INS оператором WSO
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Ждать 20 % на правом двигателе
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Ждать правый двигатель: малый газ, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Ждать 20 % на левом двигателе
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Ждать выставки INS оператором RIO

@@ -481,6 +481,7 @@ tip-f15e-ins = Tryb INS: OFF, STORE (zapamiętany kurs, 40 sekund), GC (żyrokom
 tip-f4e-master = Główny wyłącznik silnika: paliwo; z podłączonym powietrzem silnik się obraca (OFF go wyłącza)
 tip-f4e-gen = Prądnica: włącza się przy 60 %
 tip-f4e-ignition = Zapłon (w prawdziwej kabinie na przepustnicy): trzymaj od 10 %, gdy przepustnica idzie na IDLE, do zapłonu
+tip-f14-crank = Obracanie silnika: powietrze z wózka (lub z drugiego silnika) obraca lewy lub prawy silnik (przepustnica na IDLE przy 20 %); przy 50 % wraca na OFF
 tip-dial-nozzle-angle = Kąt dysz
     .desc = W dół od tyłu: 90° zawis, 98,5° hamowanie
 tip-dial-radar-alt = Radiowysokościomierz

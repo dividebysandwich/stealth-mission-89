@@ -482,6 +482,7 @@ tip-f15e-ins = INS üzemmód: OFF, STORE (tárolt irány, 40 másodperc), GC (gi
 tip-f4e-master = Hajtómű főkapcsoló: üzemanyag; csatlakoztatott indítólevegővel forog a hajtómű (OFF leállítja)
 tip-f4e-gen = Generátor: 60 %-nál kapcsol rá
 tip-f4e-ignition = Gyújtás (a valódi kabinban a gázkaron): tartsa 10 %-tól, amíg a gázkar IDLE-re megy, a begyulladásig
+tip-f14-crank = Hajtómű forgatása: a kocsi (vagy a másik hajtómű) levegője forgatja a bal vagy jobb hajtóművet (gázkar IDLE-re 20 %-nál); 50 %-nál visszaugrik OFF-ra
 tip-dial-nozzle-angle = Fúvócsövek szöge
     .desc = Hátsó állásból lefelé: 90° függés, 98,5° fékezés
 tip-dial-radar-alt = Rádió-magasságmérő

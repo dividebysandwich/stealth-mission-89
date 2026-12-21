@@ -98,3 +98,17 @@ chk-f4e-idle-left = Počkejte na levý motor: volnoběh
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = Rádio, pozemní obsluha: odpojit
 chk-f4e-ins = Počkejte na srovnání INS operátorem WSO
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = Počkejte na 20 % pravého motoru
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = Počkejte na pravý motor: volnoběh, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = Počkejte na 20 % levého motoru
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = Počkejte na srovnání INS operátorem RIO

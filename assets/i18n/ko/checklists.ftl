@@ -98,3 +98,17 @@ chk-f4e-idle-left = 왼쪽 엔진 대기: 아이들
 chk-f4e-gen-left = L GEN: ON
 chk-f4e-disconnect = 무전, 지상 요원: 분리
 chk-f4e-ins = WSO의 INS 정렬 대기
+
+## F-14B
+chk-f14-power = { chk-f4e-power }
+chk-f14-air = { chk-f4e-air }
+chk-f14-crank-right = ENG CRANK: R
+chk-f14-rpm-right = 오른쪽 엔진 20 % 대기
+chk-f14-throttle-right = { chk-f4e-throttle-right }
+chk-f14-idle-right = 오른쪽 엔진 대기: 아이들, 70 %
+chk-f14-crank-left = ENG CRANK: L
+chk-f14-rpm-left = 왼쪽 엔진 20 % 대기
+chk-f14-throttle-left = { chk-f4e-throttle-left }
+chk-f14-idle-left = { chk-f4e-idle-left }
+chk-f14-disconnect = { chk-f4e-disconnect }
+chk-f14-ins = RIO의 INS 정렬 대기
