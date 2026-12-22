@@ -215,7 +215,13 @@ fn shake(
                 cam.rotation *= jolt(ANGLES * EXTERNAL);
             }
         }
-        View::Pilot | View::Weapon | View::Free | View::Observe | View::FlyBy => {}
+        // The inverse tactical camera is behind the target, not with the aircraft.
+        View::InverseTactical
+        | View::Pilot
+        | View::Weapon
+        | View::Free
+        | View::Observe
+        | View::FlyBy => {}
     }
 }
 

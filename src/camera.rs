@@ -40,6 +40,7 @@ impl Plugin for CameraPlugin {
                     track_weapon,
                     place_weapon_camera,
                     place_free_camera,
+                    place_tactical_camera,
                     kill_cam,
                     pick_observed,
                     place_observe_camera,
@@ -93,7 +94,11 @@ pub enum View {
     LookRear,
     Chase,
     Side,
+    /// Behind the aircraft, towards the locked target (`place_tactical_camera`; without a lock
+    /// above and behind).
     Tactical,
+    /// Behind the locked target, towards the aircraft (without a lock as `Tactical`).
+    InverseTactical,
     /// After ejecting: the pilot under the chute and on the ground (set by the combat
     /// simulation; the view keys do nothing until the mission ends).
     Pilot,
@@ -560,7 +565,8 @@ fn switch_view(
             Action::LookRear => state.view = View::LookRear,
             Action::ViewChase | Action::ViewSlot => state.view = View::Chase,
             Action::ViewSide => state.view = View::Side,
-            Action::ViewTactical | Action::ViewInverseTactical => state.view = View::Tactical,
+            Action::ViewTactical => state.view = View::Tactical,
+            Action::ViewInverseTactical => state.view = View::InverseTactical,
             Action::ViewMissile => follow_next_weapon(&mut state, &mut weapon, combat.as_deref()),
             // The headset is the camera in VR.
             Action::ViewFree if !settings.vr => {
@@ -1127,7 +1133,8 @@ fn update_rig(
         // Placed by `place_weapon_camera`, `place_free_camera`, `place_observe_camera` and
         // `place_fly_by_camera`.
         View::Weapon | View::Free | View::Observe | View::FlyBy => {}
-        View::Tactical => {
+        // With a lock placed again by `place_tactical_camera`.
+        View::Tactical | View::InverseTactical => {
             // Above and behind in world-up terms: undo the aircraft's roll and pitch.
             let d = 120.0 * 2f32.powf(-state.external_zoom());
             let (h, _, _) = a.euler();
@@ -1231,22 +1238,8 @@ fn aim_padlock(
         return;
     }
     let Ok((a, pos)) = aircraft.single() else { return };
-    let target = combat.as_deref().and_then(|c| {
-        let t = c.sim.targeting();
-        let drawn =
-            |want: Observable| observables.iter().find(|(o, _)| **o == want).map(|(_, p)| p.0);
-        if let Some(i) = t.air {
-            return drawn(Observable::Flight(i));
-        }
-        if let Some(k) = t.pilot {
-            return drawn(Observable::Remote(k));
-        }
-        let o = c.sim.objects().get(t.ground?)?;
-        let mut p = crate::sim_render::map_point(o.x as f64 + 0.5, o.y as f64 + 0.5, 0.0);
-        let hill = theater.as_ref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z) as f64);
-        p.y = p.y.max(hill) + 3.0;
-        Some(p)
-    });
+    let target =
+        combat.as_deref().and_then(|c| locked_target(c, observables.iter(), theater.as_deref()));
     let (yaw, pitch) = match target {
         Some(t) => {
             let eye = eye_world(a, pos, settings.cockpit_eye());
@@ -1261,6 +1254,95 @@ fn aim_padlock(
     let k = 1.0 - (-PADLOCK_RATE * time.delta_secs()).exp();
     aim.yaw += (yaw - aim.yaw) * k;
     aim.pitch += (pitch - aim.pitch) * k;
+}
+
+/// Where the locked target is drawn (Bevy world): an aircraft (or another pilot's), or a world
+/// object locked on the ground (a little above its foot); none without a lock.
+fn locked_target<'a>(
+    combat: &crate::combat::Combat,
+    mut observables: impl Iterator<Item = (&'a Observable, &'a WorldPos)>,
+    theater: Option<&crate::world::Theater>,
+) -> Option<DVec3> {
+    let t = combat.sim.targeting();
+    let mut drawn = |want: Observable| observables.find(|(o, _)| **o == want).map(|(_, p)| p.0);
+    if let Some(i) = t.air {
+        return drawn(Observable::Flight(i));
+    }
+    if let Some(k) = t.pilot {
+        return drawn(Observable::Remote(k));
+    }
+    let o = combat.sim.objects().get(t.ground?)?;
+    let mut p = crate::sim_render::map_point(o.x as f64 + 0.5, o.y as f64 + 0.5, 0.0);
+    let hill = theater.map_or(0.0, |t| t.hills.ground_m(p.x, -p.z) as f64);
+    p.y = p.y.max(hill) + 3.0;
+    Some(p)
+}
+
+/// How far (m, before zooming) the tactical camera sits behind the aircraft, and the inverse
+/// tactical camera behind the target; how high above the line between them, per metre back.
+const TACTICAL_BACK: f64 = 60.0;
+const TACTICAL_RISE: f64 = 0.3;
+
+/// The tactical views with a locked target: from behind the aircraft towards the target (the
+/// target beyond it), or the inverse, from behind the target towards the aircraft (the
+/// aircraft beyond it); both framed, the mouse orbiting the camera about the nearer one. Without
+/// a lock `update_rig`'s camera above and behind the aircraft stays.
+#[allow(clippy::too_many_arguments)]
+fn place_tactical_camera(
+    state: Res<ViewState>,
+    orbit: Res<Orbit>,
+    settings: Res<crate::settings::Settings>,
+    combat: Option<Res<crate::combat::Combat>>,
+    observables: Query<(&Observable, &WorldPos)>,
+    aircraft: Query<(&Aircraft, &WorldPos), With<Player>>,
+    mut head: Query<&mut Transform, (With<HeadAnchor>, Without<EyeCamera>)>,
+    mut cam: Query<&mut Transform, With<EyeCamera>>,
+    mut viewpoint: ResMut<crate::palette::Viewpoint>,
+    theater: Option<Res<crate::world::Theater>>,
+    mut sites: ResMut<crate::world::StreamSites>,
+) {
+    let inverse = match state.view {
+        View::Tactical => false,
+        View::InverseTactical => true,
+        _ => return,
+    };
+    let (Ok(mut head), Ok(mut cam_tf), Ok((a, pos)), Some(combat)) =
+        (head.single_mut(), cam.single_mut(), aircraft.single(), combat.as_deref())
+    else {
+        return;
+    };
+    let Some(target) = locked_target(combat, observables.iter(), theater.as_deref()) else {
+        return;
+    };
+    let own =
+        pos.0 + (a.orientation * Vec3::Y * settings.aircraft.spec().pivot_height()).as_dvec3();
+    // The camera looks along the line from the nearer one (`near`) to the farther (`far`).
+    let (near, far) = if inverse { (target, own) } else { (own, target) };
+    let Some(along) = (far - near).try_normalize() else { return };
+    let back = TACTICAL_BACK * 2f64.powf(-state.external_zoom() as f64);
+    let offset = -along * back + DVec3::Y * back * TACTICAL_RISE;
+    // Orbit about the vertical and about the axis across the line.
+    let right = along.as_vec3().cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+    let offset = Quat::from_rotation_y(orbit.yaw)
+        * Quat::from_axis_angle(right, orbit.pitch)
+        * offset.as_vec3();
+    let mut eye = near + offset.as_dvec3();
+    // At least 2 m above the ground (the ground under the aircraft, and the hills under the eye).
+    let ground = crate::world::wu_to_bevy(0.0, 0.0, a.ground_altitude as f64).y;
+    let hill = theater.as_ref().map_or(0.0, |t| t.hills.ground_m(eye.x, -eye.z) as f64);
+    eye.y = eye.y.max(ground.max(hill) + 2.0);
+    // Halfway between the directions to the two: both in the picture, on either side of the
+    // middle.
+    let to = |p: DVec3| (p - eye).normalize_or_zero();
+    let look = (to(near) + to(far)).try_normalize().unwrap_or(to(far)).as_vec3();
+    // The world streams round the camera (behind a far target).
+    sites.view = Some(eye);
+    viewpoint.altitude_wu = (eye.y / crate::world::WU) as f32;
+    let world_rot = Transform::IDENTITY.looking_to(look, Vec3::Y).rotation;
+    let local = a.orientation.inverse();
+    *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
+        .with_rotation(local * world_rot);
+    *cam_tf = Transform::IDENTITY;
 }
 
 /// The fly-by camera's place (Bevy world) and the aircraft's last position (its path).
@@ -1385,6 +1467,7 @@ fn kill_cam(
             | View::Chase
             | View::Side
             | View::Tactical
+            | View::InverseTactical
     );
     if !settings.kill_cam || settings.vr || agl < KILL_CAM_LOWEST || threatened || !from {
         return;

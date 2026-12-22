@@ -2235,6 +2235,7 @@ fn own_shadow(
         crate::camera::View::Chase
             | crate::camera::View::Side
             | crate::camera::View::Tactical
+            | crate::camera::View::InverseTactical
             | crate::camera::View::Weapon
             | crate::camera::View::Free
             | crate::camera::View::Observe

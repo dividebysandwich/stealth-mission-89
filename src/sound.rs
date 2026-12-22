@@ -773,6 +773,7 @@ fn external(view: Option<&ViewState>) -> bool {
             View::Chase
                 | View::Side
                 | View::Tactical
+                | View::InverseTactical
                 | View::Weapon
                 | View::Free
                 | View::Observe
