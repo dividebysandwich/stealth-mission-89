@@ -4,9 +4,10 @@
 //
 // The parts of the cockpit view the player excludes (the HUD, the cockpit, the MFDs and
 // gauges) stay sharp: their surfaces draw an alpha below 1 into the picture (cockpit.wgsl
-// `sharp`, hud_glass.rs; every other surface leaves it at 1), and this pass leaves such pixels
-// as they are. A block's pixels take the colour of its centre, or, with the centre kept, of the
-// pixel nearest to it that is not.
+// `sharp`, hud_glass.rs; every other surface leaves it at 1, the water's set back to 1 by its
+// reflections' pass before this one, water_ssr.rs), and this pass leaves such pixels as they
+// are. A block's pixels take the colour of its centre, or, with the centre kept, of the pixel
+// nearest to it that is not.
 
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 

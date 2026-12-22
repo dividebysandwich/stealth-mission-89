@@ -84,12 +84,17 @@ impl Plugin for NvgOpticsPlugin {
             .add_systems(
                 Core3d,
                 optics
+                    .in_set(OpticsPass)
                     .after(crate::water_ssr::MirrorPass)
                     .before(bevy::core_pipeline::tonemapping::tonemapping)
                     .in_set(Core3dSystems::PostProcess),
             );
     }
 }
+
+/// The goggles' pass (after the water's; Pixelize comes after it, pixelize.rs).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OpticsPass;
 
 /// The pass reads the view's depth.
 fn depth_readable(mut cams: Query<&mut Camera3d, Added<GogglesOptics>>) {

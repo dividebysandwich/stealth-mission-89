@@ -5,7 +5,9 @@
 //! flat angle: the palette shader writes the share of the picture the reflection takes into the
 //! water's alpha (`Globals::reflections` zw: the main view's size, 0 when off), and this pass,
 //! after the main passes and before the tonemapping, marches each such pixel's mirrored ray
-//! across the depth buffer and mixes in what it meets. It sets every pixel's alpha back to 1.
+//! across the depth buffer and mixes in what it meets. It sets the water's alpha back to 1, and
+//! every other pixel's too, except under Pixelize, whose pass comes after this one
+//! (pixelize.rs) and reads the alpha of the parts kept sharp.
 
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
@@ -70,6 +72,7 @@ impl Plugin for WaterSsrPlugin {
             .add_systems(Render, prepare_pipelines.in_set(RenderSystems::Prepare))
             .add_systems(
                 Core3d,
+                // Pixelize's pass comes after this one (pixelize.rs).
                 mirror
                     .in_set(MirrorPass)
                     .before(bevy::core_pipeline::tonemapping::tonemapping)
@@ -208,13 +211,19 @@ fn prepare_pipelines(
 }
 
 fn mirror(
-    view: ViewQuery<(&ViewTarget, &ViewDepthTexture, &ExtractedView, &ViewMirror)>,
+    view: ViewQuery<(
+        &ViewTarget,
+        &ViewDepthTexture,
+        &ExtractedView,
+        &ViewMirror,
+        Has<crate::pixelize::Pixelize>,
+    )>,
     pipeline: Res<MirrorPipeline>,
     cache: Res<PipelineCache>,
     frame: Res<MirrorFrame>,
     mut ctx: RenderContext,
 ) {
-    let (target, depth, extracted, m) = view.into_inner();
+    let (target, depth, extracted, m, pixelized) = view.into_inner();
     if !frame.on {
         return;
     }
@@ -237,7 +246,7 @@ fn mirror(
         clip_from_eye: clip_from_eye.as_mat4(),
         eye_from_clip: clip_from_eye.inverse().as_mat4(),
         eye: eye.extend(extracted.clip_from_view.w_axis.z),
-        forward: extracted.world_from_view.forward().extend(0.0),
+        forward: extracted.world_from_view.forward().extend(if pixelized { 1.0 } else { 0.0 }),
         ripple: Vec4::new(frame.origin.x, frame.origin.y, frame.time, size.x),
         size: size.extend(extracted.clip_from_view.y_axis.y).extend(frame.sea),
     };

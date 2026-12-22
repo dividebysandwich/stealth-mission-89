@@ -12,7 +12,9 @@
 struct Params {
     clip_from_eye: mat4x4<f32>,
     eye_from_clip: mat4x4<f32>,
-    // The eye (xyz), the near plane (w); the view's forward direction.
+    // The eye (xyz), the near plane (w); the view's forward direction (xyz), and 1 under
+    // Pixelize (w), whose pass after this one reads the alpha: the pixels that are not water
+    // keep theirs.
     eye: vec4<f32>,
     forward: vec4<f32>,
     // The floating origin's x, z (metres, wrapped), the clock (s), the picture's width.
@@ -216,6 +218,11 @@ fn far_colour(r: vec3<f32>, size: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(0.0);
 }
 
+// A pixel that is not water: opaque, or under Pixelize as it is.
+fn not_water(c: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(c.rgb, select(1.0, c.a, params.forward.w > 0.5));
+}
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.position.xy);
@@ -226,7 +233,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     }
     let d0 = depth_at(px);
     if (d0 <= 0.0) {
-        return vec4<f32>(c.rgb, 1.0);
+        return not_water(c);
     }
     let size = params.size.xy;
     let ndc = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
@@ -238,7 +245,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Only the sea (what else leaves its alpha under 1, cloud sheets cut out by their coverage,
     // is far above it).
     if (abs(p.y + params.eye.y - params.size.w) > 2.0) {
-        return vec4<f32>(c.rgb, 1.0);
+        return not_water(c);
     }
     let near = params.eye.w;
     let v = normalize(p);
