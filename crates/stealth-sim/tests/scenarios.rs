@@ -123,6 +123,64 @@ fn sim_data_tables() {
     assert_eq!(s.theaters.len(), 9);
 }
 
+/// A SAM site fires off one of its launchers (the theater's launcher tile objects round its
+/// radar, 420 to 450 m out), not off its radar.
+#[test]
+fn a_site_launches_from_its_launchers() {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let tiles = &d.sim.theaters[3];
+    // A Central Europe SA-10 battery's launchers (shape 33) round a world object of the mission.
+    let launchers_of = |x: i32, y: i32| -> Vec<(f64, f64)> {
+        let (e0, n0) = (x as f64 * 32.0, (0x8000 - y) as f64 * 32.0);
+        let (c0, r0) = ((e0 / 4096.0).floor() as i32, (n0 / 4096.0).floor() as i32);
+        let mut out = Vec::new();
+        for r in r0 - 1..=r0 + 1 {
+            for c in c0 - 1..=c0 + 1 {
+                for &(ox, oy, sh) in tiles.objects_of(1, tiles.cell(1, c, r)) {
+                    let e = c as f64 * 4096.0 + 2048.0 + ox as f64;
+                    let n = r as f64 * 4096.0 + 2048.0 + oy as f64;
+                    if sh == 33 && (e - e0).hypot(n - n0) < 1200.0 {
+                        out.push((e / 32.0, 0x8000 as f64 - n / 32.0));
+                    }
+                }
+            }
+        }
+        out
+    };
+    let (sx, sy, launchers) = m
+        .world
+        .objects
+        .iter()
+        .map(|o| (o.x, o.y, launchers_of(o.x, o.y)))
+        .find(|s| s.2.len() >= 3)
+        .expect("a SAM battery with its launchers");
+    let mut sim = Sim::new(&d.sim, &m);
+    sandbox(&mut sim, &m);
+    place_site(&mut sim, 3, 1, sx, sy);
+    let mut p = player_at(sx, sy - 640, 6000, 0x4000, 200);
+    p.cmd.toggle_bay = true;
+    let mut from = None;
+    for _ in 0..15 * 120 {
+        let ev = sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for e in &ev {
+            if let SimEvent::MissileLaunched { slot, launcher: Launcher::Site(3), .. } = e {
+                let m = sim.projectiles()[*slot];
+                from = Some((m.x as f64, m.y as f64));
+            }
+        }
+        if from.is_some() {
+            break;
+        }
+    }
+    let (x, y) = from.expect("a launch");
+    let off_radar = (x - sx as f64).hypot(y - sy as f64) * 32.0 * 0.488;
+    assert!(off_radar > 300.0, "{off_radar:.0} m from the radar");
+    let near = launchers.iter().map(|&(lx, ly)| (lx - x).hypot(ly - y)).fold(f64::MAX, f64::min);
+    assert!(near < 2.0, "{near} map units from the nearest launcher");
+}
+
 #[test]
 fn site_detects_and_launches() {
     let d = data();
@@ -911,23 +969,23 @@ fn state_hash(sim: &Sim) -> u64 {
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
         0xda06b6a2edd29058,
-        0x1f06bcd7561b135c,
+        0x62cb5b71f8b0fb01,
         0x5a0b70e424503620,
-        0xe16912763bccde6b,
-        0x660af5bf4754d44a,
-        0x4e9b1763fe5b2cd6,
-        0x0e411da41d3bec2c,
-        0x78e6ce4c85a04bf6,
+        0x460e332c3ebb66c5,
+        0x15f14ba8e1805086,
+        0x80dfe560dc583940,
+        0x20c84c44a100a2e1,
+        0xb0989849b721b0cf,
         0xa0d6ffc722fdd0c9,
-        0x4dc748ea43b9cf45,
+        0x1104efd3e231a011,
         0x1e0f4d2402a446e4,
-        0x2c89307103160c8b,
+        0x3cd5c6f7bf34c337,
         0x9db8535c576722b6,
-        0xfc9a66d191b8e248,
+        0x5ab6e4ee71925050,
         0x3187675f707ca3be,
-        0x356b24685b3d6d4e,
+        0xcb0041f985f9b20f,
         0xdae9008dca259da1,
-        0x078877d3f51d4210,
+        0x505d2fb79e9efa82,
     ];
     let d = data();
     let mut got = Vec::new();

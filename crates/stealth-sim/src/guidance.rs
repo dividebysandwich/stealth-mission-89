@@ -357,20 +357,27 @@ impl Sim {
         start_flight(&mut self.proj[s], pos, vel, fs);
     }
 
-    /// A SAM leaves site `site` in slot `s` for a target at `tgt`: off its rail toward the
-    /// target, lofted against a distant one.
+    /// A SAM leaves site `site` in slot `s` for a target at `tgt`: off one of its launchers'
+    /// rails toward the target, lofted against a distant one.
+    #[cfg(test)]
     pub(crate) fn launch_sam_flight(&mut self, s: usize, site: usize, tgt: V3) {
-        let o = self.objects[site];
-        self.launch_flight_at(s, (o.x + 8, o.y), tgt);
+        let at = self.sam_launch_point(site);
+        self.launch_flight_from(s, at, tgt);
     }
 
     /// [`Sim::launch_sam_flight`] from a launcher at a map position.
     pub(crate) fn launch_flight_at(&mut self, s: usize, (x, y): (i32, i32), tgt: V3) {
+        self.launch_flight_from(s, [x as f64 * 32.0 + 16.0, y as f64 * 32.0 + 16.0], tgt);
+    }
+
+    /// [`Sim::launch_sam_flight`] from a launcher at `at` (world units east, south).
+    pub(crate) fn launch_flight_from(&mut self, s: usize, at: [f64; 2], tgt: V3) {
         let spec = self.proj[s].spec;
         let Some(prof) = profile(spec) else { return };
         // On its rail over the ground (the rolling hills there).
+        let (x, y) = ((at[0] / 32.0).floor() as i32, (at[1] / 32.0).floor() as i32);
         let ground = self.hill_alt(x, y) as f64;
-        let pos = [x as f64 * 32.0 + 16.0, y as f64 * 32.0 + 16.0, ground + RAIL_HEIGHT];
+        let pos = [at[0], at[1], ground + RAIL_HEIGHT];
         let r = sub(tgt, pos);
         let range = r[0].hypot(r[1]);
         let elev = r[2].atan2(range);
@@ -932,7 +939,7 @@ mod tests {
             heading: 0x8000,
             ..Default::default()
         };
-        let site = [(o.x + 8) as f64 * 32.0 + 16.0, o.y as f64 * 32.0 + 16.0];
+        let site = sim.sam_launch_point(3);
         let tgt = [site[0], site[1] + range, 6000.0];
         sim.launch_sam_flight(0, 3, tgt);
         let mut apex: f64 = 0.0;

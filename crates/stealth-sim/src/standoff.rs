@@ -500,11 +500,17 @@ impl Sim {
     fn launch_intercept(&mut self, k: usize, i: usize, s: usize) {
         let o = self.objects[i];
         let spec = self.site_missile(o.unit_type);
-        let (x, y) = (o.x * 32 + 16, o.y * 32 + 16);
-        let alt = self.hill_alt(o.x, o.y) as f64 + 20.0;
+        // Off one of the site's launchers (from the radar where it has none).
+        let launchers = self.site_launchers(i);
+        let [x, y] = match launchers.len() {
+            0 => [(o.x * 32 + 16) as f64, (o.y * 32 + 16) as f64],
+            n => launchers[self.frame.max(0) as usize % n],
+        };
+        let (mx, my) = ((x / 32.0).floor() as i32, (y / 32.0).floor() as i32);
+        let alt = self.hill_alt(mx, my) as f64 + 20.0;
         let mut pm = Projectile {
-            x: o.x,
-            y: o.y,
+            x: mx,
+            y: my,
             alt: crate::math::view_z_f(alt) as i32,
             speed: 1,
             pitch: 0x4000,
@@ -515,12 +521,7 @@ impl Sim {
             intercept: Some(s as u8),
             ..Default::default()
         };
-        crate::guidance::start_flight(
-            &mut pm,
-            [x as f64, y as f64, alt],
-            [0.0, 0.0, 200.0],
-            self.fs,
-        );
+        crate::guidance::start_flight(&mut pm, [x, y, alt], [0.0, 0.0, 200.0], self.fs);
         // (start_flight sets the table missile's life.)
         pm.ttl = SAM_SECS * self.fs;
         self.proj[k] = pm;

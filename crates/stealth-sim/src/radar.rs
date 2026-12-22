@@ -612,10 +612,13 @@ impl Sim {
         let o = self.objects[i];
         let spec = self.site_missile(o.unit_type);
         let lock = self.missile(spec).lock_range as i32;
+        // Off one of the site's launchers (beside the radar where it has none).
+        let at = self.sam_launch_point(i);
+        let (x, y) = ((at[0] / 32.0).floor() as i32, (at[1] / 32.0).floor() as i32);
         self.proj[k] = Projectile {
-            x: o.x + 8,
-            y: o.y,
-            alt: self.hill_alt(o.x + 8, o.y),
+            x,
+            y,
+            alt: self.hill_alt(x, y),
             speed: 1,
             heading: s16(brg),
             pitch: 0x4000,
@@ -647,7 +650,7 @@ impl Sim {
         };
         if self.guided(spec) {
             let tgt = self.player_target().p;
-            self.launch_sam_flight(k, i, tgt);
+            self.launch_flight_from(k, at, tgt);
         }
         let n = self.place_name(i);
         let sam = self.missile(spec).name.clone();

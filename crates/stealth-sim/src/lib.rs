@@ -46,6 +46,7 @@ mod objectives;
 pub mod paradrop;
 mod pilot;
 mod radar;
+mod sam_launchers;
 pub mod relief;
 pub mod rockets;
 pub mod score;
