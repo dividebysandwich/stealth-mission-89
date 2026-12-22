@@ -78,7 +78,7 @@ fn yes() -> bool {
 
 /// Ground air defence units a roster may name (`stealth_sim::GroundKind` by these names, the
 /// SAM batteries by their system).
-pub const AIR_DEFENCE: [(&str, Years); 11] = [
+pub const AIR_DEFENCE: [(&str, Years); 13] = [
     ("Zsu", Years::since(1965)),
     ("Zsu572", Years::since(1957)),
     ("S60", Years::since(1950)),
@@ -90,6 +90,8 @@ pub const AIR_DEFENCE: [(&str, Years); 11] = [
     ("M163", Years::between(1969, 2000)),
     ("Hawk", Years::between(1960, 2010)),
     ("Chaparral", Years::between(1969, 1998)),
+    ("Sa9", Years::since(1968)),
+    ("Sa13", Years::since(1976)),
 ];
 
 /// Armour a roster's garrisons may have (`stealth_sim::GroundKind` by these names): whether it

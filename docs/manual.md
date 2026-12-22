@@ -3182,8 +3182,8 @@ light warns of any missile.
 | Radar command | SA-2, SA-5, Tiger, Seacat | Chaff; ECM (always works). |
 | Semi-active radar | SA-8B, SA-11, SA-15, SA-17, SA-22, SA-N-4, SA-N-7, Hawk, Rapier, AA-6, AA-7, AA-9, AIM-7 | Chaff; ECM beyond a minimum distance. |
 | Active radar | SA-10, SA-12, SA-21, SA-N-6, AA-10, AA-12 | ECM beyond a minimum distance; chaff only while flying at right angles to the missile. |
-| Infrared, all-aspect | AA-2, AA-6 (IR), SA-N-5, SA-14 | Flares; IR jammer (always works). |
-| Infrared, rear-aspect | SA-13, AA-8, AA-10 (IR), AIM-9 (older) | Flares; IR jammer beyond a minimum distance. Can only lock on from behind you. |
+| Infrared, older seeker | SA-7, SA-N-5, AA-2, AA-6 (IR), AA-7 (IR) | Flares; IR jammer (always works). |
+| Infrared, newer seeker | SA-9, SA-13, SA-14, AA-8, AA-10 (IR), AA-11, AIM-9 | Flares; IR jammer beyond a minimum distance. With realistic guidance (the default) they lock on from any side and are fired at where you will be; with classic guidance only from behind you. |
 
 The minimum distance for the ECM and IR jammers is about 6 km against Green opponents, 10 km
 Regular, 14 km Veteran and 18 km Elite. A **decoy** draws missiles, and the alarm position, away from
@@ -4848,6 +4848,7 @@ missiles defend the enemy's airfields, the targets and the towns.
 | **ZSU-57-2** | One battery in three has these tracked twin S-60s instead of the towed guns | By eye only | As the S-60, two shells at a time |
 | **KS-19** | In the Vietnam era (12.13) about half the batteries are 4-6 of these 100 mm guns, with their **SON-9 Fire Can** radar beside them | Laid on the Fire Can's track (on the RWR as **FC**: your EMV counts as against a SAM), by night and through cloud; without it by eye | 12.5 km, below 9000 m. Slow to fire, its big black bursts reach further than the S-60's |
 | **MANPADS team** | In and around the towns | By eye only | 5 km, below 3500 m. Fires an SA-14 (IR) at most once a minute; no radar warning |
+| **SA-9 / SA-13** | By the edge of about half the towns: an SA-9 Gaskin (from 1968) or an SA-13 Gopher (from 1976) | By eye only | 4.2 km (SA-9), 5 km (SA-13), below 3500 m. Four IR missiles 12 s apart, then 90 s to reload; no radar warning |
 
 Seeing by eye takes daylight or moonlight (about 8 km by day, 4 km under a full moon, 2 km on a
 moonless night with the *Time of day* switch on) and a clear line of sight through the clouds.

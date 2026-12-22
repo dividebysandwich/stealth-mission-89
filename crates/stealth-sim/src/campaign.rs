@@ -1090,6 +1090,14 @@ impl Sim {
                     let cell = position.next(&mut rng, &water, span, (tx, ty), lo, hi);
                     put(GroundKind::Zsu, cell);
                 }
+                // A town's SA-9 or SA-13 now and then, in the eras that field one (no draw
+                // otherwise).
+                if town.is_some()
+                    && fielder.kind(crate::aaa::ir_sam_vehicle(tx, ty)).is_some()
+                    && rng.random(2) == 0
+                {
+                    put(crate::aaa::ir_sam_vehicle(tx, ty), spot(&mut rng, tx, ty, lo, hi));
+                }
             }
             (true, true) => {
                 for _ in 0..2 {
@@ -2354,7 +2362,8 @@ impl Sim {
             // The missile teams reload here (the classic air defence only does it while it
             // fights a player). Launchers are refilled from their battery's stockpile
             // (`Sim::tick_refills`).
-            if (u.kind == GroundKind::Manpads && (blue || !u.tracking)) || u.kind.unarmed() {
+            let ir = u.kind == GroundKind::Manpads || u.kind.ir_vehicle();
+            if (ir && (blue || !u.tracking)) || u.kind.unarmed() {
                 let a = &mut self.units[k];
                 a.cooldown = (a.cooldown - fs).max(0);
             }
@@ -2450,13 +2459,17 @@ impl Sim {
                 continue;
             }
             c.aaa_target[k] = Some(j);
-            if u.kind == GroundKind::Manpads && self.units[k].cooldown == 0 && rng.random(100) < 50
+            if (u.kind == GroundKind::Manpads || u.kind.ir_vehicle())
+                && self.units[k].cooldown == 0
+                && rng.random(100) < 50
             {
-                self.units[k].cooldown = 45 * fs;
+                // A missile vehicle (SA-9, SA-13) fires again sooner than a team.
+                let vehicle = u.kind.ir_vehicle_missile();
+                self.units[k].cooldown = if vehicle.is_some() { 20 } else { 45 } * fs;
                 let from = add(u.metres_on(&hills), [0.0, 0.0, 1.5]);
                 let d = sub(pos[j], from);
                 let dir = mul(d, 1.0 / len(d).max(1.0));
-                let missile = self.manpads_missile(blue);
+                let missile = vehicle.unwrap_or_else(|| self.manpads_missile(blue));
                 launches.push(self.ai_missile(missile, from, dir, j, blue));
             }
         }
@@ -2894,6 +2907,7 @@ impl Sim {
             let u = &mut self.units[k];
             if u.destroyed
                 || u.kind == GroundKind::Manpads
+                || u.kind.ir_vehicle()
                 || u.kind.unarmed()
                 || u.kind.sam_vehicle()
             {
@@ -3479,6 +3493,8 @@ fn gun_envelope(kind: GroundKind) -> (f64, f64, f64) {
         GroundKind::Ks19 => (1000.0, 12_500.0, 9_000.0),
         GroundKind::M163 => (1030.0, M163_REACH, 1500.0),
         GroundKind::Chaparral => (0.0, 6000.0, 3000.0),
+        GroundKind::Sa9 => (0.0, 4200.0, 3500.0),
+        GroundKind::Sa13 => (0.0, 5000.0, 3500.0),
         _ => (0.0, 0.0, 0.0),
     }
 }

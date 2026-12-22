@@ -8,7 +8,7 @@ and the armour (T-90A and BMP-2 for the red side, Leopard 2A6 and M2A2 Bradley f
 the air defence option and the campaign (crates/stealth-sim/src/aaa.rs), and the eras' units (models 144 to 152: KS-19,
 M163 VADS, I-Hawk launcher and radar, T-55, BTR-60, T-72, M48 Patton, M113; 153: the KS-19
 battery's SON-9 Fire Can radar; 154: the M48 Chaparral, a contributed model,
-assets-src/blend/chaparral.blend):
+assets-src/blend/chaparral.blend; 155, 156: the SA-9 and SA-13 infrared SAM vehicles):
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/air_defence.py -- assets/models/aaa.glb
 
@@ -95,6 +95,10 @@ M113 = 152
 FIRE_CAN = 153
 # The friendly M48 Chaparral: four MIM-72 on a turning, elevating launch station on an M730.
 CHAPARRAL = 154
+# The red side's infrared SAM vehicles in the towns' defences: SA-9 Gaskin (9P31 on a BRDM-2),
+# SA-13 Gopher (9A35 on an MT-LB).
+SA9 = 155
+SA13 = 156
 
 # Model units per metre (a unit is WU / 8 = 0.061 m).
 K = 8.0 * 1_048_576 / 512_000
@@ -2800,8 +2804,162 @@ def chaparral():
                           (-0.95, 0.95, -1.9, 0.55, 1.58, 3.1)], NATO)
 
 
+# --------------------------------------------------------------------------- SA-9 Gaskin (9P31)
+
+
+def brdm2_hull(paint=OLIVE, dark=OLIVE_DARK, wheels=RUBBER):
+    """The BRDM-2 scout car's boat hull, 5.75 x 2.35 m, on four wheels (the belly wheels
+    stowed), the sloped nose with the driver's and commander's armoured windscreens, the engine
+    deck on the rear."""
+    g = mklib.tube([
+        btr_section(-2.87, 0.7, 1.25, 1.62, 0.85, 1.12, 0.92),
+        btr_section(-2.3, 0.45, 1.2, 1.72, 0.9, 1.17, 0.98),
+        btr_section(1.0, 0.45, 1.2, 1.78, 0.9, 1.17, 0.98),
+        btr_section(1.85, 0.5, 1.15, 1.78, 0.85, 1.15, 0.95),
+        btr_section(2.87, 0.8, 0.95, 1.15, 0.5, 0.8, 0.6),
+    ], paint)
+
+    def side(sx):
+        s = Geo()
+        for y in (1.45, -1.6):
+            s.add(wheel((sx * 1.0, y, 0.5), 0.5, 0.3, wheels, n=10))
+            s.add(frustum((sx * 1.14, y, 0.5), (sx * 1.18, y, 0.5), 0.22, 0.2, STEEL if paint is OLIVE else paint, n=6))
+        # The wheel arches, the side vision block, the stowed belly wheel's bulge.
+        s.add(block(*x_span(sx, 1.1, 1.2), 1.0, 1.9, 0.85, 1.05, dark))
+        s.add(block(*x_span(sx, 1.1, 1.2), -2.05, -1.15, 0.85, 1.05, dark))
+        s.add(block(*x_span(sx, 1.05, 1.14), 0.4, 0.62, 1.45, 1.58, GLASS))
+        return s
+
+    g.add(both_sides(side))
+    # The windscreens under their raised flaps, the engine deck's louvres.
+    for sx in (-1, 1):
+        g.add(block(*x_span(sx, 0.12, 0.75), 2.05, 2.1, 1.48, 1.68, GLASS))
+        g.add(plate(*x_span(sx, 0.1, 0.78), (2.1, 1.7), (2.35, 1.98), 0.03, dark))
+    g.add(block(-0.75, 0.75, -2.7, -1.5, 1.72, 1.76, dark))
+    return g
+
+
+def sa9_turret(paint=OLIVE, dark=OLIVE_DARK, glass=GLASS):
+    """The 9P31's small turret (pivot at the ring's centre): the gunner's sighting window ahead,
+    the launcher's trunnion arms either side."""
+    g = frustum((0, 0, 0), (0, 0, 0.42), 0.62, 0.5, paint, n=10)
+    g.add(block(-0.22, 0.22, 0.38, 0.6, 0.12, 0.36, paint))
+    g.add(block(-0.16, 0.16, 0.6, 0.62, 0.18, 0.32, glass))
+    for sx in (-1, 1):
+        g.add(block(*x_span(sx, 0.4, 0.6), -0.18, 0.18, 0.2, 0.62, dark))
+    return g
+
+
+def canister_pair(sx, x, ys, zs, side, paint, cap):
+    """Two launch canisters (square, `side` across) one above the other on side sx, running
+    along y from ys[0] to ys[1] at the heights zs, their front caps dark."""
+    g = Geo()
+    h = side / 2
+    for z in zs:
+        g.add(block(*x_span(sx, x - h, x + h), ys[0], ys[1], z - h, z + h, paint))
+        g.add(block(*x_span(sx, x - h + 0.03, x + h - 0.03), ys[1], ys[1] + 0.02, z - h + 0.03, z + h - 0.03, cap))
+        g.add(block(*x_span(sx, x - h + 0.03, x + h - 0.03), ys[0] - 0.02, ys[0], z - h + 0.03, z + h - 0.03, cap))
+    return g
+
+
+def sa9_launcher(paint=OLIVE, dark=OLIVE_DARK):
+    """The four Strela-1 canisters, two a side one above the other, on the cross beam through the
+    turret's arms (pivot at the trunnions)."""
+    g = Geo()
+    g.add(frustum((-0.95, 0, 0), (0.95, 0, 0), 0.06, 0.06, STEEL if paint is OLIVE else paint, n=6))
+    for sx in (-1, 1):
+        g.add(canister_pair(sx, 0.85, (-0.85, 0.95), (-0.13, 0.15), 0.26, paint, dark))
+        g.add(block(*x_span(sx, 0.68, 1.02), -0.2, 0.2, -0.3, 0.32, dark))
+    return g
+
+
+def sa9():
+    root, lod0, lod1 = levels(SA9, 16000)
+    ring = (0, -0.2, 1.76)
+    intact = mesh_obj("aaa_155_lod0_s1v0", brdm2_hull(), lod0)
+    t = part("aaa_155_lod0_s1v0_part1", sa9_turret(), intact, ring, TURRET_SLOT, 0)
+    part("aaa_155_lod0_s1v0_part2", sa9_launcher(), t, (0, 0.0, 0.45), GUN_SLOT, 1)
+    # The wreck: burnt out on its rims, the launcher torn off and lying beside it.
+    w = brdm2_hull(BURNT, BURNT, BURNT).recolour(BURNT)
+    w.add(frustum((0, -0.2, 1.76), (0, -0.2, 1.79), 0.55, 0.55, HOLE, n=10))
+    w.add(sa9_turret(BURNT, BURNT, BURNT).recolour(BURNT).rotated_z(0.7).transformed(lambda p: p + mklib.v3(ring)))
+    w.add(on_ground(sa9_launcher(BURNT, BURNT).recolour(BURNT).rotated_z(1.2), -1.9, -0.4))
+    mesh_obj("aaa_155_lod0_s1v1", w.rotated_x(-0.02), lod0)
+    far(lod1, "aaa_155", [(-1.17, 1.17, -2.87, 2.87, 0.1, 1.78), (-1.05, 1.05, -1.1, 0.8, 1.9, 2.5)])
+
+
+# -------------------------------------------------------------------------- SA-13 Gopher (9A35)
+
+
+def mtlb_hull(paint=OLIVE, dark=OLIVE_DARK, wheels=RUBBER, steel=STEEL):
+    """The MT-LB's low flat hull, 6.45 x 2.85 m: six road wheels a side and no return rollers,
+    the sloped nose, the cab's two windows up front, the roof hatches."""
+    g = Geo()
+    g.add(mklib.side_prism([(-3.22, 0.45), (2.65, 0.45), (3.22, 0.98), (-3.22, 0.98)], -1.05, 1.05, paint))
+    g.add(mklib.side_prism([(-3.22, 0.95), (3.22, 0.95), (3.22, 1.2), (2.45, 1.6), (-3.22, 1.6)], -1.42, 1.42, paint))
+
+    def side(sx):
+        s = Geo()
+        s.add(running_gear(sx * 1.2, 0.36, [2.05 - k * 0.8 for k in range(6)], 0.28, (2.75, 0.68, 0.28),
+                           (-2.85, 0.55, 0.3), dark, track=wheels, hub=steel))
+        # The thin track guards along the hull's lower edge.
+        s.add(block(*x_span(sx, 1.36, 1.42), -3.0, 2.6, 0.88, 0.95, dark))
+        return s
+
+    g.add(both_sides(side))
+    # The cab's windows in the sloped front, the driver's and commander's hatches, the stern
+    # doors, the front towing eyes.
+    for sx in (-1, 1):
+        g.add(block(*x_span(sx, 0.25, 0.95), 2.78, 2.84, 1.32, 1.46, GLASS))
+        g.add(frustum((sx * 0.6, 2.0, 1.6), (sx * 0.6, 2.0, 1.68), 0.3, 0.28, dark, n=8))
+        g.add(block(*x_span(sx, 0.15, 0.9), -3.26, -3.22, 0.55, 1.45, dark))
+    g.add(block(-1.2, 1.2, 0.9, 1.3, 1.6, 1.64, dark))
+    return g
+
+
+def sa13_turret(paint=OLIVE, dark=OLIVE_DARK, glass=GLASS):
+    """The 9A35's turret (pivot at the ring's centre): a squat box with the gunner's window
+    ahead and the trunnion arms either side."""
+    g = Geo()
+    g.add(block(-0.65, 0.65, -0.7, 0.55, 0.0, 0.55, paint, taper=0.08))
+    g.add(block(-0.3, 0.3, 0.55, 0.58, 0.22, 0.45, glass))
+    g.add(frustum((0.25, -0.25, 0.55), (0.25, -0.25, 0.62), 0.24, 0.22, dark, n=8))
+    for sx in (-1, 1):
+        g.add(block(*x_span(sx, 0.6, 0.78), -0.22, 0.22, 0.15, 0.75, dark))
+    return g
+
+
+def sa13_launcher(paint=OLIVE, dark=OLIVE_DARK, steel=STEEL):
+    """The four Strela-10 launch boxes, two a side one above the other, on the cross beam, with
+    the range-only radar's small dish over the beam's middle (pivot at the trunnions)."""
+    g = Geo()
+    g.add(frustum((-1.3, 0, 0), (1.3, 0, 0), 0.07, 0.07, steel, n=6))
+    for sx in (-1, 1):
+        g.add(canister_pair(sx, 1.07, (-1.05, 1.15), (-0.2, 0.2), 0.36, paint, dark))
+        g.add(block(*x_span(sx, 0.85, 1.3), -0.25, 0.25, -0.42, 0.44, dark))
+    # The Snap Shot range finder: a small dish on its post.
+    g.add(block(-0.04, 0.04, -0.04, 0.04, 0.0, 0.45, steel))
+    g.add(frustum((0, 0.05, 0.62), (0, 0.18, 0.62), 0.2, 0.08, dark, n=10))
+    return g
+
+
+def sa13():
+    root, lod0, lod1 = levels(SA13, 16000)
+    ring = (0, -0.9, 1.6)
+    intact = mesh_obj("aaa_156_lod0_s1v0", mtlb_hull(), lod0)
+    t = part("aaa_156_lod0_s1v0_part1", sa13_turret(), intact, ring, TURRET_SLOT, 0)
+    part("aaa_156_lod0_s1v0_part2", sa13_launcher(), t, (0, 0.0, 0.5), GUN_SLOT, 1)
+    # The wreck: burnt out, the turret knocked round, the launch boxes drooping.
+    w = mtlb_hull().recolour(BURNT)
+    top = sa13_turret(BURNT, BURNT, BURNT).add(
+        sa13_launcher(BURNT, BURNT, BURNT).rotated_x(-0.35).transformed(lambda p: p + mklib.v3((0, 0, 0.5))))
+    w.add(top.recolour(BURNT).rotated_z(0.8).transformed(lambda p: p + mklib.v3(ring) + mklib.v3((0.1, 0.05, -0.05))))
+    mesh_obj("aaa_156_lod0_s1v1", w, lod0)
+    far(lod1, "aaa_156", [(-1.42, 1.42, -3.22, 3.22, 0.1, 1.6), (-1.3, 1.3, -2.0, 0.3, 1.6, 2.7)])
+
+
 def era_units():
-    """The eras' units (models 144 to 154)."""
+    """The eras' units (models 144 to 154) and the towns' infrared SAM vehicles (155, 156)."""
     ks19()
     m163()
     hawk_launcher()
@@ -2813,6 +2971,8 @@ def era_units():
     m113()
     fire_can()
     chaparral()
+    sa9()
+    sa13()
 
 
 def levels(index, near, far_level=True):

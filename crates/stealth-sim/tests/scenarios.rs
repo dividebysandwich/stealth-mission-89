@@ -2273,6 +2273,37 @@ fn town_defenders_round_the_edge() {
     }
 }
 
+/// Some towns have an SA-9 or SA-13 by their edge besides the MANPADS teams.
+#[test]
+fn towns_field_infrared_missile_vehicles() {
+    let d = data();
+    let (_, sim) = aaa_mission(d);
+    let towns = &d.sim.theaters[3].towns;
+    let vehicles: Vec<_> = sim.units().iter().filter(|u| u.kind.ir_vehicle()).collect();
+    assert!(!vehicles.is_empty(), "{:?}", sim.units());
+    let dist = |u: &aaa::GroundUnit, t: &Town| ((u.x - t.x) as f64).hypot((u.y - t.y) as f64);
+    for u in vehicles {
+        assert!(towns.iter().any(|t| dist(u, t) < 1.2 * t.r as f64), "not by a town: {u:?}");
+    }
+}
+
+/// An SA-13 fires its own Strela-10s at a pilot it sees, a few seconds apart.
+#[test]
+fn an_sa13_fires_its_strela_10s() {
+    let ev = aaa_duel(aaa::GroundKind::Sa13, 192, 2000, 255);
+    let launched: Vec<i32> = ev
+        .iter()
+        .filter_map(|e| match e {
+            SimEvent::MissileLaunched { spec, launcher: Launcher::Manpads(0), .. } => Some(*spec),
+            _ => None,
+        })
+        .collect();
+    assert!(!launched.is_empty(), "never fired");
+    assert!(launched.iter().all(|&s| s == aaa::SA13_MISSILE), "{launched:?}");
+    assert_eq!(data().sim.missiles[aaa::SA13_MISSILE as usize].name, "SA-13");
+    assert_eq!(data().sim.missiles[aaa::SA9_MISSILE as usize].name, "SA-9");
+}
+
 #[test]
 fn shilka_hits_low_and_slow_but_not_high() {
     // 1.5 km away at 600 ft: hit within 30 s.

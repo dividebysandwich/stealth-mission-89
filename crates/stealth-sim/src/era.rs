@@ -115,6 +115,8 @@ impl crate::aaa::GroundKind {
             K::M163 => "M163",
             K::HawkLauncher | K::HawkRadar => "Hawk",
             K::Chaparral => "Chaparral",
+            K::Sa9 => "Sa9",
+            K::Sa13 => "Sa13",
             _ => return None,
         })
     }
@@ -190,6 +192,9 @@ impl Fielder {
             K::HawkLauncher => Some(K::PatriotLauncher).filter(|&k| has(k)),
             // Where the Chaparral is not in service, a gun goes in its place.
             K::Chaparral => [K::Gepard, K::M163].into_iter().find(|&k| has(k)),
+            // An era with only one of the infrared missile vehicles has it for both.
+            K::Sa9 => Some(K::Sa13).filter(|&k| has(k)),
+            K::Sa13 => Some(K::Sa9).filter(|&k| has(k)),
             _ => None,
         }
     }

@@ -121,6 +121,14 @@ pub const SA14: i32 = 0x21;
 /// The friendly side's missiles: Stinger (MANPADS), Patriot (MIM-104F PAC-3) and NASAMS
 /// (the ground launched AIM-120).
 pub const STINGER: i32 = 46;
+/// The SA-9's and SA-13's missiles (missile table indices: Strela-1, Strela-10).
+pub const SA9_MISSILE: i32 = 39;
+pub const SA13_MISSILE: i32 = 7;
+/// An infrared missile vehicle: seconds between its shots, the rounds on its launcher and the
+/// seconds it takes to load four more once they are gone.
+const IR_VEHICLE_INTERVAL: i32 = 12;
+const IR_VEHICLE_ROUNDS: i32 = 4;
+const IR_VEHICLE_RELOAD: i32 = 90;
 pub const PATRIOT: i32 = 45;
 pub const NASAMS: i32 = 51;
 /// The I-Hawk battery's MIM-23B (the eras before the Patriot); not the enemy's Hawk sites'
@@ -248,6 +256,12 @@ pub enum GroundKind {
     /// era and the Cold War (1969 to 1998): it turns its rails onto the target before it fires
     /// (`campaign_sam_vehicles`).
     Chaparral,
+    /// SA-9 Gaskin (9P31): four Strela-1 infrared missiles on a BRDM-2 scout car, the red
+    /// side's short range missile vehicle by the towns from 1968.
+    Sa9,
+    /// SA-13 Gopher (9A35): four Strela-10 infrared missiles and a range finder on an MT-LB, the
+    /// SA-9's successor from 1976.
+    Sa13,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -394,6 +408,8 @@ impl GroundKind {
             GroundKind::M113 => "M113",
             GroundKind::FireCan => "SON-9 Fire Can",
             GroundKind::Chaparral => "M48 Chaparral",
+            GroundKind::Sa9 => "SA-9",
+            GroundKind::Sa13 => "SA-13",
         }
     }
 
@@ -520,6 +536,21 @@ impl GroundKind {
         self == GroundKind::Chaparral
     }
 
+    /// The red side's infrared missile vehicle (SA-9, SA-13): it fires at a pilot it sees, as a
+    /// MANPADS team does, from its four rounds (then it reloads).
+    pub fn ir_vehicle(self) -> bool {
+        matches!(self, GroundKind::Sa9 | GroundKind::Sa13)
+    }
+
+    /// The missile (missile table index) an infrared missile vehicle fires.
+    pub fn ir_vehicle_missile(self) -> Option<i32> {
+        match self {
+            GroundKind::Sa9 => Some(SA9_MISSILE),
+            GroundKind::Sa13 => Some(SA13_MISSILE),
+            _ => None,
+        }
+    }
+
     /// A tracked air defence gun (an anti-aircraft tank).
     pub fn tracked_gun(self) -> bool {
         matches!(self, GroundKind::Zsu | GroundKind::Gepard | GroundKind::Zsu572 | GroundKind::M163)
@@ -552,9 +583,20 @@ impl GroundKind {
             GroundKind::Ks19 => (1000.0, KS19_REACH, KS19_CEILING),
             GroundKind::M163 => (1030.0, 2000.0, 1500.0),
             GroundKind::Chaparral => (0.0, CHAPARRAL_REACH, CHAPARRAL_CEILING),
+            GroundKind::Sa9 => (0.0, 4200.0, 3500.0),
+            GroundKind::Sa13 => (0.0, 5000.0, 3500.0),
             _ => (0.0, 0.0, 0.0),
         }
     }
+}
+
+/// The infrared missile vehicle by a town at (x, y): an SA-9 or an SA-13, half and half by the
+/// spot in its 512 km block (as [`flak_battery`]), the era's ([`crate::era::Fielder::kind`])
+/// where it fields only one of them.
+pub fn ir_sam_vehicle(x: i32, y: i32) -> GroundKind {
+    let (x, y) = (x & 0x7FFF, y & 0x7FFF);
+    let h = (x as u32).wrapping_mul(0x632B_E5AB) ^ (y as u32).wrapping_mul(0x9E37_79B9);
+    if (h >> 15) & 1 == 0 { GroundKind::Sa9 } else { GroundKind::Sa13 }
 }
 
 /// The guns of a 57 mm battery at (x, y): S-60s, or about one time in three ZSU-57-2s. Picked
@@ -1038,6 +1080,14 @@ impl Sim {
                 let spot = position.next(&mut rng, &water, span, (x, y), lo, hi);
                 at(&mut units, GroundKind::Manpads, spot);
             }
+            // A real town (not a lone place): now and then an SA-9 or SA-13 by its edge, in the
+            // eras that field one (no draw otherwise).
+            if self.town_ring(o.x, o.y).is_some()
+                && let Some(kind) = fielder.kind(ir_sam_vehicle(x, y))
+                && rng.random(2) == 0
+            {
+                around(&mut rng, &mut units, x, y, kind, lo, hi);
+            }
         }
         // A single mission's choice of air defences: every other gun, or a second beside each
         // (twice as many at most).
@@ -1214,7 +1264,7 @@ impl Sim {
                 continue;
             }
             let pilot = t.k as u8;
-            let (az, el, t) = if u.kind == GroundKind::Manpads {
+            let (az, el, t) = if u.kind == GroundKind::Manpads || u.kind.ir_vehicle() {
                 (d[0].atan2(d[1]), d[2].atan2(d[0].hypot(d[1])), 0.0)
             } else {
                 lead(from, me, vel, v0)
@@ -1226,6 +1276,20 @@ impl Sim {
                     if u.cooldown == 0 {
                         manpads.push(i);
                         u.cooldown = 60 * fs;
+                    }
+                }
+                // Its four rounds a few seconds apart (`rounds` counts those fired), then it
+                // loads four more.
+                GroundKind::Sa9 | GroundKind::Sa13 => {
+                    if u.cooldown == 0 {
+                        manpads.push(i);
+                        u.rounds += 1;
+                        u.cooldown = if u.rounds >= IR_VEHICLE_ROUNDS {
+                            u.rounds = 0;
+                            IR_VEHICLE_RELOAD * fs
+                        } else {
+                            IR_VEHICLE_INTERVAL * fs
+                        };
                     }
                 }
                 GroundKind::Zsu => {
@@ -1441,17 +1505,24 @@ impl Sim {
         }
     }
 
-    /// A MANPADS team fires an SA-14 if a missile slot is free (never one in flight).
+    /// A MANPADS team fires an SA-14 (an SA-9 or SA-13 vehicle its own missile) if a missile
+    /// slot is free (never one in flight).
     fn launch_manpads(&mut self, i: usize) {
         let u = self.units[i];
         let alt = self.hill_alt(u.x, u.y);
-        self.launch_manpads_from((u.x, u.y), alt, Launcher::Manpads(i));
+        let missile = u.kind.ir_vehicle_missile().unwrap_or_else(|| self.manpads_missile(false));
+        self.launch_ir_from((u.x, u.y), alt, Launcher::Manpads(i), missile);
     }
 
     /// An SA-14 fired from map point `at` (`alt` the ground's altitude there) at the active
     /// pilot, if a missile slot is free: a MANPADS team's, a surfaced submarine's.
     pub(crate) fn launch_manpads_from(&mut self, at: (i32, i32), alt: i32, launcher: Launcher) {
         let missile = self.manpads_missile(false);
+        self.launch_ir_from(at, alt, launcher, missile);
+    }
+
+    /// [`Sim::launch_manpads_from`] with infrared missile `missile`.
+    fn launch_ir_from(&mut self, at: (i32, i32), alt: i32, launcher: Launcher, missile: i32) {
         let u = (at.0, at.1);
         let u = GroundUnit { x: u.0, y: u.1, ..Default::default() };
         if !self.may_launch(missile, (u.x, u.y, 0)) {

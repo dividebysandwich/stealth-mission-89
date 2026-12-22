@@ -211,6 +211,9 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         K::M113 => AAA_MODELS + 42,
         K::FireCan => AAA_MODELS + 43,
         K::Chaparral => AAA_MODELS + 44,
+        // The towns' infrared missile vehicles.
+        K::Sa9 => AAA_MODELS + 45,
+        K::Sa13 => AAA_MODELS + 46,
         stealth_sim::aaa::GroundKind::Usv => USV_MODEL,
         k => AAA_MODELS + k as i32,
     }
