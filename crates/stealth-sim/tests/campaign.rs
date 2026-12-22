@@ -1591,6 +1591,65 @@ fn ai_jets_climb_clear_after_takeoff() {
     }
 }
 
+/// An AI jet landing sinks onto the runway over its last few hundred metres: its rollout starts
+/// short of the runway's point, still up on the glide, where it used to drop to the runway in
+/// one frame.
+#[test]
+fn ai_jets_sink_onto_the_runway() {
+    use stealth_sim::ai_missions::{AiTask, F16};
+    let d = data();
+    let s = MissionSettings {
+        theater: 0,
+        roe: 2,
+        opponents: 1,
+        kind: MissionKind::Strike,
+        ..Default::default()
+    };
+    let mut m = stealth_mission::generate(&d.gdata, &s, Seed::Srand(78)).unwrap();
+    m.world = d.gdata.theaters[0].world.clone();
+    m.weather = Default::default();
+    let mut sim =
+        Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
+    quiet(&mut sim);
+    let b = (0..sim.objects().len())
+        .find(|&i| {
+            let o = sim.objects()[i];
+            o.flags & oflags::AIRFIELD != 0 && o.flags & oflags::CARRIER == 0
+        })
+        .expect("an airfield");
+    let (bx, by) = (sim.objects()[b].x, sim.objects()[b].y);
+    let i = sim.spawn_ai_mission(b, F16, AiTask::Patrol(bx, by.wrapping_add(0x4000)), 300, true);
+    // Out on a long final 8 km south of the runway, heading for it, 300 m up.
+    {
+        let u = &mut sim.flights_mut()[i];
+        u.flags = fflags::EXISTS | fflags::AIRBORNE | fflags::RTB | fflags::FINAL;
+        u.wp = b as i32;
+        u.x = bx;
+        u.y = by + 0x200;
+        u.wx = u.x << 5;
+        u.wy = u.y << 5;
+        u.alt = 600;
+        u.heading = 0;
+        u.pitch = 0;
+        u.bank = 0;
+        u.speed = 400;
+    }
+    let (mut drop, mut rolled, mut last) = (0, false, sim.flights()[i].alt);
+    for _ in 0..15 * 180 {
+        sim.step(&idle(), 15);
+        let u = sim.flights()[i];
+        drop = drop.max(last - u.alt);
+        last = u.alt;
+        rolled |= u.flags & fflags::ROLLOUT != 0;
+        if rolled && u.speed <= 0 {
+            break;
+        }
+    }
+    assert!(rolled, "the jet rolled out");
+    assert!(last <= 12, "down on the runway at {last}");
+    assert!(drop < 16, "it dropped {drop} altitude units in one frame");
+}
+
 /// AI jets taking off from a carrier take its four catapults, a fifth queued behind one: each
 /// held there with no speed through the run-up and the shooter's signal, then shot off along
 /// the track at take-off speed, never two on one catapult.

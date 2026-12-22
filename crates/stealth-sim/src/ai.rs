@@ -152,6 +152,7 @@ impl Sim {
         let t = self.ac_type(self.flights[i].spec).clone();
         let (px, py, pz) = (self.pl.p.mx, self.pl.p.my, self.pl.p.view_z);
         let mut u = self.flights[i];
+        let alt0 = u.alt;
         // --- target selection ---
         let (tx, ty, tz, mode);
         let mut chase = None;
@@ -457,15 +458,38 @@ impl Sim {
         }
         let mut stopped = false;
         if u.flags & fflags::ROLLOUT != 0 {
+            let mut airborne = false;
             u.bank = 0;
             u.pitch = 0;
-            u.heading = if self.ns == 1 { 0 } else { s16(0x8000) };
-            u.alt = if self.obj(self.pl.nearest_base).flags & oflags::CARRIER != 0 {
-                crate::catapult::AI_DECK_ALT
+            // Its rollout starts some way short of the runway's point, still up on the glide:
+            // it sinks onto the runway and swings onto its heading over a few seconds rather
+            // than all at once.
+            let carrier = self.obj(u.wp).flags & oflags::CARRIER != 0;
+            let floor = if carrier { crate::catapult::AI_DECK_ALT } else { 12 };
+            let runway = if self.ns == 1 { 0 } else { s16(0x8000) };
+            if self.opts.fix_classic_bugs {
+                let sink = cdiv(((alt0 - floor) * 3 / 2).clamp(6, 60), fs).max(1);
+                u.alt = if alt0 > floor { (alt0 - sink).max(floor) } else { floor };
+                airborne = u.alt > floor + 4;
+                // Either way along the runway, whichever is nearer its heading.
+                let runway = if abs16(s16(runway - u.heading)) > 0x4000 {
+                    s16(runway + 0x8000)
+                } else {
+                    runway
+                };
+                let turn = cdiv(0x2000, fs).max(1);
+                u.heading = s16(u.heading + s16(runway - u.heading).clamp(-turn, turn));
             } else {
-                12
-            };
-            if u.speed > 0 {
+                u.heading = runway;
+                u.alt = if self.obj(self.pl.nearest_base).flags & oflags::CARRIER != 0 {
+                    crate::catapult::AI_DECK_ALT
+                } else {
+                    12
+                };
+            }
+            if airborne {
+                // Still floating down: it brakes once its wheels are on.
+            } else if u.speed > 0 {
                 u.speed -= cdiv(60, fs);
             } else {
                 u.flags &= 0x1C1;

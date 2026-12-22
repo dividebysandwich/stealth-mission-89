@@ -910,24 +910,24 @@ fn state_hash(sim: &Sim) -> u64 {
 #[test]
 fn classic_state_golden() {
     const GOLDEN: &[u64] = &[
-        0x9559c1c734b693e6,
-        0x1dc96f0d7eb49607,
-        0x307e56e8bcb400a4,
-        0x6b7c2aa8b2e416ac,
+        0xda06b6a2edd29058,
+        0x1f06bcd7561b135c,
+        0x5a0b70e424503620,
+        0xe16912763bccde6b,
         0x660af5bf4754d44a,
         0x4e9b1763fe5b2cd6,
         0x0e411da41d3bec2c,
-        0x729c205a87e5710b,
-        0xa2f94973757e4658,
-        0x86d495fc44a4838e,
+        0x78e6ce4c85a04bf6,
+        0xa0d6ffc722fdd0c9,
+        0x4dc748ea43b9cf45,
         0x1e0f4d2402a446e4,
         0x2c89307103160c8b,
-        0x4b33f9000f4f0970,
-        0x6cff58003071f282,
-        0x692f17a49e6e3ef8,
-        0x0df428e1cdfedbd4,
-        0xd20690ab7fb886af,
-        0xc6a1ecdce986c592,
+        0x9db8535c576722b6,
+        0xfc9a66d191b8e248,
+        0x3187675f707ca3be,
+        0x356b24685b3d6d4e,
+        0xdae9008dca259da1,
+        0x078877d3f51d4210,
     ];
     let d = data();
     let mut got = Vec::new();
@@ -6885,8 +6885,7 @@ fn wingmen_taxi_out_from_the_apron_behind_their_lead() {
         for (k, &i) in wings.iter().enumerate() {
             let u = sim.flights()[i];
             assert_eq!(u.flags & fflags::DESTROYED, 0, "{k} crashed");
-            if sim.campaign_flight(i).and_then(|f| f.wing).map(|w| w.phase)
-                == Some(WingPhase::Taxi)
+            if sim.campaign_flight(i).and_then(|f| f.wing).map(|w| w.phase) == Some(WingPhase::Taxi)
             {
                 assert!(u.speed > 0 || u.heading == last[k].2, "{f}: {k} turned on the spot");
                 let v = u.speed as f64 * m;
