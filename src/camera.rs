@@ -755,6 +755,7 @@ fn place_weapon_camera(
     mut cam: Query<&mut Transform, With<EyeCamera>>,
     mut viewpoint: ResMut<crate::palette::Viewpoint>,
     theater: Option<Res<crate::world::Theater>>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     if state.view != View::Weapon {
         return;
@@ -771,6 +772,9 @@ fn place_weapon_camera(
     let hill = theater.map_or(0.0, |t| t.hills.ground_m(eye.x, -eye.z) as f64);
     eye.y = eye.y.max(ground.max(hill) + 2.0);
     viewpoint.altitude_wu = (eye.y / crate::world::WU) as f32;
+    // The world streams round the camera far out with the weapon too (the SAM site an ALARM
+    // or a HARM flies at, the target a bomb falls on), as round the free view's.
+    sites.view = Some(eye);
     let world_rot = Transform::IDENTITY.looking_to((target - eye).as_vec3(), up).rotation;
     let local = a.orientation.inverse();
     *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
@@ -798,7 +802,8 @@ fn place_free_camera(
     mut sites: ResMut<crate::world::StreamSites>,
 ) {
     if state.view != View::Free {
-        if sites.view.is_some() {
+        // (The weapon and observer views set their own streaming point.)
+        if sites.view.is_some() && !matches!(state.view, View::Weapon | View::Observe) {
             sites.view = None;
         }
         return;
@@ -973,6 +978,7 @@ fn place_observe_camera(
     mut eye_cam: Query<&mut Transform, With<EyeCamera>>,
     mut viewpoint: ResMut<crate::palette::Viewpoint>,
     theater: Option<Res<crate::world::Theater>>,
+    mut sites: ResMut<crate::world::StreamSites>,
 ) {
     if state.view != View::Observe {
         return;
@@ -995,6 +1001,8 @@ fn place_observe_camera(
     let floor = crate::world::wu_to_bevy(0.0, 0.0, 0.0).y.max(hill) + 2.0;
     eye.y = eye.y.max(floor);
     viewpoint.altitude_wu = (eye.y / crate::world::WU) as f32;
+    // The world streams round the camera (an AI aircraft or a unit far off).
+    sites.view = Some(eye);
     let world_rot = Transform::IDENTITY.looking_to((target - eye).as_vec3(), Vec3::Y).rotation;
     let local = a.orientation.inverse();
     *head = Transform::from_translation(local * (eye - pos.0).as_vec3())
