@@ -1043,6 +1043,11 @@ impl AvionicsState {
         }
         self.rows[index(side)].unwrap_or_else(|| {
             let mut row = formats(side, self.radar, self.cargo);
+            // The Typhoon's: the defensive aids page (the radar warning picture) instead of
+            // the map on the right and centre MHDDs (the left one keeps it).
+            if self.typhoon() && matches!(side, MfdSide::Right | MfdSide::Third) {
+                row[3] = Format::Tews;
+            }
             // With Mavericks aboard: their page on the right MFD instead of the map.
             if side == MfdSide::Right && self.offered(Format::Mav) {
                 row[3] = Format::Mav;
@@ -1134,7 +1139,7 @@ impl AvionicsState {
             && (!matches!(f, Format::Adi | Format::Hud | Format::Tews)
                 || self.f15e()
                 || self.f35()
-                || (self.rafale() && f == Format::Tews))
+                || ((self.rafale() || self.typhoon()) && f == Format::Tews))
             && (!matches!(f, Format::Fuel | Format::Icaws | Format::Fcs | Format::Cni)
                 || self.f35()
                 || (self.rafale() && f == Format::Fuel))
@@ -1201,6 +1206,18 @@ impl AvionicsState {
         self.sms_ord = false;
         self.soi = Some(Format::Hsd);
         self.fix_soi();
+    }
+
+    /// Format `f`'s name on this aircraft's displays: the F-35C's portal names, the Typhoon's
+    /// DAS (defensive aids sub-system) for the threat warning page.
+    pub fn format_label(&self, f: Format) -> &'static str {
+        if self.f35() {
+            f.f35_label()
+        } else if self.typhoon() && f == Format::Tews {
+            "DAS"
+        } else {
+            f.label()
+        }
     }
 
     /// The aircraft is the Typhoon: its MHDDs' keys carry the pages' legends (`typhoon::keys`).
@@ -1828,13 +1845,13 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         if !av.offered(g) {
             return Some(("", Cmd(MfdCmd::Row(side, k)), menu == Some(k)));
         }
-        let label = if av.f35() { g.f35_label() } else { g.label() };
+        let label = av.format_label(g);
         return Some((label, Cmd(MfdCmd::Row(side, k)), lit));
     }
     // The format menu: every format down the sides (the one on the button it came from lit).
     if let Some(k) = menu {
         let g = av.available().nth(slot.checked_sub(10)? as usize)?;
-        let label = if av.f35() { g.f35_label() } else { g.label() };
+        let label = av.format_label(g);
         return Some((label, Cmd(MfdCmd::Assign(side, g)), av.formats(side)[k as usize] == g));
     }
     if let Some(button) = crate::f117::pages::osb(side, slot, s) {
@@ -2149,6 +2166,7 @@ fn draw_page(
         _ if av.f15e() && crate::strike_eagle::pages::draw(p, side, f, c, ac, soi, fonts) => {}
         _ if av.f35() && crate::f35::pages::draw(p, side, f, c, ac, fonts) => {}
         _ if av.rafale() && crate::rafale::pages::draw(p, side, f, c, ac) => {}
+        Format::Tews => crate::strike_eagle::pages::tews(p, c, ac),
         Format::Tgp if av.irads() => crate::f117::display::draw(p, c),
         Format::Eng => draw_eng_page(p, c, fonts),
         Format::Hsd => draw_hsd(p, c, ac, soi),
