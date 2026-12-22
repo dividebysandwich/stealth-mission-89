@@ -27,6 +27,8 @@ pub(crate) fn cm_fool_pct(r: i32, diff: i32) -> i32 {
     (CM_FAR_PCT + (CM_NEAR_PCT - CM_FAR_PCT) * t / 100 - CM_DIFF_PCT * diff).max(5)
 }
 
+/// How far off its nose (BAM) an infrared seeker in a realistic flight sees its target.
+const IR_SEEKER_VIEW: i32 = 0x2000;
 impl Sim {
     /// Seeker acquisition of a target at (tx, ty, talt) for class `cls`. Sets `acq_aim` always and `acq_range` on
     /// success. Optical seekers also need a line of sight through the clouds (`talt` viewZ).
@@ -35,15 +37,21 @@ impl Sim {
         let (r, aim, off) = seeker_geometry(&m, tx, ty);
         self.acq_aim = aim;
         let overshot = off > 0x6000 && s < 8 && m.speed < r;
+        // An infrared seeker in a realistic flight: fired at the target's lead point, it looks
+        // wider off its nose than the classic seekers (its flight loses the target past its
+        // gimbal limit), and the all-aspect ones (class 0, the classic game's tail-chase-only
+        // class) see a jet's hot parts from any side.
+        let ir_real = cls <= 0 && self.opts.realistic_guidance && m.flight.is_some();
+        let view = if ir_real { IR_SEEKER_VIEW } else { 0x1000 };
         // Fixed: class 3 (track-via-missile) sees all around, and classic kept it circling a
         // target it had overshot; now it is spent like the others.
-        if off > 0x1000 && (cls != 3 || (overshot && self.opts.fix_classic_bugs)) {
+        if off > view && (cls != 3 || (overshot && self.opts.fix_classic_bugs)) {
             if overshot {
                 self.proj[s].ttl = 0;
             }
             return false;
         }
-        if cls == 0 && abs16(s16(m.heading - self.pl.p.heading)) > 0x2000 {
+        if cls == 0 && !ir_real && abs16(s16(m.heading - self.pl.p.heading)) > 0x2000 {
             return false;
         }
         if optical_seeker(m.spec, cls) && !self.sees((m.x, m.y, m.alt), (tx, ty, talt)) {

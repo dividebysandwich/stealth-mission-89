@@ -1474,7 +1474,7 @@ impl Sim {
             ..Default::default()
         };
         if self.guided(missile) {
-            let tgt = self.player_target().p;
+            let tgt = self.player_target();
             self.launch_flight_at(k, (u.x, u.y), tgt);
         }
         self.msg(text!("sim-missile-launch"));

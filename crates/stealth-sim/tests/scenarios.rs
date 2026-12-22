@@ -2310,6 +2310,80 @@ fn manpads_need_to_see_the_player() {
     assert!(!fired(&aaa_duel(aaa::GroundKind::Manpads, 192, 2000, 0)));
 }
 
+/// A MANPADS shot (realistic guidance) at a jet crossing 1.5 km off at 1500 ft and 350 kt:
+/// the missile leaves aimed near the jet's path ahead (not lofted high above it), and its
+/// seeker keeps it on the jet to a hit or a near miss. The first pitch (degrees), the closest
+/// approach (m) and whether it hit.
+fn manpads_crossing_shot(north: i32) -> (f64, f64, bool) {
+    let d = data();
+    let opts = SimOptions { realistic_guidance: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (x, y) = sandbox(&mut sim, &m);
+    sim.set_visual_light(Some(255));
+    let unit = aaa::GroundUnit {
+        kind: aaa::GroundKind::Manpads,
+        x,
+        y,
+        destroyed: false,
+        tracking: false,
+        aim_az: 0.0,
+        aim_el: 0.0,
+        burst: 0,
+        cooldown: 0,
+        rounds: 0,
+        fine: None,
+        gone: false,
+        cut: 0,
+    };
+    *sim.units_mut() = vec![unit];
+    // From 5 km west, flying east.
+    let mut p = player_at(x - 320, y - north, 1500, 0x4000, 350);
+    let step = 350.0 * 1852.0 / 3600.0 / 0.488 / 15.0;
+    let mut east = p.x as f64;
+    let (mut first, mut closest, mut hit, mut slot) = (None, f64::MAX, false, None);
+    for _ in 0..15 * 60 {
+        east += step;
+        p.x = east.round() as i32;
+        for e in sim.step(&p, 15) {
+            match e {
+                SimEvent::MissileLaunched { slot: k, launcher: Launcher::Manpads(0), .. }
+                    if slot.is_none() =>
+                {
+                    slot = Some(k);
+                }
+                SimEvent::PlayerHit { .. } => hit = true,
+                _ => {}
+            }
+        }
+        if let Some(k) = slot {
+            let m = sim.projectiles()[k];
+            if m.ttl == 0 {
+                break;
+            }
+            let f = m.flight.expect("a realistic flight");
+            let fine = ROUND_FINE as f64;
+            let (mx, my, malt) = (f.x as f64 / fine, f.y as f64 / fine, f.alt as f64 / fine);
+            first.get_or_insert(math::s16(m.pitch) as f64 * 360.0 / 65536.0);
+            let (px, py) = (p.x as f64, (0x100000 - p.y) as f64);
+            let d = (mx - px).hypot(my - py).hypot(malt - p.altitude as f64) * 0.488;
+            closest = closest.min(d);
+        }
+        if hit {
+            break;
+        }
+    }
+    (first.expect("a launch"), closest, hit)
+}
+
+#[test]
+fn manpads_aim_at_a_crossing_jet_and_track_it() {
+    for north in [64, 96] {
+        let (pitch, closest, hit) = manpads_crossing_shot(north);
+        assert!(pitch < 25.0, "launched {pitch:.1} degrees up");
+        assert!(hit || closest < 30.0, "missed by {closest:.0} m");
+    }
+}
+
 /// The crews spot a helicopter by eye much closer in than a jet, the lower the closer, the
 /// RAH-66 closer still, and closer by night.
 #[test]

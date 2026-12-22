@@ -649,7 +649,7 @@ impl Sim {
             loiter: None,
         };
         if self.guided(spec) {
-            let tgt = self.player_target().p;
+            let tgt = self.player_target();
             self.launch_flight_from(k, at, tgt);
         }
         let n = self.place_name(i);

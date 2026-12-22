@@ -246,6 +246,13 @@ const RAIL_HEIGHT: f64 = 5.0;
 /// SAM rail elevation above the line of sight to the target, and the lowest one (radians).
 const RAIL_ABOVE: f64 = 0.25;
 const RAIL_LOWEST: f64 = 0.3;
+/// An infrared SAM's launch: aimed above the target's lead point by this much and at least
+/// this high (radians), the lead reckoned at this share of its top speed and for this long at
+/// most (s).
+const IR_ABOVE: f64 = 0.05;
+const IR_LOWEST: f64 = 0.08;
+const IR_LEAD_SPEED: f64 = 0.6;
+const IR_LEAD_SECS: f64 = 12.0;
 
 const BAM: f64 = 65536.0 / std::f64::consts::TAU;
 
@@ -360,25 +367,44 @@ impl Sim {
     /// A SAM leaves site `site` in slot `s` for a target at `tgt`: off one of its launchers'
     /// rails toward the target, lofted against a distant one.
     #[cfg(test)]
-    pub(crate) fn launch_sam_flight(&mut self, s: usize, site: usize, tgt: V3) {
+    pub(crate) fn launch_sam_flight(&mut self, s: usize, site: usize, tgt: Target) {
         let at = self.sam_launch_point(site);
         self.launch_flight_from(s, at, tgt);
     }
 
     /// [`Sim::launch_sam_flight`] from a launcher at a map position.
-    pub(crate) fn launch_flight_at(&mut self, s: usize, (x, y): (i32, i32), tgt: V3) {
+    pub(crate) fn launch_flight_at(&mut self, s: usize, (x, y): (i32, i32), tgt: Target) {
         self.launch_flight_from(s, [x as f64 * 32.0 + 16.0, y as f64 * 32.0 + 16.0], tgt);
     }
 
     /// [`Sim::launch_sam_flight`] from a launcher at `at` (world units east, south).
-    pub(crate) fn launch_flight_from(&mut self, s: usize, at: [f64; 2], tgt: V3) {
+    pub(crate) fn launch_flight_from(&mut self, s: usize, at: [f64; 2], tgt: Target) {
         let spec = self.proj[s].spec;
         let Some(prof) = profile(spec) else { return };
         // On its rail over the ground (the rolling hills there).
         let (x, y) = ((at[0] / 32.0).floor() as i32, (at[1] / 32.0).floor() as i32);
         let ground = self.hill_alt(x, y) as f64;
         let pos = [at[0], at[1], ground + RAIL_HEIGHT];
-        let r = sub(tgt, pos);
+        if crate::ai_flight::ir_seeker(self, spec) && !prof.vertical {
+            // An infrared missile is pointed the way its gunner (or the launcher's tracker)
+            // aims it: at where the target will be when it gets there, a little above for its
+            // drop off the rail, never lofted (its seeker must keep the target in view).
+            let fly = (self.guided_vmax(spec) * IR_LEAD_SPEED).max(1.0);
+            let mut lead = tgt.p;
+            for _ in 0..3 {
+                let t = (len(sub(lead, pos)) / fly).min(IR_LEAD_SECS);
+                lead = add(tgt.p, mul(tgt.v, t));
+            }
+            let (h, _) = heading_pitch(sub(lead, pos));
+            let r = sub(lead, pos);
+            let up = (r[2].atan2(r[0].hypot(r[1])) + IR_ABOVE).clamp(IR_LOWEST, 1.4);
+            self.proj[s].heading = h;
+            self.proj[s].pitch = s16((up * BAM) as i32);
+            let dir = direction(h, (up * BAM) as i32);
+            self.start_flight(s, pos, mul(dir, RAIL_SPEED));
+            return;
+        }
+        let r = sub(tgt.p, pos);
         let range = r[0].hypot(r[1]);
         let elev = r[2].atan2(range);
         // The lock range in world units (lock range x 32 map units).
@@ -941,7 +967,7 @@ mod tests {
         };
         let site = sim.sam_launch_point(3);
         let tgt = [site[0], site[1] + range, 6000.0];
-        sim.launch_sam_flight(0, 3, tgt);
+        sim.launch_sam_flight(0, 3, Target { p: tgt, v: [0.0; 3] });
         let mut apex: f64 = 0.0;
         let hit = fly(&mut sim, 0, tgt, [0.0; 3], 140.0, |m, _| {
             apex = apex.max(m.flight.unwrap().alt as f64 / ROUND_FINE as f64);
