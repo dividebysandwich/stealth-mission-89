@@ -58,6 +58,7 @@ impl Plugin for SimRenderPlugin {
                         .after(sync_remote_pilots)
                         .run_if(resource_exists::<Combat>),
                     own_muzzle_flash.before(sync_objects).run_if(resource_exists::<Combat>),
+                    hide_near_missile_dots.after(sync_objects),
                     own_shadow,
                 )
                     .in_set(SimRenderSystems)
@@ -1577,9 +1578,11 @@ pub(crate) fn sync_objects(
             // rocket motor's glow, then a dark dot once it burns out.
             let mut dot = None;
             if crate::trails::is_missile(m.spec) {
+                // At its tail, where its motor burns (the model's own units).
+                let tail = missile_tail_m(model) / AIRCRAFT_MODEL_SCALE as f32;
                 let d = commands
                     .spawn(crate::dots::DotLight::bundle(
-                        Vec3::ZERO,
+                        tail,
                         &assets.dots,
                         mesh_tag(LEVEL_AIRCRAFT, 0, true),
                     ))
@@ -1880,6 +1883,51 @@ pub(crate) fn sync_objects(
 
 fn sim_missile_model(combat: &Combat, spec: i32) -> i32 {
     combat.data.missile(spec).model as i32
+}
+
+/// The tail of a missile drawn with model `model` (its frame, m: up, and aft along +z): where
+/// its motor burns, its smoke starts and its glow sits.
+pub(crate) fn missile_tail_m(model: i32) -> Vec3 {
+    stealth_sim::aircraft_tail_m(model).map_or(Vec3::ZERO, |[up, aft]| Vec3::new(0.0, up, aft))
+}
+
+/// The tail of the simulation's projectile in slot `s` as drawn (Bevy world).
+pub(crate) fn projectile_tail(combat: &Combat, s: usize) -> Option<DVec3> {
+    let m = *combat.sim.projectiles().get(s)?;
+    let (pos, rot) = projectile_pose(combat, s)?;
+    Some(pos + (rot * missile_tail_m(projectile_model(combat, &m))).as_dvec3())
+}
+
+/// The tail of another pilot's missile `m` drawn at `pos`, turned `rot` (Bevy world).
+pub(crate) fn remote_missile_tail(
+    combat: &Combat,
+    m: &stealth_sim::Projectile,
+    pos: DVec3,
+    rot: Quat,
+) -> DVec3 {
+    pos + (rot * missile_tail_m(sim_missile_model(combat, m.spec))).as_dvec3()
+}
+
+/// A missile's glowing dot is hidden while the camera is this close (m): the missile's own
+/// motor flame shows there, and a big flat quad in front of it does not.
+const MISSILE_DOT_NEAR: f32 = 40.0;
+
+/// Hides the missiles' dots near the camera (the missile view, a missile passing close by).
+fn hide_near_missile_dots(
+    vis: Res<SimVisuals>,
+    camera: Query<&GlobalTransform, With<crate::camera::EyeCamera>>,
+    dots: Query<&GlobalTransform, With<crate::dots::DotLight>>,
+    mut visibility: Query<&mut Visibility, With<crate::dots::DotLight>>,
+) {
+    let Some(eye) = camera.iter().next().map(|c| c.translation()) else { return };
+    for (_, _, dot) in vis.proj.iter().flatten() {
+        let Some((d, _)) = *dot else { continue };
+        let Ok(at) = dots.get(d) else { continue };
+        let near = at.translation().distance(eye) < MISSILE_DOT_NEAR;
+        if let Ok(mut v) = visibility.get_mut(d) {
+            v.set_if_neq(if near { Visibility::Hidden } else { Visibility::Inherited });
+        }
+    }
 }
 
 /// The model of a projectile: a store that left a station its own (`stores::weapon_model`),

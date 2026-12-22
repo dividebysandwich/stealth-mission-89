@@ -41,6 +41,12 @@ pub fn aircraft_middle_m(model: i32) -> Option<f32> {
     aircraft(model).map(|b| b.up as f32)
 }
 
+/// Where the tail of aircraft model `model` (a missile's) is as drawn: metres above its origin
+/// (its body's middle) and aft of it (half its length); None: not in the table.
+pub fn aircraft_tail_m(model: i32) -> Option<[f32; 2]> {
+    aircraft(model).map(|b| [b.up as f32, b.half[1] as f32])
+}
+
 /// A ground unit's hull: half its width, half its length and its height (m).
 pub(crate) fn ground_unit(kind: GroundKind) -> [f64; 3] {
     use GroundKind::*;

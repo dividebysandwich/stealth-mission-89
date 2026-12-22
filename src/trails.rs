@@ -522,11 +522,11 @@ fn update_trails(
     }
     let projs = sim.projectiles();
     for (s, &m) in projs.iter().enumerate() {
-        // Smoke while the motor burns, from where the missile is drawn.
+        // Smoke while the motor burns, from the tail of the missile as drawn.
         if m.ttl == 0 || !is_missile(m.spec) || !m.motor_visible() {
             continue;
         }
-        if let Some((pos, _)) = crate::sim_render::projectile_pose(&combat, s) {
+        if let Some(pos) = crate::sim_render::projectile_tail(&combat, s) {
             emitters.push((Source::Missile(s, m.spec), &SMOKE, pos));
         }
     }
@@ -600,7 +600,8 @@ fn update_trails(
         for &(slot, m) in &p.missiles {
             if is_missile(m.spec) && m.motor_visible() {
                 let key = (p.id, slot);
-                let (pos, _) = crate::sim_render::remote_missile_pose(&combat, key, &m);
+                let (pos, rot) = crate::sim_render::remote_missile_pose(&combat, key, &m);
+                let pos = crate::sim_render::remote_missile_tail(&combat, &m, pos, rot);
                 emitters.push((Source::RemoteMissile(key, m.spec), &SMOKE, pos));
             }
         }
