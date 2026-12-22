@@ -1098,6 +1098,81 @@ def ter():
     return Rack(g, [((-sx, 0.0, sz), 45.0), ((sx, 0.0, sz), -45.0), ((0.0, TER_STAGGER, -d), 0.0)])
 
 
+def canted_rack(length, sx, sz, d, face, extra=()):
+    """A rack's beam under the pylon (`length` m long, `d` deep) with an ejector or rail face on
+    each canted side at (sx, sz), facing 45 degrees down and out, `face` m long; `extra` more
+    (y, depth) faces under the beam. Its mounts: the left side's, the right side's, then
+    `extra`'s."""
+    g = Geo()
+    w = 0.08
+    h = length / 2
+    g.add(hexa([(-w, h, 0.0), (w, h, 0.0), (w, -h, 0.0), (-w, -h, 0.0),
+                (-0.05, h - 0.1, -d), (0.05, h - 0.1, -d), (0.05, -h + 0.1, -d), (-0.05, -h + 0.1, -d)], GREY))
+    for s in (-1, 1):
+        c = Vector((s * sx, 0.0, sz))
+        n = Vector((s * 0.7071, 0.0, -0.7071))
+        t = Vector((0.7071, 0.0, s * 0.7071))
+        back = c - n * (math.hypot(sx, sz) * 0.8)
+        pts = []
+        for depth in (c, back):
+            for y, side in ((face / 2, -1), (face / 2, 1), (-face / 2, 1), (-face / 2, -1)):
+                p = depth + t * (side * 0.05)
+                pts.append((p.x, y, p.z))
+        g.add(hexa(pts, GREY))
+    mounts = [((-sx, 0.0, sz), 45.0), ((sx, 0.0, sz), -45.0)]
+    for y, depth in extra:
+        g.add(block(-0.03, 0.03, y - face / 2, y + face / 2, -depth, -d, DARK))
+        mounts.append(((0.0, y, -depth), 0.0))
+    return g, mounts
+
+
+# The LAU-88: three Mavericks, one on a rail on each canted side and one underneath, spaced for
+# their wings.
+LAU88_SHOULDER = (0.30, -0.20)
+LAU88_DEPTH = 0.62
+
+
+def lau88():
+    """LAU-88 triple Maverick launcher: a deep beam, a LAU-117 class rail on each canted side
+    and one under the beam."""
+    sx, sz = LAU88_SHOULDER
+    g, mounts = canted_rack(2.1, sx, sz, 0.42, 1.8, [(0.0, LAU88_DEPTH)])
+    return Rack(g, mounts)
+
+
+# A dual missile launcher (the A-10's LAU-105, the twin AMRAAM adapters): a rail on each canted
+# side, far enough apart for the fins.
+DUAL_SHOULDER = (0.34, -0.20)
+
+
+def dual_rail():
+    """Two LAU-7 / LAU-127 class rails on an adapter's canted sides."""
+    sx, sz = DUAL_SHOULDER
+    g, mounts = canted_rack(2.5, sx, sz, 0.16, 2.3, [])
+    return Rack(g, mounts)
+
+
+# The multiple ejector rack (BRU-41, MER-10N): two TER clusters in tandem, far enough apart
+# for a bomb's tail to clear the next one's nose (the Snakeye's folded retarder the longest).
+MER_SPACING = 2.6
+
+
+def mer():
+    """MER: a long beam with a triple ejector cluster fore and aft (shoulders and bottom)."""
+    sx, sz = TER_SHOULDER
+    g = Geo()
+    h = MER_SPACING / 2
+    mounts = []
+    for y in (h, -h):
+        t = ter()
+        g.add(t.body.transformed(lambda p, y=y: p + Vector((0.0, y, 0.0))))
+        mounts += [((mx, my + y, mz), r) for (mx, my, mz), r in t.mounts]
+    g.add(hexa([(-0.07, h + 1.1, 0.0), (0.07, h + 1.1, 0.0), (0.07, -h - 1.1, 0.0), (-0.07, -h - 1.1, 0.0),
+                (-0.05, h + 1.0, -0.12), (0.05, h + 1.0, -0.12), (0.05, -h - 1.0, -0.12), (-0.05, -h - 1.0, -0.12)],
+               GREY))
+    return Rack(g, mounts)
+
+
 def cft_row(n, spacing):
     """A row of `n` tangential stations along an F-15E conformal tank, `spacing` m apart: the
     ejector stubs under the tank, the stores in a line, the front one first."""
@@ -1113,7 +1188,22 @@ def cft_row(n, spacing):
 # The conformal tanks' rows: three 500 lb bombs or cluster bombs, two GBU-12s or Mk 83s.
 CFT_SPACING = {3: 2.55, 2: 3.50}
 RACKS = {"rail": (70, rail_launcher), "lau117": (71, lau117), "lau118": (72, lau118), "ter": (73, ter),
-         "cft3": (35, lambda: cft_row(3, CFT_SPACING[3])), "cft2": (36, lambda: cft_row(2, CFT_SPACING[2]))}
+         "cft3": (35, lambda: cft_row(3, CFT_SPACING[3])), "cft2": (36, lambda: cft_row(2, CFT_SPACING[2])),
+         "lau88": (208, lau88), "dual": (209, dual_rail), "mer": (210, mer)}
+
+
+# Weapons two to a TER on its inboard shoulder and its bottom (not on both shoulders, where
+# their folded fins meet, nor leaning out to the next pylon's stores): the CBU-105.
+TWO_INBOARD = (23,)
+
+
+def two_mounts(rack, weapon, left):
+    """The mounts of `rack` two rounds of `weapon` take: both shoulders, or (`TWO_INBOARD`)
+    the inboard one (the right one for a station `left` of the centreline) and the bottom one."""
+    m = rack.mounts
+    if weapon in TWO_INBOARD and len(m) >= 3:
+        return [m[1] if left else m[0], m[2]]
+    return m[:2]
 
 
 def rack_for(kind, weapon, rounds):
@@ -1125,15 +1215,17 @@ def rack_for(kind, weapon, rounds):
     if kind in ("rail", "side", "bay") or weapon in ROCKET_PODS:
         return None
     if weapon in (0, 1, 37, 42, 43, 45, 46):
-        return "rail"
+        return "dual" if rounds >= 2 else "rail"
     if weapon == 5:
-        return "lau117"
+        return "lau88" if rounds >= 2 else "lau117"
     # The Shrike on the HARM's launcher.
     if weapon in (2, 35):
         return "lau118"
     # The Rafale's Hammers on their rack, however many (their wings stand above their lugs).
     if weapon == 44:
         return "ter"
+    if rounds >= 4:
+        return "mer"
     if rounds >= 2:
         return "ter"
     return None

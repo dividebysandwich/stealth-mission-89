@@ -4611,8 +4611,8 @@ def write_stores_table(path):
                 # A rocket pod is one store, its rounds the rockets in it.
                 if w in stores.ROCKET_PODS:
                     mounts = [((0.0, 0.0, 0.0), 0.0)]
-                if rack == "ter" and n == 2:
-                    mounts = racks[rack].mounts[:2]
+                if rack in ("ter", "lau88") and n == 2:
+                    mounts = stores.two_mounts(racks[rack], w, at[0] <= 0.0)
                 rounds = []
                 for m, r in mounts:
                     p = Vector(at) + rot @ (Vector(m) * K)

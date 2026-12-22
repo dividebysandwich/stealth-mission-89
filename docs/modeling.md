@@ -726,9 +726,14 @@ shoulder ejectors on faces canted 45 degrees outward, at x ±0.16 m and z -0.13 
 (`TER_SHOULDER`), and one ejector at the bottom. A shoulder round is rolled +45 degrees on the
 left and -45 degrees on the right, so its lugs sit flat on the face. If you swap these, the two
 rounds end up inside each other. With two rounds the rack loads the two shoulders and leaves the
-bottom empty. The rack is chosen by `rack_for`: Sidewinders and AMRAAMs on a rail, Mavericks on a
-LAU-117, HARMs on a LAU-118, any other store two or three to a station on a TER, and a single
-bomb, pod or tank straight on the pylon.
+bottom empty (the CBU-105, `TWO_INBOARD`: the inboard shoulder and the bottom, where its folded
+fins clear). The rack is chosen by `rack_for`: Sidewinders and AMRAAMs on a rail (two on the
+twin launcher `dual`, 209), Mavericks on a LAU-117 (two or three on the LAU-88, 208, shoulders
+first), HARMs on a LAU-118, any other store two or three to a station on a TER, four to six on
+the multiple ejector rack (`mer`, 210: two TER clusters `MER_SPACING` apart), and a single
+bomb, pod or tank straight on the pylon. Where a full rack reaches a neighbouring pylon's
+stores, `.taking(&[(w, j)])` on the station makes that load and station `j` exclusive (the
+F-16's LAU-88 and its inner pylon, the AV-8B's inboard pairs and its middle pylon).
 
 **Stations** are defined once, in `src/loadout.rs`. Each `pylon(...)` gives the station's x (m
 right of the centreline), its distance aft of the nose (m), its mirror station and the weapons

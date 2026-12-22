@@ -1157,26 +1157,29 @@ const WING_INNER: [u8; 13] = [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17];
 const F16_INNER: [u8; 17] =
     [2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, HELLFIRE, CBU105, JSOW];
 const CENTRE: [u8; 3] = [16, 17, 18];
-/// Three Hellfires on a wing pylon's triple ejector rack (BRU-42).
-const TER_HELLFIRES: [(u8, u8); 1] = [(HELLFIRE, 3)];
 /// The wing pylons' stores beside the inner ones' leave no room for a rack of the fat or widely
 /// finned ones (the Snakeye's retarders, the Fireye, the Mk 35): one straight on the pylon
 /// (tools/models/store_clearance.py).
-const F16_MID_QTY: [(u8, u8); 4] = [(HELLFIRE, 3), (10, 1), (12, 1), (14, 1)];
+/// Three Mavericks on a LAU-88, two GBU-12s or CBU-105s on a TER there.
+const F16_MID_QTY: [(u8, u8); 6] = [(HELLFIRE, 3), (10, 1), (12, 1), (14, 1), (5, 3), (6, 2)];
+/// The inner wing pylons: three Hellfires, two GBU-12s or CBU-105s on a TER.
+const F16_INNER_QTY: [(u8, u8); 3] = [(HELLFIRE, 3), (6, 2), (CBU105, 2)];
 /// The F-16's stations 1 (left wingtip) to 9 (right wingtip); the wing pylons take a triple
 /// ejector rack of Hellfires.
 static F16_STATIONS: [Hardpoint; 9] = [
     pylon("hardpoint-station-1-left-wingtip", "1", -4.80, 9.70, Some(8), &TIP),
     pylon("hardpoint-station-2-left-outer-wing", "2", -3.88, 9.81, Some(7), &TIP),
     pylon("hardpoint-station-3-left-wing", "3", -2.93, 9.43, Some(6), &WING_MID)
-        .carrying(&F16_MID_QTY),
+        .carrying(&F16_MID_QTY)
+        .taking(&[(5, 3)]),
     pylon("hardpoint-station-4-left-inner-wing", "4", -1.89, 9.12, Some(5), &F16_INNER)
-        .carrying(&TER_HELLFIRES),
+        .carrying(&F16_INNER_QTY),
     pylon("hardpoint-station-5-centreline", "5", 0.00, 8.79, None, &CENTRE),
     pylon("hardpoint-station-6-right-inner-wing", "6", 1.89, 9.12, Some(3), &F16_INNER)
-        .carrying(&TER_HELLFIRES),
+        .carrying(&F16_INNER_QTY),
     pylon("hardpoint-station-7-right-wing", "7", 2.93, 9.43, Some(2), &WING_MID)
-        .carrying(&F16_MID_QTY),
+        .carrying(&F16_MID_QTY)
+        .taking(&[(5, 5)]),
     pylon("hardpoint-station-8-right-outer-wing", "8", 3.88, 9.81, Some(1), &TIP),
     pylon("hardpoint-station-9-right-wingtip", "9", 4.80, 9.70, Some(0), &TIP),
 ];
@@ -1194,10 +1197,13 @@ const TORNADO_BELLY: [u8; 20] =
 /// Two Snakeyes forward (a full rack's retarders reach the gear), one Fireye aft. A JP233
 /// on a forward station reaches back over the aft one on its side.
 const TORNADO_FORWARD_QTY: [(u8, u8); 1] = [(10, 2)];
+/// The wing pylons: two Sidewinders on a twin launcher, two GBU-12s on a TER.
+const TORNADO_WING_QTY: [(u8, u8); 2] = [(0, 2), (6, 2)];
 const TORNADO_AFT_QTY: [(u8, u8); 1] = [(12, 1)];
 static TORNADO_STATIONS: [Hardpoint; 8] = [
     pylon("hardpoint-tornado-left-wing-rail", "1", -5.20, 10.70, Some(7), &TIP),
-    pylon("hardpoint-tornado-left-wing-pylon", "2", -3.60, 10.20, Some(6), &TORNADO_WING),
+    pylon("hardpoint-tornado-left-wing-pylon", "2", -3.60, 10.20, Some(6), &TORNADO_WING)
+        .carrying(&TORNADO_WING_QTY),
     pylon("hardpoint-tornado-left-shoulder-forward", "3", -0.80, 7.15, Some(5), &TORNADO_BELLY)
         .carrying(&TORNADO_FORWARD_QTY)
         .taking(&[(JP233, 3)]),
@@ -1208,7 +1214,8 @@ static TORNADO_STATIONS: [Hardpoint; 8] = [
     pylon("hardpoint-tornado-right-shoulder-forward", "6", 0.80, 7.15, Some(2), &TORNADO_BELLY)
         .carrying(&TORNADO_FORWARD_QTY)
         .taking(&[(JP233, 4)]),
-    pylon("hardpoint-tornado-right-wing-pylon", "7", 3.60, 10.20, Some(1), &TORNADO_WING),
+    pylon("hardpoint-tornado-right-wing-pylon", "7", 3.60, 10.20, Some(1), &TORNADO_WING)
+        .carrying(&TORNADO_WING_QTY),
     pylon("hardpoint-tornado-right-wing-rail", "8", 5.20, 10.70, Some(0), &TIP),
 ];
 
@@ -1220,12 +1227,23 @@ const A10_INNER: [u8; 15] = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, CBU105, HYD
 const A10_BELLY: [u8; 7] = [6, 7, 9, 10, 11, 12, 14];
 /// The fuselage stations' racks of the fat or widely finned stores would meet: one of them each.
 const A10_BELLY_QTY: [(u8, u8); 5] = [(7, 1), (10, 1), (11, 1), (12, 1), (14, 1)];
+/// Two Sidewinders on the outer wing pylons' LAU-105 twin launchers.
+const A10_SIDEWINDER_QTY: [(u8, u8); 1] = [(0, 2)];
+/// Three Mavericks on a LAU-88 (stations 3 and 9), two GBU-12s on a TER.
+const A10_WING_QTY: [(u8, u8); 2] = [(5, 3), (6, 2)];
+/// The outer bomb pylons: two GBU-12s; one Fireye (a rack of them reaches the LAU-88's).
+const A10_GBU12_QTY: [(u8, u8); 2] = [(6, 2), (12, 1)];
+const A10_INNER_QTY: [(u8, u8); 1] = [(6, 2)];
 /// The A-10's eleven stations: 1 (left outer wing, the Sidewinders) to 11.
 static A10_STATIONS: [Hardpoint; 11] = [
-    pylon("hardpoint-a10-1-left-outer-wing", "1", -5.95, 8.63, Some(10), &SIDEWINDER),
-    pylon("hardpoint-a10-2-left-wing", "2", -4.75, 8.53, Some(9), &A10_WING),
-    pylon("hardpoint-a10-3-left-wing", "3", -3.55, 8.43, Some(8), &A10_WING),
-    pylon("hardpoint-a10-4-left-centre-wing", "4", -1.65, 8.27, Some(7), &A10_INNER),
+    pylon("hardpoint-a10-1-left-outer-wing", "1", -5.95, 8.63, Some(10), &SIDEWINDER)
+        .carrying(&A10_SIDEWINDER_QTY),
+    pylon("hardpoint-a10-2-left-wing", "2", -4.75, 8.53, Some(9), &A10_WING)
+        .carrying(&A10_GBU12_QTY),
+    pylon("hardpoint-a10-3-left-wing", "3", -3.55, 8.43, Some(8), &A10_WING)
+        .carrying(&A10_WING_QTY),
+    pylon("hardpoint-a10-4-left-centre-wing", "4", -1.65, 8.27, Some(7), &A10_INNER)
+        .carrying(&A10_INNER_QTY),
     pylon("hardpoint-a10-5-left-fuselage", "5", -0.45, 8.11, Some(6), &A10_BELLY)
         .excluding(&[5])
         .carrying(&A10_BELLY_QTY),
@@ -1233,10 +1251,14 @@ static A10_STATIONS: [Hardpoint; 11] = [
     pylon("hardpoint-a10-7-right-fuselage", "7", 0.45, 8.11, Some(4), &A10_BELLY)
         .excluding(&[5])
         .carrying(&A10_BELLY_QTY),
-    pylon("hardpoint-a10-8-right-centre-wing", "8", 1.65, 8.27, Some(3), &A10_INNER),
-    pylon("hardpoint-a10-9-right-wing", "9", 3.55, 8.43, Some(2), &A10_WING),
-    pylon("hardpoint-a10-10-right-wing", "10", 4.75, 8.53, Some(1), &A10_WING),
-    pylon("hardpoint-a10-11-right-outer-wing", "11", 5.95, 8.63, Some(0), &SIDEWINDER),
+    pylon("hardpoint-a10-8-right-centre-wing", "8", 1.65, 8.27, Some(3), &A10_INNER)
+        .carrying(&A10_INNER_QTY),
+    pylon("hardpoint-a10-9-right-wing", "9", 3.55, 8.43, Some(2), &A10_WING)
+        .carrying(&A10_WING_QTY),
+    pylon("hardpoint-a10-10-right-wing", "10", 4.75, 8.53, Some(1), &A10_WING)
+        .carrying(&A10_GBU12_QTY),
+    pylon("hardpoint-a10-11-right-outer-wing", "11", 5.95, 8.63, Some(0), &SIDEWINDER)
+        .carrying(&A10_SIDEWINDER_QTY),
 ];
 
 static F117_REAL_LAYOUT: Layout =
@@ -1260,7 +1282,9 @@ const AV8B_INNER: [u8; 20] =
 /// the intermediate ones (by the outrigger legs) the Mk 82s and Durandals too.
 const AV8B_OUTER_QTY: [(u8, u8); 3] = [(10, 1), (12, 1), (14, 1)];
 const AV8B_MIDDLE_QTY: [(u8, u8); 5] = [(8, 1), (9, 1), (10, 1), (12, 1), (14, 1)];
-const AV8B_INNER_QTY: [(u8, u8); 3] = [(10, 1), (12, 1), (14, 1)];
+/// The inboard pylons: two GBU-12s or Mk 83s on a TER, which reach the middle pylon's stores
+/// (loading them empties it).
+const AV8B_INNER_QTY: [(u8, u8); 5] = [(10, 1), (12, 1), (14, 1), (6, 2), (MK83, 2)];
 /// The AV-8B's stations: the left Sidewinder rail (1) to the right one (9), numbered as the
 /// real ones (5, the centreline, not fitted).
 static AV8B_STATIONS: [Hardpoint; 8] = [
@@ -1270,9 +1294,11 @@ static AV8B_STATIONS: [Hardpoint; 8] = [
     pylon("hardpoint-av8b-3-left-middle-wing", "3", -2.60, 8.19, Some(5), &AV8B_MIDDLE)
         .carrying(&AV8B_MIDDLE_QTY),
     pylon("hardpoint-av8b-4-left-inboard-wing", "4", -1.88, 7.66, Some(4), &AV8B_INNER)
-        .carrying(&AV8B_INNER_QTY),
+        .carrying(&AV8B_INNER_QTY)
+        .taking(&[(6, 2), (MK83, 2)]),
     pylon("hardpoint-av8b-6-right-inboard-wing", "6", 1.88, 7.66, Some(3), &AV8B_INNER)
-        .carrying(&AV8B_INNER_QTY),
+        .carrying(&AV8B_INNER_QTY)
+        .taking(&[(6, 5), (MK83, 5)]),
     pylon("hardpoint-av8b-7-right-middle-wing", "7", 2.60, 8.19, Some(2), &AV8B_MIDDLE)
         .carrying(&AV8B_MIDDLE_QTY),
     pylon("hardpoint-station-8-right-outer-wing", "8", 3.28, 8.69, Some(1), &AV8B_OUTER)
@@ -1336,18 +1362,22 @@ const RAFALE_CENTRE: [u8; 5] = [6, 9, 16, 17, HAMMER];
 /// One Hammer and one Mk 82 on a middle wing pylon and on the centreline (no triple rack
 /// there: a rack of them reaches the inner pylon's, or the main gear's doors).
 const RAFALE_SINGLES: [(u8, u8); 2] = [(HAMMER, 1), (9, 1)];
+/// Two GBU-12s on an inner wing pylon's rack.
+const RAFALE_INNER_QTY: [(u8, u8); 1] = [(6, 2)];
 /// The Rafale's stations 1 (left wingtip) to 11 (right wingtip).
 static RAFALE_STATIONS: [Hardpoint; 11] = [
     pylon("hardpoint-station-1-left-wingtip", "1", -5.36, 11.70, Some(10), &RAFALE_TIP),
     pylon("hardpoint-station-2-left-outer-wing", "2", -3.79, 11.95, Some(9), &RAFALE_OUTER),
     pylon("hardpoint-station-3-left-wing", "3", -3.19, 9.75, Some(8), &RAFALE_MID)
         .carrying(&RAFALE_SINGLES),
-    pylon("hardpoint-station-4-left-inner-wing", "4", -2.27, 9.80, Some(7), &RAFALE_INNER),
+    pylon("hardpoint-station-4-left-inner-wing", "4", -2.27, 9.80, Some(7), &RAFALE_INNER)
+        .carrying(&RAFALE_INNER_QTY),
     pylon("hardpoint-a10-5-left-fuselage", "5", -0.65, 12.30, Some(6), &RAFALE_BODY),
     pylon("hardpoint-a10-6-centreline", "6", 0.00, 9.20, None, &RAFALE_CENTRE)
         .carrying(&RAFALE_SINGLES),
     pylon("hardpoint-a10-7-right-fuselage", "7", 0.65, 12.30, Some(4), &RAFALE_BODY),
-    pylon("hardpoint-fa18e-8-right-inner-wing", "8", 2.27, 9.80, Some(3), &RAFALE_INNER),
+    pylon("hardpoint-fa18e-8-right-inner-wing", "8", 2.27, 9.80, Some(3), &RAFALE_INNER)
+        .carrying(&RAFALE_INNER_QTY),
     pylon("hardpoint-a10-9-right-wing", "9", 3.19, 9.75, Some(2), &RAFALE_MID)
         .carrying(&RAFALE_SINGLES),
     pylon("hardpoint-fa18e-10-right-outer-wing", "10", 3.79, 11.95, Some(1), &RAFALE_OUTER),
@@ -1365,19 +1395,23 @@ const TYPHOON_BODY: [u8; 2] = [1, METEOR];
 const TYPHOON_CENTRE: [u8; 2] = [16, 17];
 /// One bomb to a third wing pylon: a rack of them reaches the inner pylon's.
 const TYPHOON_SINGLES: [(u8, u8); 3] = [(7, 1), (9, 1), (11, 1)];
+/// Two GBU-12s on an inner wing pylon's rack.
+const TYPHOON_INNER_QTY: [(u8, u8); 1] = [(6, 2)];
 /// The Typhoon's stations 1 (left outer wing) to 13 (right outer wing).
 static TYPHOON_STATIONS: [Hardpoint; 13] = [
     pylon("hardpoint-a10-1-left-outer-wing", "1", -4.39, 11.70, Some(12), &TYPHOON_OUTER),
     pylon("hardpoint-a10-2-left-wing", "2", -3.60, 10.85, Some(11), &TYPHOON_MISSILE),
     pylon("hardpoint-a10-3-left-wing", "3", -2.80, 9.85, Some(10), &TYPHOON_WING)
         .carrying(&TYPHOON_SINGLES),
-    pylon("hardpoint-station-4-left-inner-wing", "4", -1.95, 8.75, Some(9), &TYPHOON_INNER),
+    pylon("hardpoint-station-4-left-inner-wing", "4", -1.95, 8.75, Some(9), &TYPHOON_INNER)
+        .carrying(&TYPHOON_INNER_QTY),
     pylon("hardpoint-typhoon-5-left-front-fuselage", "5", -0.80, 6.60, Some(8), &TYPHOON_BODY),
     pylon("hardpoint-typhoon-6-left-rear-fuselage", "6", -0.62, 12.00, Some(7), &TYPHOON_BODY),
     pylon("hardpoint-typhoon-7-centreline", "7", 0.00, 8.60, None, &TYPHOON_CENTRE),
     pylon("hardpoint-typhoon-8-right-rear-fuselage", "8", 0.62, 12.00, Some(5), &TYPHOON_BODY),
     pylon("hardpoint-typhoon-9-right-front-fuselage", "9", 0.80, 6.60, Some(4), &TYPHOON_BODY),
-    pylon("hardpoint-typhoon-10-right-inner-wing", "10", 1.95, 8.75, Some(3), &TYPHOON_INNER),
+    pylon("hardpoint-typhoon-10-right-inner-wing", "10", 1.95, 8.75, Some(3), &TYPHOON_INNER)
+        .carrying(&TYPHOON_INNER_QTY),
     pylon("hardpoint-typhoon-11-right-wing", "11", 2.80, 9.85, Some(2), &TYPHOON_WING)
         .carrying(&TYPHOON_SINGLES),
     pylon("hardpoint-typhoon-12-right-wing", "12", 3.60, 10.85, Some(1), &TYPHOON_MISSILE),
@@ -1394,21 +1428,30 @@ const FA18E_WING: [u8; 24] = [
 const FA18E_NACELLE: [u8; 1] = [1];
 /// The middle wing pylons' Fireyes and fuel-air bombs one to a pylon: a rack of them reaches
 /// the inner pylon's (tools/models/store_clearance.py).
-const FA18E_MID_QTY: [(u8, u8); 2] = [(12, 1), (14, 1)];
+/// Two GBU-12s or Mk 83s on a canted rack on the middle and inner wing pylons; two AMRAAMs or
+/// Sidewinders on a twin launcher on the outer ones (on the others their fins reach the next
+/// pylon's stores).
+const FA18E_MID_QTY: [(u8, u8); 4] = [(12, 1), (14, 1), (6, 2), (MK83, 2)];
+const FA18E_INNER_QTY: [(u8, u8); 2] = [(6, 2), (MK83, 2)];
+const FA18E_OUTER_QTY: [(u8, u8); 2] = [(0, 2), (1, 2)];
 /// The F/A-18E's stations 1 (left wingtip) to 11 (right wingtip).
 static FA18E_STATIONS: [Hardpoint; 11] = [
     pylon("hardpoint-station-1-left-wingtip", "1", -6.78, 11.80, Some(10), &SIDEWINDER),
-    pylon("hardpoint-station-2-left-outer-wing", "2", -4.60, 11.75, Some(9), &FA18E_OUTER),
+    pylon("hardpoint-station-2-left-outer-wing", "2", -4.60, 11.75, Some(9), &FA18E_OUTER)
+        .carrying(&FA18E_OUTER_QTY),
     pylon("hardpoint-station-3-left-wing", "3", -3.45, 11.40, Some(8), &FA18E_WING)
         .carrying(&FA18E_MID_QTY),
-    pylon("hardpoint-station-4-left-inner-wing", "4", -2.30, 11.10, Some(7), &FA18E_WING),
+    pylon("hardpoint-station-4-left-inner-wing", "4", -2.30, 11.10, Some(7), &FA18E_WING)
+        .carrying(&FA18E_INNER_QTY),
     pylon("hardpoint-a10-5-left-fuselage", "5", -0.85, 9.90, Some(6), &FA18E_NACELLE),
     pylon("hardpoint-a10-6-centreline", "6", 0.00, 10.60, None, &CENTRE),
     pylon("hardpoint-a10-7-right-fuselage", "7", 0.85, 9.90, Some(4), &FA18E_NACELLE),
-    pylon("hardpoint-fa18e-8-right-inner-wing", "8", 2.30, 11.10, Some(3), &FA18E_WING),
+    pylon("hardpoint-fa18e-8-right-inner-wing", "8", 2.30, 11.10, Some(3), &FA18E_WING)
+        .carrying(&FA18E_INNER_QTY),
     pylon("hardpoint-a10-9-right-wing", "9", 3.45, 11.40, Some(2), &FA18E_WING)
         .carrying(&FA18E_MID_QTY),
-    pylon("hardpoint-fa18e-10-right-outer-wing", "10", 4.60, 11.75, Some(1), &FA18E_OUTER),
+    pylon("hardpoint-fa18e-10-right-outer-wing", "10", 4.60, 11.75, Some(1), &FA18E_OUTER)
+        .carrying(&FA18E_OUTER_QTY),
     pylon("hardpoint-fa18e-11-right-wingtip", "11", 6.78, 11.80, Some(0), &SIDEWINDER),
 ];
 /// The A-6C's wing pylons take the Sidewinder, the anti-radar (the HARM and its own time's
@@ -1422,11 +1465,14 @@ const A6_CAMERA: [u8; 20] =
     [0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, HYDRA, MK83, MK84, SHRIKE, ZUNI];
 /// The A-6C's wing stations 1, 2, 4 and 5 (station 3, the centreline, carries its TRIM sensor
 /// pod: not a hardpoint).
+/// Six 500 lb bombs or Rockeyes on a multiple ejector rack, two Mk 83s on a TER.
+const A6_QTY: [(u8, u8); 5] = [(7, 6), (9, 6), (10, 6), (11, 6), (MK83, 2)];
 static A6_STATIONS: [Hardpoint; 4] = [
-    pylon("hardpoint-a6-1-left-outer-wing", "1", -3.68, 6.95, Some(3), &A6_WING),
-    pylon("hardpoint-a6-2-left-inner-wing", "2", -2.50, 6.70, Some(2), &A6_WING),
-    pylon("hardpoint-a6-4-right-inner-wing", "4", 2.50, 6.70, Some(1), &A6_CAMERA),
-    pylon("hardpoint-a6-5-right-outer-wing", "5", 3.68, 6.95, Some(0), &A6_WING),
+    pylon("hardpoint-a6-1-left-outer-wing", "1", -3.68, 6.95, Some(3), &A6_WING).carrying(&A6_QTY),
+    pylon("hardpoint-a6-2-left-inner-wing", "2", -2.50, 6.70, Some(2), &A6_WING).carrying(&A6_QTY),
+    pylon("hardpoint-a6-4-right-inner-wing", "4", 2.50, 6.70, Some(1), &A6_CAMERA)
+        .carrying(&A6_QTY),
+    pylon("hardpoint-a6-5-right-outer-wing", "5", 3.68, 6.95, Some(0), &A6_WING).carrying(&A6_QTY),
 ];
 /// The F-14's Sidewinder rails on the glove pylons' outboard sides.
 const F14_RAIL: [u8; 1] = [0];
@@ -1467,6 +1513,8 @@ const F111_WING_CAMERA: [u8; 14] = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, CBU1
 /// Swept fully back the pylons stand close together: one of the fat or widely finned stores to
 /// a pylon (tools/models/store_clearance.py).
 const F111_QTY: [(u8, u8); 4] = [(7, 1), (11, 1), (12, 1), (14, 1)];
+/// The inner pylons' multiple ejector racks: six Mk 82s.
+const F111_INNER_QTY: [(u8, u8); 5] = [(7, 1), (11, 1), (12, 1), (14, 1), (9, 6)];
 /// The F-111F's stations: the four pivoting pylons under the outer wings (3, 4, 5, 6), the
 /// Sidewinder rails on the outer pylons' outboard sides (3A, 6A).
 static F111_STATIONS: [Hardpoint; 6] = [
@@ -1474,9 +1522,9 @@ static F111_STATIONS: [Hardpoint; 6] = [
     pylon("hardpoint-f111-3-left-outer-wing", "3", -6.20, 14.12, Some(4), &F111_WING)
         .carrying(&F111_QTY),
     pylon("hardpoint-f111-4-left-inner-wing", "4", -4.00, 13.72, Some(3), &F111_WING)
-        .carrying(&F111_QTY),
+        .carrying(&F111_INNER_QTY),
     pylon("hardpoint-f111-5-right-inner-wing", "5", 4.00, 13.72, Some(2), &F111_WING_CAMERA)
-        .carrying(&F111_QTY),
+        .carrying(&F111_INNER_QTY),
     pylon("hardpoint-f111-6-right-outer-wing", "6", 6.20, 14.12, Some(1), &F111_WING)
         .carrying(&F111_QTY),
     pylon("hardpoint-f111-6a-right-rail", "6A", 6.50, 14.12, Some(0), &F14_RAIL),
@@ -1490,14 +1538,22 @@ const F4_INNER: [u8; 13] = [5, 6, 7, 9, 10, 11, 12, 13, 14, 15, SHRIKE, MK83, MK
 const F4_WELL: [u8; 1] = [SPARROW];
 /// The centreline: the 600 gal tank, a rack of bombs, the reconnaissance camera pod.
 const F4_CENTRE: [u8; 10] = [7, 9, 10, 11, 13, 14, 16, 17, MK83, MK84];
+/// The outboard pylons' multiple ejector racks: six 500 lb bombs or Rockeyes (one on the
+/// centreline would reach the Sparrows in their wells).
+const F4_OUTER_QTY: [(u8, u8); 4] = [(7, 6), (9, 6), (10, 6), (11, 6)];
+/// The inboard pylons: two Mavericks on a LAU-88's side rails (the bottom one's too low over
+/// the ground for the F-4's).
+const F4_INNER_QTY: [(u8, u8); 1] = [(5, 2)];
 /// The F-4E's stations: the outboard pylons (1, 9), the inboard pylons (2, 8) with a Sidewinder
 /// rail on each side (2A, 2B; 8B, 8A), the Sparrow wells forward and aft each side (3, 4; 6,
 /// 7), the centreline (5). Positions from tools/models/aircraft.py `f4e` (metres right of the
 /// centreline, aft of the model's nose).
 static F4_STATIONS: [Hardpoint; 13] = [
-    pylon("hardpoint-f4-1-left-outboard", "1", -3.55, 11.07, Some(12), &F4_OUTER),
+    pylon("hardpoint-f4-1-left-outboard", "1", -3.55, 11.07, Some(12), &F4_OUTER)
+        .carrying(&F4_OUTER_QTY),
     pylon("hardpoint-f4-2a-left-outer-rail", "2A", -2.52, 9.42, Some(11), &F14_RAIL),
-    pylon("hardpoint-f4-2-left-inboard", "2", -2.20, 9.42, Some(10), &F4_INNER),
+    pylon("hardpoint-f4-2-left-inboard", "2", -2.20, 9.42, Some(10), &F4_INNER)
+        .carrying(&F4_INNER_QTY),
     pylon("hardpoint-f4-2b-left-inner-rail", "2B", -1.88, 9.42, Some(9), &F14_RAIL),
     pylon("hardpoint-f4-3-left-forward-well", "3", -0.68, 8.95, Some(8), &F4_WELL),
     pylon("hardpoint-f4-4-left-aft-well", "4", -0.65, 12.62, Some(7), &F4_WELL),
@@ -1505,9 +1561,11 @@ static F4_STATIONS: [Hardpoint; 13] = [
     pylon("hardpoint-f4-6-right-aft-well", "6", 0.65, 12.62, Some(5), &F4_WELL),
     pylon("hardpoint-f4-7-right-forward-well", "7", 0.68, 8.95, Some(4), &F4_WELL),
     pylon("hardpoint-f4-8b-right-inner-rail", "8B", 1.88, 9.42, Some(3), &F14_RAIL),
-    pylon("hardpoint-f4-8-right-inboard", "8", 2.20, 9.42, Some(2), &F4_INNER),
+    pylon("hardpoint-f4-8-right-inboard", "8", 2.20, 9.42, Some(2), &F4_INNER)
+        .carrying(&F4_INNER_QTY),
     pylon("hardpoint-f4-8a-right-outer-rail", "8A", 2.52, 9.42, Some(1), &F14_RAIL),
-    pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 11.07, Some(0), &F4_OUTER),
+    pylon("hardpoint-f4-9-right-outboard", "9", 3.55, 11.07, Some(0), &F4_OUTER)
+        .carrying(&F4_OUTER_QTY),
 ];
 /// The F-15E's wing pylons (2, 8) and centreline (5): tanks, bombs one to a station, the
 /// Mavericks, the JSOW.
