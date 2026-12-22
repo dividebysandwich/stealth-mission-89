@@ -819,6 +819,9 @@ pub fn show(
     if dialog.saved.is_none() {
         dialog.saved = Some(config.clone());
     }
+    // A press that ends a capture this frame isn't a jump (it would hide the capture's status).
+    let capturing =
+        dialog.capture.is_some() || dialog.assign.is_some() || dialog.icp_assign.is_some();
     // Esc cancels a capture, else clears the search.
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if dialog.capture.is_none() && escape {
@@ -885,7 +888,9 @@ pub fn show(
         }
         ctx.request_repaint();
     }
-    dialog.jump_to_pressed(ctx, config, hotas, keys);
+    if !capturing {
+        dialog.jump_to_pressed(ctx, config, hotas, keys);
+    }
 
     let value = |control| {
         hotas
