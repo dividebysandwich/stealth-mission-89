@@ -7,12 +7,16 @@ pub mod editor;
 pub mod launch;
 pub(crate) mod list;
 mod map;
+pub mod preflight;
 pub mod store;
 
 use bevy::prelude::*;
 use bevy_egui::egui;
 use stealth_mission::custom::CustomMission;
 use stealth_mission::{Era, GameData};
+
+use crate::mission::MissionData;
+use crate::settings::Settings;
 
 pub use list::ui;
 
@@ -36,8 +40,10 @@ pub struct CustomMissionWindow {
     pub editor: Option<editor::Editor>,
     /// The unit and radar types the editor offers (loaded on first use).
     tables: Option<std::sync::Arc<Tables>>,
+    /// FLY was clicked: the stores and the start to choose before the flight.
+    preflight: Option<preflight::Preflight>,
     /// A mission to fly (taken by the menu, which starts the flight).
-    pub fly: Option<CustomMission>,
+    pub fly: Option<preflight::Preflight>,
 }
 
 impl CustomMissionWindow {
@@ -51,6 +57,14 @@ impl CustomMissionWindow {
         self.message = Some((why.clone(), true));
         if let Some(e) = self.editor.as_mut() {
             e.fail(why);
+        }
+    }
+
+    /// FLY on `m`: the screen before the flight.
+    fn prepare(&mut self, m: CustomMission, data: &MissionData, settings: &Settings) {
+        match preflight::Preflight::new(m, data, settings) {
+            Ok(p) => self.preflight = Some(p),
+            Err(e) => self.fail(format!("{e:#}")),
         }
     }
 
@@ -85,6 +99,13 @@ impl CustomMissionWindow {
             },
             None => editor::Editor::blank(),
         });
+        // `--custom-fly`: its FLY clicked (the stores and the start to choose).
+        if args.iter().any(|a| a == "--custom-fly")
+            && let Some(m) = w.editor.as_ref().map(|e| e.mission.clone())
+            && let Ok(data) = MissionData::load()
+        {
+            w.prepare(m, &data, &Settings::from_args());
+        }
         // `--custom-select <unit id>`: that unit selected (its card), `--custom-page units`.
         if let Some(e) = w.editor.as_mut() {
             let get = |f: &str| args.windows(2).find(|a| a[0] == f).map(|a| a[1].clone());

@@ -2582,20 +2582,12 @@ pub(crate) fn menu_ui(
     );
     crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
     crate::reference::reference_ui(ctx, &mut reference);
-    crate::custom_mission::ui(ctx, &mut custom, &data, &mut planner, settings.vr);
-    // A custom mission to fly (its list's FLY, the editor's).
-    if let Some(cm) = custom.fly.take() {
-        match crate::custom_mission::launch::fly(
-            &mut commands,
-            &cm,
-            &data,
-            &mut settings,
-            &mut setup,
-            &tables.start_dir,
-        ) {
-            Ok(()) => next.set(AppState::Flight),
-            Err(e) => custom.fail(format!("{e:#}")),
-        }
+    crate::custom_mission::ui(ctx, &mut custom, &data, &mut planner, &settings);
+    // A custom mission to fly (its stores and start chosen: `preflight`).
+    if let Some(p) = custom.fly.take() {
+        let dir = &tables.start_dir;
+        crate::custom_mission::launch::fly(&mut commands, p, &mut settings, &mut setup, dir);
+        next.set(AppState::Flight);
     }
     // (A menu video's ULTRA preset is not the player's.)
     if !crate::menu_video::asked() {

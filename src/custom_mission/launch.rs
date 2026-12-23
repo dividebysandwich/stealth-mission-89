@@ -31,26 +31,27 @@ pub fn mission(cm: &CustomMission, data: &MissionData) -> anyhow::Result<stealth
     Ok(m)
 }
 
-/// Sets up the flight of custom mission `cm` (the caller enters `AppState::Flight`). The
+/// Sets up the flight of a custom mission with the stores and the start chosen for it (the caller enters `AppState::Flight`). The
 /// player's aircraft and wingmen become the chosen ones, as on the single mission screen.
 pub fn fly(
     commands: &mut Commands,
-    cm: &CustomMission,
-    data: &MissionData,
+    p: super::preflight::Preflight,
     settings: &mut Settings,
     setup: &mut MissionSetup,
     start_dir: &[i16],
-) -> anyhow::Result<()> {
-    let m = mission(cm, data)?;
-    let (aircraft, wingmen) = player_aircraft(cm);
+) {
+    let (aircraft, wingmen) = player_aircraft(&p.mission);
+    let (m, loadout) = (p.flown, p.loadout);
     settings.aircraft = aircraft;
     settings.wingmen = wingmen;
+    settings.apron_start = p.apron_start;
+    settings.cold_start = p.cold_start;
+    loadout.remember(&m);
     *setup = crate::mission::setup_from_mission(&m, start_dir);
     commands.insert_resource(PlannedRoute::of(&m));
-    commands.insert_resource(crate::loadout::PlannedLoadout::remembered(&m, aircraft));
+    commands.insert_resource(loadout);
     commands.insert_resource(ActiveMission(m));
     commands.remove_resource::<crate::career::CareerFlight>();
-    Ok(())
 }
 
 /// `--custom-mission <name|file.json>`: fly a saved (or exported) custom mission at once.

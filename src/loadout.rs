@@ -83,7 +83,7 @@ fn aircraft_employment(aircraft: AircraftKind, w: usize) -> &'static [&'static s
 /// height compressed above 8,192 ft). The other bombs fall ballistically (ballistics.rs) from
 /// a level release at 500 kt.
 /// The window's size, frame included.
-const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
+pub(crate) const LOADOUT_SIZE: egui::Vec2 = egui::vec2(1132.0, 792.0);
 
 const EMPLOYMENT: [&str; 47] = [
     "employment-0",
@@ -2648,7 +2648,7 @@ pub fn layout(aircraft: AircraftKind) -> &'static Layout {
 
 /// The mission is briefed with its camera or special equipment (a photograph, a drop): its
 /// stores are the briefed ones, not the player's own (`PlannedLoadout::remembered`).
-fn needs_equipment(m: &Mission) -> bool {
+pub(crate) fn needs_equipment(m: &Mission) -> bool {
     m.loadout.bays.iter().any(|b| b.weapon == 16 || b.weapon == 18)
 }
 

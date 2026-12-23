@@ -3,10 +3,11 @@
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 
-use super::{CustomMissionWindow, Tables, dim, editor, store};
+use super::{CustomMissionWindow, Tables, dim, editor, preflight, store};
 use crate::layout::{Split, screen_window};
 use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, icon};
 use crate::mission::MissionData;
+use crate::settings::Settings;
 
 /// The window's size (the editor's too).
 pub(crate) const SIZE: egui::Vec2 = egui::vec2(1500.0, 950.0);
@@ -17,22 +18,31 @@ pub fn ui(
     w: &mut CustomMissionWindow,
     data: &MissionData,
     planner: &mut crate::planner::Planner,
-    vr: bool,
+    settings: &Settings,
 ) {
     if !w.open {
         return;
     }
     let tables = w.tables.get_or_insert_with(|| std::sync::Arc::new(Tables::load(&data.0))).clone();
+    // FLY clicked: the stores and the start first.
+    if let Some(p) = w.preflight.as_mut() {
+        match preflight::ui(ctx, p) {
+            preflight::Answer::Stay => {}
+            preflight::Answer::Back => w.preflight = None,
+            preflight::Answer::Fly => w.fly = w.preflight.take(),
+        }
+        return;
+    }
     // A file dropped on the window, a browser upload: imported.
     take_imports(w);
     if let Some(e) = w.editor.as_mut() {
-        match editor::ui(ctx, e, &data.0, &tables, planner, vr) {
+        match editor::ui(ctx, e, &data.0, &tables, planner, settings.vr) {
             editor::Outcome::Stay => {}
             editor::Outcome::Close => {
                 w.editor = None;
                 w.refresh();
             }
-            editor::Outcome::Fly(m) => w.fly = Some(m),
+            editor::Outcome::Fly(m) => w.prepare(m, data, settings),
         }
         return;
     }
@@ -47,7 +57,7 @@ pub fn ui(
                     .id_salt("custom mission list")
                     .max_height(height)
                     .auto_shrink([false, false])
-                    .show(ui, |ui| rows(ui, w, data));
+                    .show(ui, |ui| rows(ui, w, data, settings));
             });
             split.footer(ui, |ui| {
                 if let Some((text, error)) = &w.message {
@@ -94,7 +104,7 @@ pub fn ui(
 }
 
 /// The saved missions, each with its buttons.
-fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData) {
+fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData, settings: &Settings) {
     if w.list.is_empty() {
         ui.add_space(8.0);
         ui.label(egui::RichText::new(t!("cust-none")).color(DIM));
@@ -219,7 +229,7 @@ fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData) {
             w.editor = Some(editor::Editor::open(m, Some(slug)));
             w.message = None;
         }
-        Some(Row::Fly(m)) => w.fly = Some(m),
+        Some(Row::Fly(m)) => w.prepare(m, data, settings),
         None => {}
     }
 }
