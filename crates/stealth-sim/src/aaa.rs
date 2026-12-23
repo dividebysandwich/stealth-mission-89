@@ -716,6 +716,14 @@ impl GroundUnit {
         }
     }
 
+    /// It stands where it was placed, in the middle of its map unit (it did not drive there).
+    pub fn emplaced(&self) -> bool {
+        self.fine.is_none_or(|f| {
+            f.e == (self.x as f64 + 0.5) * M_PER_MAP
+                && f.n == (0x8000 as f64 - self.y as f64 - 0.5) * M_PER_MAP
+        })
+    }
+
     /// Position in map units, between the units' grid.
     pub fn map_xy(&self) -> (f64, f64) {
         match self.fine {

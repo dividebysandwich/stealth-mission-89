@@ -468,9 +468,13 @@ impl Sim {
                     .map_or_else(|| crate::station::gun_rounds(kind), |b| b.rounds()),
                 ..Default::default()
             };
-            if kind.armour() || kind.sam_vehicle() || kind.supply() {
-                let [e, n] = crate::ground::metres_of(x, y);
-                unit.fine = Some(Fine { e, n, heading });
+            // It faces the way its author set: a vehicle from the start of a column's way, the
+            // rest where they stand (the middle of the map unit).
+            let vehicle = kind.armour() || kind.sam_vehicle() || kind.supply();
+            let [e, n] = crate::ground::metres_of(x, y);
+            let mid = if vehicle { 0.0 } else { crate::aaa::M_PER_MAP / 2.0 };
+            unit.fine = Some(Fine { e: e + mid, n: n - mid, heading });
+            if vehicle {
                 unit.aim_el = 0.0;
             }
             self.units.push(unit);

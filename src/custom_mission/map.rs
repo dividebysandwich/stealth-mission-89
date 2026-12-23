@@ -6,15 +6,17 @@
 use bevy_egui::egui;
 use stealth_i18n::t;
 use stealth_mission::MissionWorld;
-use stealth_mission::custom::{Action, Owner, Side, Start, TargetRef, UnitKind, bases, site_slots};
+use stealth_mission::custom::{
+    Action, Owner, Side, Start, TargetRef, Unit, UnitKind, bases, site_slots,
+};
 use stealth_mission::world::flags as F;
 
-use super::Tables;
 use super::editor::{Editor, Selection, Tool, unit_name, waypoint_at};
+use super::{Tables, compass};
 use crate::app6::Affiliation;
 use crate::campaign::shell;
 use crate::map_draw::{self, ENGAGE_YELLOW, FRIENDLY_BLUE, MISSILE_RED, MapView};
-use crate::menu::{AMBER, BRIGHT, DIM};
+use crate::menu::{AMBER, BRIGHT, DIM, GREEN};
 
 /// The map's view: centre (map units), map units per point, and the theater it was fitted to.
 #[derive(Debug, Clone, Default)]
@@ -30,6 +32,8 @@ pub struct View {
 enum Grab {
     Unit(u32),
     Waypoint(u32, usize),
+    /// The handle of the selected unit's heading.
+    Heading(u32),
 }
 
 /// What a point on the map hits.
@@ -37,6 +41,7 @@ enum Grab {
 enum Hit {
     Unit(u32),
     Waypoint(u32, usize),
+    Heading(u32),
     Object(usize),
 }
 
@@ -45,6 +50,11 @@ fn side_colour(side: Side) -> egui::Color32 {
         Side::Blue => FRIENDLY_BLUE,
         Side::Red => MISSILE_RED,
     }
+}
+
+/// A unit's colour: its side's, the player's yellow.
+pub(super) fn unit_colour(u: &Unit) -> egui::Color32 {
+    if u.kind.is_player() { ENGAGE_YELLOW } else { side_colour(u.side) }
 }
 
 fn owner_affiliation(o: Owner) -> Affiliation {
@@ -94,6 +104,7 @@ pub fn map(
         planner.draw_map(&painter, &view, &theater);
     });
     let at = |x: i32, y: i32| view.to_screen(x as f32, y as f32);
+    let runway = tables.runway(m.theater_index());
     let base_list = bases(world);
     let sites = site_slots(world);
     // Named places (targets that may be picked): beyond the SAM sites, not bases.
@@ -114,6 +125,10 @@ pub fn map(
     {
         for (k, w) in u.route.iter().enumerate() {
             spots.push((Hit::Waypoint(id, k), at(w.x, w.y), 10.0, 0));
+        }
+        if let (h, true) = compass::facing(u, runway) {
+            let p = at(u.x, u.y) + compass::way(h as f32) * compass::RADIUS;
+            spots.push((Hit::Heading(id), p, 11.0, 0));
         }
     }
     for u in &m.units {
@@ -145,7 +160,7 @@ pub fn map(
         let cursor = match (&e.tool, hit(pos)) {
             (Tool::Place(_) | Tool::Route(_), _) => egui::CursorIcon::Crosshair,
             (Tool::PickTarget(..), Some(_)) => egui::CursorIcon::PointingHand,
-            (_, Some(Hit::Unit(_) | Hit::Waypoint(..))) => egui::CursorIcon::Grab,
+            (_, Some(Hit::Unit(_) | Hit::Waypoint(..) | Hit::Heading(_))) => egui::CursorIcon::Grab,
             (_, Some(Hit::Object(_))) => egui::CursorIcon::PointingHand,
             _ => egui::CursorIcon::Default,
         };
@@ -162,6 +177,7 @@ pub fn map(
             Some(Hit::Waypoint(id, k)) => {
                 wps_pos.iter().find(|w| w.0 == (id, k)).map(|w| (Grab::Waypoint(id, k), w.1 - pos))
             }
+            Some(Hit::Heading(id)) => Some((Grab::Heading(id), egui::Vec2::ZERO)),
             _ => None,
         };
         if let Some((Grab::Unit(id) | Grab::Waypoint(id, _), _)) = e.view.drag {
@@ -180,6 +196,14 @@ pub fn map(
                     Grab::Unit(id) => {
                         if let Some(u) = e.mission.unit_mut(id) {
                             (u.x, u.y) = (x, y);
+                        }
+                    }
+                    Grab::Heading(id) => {
+                        let centre = units_pos.iter().find(|u| u.0 == id).map(|u| u.1);
+                        if let Some(h) = centre.and_then(|c| compass::heading_of(pos - c))
+                            && let Some(u) = e.mission.unit_mut(id)
+                        {
+                            u.heading = h;
                         }
                     }
                     Grab::Waypoint(id, k) => {
@@ -236,7 +260,9 @@ pub fn map(
             }
             Tool::Select => {
                 e.selected = match hit(pos) {
-                    Some(Hit::Unit(id) | Hit::Waypoint(id, _)) => Selection::Unit(id),
+                    Some(Hit::Unit(id) | Hit::Waypoint(id, _) | Hit::Heading(id)) => {
+                        Selection::Unit(id)
+                    }
                     Some(Hit::Object(i)) => Selection::Object(i),
                     None => Selection::None,
                 };
@@ -320,7 +346,7 @@ pub fn map(
         if u.route.is_empty() {
             continue;
         }
-        let colour = if u.kind.is_player() { ENGAGE_YELLOW } else { side_colour(u.side) };
+        let colour = unit_colour(u);
         let colour = if selected { colour } else { colour.gamma_multiply(0.45) };
         let mut pts = vec![at(u.x, u.y)];
         pts.extend(u.route.iter().map(|w| at(w.x, w.y)));
@@ -378,15 +404,31 @@ pub fn map(
     for u in &m.units {
         let p = at(u.x, u.y);
         let selected = e.selected == Selection::Unit(u.id);
-        let colour = if u.kind.is_player() { ENGAGE_YELLOW } else { side_colour(u.side) };
-        unit_symbol(&painter, p, &u.kind, colour, matches!(u.start, Start::Airborne { .. }));
+        let colour = unit_colour(u);
+        let (heading, editable) = compass::facing(u, runway);
+        if selected {
+            // Its compass, the heading's handle on the ring.
+            let r = compass::RADIUS;
+            painter.circle_filled(p, r, egui::Color32::BLACK.gamma_multiply(0.35));
+            compass::rose(&painter, p, r, GREEN.gamma_multiply(0.8));
+            let needle = if editable { BRIGHT } else { DIM };
+            compass::needle(&painter, p, r, heading, needle);
+            painter.text(
+                p + egui::vec2(0.0, r + 10.0),
+                egui::Align2::CENTER_TOP,
+                compass::label(heading),
+                egui::FontId::monospace(13.0),
+                BRIGHT,
+            );
+        }
+        unit_symbol(&painter, p, u, heading, colour);
         if selected {
             painter.circle_stroke(p, 13.0, egui::Stroke::new(1.5, BRIGHT));
         }
         let name = unit_name(u, tables);
         if e.view.scale < 32.0 || selected {
             painter.text(
-                p + egui::vec2(11.0, 0.0),
+                p + egui::vec2(if selected { compass::RADIUS + 14.0 } else { 11.0 }, 0.0),
                 egui::Align2::LEFT_CENTER,
                 &name,
                 egui::FontId::proportional(12.0),
@@ -394,7 +436,11 @@ pub fn map(
             );
         }
         let side = if u.side == Side::Blue { t!("cust-blue") } else { t!("cust-red") };
-        tips.add(p, name, side, colour);
+        tips.add(p, name, side, colour).line(format!(
+            "{} {}",
+            t!("cust-heading"),
+            compass::label(heading)
+        ));
     }
     // The targets: rings, the primary's yellow, the secondary's amber.
     for (list, colour) in [(&m.primary, ENGAGE_YELLOW), (&m.secondary, AMBER)] {
@@ -411,6 +457,10 @@ pub fn map(
         painter.circle_stroke(at(o.x, o.y), 12.0, egui::Stroke::new(1.5, BRIGHT));
     }
     tips.show(&resp, None);
+    // North, whatever is selected.
+    let corner = rect.left_top() + egui::vec2(46.0, 46.0);
+    painter.circle_filled(corner, 34.0, egui::Color32::BLACK.gamma_multiply(0.5));
+    compass::rose(&painter, corner, 34.0, GREEN);
     // The tool's hint at the top and the zoom buttons at the right.
     let hint = match &e.tool {
         Tool::Select => None,
@@ -463,23 +513,20 @@ fn target_pos(
     Some(view.to_screen(x as f32, y as f32))
 }
 
-/// A unit's symbol: an aircraft a chevron (filled in the air), a ground unit a square (a
-/// building a cross in it), in its side's colour.
-fn unit_symbol(
-    p: &egui::Painter,
-    at: egui::Pos2,
-    kind: &UnitKind,
-    colour: egui::Color32,
-    airborne: bool,
-) {
+/// A unit's symbol: an aircraft a chevron (filled in the air) pointing the way it flies, a
+/// ground unit a square (a building a cross in it) with a line the way it faces, in its side's
+/// colour.
+fn unit_symbol(p: &egui::Painter, at: egui::Pos2, u: &Unit, heading: u16, colour: egui::Color32) {
     let stroke = egui::Stroke::new(1.8, colour);
-    match kind {
+    let ahead = compass::way(heading as f32);
+    let airborne = matches!(u.start, Start::Airborne { .. });
+    match &u.kind {
         UnitKind::Aircraft { .. } | UnitKind::Player { .. } => {
             let pts = vec![
-                at + egui::vec2(0.0, -8.0),
-                at + egui::vec2(7.0, 6.0),
-                at + egui::vec2(0.0, 2.0),
-                at + egui::vec2(-7.0, 6.0),
+                at + ahead * 8.0,
+                at + ahead.rot90() * 7.0 - ahead * 6.0,
+                at - ahead * 2.0,
+                at - ahead.rot90() * 7.0 - ahead * 6.0,
             ];
             let fill = if airborne {
                 colour.gamma_multiply(0.6)
@@ -489,6 +536,7 @@ fn unit_symbol(
             p.add(egui::Shape::convex_polygon(pts, fill, stroke));
         }
         UnitKind::Ground { kind, .. } => {
+            p.line_segment([at, at + ahead * 15.0], stroke);
             let r = egui::Rect::from_center_size(at, egui::vec2(12.0, 9.0));
             p.rect(
                 r,

@@ -690,7 +690,7 @@ const VEHICLE_SLOPE_SPAN: f64 = 3.0;
 /// armour, nor a Shilka or Gepard driving with a convoy).
 fn dug_in(u: &stealth_sim::aaa::GroundUnit) -> bool {
     use stealth_sim::aaa::GroundKind as K;
-    !u.gone && u.fine.is_none() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard | K::M163)
+    !u.gone && u.emplaced() && matches!(u.kind, K::Manpads | K::Zsu | K::Gepard | K::M163)
 }
 
 /// The defensive positions: each group of dug-in units in neighbouring map cells (the

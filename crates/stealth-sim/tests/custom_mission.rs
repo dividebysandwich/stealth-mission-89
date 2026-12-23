@@ -291,3 +291,25 @@ fn friendly_air_defences_engage_the_enemy_aircraft() {
     run(&mut s, 400, |s, _| custom(s).air[0].destroyed);
     assert!(custom(&s).air[0].destroyed, "the Patriots let it through");
 }
+
+/// Guns, batteries, buildings and vehicles all stand the way their author turned them.
+#[test]
+fn ground_units_face_the_way_they_were_set() {
+    let b = world(CE).objects[field(CE, false)];
+    let units = ["S60", "Zsu", "Manpads", "FuelDepot", "T72"].iter().enumerate().map(|(k, kind)| {
+        let kind = UnitKind::Ground { kind: kind.to_string(), count: 1 };
+        let mut u = unit(2 + k as u32, Side::Red, b.x + 200 * k as i32, b.y + 4 * KM, kind);
+        u.heading = 90;
+        u
+    });
+    let m = mission(CE, units.collect());
+    let s = sim(&m);
+    for g in &custom(&s).ground {
+        for &k in &g.units {
+            let h = s.unit_heading(k as usize).to_degrees();
+            assert!((h - 90.0).abs() < 0.1, "{:?}: {h}", s.units()[k as usize].kind);
+        }
+    }
+    let dug = s.units().iter().filter(|u| u.emplaced()).count();
+    assert_eq!(dug, 4, "all but the tank stand in the middle of their map unit");
+}

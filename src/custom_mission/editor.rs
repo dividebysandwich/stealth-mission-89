@@ -12,7 +12,7 @@ use stealth_mission::world::flags as F;
 use stealth_mission::{Era, GameData, MissionWorld};
 use stealth_sim::aaa::GroundKind;
 
-use super::{Tables, dim, map, store};
+use super::{Tables, compass, dim, map, store};
 use crate::aircraft::AircraftKind;
 use crate::campaign::shell;
 use crate::layout::screen_window;
@@ -922,7 +922,6 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                                 .suffix(" ft"),
                         );
                         ui.add(egui::DragValue::new(kts).range(60..=1200).speed(5).suffix(" kt"));
-                        ui.add(egui::DragValue::new(&mut u.heading).range(0..=359).suffix("°"));
                     });
                 }
                 Start::Ground { base } | Start::Carrier { base } => {
@@ -933,10 +932,8 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                 }
             }
         }
-    } else if let Some(u) = e.mission.unit_mut(id) {
-        section(ui, t!("cust-heading"));
-        ui.add(egui::DragValue::new(&mut u.heading).range(0..=359).suffix("°"));
     }
+    heading_box(ui, e, tables, id);
     if let Some(u) = e.mission.unit_mut(id) {
         section(ui, t!("cust-delay"));
         ui.add(egui::DragValue::new(&mut u.delay_min).range(0..=600).suffix(" min"));
@@ -950,6 +947,27 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         e.mission.remove_unit(id);
         e.selected = Selection::None;
         e.tool = Tool::Select;
+    }
+}
+
+/// Which way a unit faces: a compass to turn it on and the number.
+fn heading_box(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables, id: u32) {
+    let runway = tables.runway(e.mission.theater_index());
+    let Some(u) = e.mission.unit_mut(id) else { return };
+    let (mut heading, editable) = compass::facing(u, runway);
+    let was = heading;
+    section(ui, t!("cust-heading"));
+    ui.horizontal(|ui| {
+        compass::dial(ui, &mut heading, editable, map::unit_colour(u));
+        ui.vertical(|ui| {
+            ui.label(egui::RichText::new(compass::label(heading)).size(18.0).color(BRIGHT));
+            if editable {
+                ui.add(egui::DragValue::new(&mut heading).range(0..=359).suffix("°"));
+            }
+        });
+    });
+    if editable && heading != was {
+        u.heading = heading;
     }
 }
 

@@ -3,6 +3,7 @@
 //! ([`editor`]). The missions themselves are [`stealth_mission::custom::CustomMission`]s,
 //! flown as missions the simulation spawns their units for ([`stealth_sim::custom`]).
 
+mod compass;
 pub mod editor;
 pub mod launch;
 pub(crate) mod list;
@@ -143,6 +144,8 @@ pub struct RadarType {
 pub struct Tables {
     pub planes: Vec<PlaneType>,
     pub radars: Vec<RadarType>,
+    /// The way the runways and carriers point, by theater (1 north, -1 south).
+    pub start_dir: Vec<i16>,
 }
 
 impl Tables {
@@ -179,11 +182,18 @@ impl Tables {
                     .map_or_else(|| id.to_ascii_uppercase(), |th| th.name.clone()),
             })
             .collect();
-        Tables { planes, radars }
+        let start_dir = crate::flight::SimTables::load().start_dir;
+        Tables { planes, radars, start_dir }
     }
 
     pub fn plane(&self, id: &str) -> Option<&PlaneType> {
         self.planes.iter().find(|p| p.id == id)
+    }
+
+    /// The heading (degrees) of an aircraft on a base of theater `t`.
+    pub fn runway(&self, t: Option<usize>) -> u16 {
+        let south = t.and_then(|t| self.start_dir.get(t)).is_some_and(|&d| d < 0);
+        if south { 180 } else { 0 }
     }
 
     pub fn radar_name(&self, id: &str) -> String {
