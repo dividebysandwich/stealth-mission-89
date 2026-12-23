@@ -113,6 +113,7 @@ cust-site-theater = Ala oma
 cust-site-help = Missiooni alguses asub siin selle süsteemi vaenlase koht.
 cust-player-unit = Sinu lennuk
 cust-side = Pool
+cust-type = Tüüp
 cust-aircraft = Lennuk
 cust-count = lennukit
 cust-wingmen = tiivameest

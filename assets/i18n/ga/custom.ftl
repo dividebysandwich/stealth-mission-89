@@ -116,6 +116,7 @@ cust-site-theater = De réir na hamharclainne
 cust-site-help = Tá suíomh namhad den chóras seo anseo nuair a thosaíonn an misean.
 cust-player-unit = D'aerárthach
 cust-side = Taobh
+cust-type = Cineál
 cust-aircraft = Aerárthach
 cust-count = aerárthaí
 cust-wingmen = sciathánaithe

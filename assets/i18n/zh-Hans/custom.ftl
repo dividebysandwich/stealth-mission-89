@@ -110,6 +110,7 @@ cust-site-theater = 战区默认
 cust-site-help = 任务开始时，此系统的敌方阵地会部署在这里。
 cust-player-unit = 你的飞机
 cust-side = 阵营
+cust-type = 类型
 cust-aircraft = 飞机
 cust-count = 架数
 cust-wingmen = 僚机

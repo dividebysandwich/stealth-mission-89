@@ -113,6 +113,7 @@ cust-site-theater = A hadszíntéré
 cust-site-help = A küldetés kezdetén ennek a rendszernek egy ellenséges állása áll itt.
 cust-player-unit = A géped
 cust-side = Oldal
+cust-type = Típus
 cust-aircraft = Repülőgép
 cust-count = gép
 cust-wingmen = kísérő

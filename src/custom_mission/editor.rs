@@ -163,32 +163,14 @@ impl Editor {
             return;
         }
         let id = self.mission.next_id();
-        let (kind, side, start) = match p {
-            Placing::Aircraft(ty) => {
-                let heli = tables.plane(ty).is_some_and(|p| p.helicopter);
-                let start = if heli {
-                    Start::Airborne { alt_ft: 1500, kts: 120 }
-                } else {
-                    Start::default()
-                };
-                (UnitKind::Aircraft { ty: ty.clone(), count: 1 }, self.side, start)
-            }
+        let (kind, side) = match p {
+            Placing::Aircraft(ty) => (UnitKind::Aircraft { ty: ty.clone(), count: 1 }, self.side),
             Placing::Player(a) => {
-                let start = if a.spec().helicopter {
-                    Start::Airborne { alt_ft: 1500, kts: 120 }
-                } else {
-                    Start::default()
-                };
-                (UnitKind::Player { aircraft: a.id().into(), wingmen: 0 }, Side::Blue, start)
+                (UnitKind::Player { aircraft: a.id().into(), wingmen: 0 }, Side::Blue)
             }
-            Placing::Ground(k) => {
-                let name = serde_json::to_value(k)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_string))
-                    .unwrap_or_default();
-                (UnitKind::Ground { kind: name, count: 1 }, self.side, Start::default())
-            }
+            Placing::Ground(k) => (UnitKind::Ground { kind: kind_id(*k), count: 1 }, self.side),
         };
+        let start = airborne(helicopter(&kind, tables));
         self.mission.units.push(Unit {
             id,
             side,
@@ -205,19 +187,42 @@ impl Editor {
         self.tool = Tool::Select;
     }
 
+    /// Unit `id` becomes another type: its start, count and route as far as that has them.
+    fn retype(&mut self, id: u32, kind: UnitKind, world: &MissionWorld, tables: &Tables) {
+        let Some(u) = self.mission.unit_mut(id) else { return };
+        let was = helicopter(&u.kind, tables);
+        u.kind = kind;
+        let heli = helicopter(&u.kind, tables);
+        // A helicopter flies low and slow where an aeroplane could not, and the other way round.
+        if heli != was && matches!(u.start, Start::Airborne { .. }) {
+            u.start = airborne(heli);
+        }
+        if heli != was {
+            u.route.iter_mut().for_each(|w| w.alt_ft = None);
+        }
+        // A building or a battery stands alone where it is.
+        if let UnitKind::Ground { kind, count } = &mut u.kind
+            && !stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.mobile())
+        {
+            *count = 1;
+            u.route.clear();
+            u.looped = false;
+            if self.tool == Tool::Route(id) {
+                self.tool = Tool::Select;
+            }
+        }
+        self.snap(id, world, tables);
+    }
+
     /// Unit `id`'s start on a base again (moved, or its side changed): the nearest of its side.
     pub(super) fn snap(&mut self, id: u32, world: &MissionWorld, tables: &Tables) {
         let Some(u) = self.mission.unit(id) else { return };
         let to = match u.start {
             Start::Ground { .. } => {
-                let heli = match &u.kind {
-                    UnitKind::Aircraft { ty, .. } => tables.plane(ty).is_some_and(|p| p.helicopter),
-                    UnitKind::Player { aircraft, .. } => {
-                        AircraftKind::parse(aircraft).is_some_and(|a| a.spec().helicopter)
-                    }
-                    UnitKind::Ground { .. } => return,
-                };
-                SnapTo::Field { farp: heli }
+                if !u.kind.is_air() {
+                    return;
+                }
+                SnapTo::Field { farp: helicopter(&u.kind, tables) }
             }
             Start::Carrier { .. } => SnapTo::Carrier,
             Start::Airborne { .. } => return,
@@ -255,6 +260,46 @@ impl Editor {
         self.tool = Tool::Select;
         self.view = map::View::default();
     }
+}
+
+/// A unit of this kind is a helicopter.
+fn helicopter(kind: &UnitKind, tables: &Tables) -> bool {
+    match kind {
+        UnitKind::Aircraft { ty, .. } => tables.plane(ty).is_some_and(|p| p.helicopter),
+        UnitKind::Player { aircraft, .. } => {
+            AircraftKind::parse(aircraft).is_some_and(|a| a.spec().helicopter)
+        }
+        UnitKind::Ground { .. } => false,
+    }
+}
+
+/// A new aircraft's start in the air.
+fn airborne(helicopter: bool) -> Start {
+    if helicopter { Start::Airborne { alt_ft: 1500, kts: 120 } } else { Start::default() }
+}
+
+/// A ground unit kind's name in the mission file (its serde name).
+fn kind_id(k: GroundKind) -> String {
+    let v = serde_json::to_value(k).ok();
+    v.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+}
+
+/// What the palette and the cards call a ground unit kind of a side.
+fn kind_label(k: GroundKind, side: Side) -> String {
+    match k.battery_radar() {
+        Some(_) => t!("cust-battery", system = k.name().trim_end_matches(" radar")),
+        None => k.name_on(side == Side::Blue).to_string(),
+    }
+}
+
+/// The aeroplanes or helicopters, a side's own types first, those of the date's years before
+/// the others.
+fn plane_types(tables: &Tables, helicopter: bool, side: Side, year: u16) -> Vec<&super::PlaneType> {
+    let mut list: Vec<_> = tables.planes.iter().filter(|p| p.helicopter == helicopter).collect();
+    list.sort_by_key(|p| {
+        (p.friendly != (side == Side::Blue), !in_service(p.years, year), p.name.clone())
+    });
+    list
 }
 
 /// A unit's name: its type's.
@@ -642,13 +687,8 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
         Category::Aircraft | Category::Helicopters => {
             let heli = e.category == Category::Helicopters;
             // The side's own types first, those of the date's years.
-            let mut list: Vec<&super::PlaneType> =
-                tables.planes.iter().filter(|p| p.helicopter == heli).collect();
-            list.sort_by_key(|p| {
-                (p.friendly != (e.side == Side::Blue), !in_service(p.years, year), p.name.clone())
-            });
             let mut other = false;
-            for p in list {
+            for p in plane_types(tables, heli, e.side, year) {
                 let theirs = p.friendly != (e.side == Side::Blue);
                 if theirs && !other {
                     other = true;
@@ -666,10 +706,7 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
                 Category::Armour => k.armour() || k.supply(),
                 _ => !k.structure() && !k.armour() && !k.supply(),
             }) {
-                let name = match k.battery_radar() {
-                    Some(_) => t!("cust-battery", system = k.name().trim_end_matches(" radar")),
-                    None => k.name_on(e.side == Side::Blue).to_string(),
-                };
+                let name = kind_label(k, e.side);
                 item(ui, &mut e.tool, Placing::Ground(k), &name, colour);
             }
             if e.category == Category::AirDefence && e.side == Side::Red {
@@ -823,7 +860,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         }
     }
     // Kind and count.
-    let mut snap = false;
+    type_box(ui, e, world, tables, id);
     if let Some(m) = e.mission.unit_mut(id) {
         match &mut m.kind {
             UnitKind::Aircraft { count, .. } => {
@@ -835,22 +872,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                     t!("cust-count"),
                 );
             }
-            UnitKind::Player { aircraft, wingmen } => {
-                section(ui, t!("cust-aircraft"));
-                let mut a = AircraftKind::parse(aircraft).unwrap_or_default();
-                let before = a;
-                egui::ComboBox::from_id_salt("cm player aircraft")
-                    .selected_text(a.name())
-                    .width(ui.available_width())
-                    .show_ui(ui, |ui| {
-                        for k in AircraftKind::ALL {
-                            ui.selectable_value(&mut a, k, k.name());
-                        }
-                    });
-                if a != before {
-                    *aircraft = a.id().into();
-                    snap = true;
-                }
+            UnitKind::Player { wingmen, .. } => {
                 shell::count_picker(ui, wingmen, 0, 3, t!("cust-wingmen"));
             }
             UnitKind::Ground { kind, count } => {
@@ -864,9 +886,6 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                 }
             }
         }
-    }
-    if snap {
-        e.snap(id, world, tables);
     }
     let Some(u) = e.mission.unit(id).cloned() else { return };
     // Start.
@@ -931,6 +950,69 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         e.mission.remove_unit(id);
         e.selected = Selection::None;
         e.tool = Tool::Select;
+    }
+}
+
+/// A unit's type, to choose another: the player's aircraft, an AI aircraft's, a ground unit's.
+fn type_box(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, id: u32) {
+    let Some(u) = e.mission.unit(id).cloned() else { return };
+    let year = e.mission.date.0;
+    let (title, now) = match &u.kind {
+        UnitKind::Aircraft { ty, .. } => {
+            (t!("cust-type"), tables.plane(ty).map_or_else(|| ty.clone(), |p| p.name.clone()))
+        }
+        UnitKind::Player { aircraft, .. } => (
+            t!("cust-aircraft"),
+            AircraftKind::parse(aircraft).unwrap_or_default().name().to_string(),
+        ),
+        UnitKind::Ground { kind, .. } => (
+            t!("cust-type"),
+            stealth_sim::custom::ground_kind(kind)
+                .map_or_else(|| kind.clone(), |k| kind_label(k, u.side)),
+        ),
+    };
+    section(ui, title);
+    let mut pick = None;
+    egui::ComboBox::from_id_salt(("cm type", id))
+        .selected_text(now)
+        .width(ui.available_width())
+        .height(420.0)
+        .show_ui(ui, |ui| match &u.kind {
+            UnitKind::Aircraft { ty, count } => {
+                for heli in [false, true] {
+                    for p in plane_types(tables, heli, u.side, year) {
+                        let own = p.friendly == (u.side == Side::Blue) && in_service(p.years, year);
+                        let colour = if own { GREEN } else { DIM };
+                        let name = egui::RichText::new(&p.name).color(colour);
+                        if ui.selectable_label(*ty == p.id, name).clicked() {
+                            pick = Some(UnitKind::Aircraft { ty: p.id.clone(), count: *count });
+                        }
+                    }
+                    if !heli {
+                        ui.separator();
+                    }
+                }
+            }
+            UnitKind::Player { aircraft, wingmen } => {
+                let current = AircraftKind::parse(aircraft).unwrap_or_default();
+                for k in AircraftKind::ALL {
+                    if ui.selectable_label(k == current, k.name()).clicked() {
+                        pick =
+                            Some(UnitKind::Player { aircraft: k.id().into(), wingmen: *wingmen });
+                    }
+                }
+            }
+            UnitKind::Ground { kind, count } => {
+                for k in stealth_sim::custom::placeable_kinds(u.side == Side::Blue) {
+                    let id = kind_id(k);
+                    if ui.selectable_label(*kind == id, kind_label(k, u.side)).clicked() {
+                        pick = Some(UnitKind::Ground { kind: id, count: *count });
+                    }
+                }
+            }
+        });
+    if let Some(kind) = pick.filter(|k| *k != u.kind) {
+        e.retype(id, kind, world, tables);
     }
 }
 
@@ -1133,4 +1215,36 @@ fn issues_line(
 /// lands at it when it is the last.
 pub(super) fn waypoint_at(x: i32, y: i32) -> Waypoint {
     Waypoint::at(x, y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another type keeps what it can of a placed unit: a helicopter starts low and slow and
+    /// snaps to its own bases, a building loses the route and the column of the tanks it was.
+    #[test]
+    fn a_placed_unit_becomes_another_type() {
+        let data = stealth_host::theater::game_data().expect("mission data");
+        let tables = Tables::load(&data);
+        let mut e = Editor::blank();
+        let world = super::super::world_of(&data, &e.mission).expect("a theater").clone();
+        let plane = tables.planes.iter().find(|p| !p.helicopter).unwrap().id.clone();
+        let heli = tables.planes.iter().find(|p| p.helicopter).unwrap().id.clone();
+        e.place(&Placing::Aircraft(plane.clone()), 9000, 9000, &tables);
+        e.retype(1, UnitKind::Aircraft { ty: heli, count: 2 }, &world, &tables);
+        assert_eq!(e.mission.units[0].start, Start::Airborne { alt_ft: 1500, kts: 120 });
+        e.retype(1, UnitKind::Aircraft { ty: plane, count: 2 }, &world, &tables);
+        assert_eq!(e.mission.units[0].start, Start::default());
+
+        e.place(&Placing::Ground(GroundKind::T72), 9100, 9100, &tables);
+        let u = e.mission.unit_mut(2).unwrap();
+        (u.route, u.looped) = (vec![waypoint_at(9200, 9200), waypoint_at(9300, 9200)], true);
+        e.retype(2, UnitKind::Ground { kind: "T90".into(), count: 4 }, &world, &tables);
+        assert_eq!(e.mission.units[1].route.len(), 2);
+        e.retype(2, UnitKind::Ground { kind: "FuelDepot".into(), count: 4 }, &world, &tables);
+        let u = &e.mission.units[1];
+        assert_eq!(u.kind, UnitKind::Ground { kind: "FuelDepot".into(), count: 1 });
+        assert!(u.route.is_empty() && !u.looped);
+    }
 }

@@ -113,6 +113,7 @@ cust-site-theater = Quello del teatro
 cust-site-help = Un sito nemico di questo sistema si trova qui all'inizio della missione.
 cust-player-unit = Il Suo velivolo
 cust-side = Schieramento
+cust-type = Tipo
 cust-aircraft = Velivolo
 cust-count = velivoli
 cust-wingmen = gregari

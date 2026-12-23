@@ -115,6 +115,7 @@ cust-site-theater = Как на ТВД
 cust-site-help = В начале миссии здесь стоит позиция противника этой системы.
 cust-player-unit = Ваш самолёт
 cust-side = Сторона
+cust-type = Тип
 cust-aircraft = Самолёт
 cust-count = самолётов
 cust-wingmen = ведомых

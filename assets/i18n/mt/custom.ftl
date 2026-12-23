@@ -116,6 +116,7 @@ cust-site-theater = Tat-teatru
 cust-site-help = Sit tal-għadu ta' din is-sistema jinsab hawn meta tibda l-missjoni.
 cust-player-unit = L-ajruplan tiegħek
 cust-side = Naħa
+cust-type = Tip
 cust-aircraft = Ajruplan
 cust-count = ajruplani
 cust-wingmen = wingmen

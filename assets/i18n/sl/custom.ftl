@@ -115,6 +115,7 @@ cust-site-theater = Po bojišču
 cust-site-help = Ob začetku misije tu stoji sovražno mesto tega sistema.
 cust-player-unit = Vaše letalo
 cust-side = Stran
+cust-type = Vrsta
 cust-aircraft = Letalo
 cust-count = letala
 cust-wingmen = krilni piloti

@@ -110,6 +110,7 @@ cust-site-theater = Bawaan teater
 cust-site-help = Situs musuh dengan sistem ini berdiri di sini saat misi dimulai.
 cust-player-unit = Pesawatmu
 cust-side = Pihak
+cust-type = Jenis
 cust-aircraft = Pesawat
 cust-count = pesawat
 cust-wingmen = wingman

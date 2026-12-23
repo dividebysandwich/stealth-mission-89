@@ -114,6 +114,7 @@ cust-site-theater = Podľa operačného priestoru
 cust-site-help = Na začiatku misie tu stojí nepriateľské stanovište tohto systému.
 cust-player-unit = Vaše lietadlo
 cust-side = Strana
+cust-type = Typ
 cust-aircraft = Lietadlo
 cust-count = lietadlá
 cust-wingmen = wingmani

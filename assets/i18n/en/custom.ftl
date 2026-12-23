@@ -113,6 +113,7 @@ cust-site-theater = The theater's
 cust-site-help = An enemy site of this system stands here when the mission starts.
 cust-player-unit = Your aircraft
 cust-side = Side
+cust-type = Type
 cust-aircraft = Aircraft
 cust-count = aircraft
 cust-wingmen = wingmen

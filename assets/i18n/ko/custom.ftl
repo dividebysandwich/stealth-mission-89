@@ -110,6 +110,7 @@ cust-site-theater = 전역 기본
 cust-site-help = 임무가 시작될 때 이 체계의 적 기지가 여기에 있습니다.
 cust-player-unit = 내 항공기
 cust-side = 소속
+cust-type = 종류
 cust-aircraft = 항공기
 cust-count = 대수
 cust-wingmen = 윙맨

@@ -114,6 +114,7 @@ cust-site-theater = Ca în teatru
 cust-site-help = La începutul misiunii aici stă un amplasament inamic al acestui sistem.
 cust-player-unit = Avionul dumneavoastră
 cust-side = Tabără
+cust-type = Tip
 cust-aircraft = Avion
 cust-count = avioane
 cust-wingmen = coechipieri

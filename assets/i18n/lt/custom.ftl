@@ -115,6 +115,7 @@ cust-site-theater = Kaip teatre
 cust-site-help = Misijos pradžioje čia stovi šios sistemos priešo vieta.
 cust-player-unit = Jūsų orlaivis
 cust-side = Pusė
+cust-type = Tipas
 cust-aircraft = Orlaivis
 cust-count = orlaiviai
 cust-wingmen = sparnininkai

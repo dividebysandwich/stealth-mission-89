@@ -113,6 +113,7 @@ cust-site-theater = Van het gebied
 cust-site-help = Een vijandelijke site van dit systeem staat hier als de missie begint.
 cust-player-unit = Jouw toestel
 cust-side = Kant
+cust-type = Type
 cust-aircraft = Toestel
 cust-count = toestellen
 cust-wingmen = wingmen

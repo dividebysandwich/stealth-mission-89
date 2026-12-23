@@ -113,6 +113,7 @@ cust-site-theater = Според театъра
 cust-site-help = В началото на мисията тук стои вражеска позиция от тази система.
 cust-player-unit = Вашият самолет
 cust-side = Страна
+cust-type = Тип
 cust-aircraft = Самолет
 cust-count = самолети
 cust-wingmen = водени

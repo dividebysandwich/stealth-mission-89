@@ -113,6 +113,7 @@ cust-site-theater = Wie der Schauplatz
 cust-site-help = Eine feindliche Stellung dieses Systems steht hier, wenn die Mission beginnt.
 cust-player-unit = Ihr Flugzeug
 cust-side = Seite
+cust-type = Typ
 cust-aircraft = Flugzeug
 cust-count = Flugzeuge
 cust-wingmen = Rottenflieger

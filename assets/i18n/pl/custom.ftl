@@ -115,6 +115,7 @@ cust-site-theater = Jak w teatrze działań
 cust-site-help = Gdy misja się zaczyna, stoi tu wrogie stanowisko tego systemu.
 cust-player-unit = Twój samolot
 cust-side = Strona
+cust-type = Typ
 cust-aircraft = Samolot
 cust-count = samoloty
 cust-wingmen = skrzydłowi

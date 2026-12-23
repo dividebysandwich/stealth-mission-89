@@ -110,6 +110,7 @@ cust-site-theater = 戦域既定
 cust-site-help = ミッション開始時、このシステムの敵サイトがここに配置されます。
 cust-player-unit = 自機
 cust-side = 陣営
+cust-type = 種類
 cust-aircraft = 機体
 cust-count = 機数
 cust-wingmen = 僚機

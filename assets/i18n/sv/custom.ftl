@@ -113,6 +113,7 @@ cust-site-theater = Områdets eget
 cust-site-help = En fientlig plats med detta system står här när uppdraget börjar.
 cust-player-unit = Ditt flygplan
 cust-side = Sida
+cust-type = Typ
 cust-aircraft = Flygplan
 cust-count = flygplan
 cust-wingmen = rotekamrater

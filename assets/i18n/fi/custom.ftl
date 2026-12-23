@@ -113,6 +113,7 @@ cust-site-theater = Operaatioalueen
 cust-site-help = Tämän järjestelmän vihollisasema on tässä tehtävän alkaessa.
 cust-player-unit = Oma koneesi
 cust-side = Puoli
+cust-type = Tyyppi
 cust-aircraft = Kone
 cust-count = konetta
 cust-wingmen = siipimiestä

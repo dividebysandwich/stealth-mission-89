@@ -114,6 +114,7 @@ cust-site-theater = Kā teātrī
 cust-site-help = Misijas sākumā šeit atrodas šīs sistēmas ienaidnieka vieta.
 cust-player-unit = Jūsu lidaparāts
 cust-side = Puse
+cust-type = Tips
 cust-aircraft = Lidaparāts
 cust-count = lidaparāti
 cust-wingmen = pārinieki

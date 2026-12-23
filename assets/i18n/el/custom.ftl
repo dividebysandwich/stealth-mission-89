@@ -113,6 +113,7 @@ cust-site-theater = Του θεάτρου
 cust-site-help = Μια εχθρική θέση αυτού του συστήματος βρίσκεται εδώ όταν ξεκινά η αποστολή.
 cust-player-unit = Το αεροσκάφος σας
 cust-side = Πλευρά
+cust-type = Τύπος
 cust-aircraft = Αεροσκάφος
 cust-count = αεροσκάφη
 cust-wingmen = σμηνίες
