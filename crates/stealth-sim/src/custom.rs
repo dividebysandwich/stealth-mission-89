@@ -39,6 +39,9 @@ const AIR_GAP: i32 = 0x10;
 const BATTERY_RING: f64 = 8.0;
 /// Map units between the vehicles of a standing ground unit.
 const VEHICLE_GAP: i32 = 4;
+/// How far (world units, 94 m) a forward arming and refuelling point's outer pads are from the
+/// middle one.
+const PAD_GAP: i32 = 193;
 /// An attack on an aircraft is given up after this long (s).
 const AIR_ATTACK_S: f64 = 600.0;
 /// An armed reconnaissance looks for a target again this often (s).
@@ -183,6 +186,7 @@ pub fn placeable_kinds(blue: bool) -> Vec<GroundKind> {
         &[K::Destroyer, K::Frigate, K::MissileBoat, K::CargoShip, K::Tanker]
     };
     let structures = [
+        K::Farp,
         K::AmmoDepot,
         K::FuelDepot,
         K::PowerPlant,
@@ -376,7 +380,8 @@ impl Sim {
             return None;
         }
         let base = u.start.base().map(|b| b as usize).filter(|&b| b < self.objects.len());
-        let home = base.or_else(|| self.custom_home(u.x, u.y, u.blue)).unwrap_or(0);
+        let heli = self.ac_type(spec).kind == AircraftKind::Helicopter;
+        let home = base.or_else(|| self.custom_home(u.x, u.y, u.blue, heli)).unwrap_or(0);
         let first = u.route.first().map_or((u.x, u.y), |w| (w.x, w.y));
         let mut f = self.mission_flight(spec, AiTask::Patrol(first.0, first.1), tag, u.blue, home);
         f.role = Role::Strike;
@@ -387,6 +392,13 @@ impl Sim {
             (Start::Ground { .. } | Start::Carrier { .. }, Some(b)) => {
                 self.flights[i] = FlightUnit { spec, missile, ..Default::default() };
                 self.spawn(i, b);
+                if self.objects[b].flags & oflags::FARP != 0 {
+                    // From the pads beside the middle one (the player's), one after the other.
+                    let e = (self.objects[b].x << 5) + [PAD_GAP, -PAD_GAP][n % 2];
+                    let n = self.objects[b].y << 5;
+                    let f = &mut self.flights[i];
+                    (f.wx, f.wy, f.x, f.y) = (e, n, e >> 5, n >> 5);
+                }
             }
             (start, _) => {
                 let (alt_ft, kts) = match start {
@@ -424,13 +436,15 @@ impl Sim {
         Some(i)
     }
 
-    /// The nearest airfield of a side (object index), for an aircraft that started in the air
-    /// to land at.
-    fn custom_home(&self, x: i32, y: i32, blue: bool) -> Option<usize> {
+    /// The nearest airfield of a side (object index; a helicopter's may be a forward arming and
+    /// refuelling point), for an aircraft that started in the air to land at.
+    fn custom_home(&self, x: i32, y: i32, blue: bool, heli: bool) -> Option<usize> {
         (3..self.objects.len())
             .filter(|&k| {
                 let o = &self.objects[k];
-                o.flags & (oflags::AIRFIELD | oflags::CARRIER) != 0
+                let farp = if heli { oflags::FARP } else { 0 };
+                o.flags & (oflags::AIRFIELD | oflags::CARRIER | farp) != 0
+                    && o.flags & oflags::DESTROYED == 0
                     && o.flags & oflags::NEUTRAL == 0
                     && (o.flags & oflags::FRIENDLY != 0) == blue
             })
@@ -527,7 +541,9 @@ impl Sim {
             let missiles = kind.sam_vehicle() || kind.ir_vehicle() || kind.radar_sam();
             let vehicle = kind.armour() || missiles || kind.supply() || kind.ship();
             let [e, n] = crate::ground::metres_of(x, y);
-            let mid = if vehicle { 0.0 } else { crate::aaa::M_PER_MAP / 2.0 };
+            // (A forward point's middle pad is where a helicopter of it starts.)
+            let mid =
+                if vehicle || kind == GroundKind::Farp { 0.0 } else { crate::aaa::M_PER_MAP / 2.0 };
             unit.fine = Some(Fine { e: e + mid, n: n - mid, heading });
             if vehicle {
                 unit.aim_el = 0.0;
@@ -786,7 +802,8 @@ impl Sim {
                     units.into_iter().filter(|&k| !self.units[k as usize].destroyed).collect();
                 let Some(&first) = alive.first() else { return false };
                 // A SAM site of its own: as the theater's.
-                if let Some(o) = self.carried_by(first as usize) {
+                let structure = self.units[first as usize].kind.structure();
+                if let Some(o) = self.carried_by(first as usize).filter(|_| !structure) {
                     return self.custom_attack(i, TargetRef::Object(o as i16));
                 }
                 let g = self.units[first as usize];
@@ -867,9 +884,10 @@ impl Sim {
         let u = self.flights[i];
         let f = self.campaign_flight(i);
         let blue = f.is_some_and(|f| f.blue);
+        let heli = self.aircraft_kind(u.spec) == AircraftKind::Helicopter;
         let home = base
             .or_else(|| f.map(|f| f.home).filter(|&h| h > 2))
-            .or_else(|| self.custom_home(u.x, u.y, blue).map(|b| b as i32));
+            .or_else(|| self.custom_home(u.x, u.y, blue, heli).map(|b| b as i32));
         self.set_air(k, |a| a.phase = Phase::Landing);
         let Some(home) = home else { return };
         self.with_flight(i, |f| {

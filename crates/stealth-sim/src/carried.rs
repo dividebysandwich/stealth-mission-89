@@ -1,5 +1,6 @@
 //! World objects that go with a custom mission's ground units
-//! ([`stealth_mission::custom::carried`]): a mobile SAM's radar site, a SAM battery's radar, a ship. The object is the site to
+//! ([`stealth_mission::custom::carried`]): a mobile SAM's radar site, a SAM battery's radar, a ship, a forward arming and
+//! refuelling point. The object is the site to
 //! everything that knows the theater's (the site loop, the warning receiver, anti-radiation
 //! missiles, the AI's strikes), the ground unit is what stands and drives there (its model, its
 //! blast and gun damage); they stand at the same place and one is destroyed with the other.
@@ -95,10 +96,11 @@ impl Sim {
         self.site_battery(k).iter().filter(|u| !u.destroyed).map(place).collect()
     }
 
-    /// The carried objects are nowhere until their units are placed.
+    /// The carried objects are nowhere until their units are placed (a base is there from the
+    /// start: aircraft start on it).
     pub(crate) fn hide_carried(&mut self) {
         let first = self.objects.len() - self.placed.min(self.objects.len());
-        for o in &mut self.objects[first..] {
+        for o in self.objects[first..].iter_mut().filter(|o| o.flags & oflags::FARP == 0) {
             (o.x, o.y, o.unit_type) = (0, 0, 0);
         }
     }

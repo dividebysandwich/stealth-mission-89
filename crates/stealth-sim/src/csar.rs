@@ -396,6 +396,12 @@ impl Sim {
         let mut u = self.flights[i];
         let (dx, dy) = (gx - u.x, gy - u.y);
         let d = approx(dx, dy);
+        // How near it comes down: anywhere on an airfield, on a placed forward arming and
+        // refuelling point's pads.
+        let pads = u.wp > 0
+            && self.object_carried(u.wp as usize)
+            && self.obj(u.wp).flags & oflags::FARP != 0;
+        let reach = if pads { 4 } else { 0x10 };
         // Lift off straight up, then fly.
         if u.flags & fflags::TAKEOFF != 0 {
             u.alt += cdiv(40, fs).max(1);
@@ -420,7 +426,7 @@ impl Sim {
             }
             let climb = cdiv(30, fs).max(1);
             // Landing: no climb back to the cruise height against the descent below.
-            let landing = hover && u.flags & fflags::RTB != 0 && d < 0x10;
+            let landing = hover && u.flags & fflags::RTB != 0 && d < reach;
             // Cruising over the mountains as over the plain (not hovering over the pilot), and
             // hovering and landing over the ground under it (the rolling hills).
             let ground = self.hill_alt(u.x, u.y);
@@ -443,7 +449,7 @@ impl Sim {
         u.x = u.wx >> 5;
         u.y = u.wy >> 5;
         // Landed back at base.
-        if hover && u.flags & fflags::RTB != 0 && d < 0x10 {
+        if hover && u.flags & fflags::RTB != 0 && d < reach {
             let ground = self.hill_alt(u.x, u.y);
             u.alt = (u.alt - cdiv(30, fs).max(1)).max(ground);
             if u.alt == ground {

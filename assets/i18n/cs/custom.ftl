@@ -99,6 +99,7 @@ cust-battery = Baterie { $system }
 cust-red-sam-sites = Baterie z tohoto seznamu může stát kdekoli, odpalovací zařízení kolem svého radaru. Zapnout lze i vlastní stanoviště SAM bojiště: klikněte na některé na mapě.
 cust-help-place = Kliknutím na mapu ho umístíte.
 cust-help-units = Vyberte jednotku a kliknutím na mapu ji umístěte.
+cust-in-water = Tohle stojí ve vodě: patří na pevninu.
 cust-ship-aground = Tato loď nebo část její trasy je na pevnině: lodě potřebují vodu.
 cust-help-route = Klikáním na mapu přidávejte waypointy. ESC pro ukončení.
 cust-help-pick = Klikněte na cíl na mapě.

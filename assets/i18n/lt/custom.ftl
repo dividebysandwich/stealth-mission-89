@@ -100,6 +100,7 @@ cust-battery = { $system } baterija
 cust-red-sam-sites = Šio sąrašo baterija gali stovėti bet kur, paleidimo įrenginiai aplink jos radarą. Galima įjungti ir paties regiono SAM pozicijas: spustelėkite vieną žemėlapyje.
 cust-help-place = Spustelėkite žemėlapyje, kad padėtumėte.
 cust-help-units = Pasirinkite vienetą, tada spustelėkite žemėlapyje, kad jį padėtumėte.
+cust-in-water = Tai stovi vandenyje: jo vieta sausumoje.
 cust-ship-aground = Šis laivas arba jo maršruto dalis yra sausumoje: laivams reikia vandens.
 cust-help-route = Spustelėkite žemėlapyje, kad pridėtumėte maršruto taškų. ESC – baigti.
 cust-help-pick = Spustelėkite tikslą žemėlapyje.

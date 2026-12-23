@@ -98,6 +98,7 @@ cust-battery = { $system }-batterij
 cust-red-sam-sites = Een batterij uit deze lijst kan overal staan, de lanceerinrichtingen rond de radar. Ook de eigen SAM-stellingen van het gebied kunnen aan: klik er een aan op de kaart.
 cust-help-place = Klik op de kaart om hem te plaatsen.
 cust-help-units = Kies een eenheid en klik dan op de kaart om haar te plaatsen.
+cust-in-water = Dit staat in het water: het hoort op het land.
 cust-ship-aground = Dit schip of een deel van de route ligt op het land: schepen hebben water nodig.
 cust-help-route = Klik op de kaart om waypoints toe te voegen. ESC als je klaar bent.
 cust-help-pick = Klik op het doel op de kaart.

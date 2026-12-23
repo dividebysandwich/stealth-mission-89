@@ -99,6 +99,7 @@ cust-battery = Baterie { $system }
 cust-red-sam-sites = O baterie din această listă poate sta oriunde, cu lansatoarele în jurul radarului. Pot fi pornite și pozițiile SAM proprii ale teatrului: faceți clic pe una pe hartă.
 cust-help-place = Faceți clic pe hartă pentru a o plasa.
 cust-help-units = Alegeți o unitate, apoi faceți clic pe hartă pentru a o plasa.
+cust-in-water = Aceasta se află în apă: locul ei este pe uscat.
 cust-ship-aground = Această navă sau o parte din ruta ei este pe uscat: navele au nevoie de apă.
 cust-help-route = Faceți clic pe hartă pentru a adăuga waypointuri. ESC când ați terminat.
 cust-help-pick = Faceți clic pe țintă pe hartă.

@@ -95,6 +95,7 @@ cust-battery = { $system } 部隊
 cust-red-sam-sites = このリストの中隊はどこにでも配置でき、発射機がレーダーを囲みます。戦域に元からあるSAMサイトも、地図上でクリックすると有効にできます。
 cust-help-place = マップをクリックして配置します。
 cust-help-units = ユニットを選び、マップをクリックして配置します。
+cust-in-water = 水上に置かれています。陸上に配置してください。
 cust-ship-aground = この艦船または経路の一部が陸上にあります。艦船には水面が必要です。
 cust-help-route = マップをクリックしてウェイポイントを追加します。終わったらESC。
 cust-help-pick = マップ上の目標をクリックします。

@@ -95,6 +95,7 @@ cust-battery = { $system } 连
 cust-red-sam-sites = 此列表中的导弹连可部署在任何位置，发射车环绕其雷达。战区原有的防空导弹阵地也可以启用：在地图上点击即可。
 cust-help-place = 点击地图放置。
 cust-help-units = 选择一个单位，然后点击地图放置。
+cust-in-water = 该单位位于水中：应放置在陆地上。
 cust-ship-aground = 这艘舰船或其部分航线位于陆地上：舰船需要水面。
 cust-help-route = 点击地图添加航路点。完成后按 ESC。
 cust-help-pick = 点击地图上的目标。

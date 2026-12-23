@@ -1897,6 +1897,61 @@ pub const HELI_BASE_HALF_WIDTH: f64 = 16.0;
 mod tests {
     use super::*;
 
+    /// A custom mission's airfields are on the side its author gave them: the player rolls
+    /// along an enemy runway made friendly, and not along one of his made the enemy's; a placed
+    /// forward arming and refuelling point is a helicopter's base.
+    #[test]
+    fn a_custom_missions_runways_are_its_own() {
+        use stealth_mission::custom::*;
+        let data = stealth_mission::GameData::load_json(std::path::Path::new("assets/mission"));
+        let data = data.expect("assets/mission");
+        let index = theater_index("central_europe").unwrap();
+        let world = &data.theaters[index].world;
+        let of = |blue: bool| {
+            let side = Some(if blue { Side::Blue } else { Side::Red });
+            let owner = |i: &usize| Owner::of_flags(world.objects[*i].flags).side();
+            bases(world).into_iter().find(|i| owner(i) == side).unwrap()
+        };
+        let (red, blue) = (of(false), of(true));
+        let (r, b) = (world.objects[red], world.objects[blue]);
+        let mut cm = CustomMission::new(&data, index, Default::default());
+        cm.set_owner(world, red, Owner::Blue);
+        cm.set_owner(world, blue, Owner::Red);
+        let unit = |id, x, y, kind, start| Unit {
+            id,
+            side: Side::Blue,
+            x,
+            y,
+            heading: 0,
+            kind,
+            start,
+            delay_min: 0,
+            route: Vec::new(),
+            looped: false,
+        };
+        let player = UnitKind::Player { aircraft: "f16".into(), wingmen: 0 };
+        let farp = UnitKind::Ground { kind: FARP.into(), count: 1 };
+        let (fx, fy) = (r.x + 1000, r.y);
+        cm.units = vec![
+            unit(1, r.x, r.y, player, Start::Ground { base: red as i16 }),
+            unit(2, fx, fy, farp, Start::default()),
+        ];
+        cm.primary = vec![TargetRef::Object(blue as i16)];
+        let m = to_mission(&data, &cm, "Test").unwrap();
+        let mut t = Theater::read("central_europe");
+        // Where the player starts, and halfway along the runway.
+        let on = |t: &Theater, x: i32, y: i32, heli: bool| {
+            landing_corridor(t, x as f64 * 32.0, (32768 - y) as f64 * 32.0, 3, heli).0
+        };
+        assert!(!on(&t, r.x, r.y, false) && on(&t, b.x, b.y, false) && !on(&t, fx, fy, true));
+        t.take_bases(&m);
+        for y in [r.y + 56, r.y, r.y - 56] {
+            assert!(on(&t, r.x, y, false));
+        }
+        assert!(!on(&t, b.x, b.y, false));
+        assert!(on(&t, fx, fy, true) && on(&t, fx + 6, fy, true));
+    }
+
     /// Flies one model for `secs` (no theater: no runways, ground at 0), with the controls set
     /// by `ctl` every step. Returns the aircraft and the distance flown (wu).
     fn fly(
@@ -2425,7 +2480,11 @@ mod tests {
         println!("Rafale modern: max speed at 1000 ft: {:.0} kt", a.knots());
         assert!((690.0..800.0).contains(&a.knots()), "sea level {}", a.knots());
         let a = run(reheat(airborne(36000.0, 900.0, 100.0)), 300.0);
-        println!("Rafale modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb", a.knots(), a.fuel);
+        println!(
+            "Rafale modern: max speed at 36000 ft: {:.0} kt, fuel {:.0} lb",
+            a.knots(),
+            a.fuel
+        );
         assert!((960.0..1100.0).contains(&a.knots()), "at altitude {}", a.knots());
         let mut slow = airborne(1000.0, 180.0, 60.0);
         let clean = run(slow.clone(), 2.0);

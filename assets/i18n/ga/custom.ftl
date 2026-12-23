@@ -101,6 +101,7 @@ cust-battery = Bataire { $system }
 cust-red-sam-sites = Is féidir ceallra ón liosta seo a chur áit ar bith, a lainseálaithe timpeall ar a radar. Is féidir suíomhanna SAM an cheantair féin a chur ar siúl freisin: cliceáil ar cheann ar an léarscáil.
 cust-help-place = Cliceáil ar an léarscáil chun é a chur ann.
 cust-help-units = Roghnaigh aonad, ansin cliceáil ar an léarscáil chun é a chur ann.
+cust-in-water = Tá sé seo san uisce: ar an talamh is cóir dó a bheith.
 cust-ship-aground = Tá an long seo nó cuid dá bealach ar an talamh: teastaíonn uisce ó longa.
 cust-help-route = Cliceáil ar an léarscáil chun pointí bealaigh a chur leis. ESC nuair atá tú réidh.
 cust-help-pick = Cliceáil an sprioc ar an léarscáil.

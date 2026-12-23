@@ -100,6 +100,7 @@ cust-battery = Baterija { $system }
 cust-red-sam-sites = Baterija s tega seznama lahko stoji kjer koli, z lanserji okoli svojega radarja. Vklopite lahko tudi lastne položaje SAM bojišča: kliknite enega na zemljevidu.
 cust-help-place = Kliknite na zemljevid, da ga postavite.
 cust-help-units = Izberite enoto, nato kliknite na zemljevid, da jo postavite.
+cust-in-water = To stoji v vodi: spada na kopno.
 cust-ship-aground = Ta ladja ali del njene poti je na kopnem: ladje potrebujejo vodo.
 cust-help-route = S klikanjem na zemljevid dodajajte waypointe. ESC za konec.
 cust-help-pick = Kliknite cilj na zemljevidu.

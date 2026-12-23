@@ -135,17 +135,17 @@ fn a_ground_start_snaps_to_the_nearest_airfield_of_its_side() {
     let o = w.objects[red[0]];
     let (i, other) =
         snap_to_base(&cm, w, o.x + 30, o.y - 20, Side::Red, SnapTo::Field { farp: false }).unwrap();
-    assert_eq!((i, other), (red[0], false));
+    assert_eq!((i, other), (red[0] as i16, false));
     // Blue near a red field: the nearest blue one instead.
     let (j, other) =
         snap_to_base(&cm, w, o.x, o.y, Side::Blue, SnapTo::Field { farp: false }).unwrap();
-    assert!(!other && w.objects[j].flags & F::FRIENDLY != 0);
+    assert!(!other && w.objects[j as usize].flags & F::FRIENDLY != 0);
     // A red field made blue takes blue aircraft.
     let mut flipped = cm.clone();
     flipped.set_owner(w, red[0], Owner::Blue);
     let (k, _) =
         snap_to_base(&flipped, w, o.x, o.y, Side::Blue, SnapTo::Field { farp: false }).unwrap();
-    assert_eq!(k, red[0]);
+    assert_eq!(k, red[0] as i16);
     // Setting it back to the theater's own side drops the choice.
     flipped.set_owner(w, red[0], Owner::Red);
     assert!(flipped.bases.is_empty());

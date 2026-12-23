@@ -3483,6 +3483,12 @@ missile boat (SA-N-5) for red, and a cargo ship and a tanker for both. They sail
 a time, at 14 to 25 knots, and need water under them all the way (the card says so when they are on
 land). The blue ones are there to protect: they do not shoot. Bombs, anti-ship missiles and, against
 the missile boat, gun rounds sink a ship as they do the theater's own.
+**FARP**, the first of the buildings, is a forward arming and refuelling point for the helicopters of
+its side: three pads 94 m apart, fuel, tents and trucks on cleared, level ground. A helicopter whose
+start is **AIRFIELD** starts on it when it is the nearest base (yours on the middle pad, the AI's one
+after the other from the outer two), a *Land* waypoint can choose it, and you land there to refuel,
+rearm or end the mission as at an airfield. The FARPs are named Alpha, Bravo and so on; move one and
+what starts and lands there goes along. Bombs destroy it like any building.
 The red air defence also has whole SAM batteries (SA-2, SA-3, SA-5, SA-6, SA-10, SA-11, SA-12, SA-17,
 SA-21, SA-22 and Hawk) that stand wherever you place them: the radar where you click, two to six
 launchers in a ring 125 m round it, the trees there cleared. The battery's missiles leave its
@@ -3530,7 +3536,7 @@ aircraft that have a cold start, chapter 3).
 | Armed recon | Circles the waypoint for the minutes set and attacks the other side's vehicles and ships it finds within the radius, pass after pass, then flies on. |
 | SEAD | Suppresses the air defences round the waypoint for the minutes set: fires anti-radiation missiles at the other side's radars within the radius, one after another (SAM sites and missile batteries first, then the guns' radars), then flies on. |
 | Hold | Orbits the waypoint for the minutes set (a column halts there). |
-| Land | Flies to the airfield nearest the waypoint and lands. |
+| Land | Flies to the airfield nearest the waypoint (a helicopter's may be a FARP) and lands. |
 
 An aircraft without a route orbits where it is placed. At the end of a route that does not loop it
 flies home and lands. On their routes the aircraft do not run out of fuel. Ground units drive their

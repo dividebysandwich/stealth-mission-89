@@ -5,8 +5,8 @@
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 use stealth_mission::custom::{
-    Action, CustomMission, Issue, Owner, SamSite, Side, SnapTo, Start, TargetRef, Unit, UnitKind,
-    Waypoint, snap_to_base,
+    Action, BaseAt, CustomMission, Issue, Owner, SamSite, Side, SnapTo, Start, TargetRef, Unit,
+    UnitKind, Waypoint, snap_to_base,
 };
 use stealth_mission::world::flags as F;
 use stealth_mission::{Era, GameData, MissionWorld};
@@ -192,7 +192,9 @@ impl Editor {
     fn retype(&mut self, id: u32, kind: UnitKind, world: &MissionWorld, tables: &Tables) {
         let Some(u) = self.mission.unit_mut(id) else { return };
         let was = helicopter(&u.kind, tables);
+        let base = u.as_base();
         u.kind = kind;
+        let base = base.filter(|_| !u.is_farp());
         let heli = helicopter(&u.kind, tables);
         // A helicopter flies low and slow where an aeroplane could not, and the other way round.
         if heli != was && matches!(u.start, Start::Airborne { .. }) {
@@ -204,6 +206,7 @@ impl Editor {
         // A building or a battery stands alone where it is, a ship sails alone.
         let UnitKind::Ground { kind, count } = &mut u.kind else {
             self.snap(id, world, tables);
+            self.leave_base(base, world, tables);
             return;
         };
         let to = stealth_sim::custom::ground_kind(kind);
@@ -218,6 +221,7 @@ impl Editor {
             }
         }
         self.snap(id, world, tables);
+        self.leave_base(base, world, tables);
     }
 
     /// Unit `id`'s start on a base again (moved, or its side changed): the nearest of its side.
@@ -234,14 +238,16 @@ impl Editor {
             Start::Airborne { .. } => return,
         };
         let found = snap_to_base(&self.mission, world, u.x, u.y, u.side, to);
+        let at = found.and_then(|(b, _)| self.mission.base_at(world, b));
         let Some(u) = self.mission.unit_mut(id) else { return };
         match found {
-            Some((b, other)) => {
-                let o = world.objects[b];
-                (u.x, u.y) = (o.x, o.y);
+            Some((base, other)) => {
+                if let Some(at) = at {
+                    (u.x, u.y) = (at.x, at.y);
+                }
                 u.start = match to {
-                    SnapTo::Carrier => Start::Carrier { base: b as i16 },
-                    SnapTo::Field { .. } => Start::Ground { base: b as i16 },
+                    SnapTo::Carrier => Start::Carrier { base },
+                    SnapTo::Field { .. } => Start::Ground { base },
                 };
                 self.message = other.then(|| (t!("cust-snap-other").to_string(), true));
             }
@@ -249,6 +255,21 @@ impl Editor {
                 u.start = Start::default();
                 self.message = Some((t!("cust-snap-none").to_string(), true));
             }
+        }
+    }
+
+    /// Placed base `base` is no more: what started there starts at the next one.
+    fn leave_base(&mut self, base: Option<i16>, world: &MissionWorld, tables: &Tables) {
+        let Some(base) = base else { return };
+        let there: Vec<u32> = self
+            .mission
+            .units
+            .iter()
+            .filter(|u| u.start.base() == Some(base))
+            .map(|u| u.id)
+            .collect();
+        for id in there {
+            self.snap(id, world, tables);
         }
     }
 
@@ -331,6 +352,24 @@ pub(super) fn ground_kind_name(kind: &str) -> String {
         .map_or_else(|| kind.to_string(), |k| k.name().to_string())
 }
 
+/// The name of the base a unit starts or lands at (`CustomMission::base_at`).
+fn base_name(m: &CustomMission, w: &MissionWorld, b: i16) -> String {
+    match m.units.iter().find(|u| u.as_base() == Some(b)) {
+        Some(u) => farp_name(m, u),
+        None => object_name(w, b.max(0) as usize),
+    }
+}
+
+/// A placed forward arming and refuelling point's name ("FARP Alpha").
+fn farp_name(m: &CustomMission, u: &Unit) -> String {
+    format!("FARP {}", m.farp_name(u.id).unwrap_or_default())
+}
+
+/// What a unit is called on the map and the cards.
+pub(super) fn label_of(m: &CustomMission, u: &Unit, tables: &Tables) -> String {
+    if u.is_farp() { farp_name(m, u) } else { unit_name(u, tables) }
+}
+
 /// A theater object's name: its place's, else its kind's.
 pub(super) fn object_name(w: &MissionWorld, i: usize) -> String {
     let Some(o) = w.objects.get(i) else { return String::new() };
@@ -347,7 +386,7 @@ pub(super) fn target_label(
     t: TargetRef,
 ) -> String {
     match t {
-        TargetRef::Unit(id) => m.unit(id).map_or_else(|| "?".into(), |u| unit_name(u, tables)),
+        TargetRef::Unit(id) => m.unit(id).map_or_else(|| "?".into(), |u| label_of(m, u, tables)),
         TargetRef::Object(i) => object_name(w, i.max(0) as usize),
     }
 }
@@ -750,21 +789,23 @@ fn card(ui: &mut egui::Ui, e: &mut Editor, data: &GameData, world: &MissionWorld
     }
 }
 
-/// Says so where ship `id` or its route is on land.
+/// Says so where ship `id` or its route is on land, or what belongs on land in the water.
 fn aground(ui: &mut egui::Ui, e: &Editor, data: &GameData, id: u32) {
     let Some(u) = e.mission.unit(id) else { return };
     let UnitKind::Ground { kind, .. } = &u.kind else { return };
     let theater = e.mission.theater_index().and_then(|t| data.theaters.get(t));
-    let (Some(theater), true) =
-        (theater, stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.ship()))
-    else {
+    let (Some(theater), Some(kind)) = (theater, stealth_sim::custom::ground_kind(kind)) else {
         return;
     };
     let way = u.route.iter().map(|w| (w.x, w.y));
-    if std::iter::once((u.x, u.y)).chain(way).any(|(x, y)| !theater.is_water(x, y)) {
-        ui.label(
-            egui::RichText::new(t!("cust-ship-aground")).color(crate::map_draw::ENGAGE_YELLOW),
-        );
+    let wrong = if kind.ship() {
+        std::iter::once((u.x, u.y)).chain(way).any(|(x, y)| !theater.is_water(x, y))
+    } else {
+        theater.is_water(u.x, u.y)
+    };
+    if wrong {
+        let why = if kind.ship() { t!("cust-ship-aground") } else { t!("cust-in-water") };
+        ui.label(egui::RichText::new(why).color(crate::map_draw::ENGAGE_YELLOW));
     }
 }
 
@@ -872,7 +913,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         e.selected = Selection::None;
         return;
     };
-    ui.label(egui::RichText::new(unit_name(&u, tables)).size(20.0).color(BRIGHT));
+    ui.label(egui::RichText::new(label_of(&e.mission, &u, tables)).size(20.0).color(BRIGHT));
     let player = u.kind.is_player();
     if player {
         dim(ui, t!("cust-player-unit"));
@@ -946,6 +987,9 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
             }
             e.snap(id, world, tables);
         }
+        if let Some(b) = e.mission.unit(id).and_then(|u| u.start.base()) {
+            dim(ui, t!("cust-starts-at", base = base_name(&e.mission, world, b)));
+        }
         if let Some(u) = e.mission.unit_mut(id) {
             match &mut u.start {
                 Start::Airborne { alt_ft, kts } => {
@@ -959,17 +1003,15 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                         ui.add(egui::DragValue::new(kts).range(60..=1200).speed(5).suffix(" kt"));
                     });
                 }
-                Start::Ground { base } | Start::Carrier { base } => {
-                    dim(
-                        ui,
-                        t!("cust-starts-at", base = object_name(world, (*base).max(0) as usize)),
-                    );
-                }
+                Start::Ground { .. } | Start::Carrier { .. } => {}
             }
         }
     }
-    heading_box(ui, e, tables, id);
-    if let Some(u) = e.mission.unit_mut(id) {
+    // (A forward point lies one way, from the start on.)
+    if !u.is_farp() {
+        heading_box(ui, e, tables, id);
+    }
+    if let Some(u) = e.mission.unit_mut(id).filter(|u| !u.is_farp()) {
         section(ui, t!("cust-delay"));
         ui.add(egui::DragValue::new(&mut u.delay_min).range(0..=600).suffix(" min"));
     }
@@ -979,7 +1021,9 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
     route_card(ui, e, world, tables, id);
     ui.add_space(10.0);
     if ui.add(big_button(t!("cust-delete-unit")).icon(icon::DELETE)).clicked() {
+        let base = e.mission.unit(id).and_then(Unit::as_base);
         e.mission.remove_unit(id);
+        e.leave_base(base, world, tables);
         e.selected = Selection::None;
         e.tool = Tool::Select;
     }
@@ -1100,6 +1144,16 @@ fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &
             m.looped = looped;
         }
     }
+    let heli = helicopter(&u.kind, tables);
+    // The bases it may land at, and their names.
+    let bases: Vec<(i16, BaseAt)> = e
+        .mission
+        .bases(world)
+        .into_iter()
+        .filter_map(|b| Some((b, e.mission.base_at(world, b)?)))
+        .collect();
+    let names: Vec<(i16, String)> =
+        bases.iter().map(|&(b, _)| (b, base_name(&e.mission, world, b))).collect();
     let mut remove = None;
     let mut pick = None;
     let kinds: &[&str] = if air { &Action::KINDS } else { &["continue", "hold"] };
@@ -1136,15 +1190,18 @@ fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &
                             "sead" => Action::Sead { minutes: 20, radius_km: 60 },
                             "hold" => Action::Hold { minutes: 5 },
                             "land" => {
-                                let base = stealth_mission::custom::bases(world)
-                                    .into_iter()
-                                    .min_by_key(|&b| {
-                                        let o = world.objects[b];
+                                // (No aeroplane lands at the helicopters' forward points.)
+                                let base = bases
+                                    .iter()
+                                    .filter(|b| heli || b.1.flags & F::FARP == 0)
+                                    .min_by_key(|(_, o)| {
                                         ((o.x - w.x) as i64).pow(2) + ((o.y - w.y) as i64).pow(2)
                                     })
-                                    .unwrap_or(0);
-                                (w.x, w.y) = (world.objects[base].x, world.objects[base].y);
-                                Action::Land { base: base as i16 }
+                                    .copied();
+                                if let Some((_, at)) = base {
+                                    (w.x, w.y) = (at.x, at.y);
+                                }
+                                Action::Land { base: base.map_or(-1, |b| b.0) }
                             }
                             _ => Action::Continue,
                         };
@@ -1181,10 +1238,8 @@ fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &
                         });
                     }
                     Action::Land { base } => {
-                        dim(
-                            ui,
-                            t!("cust-lands-at", base = object_name(world, (*base).max(0) as usize)),
-                        );
+                        let name = names.iter().find(|n| n.0 == *base).map(|n| n.1.clone());
+                        dim(ui, t!("cust-lands-at", base = name.unwrap_or_else(|| "?".into())));
                     }
                     Action::Continue => {}
                 }

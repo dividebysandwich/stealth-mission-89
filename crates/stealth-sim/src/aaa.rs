@@ -295,6 +295,9 @@ pub enum GroundKind {
     SiteHawk,
     /// A launcher of such a battery (what it looks like is its battery's system).
     SamLauncher,
+    /// A custom mission's forward arming and refuelling point: a base of its side's helicopters
+    /// (the world object that goes with it, `carried.rs`), three pads with fuel, tents and trucks.
+    Farp,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -463,6 +466,7 @@ impl GroundKind {
             GroundKind::SiteSa22 => "SA-22",
             GroundKind::SiteHawk => "Hawk",
             GroundKind::SamLauncher => "SAM launcher",
+            GroundKind::Farp => "FARP",
         }
     }
 
@@ -567,6 +571,7 @@ impl GroundKind {
                 | GroundKind::DroneFactory
                 | GroundKind::TankFactory
                 | GroundKind::Headquarters
+                | GroundKind::Farp
         )
     }
 
@@ -577,6 +582,7 @@ impl GroundKind {
             GroundKind::AmmoDepot | GroundKind::FuelDepot | GroundKind::Headquarters => 70.0,
             GroundKind::DroneFactory => 85.0,
             GroundKind::PowerPlant | GroundKind::TankFactory => 115.0,
+            GroundKind::Farp => 160.0,
             _ => return None,
         })
     }
@@ -955,6 +961,7 @@ fn blast_radius(kind: GroundKind) -> f64 {
         k if k.carrier() => IFV_BLAST,
         GroundKind::AmmoDepot | GroundKind::FuelDepot => 3.0,
         GroundKind::Headquarters => 2.5,
+        GroundKind::Farp => 3.0,
         GroundKind::PowerPlant => 4.0,
         GroundKind::DroneFactory | GroundKind::TankFactory => 4.5,
         _ => 4.0,
@@ -1560,7 +1567,8 @@ impl Sim {
                 | GroundKind::SiteSa21
                 | GroundKind::SiteSa22
                 | GroundKind::SiteHawk
-                | GroundKind::SamLauncher => {}
+                | GroundKind::SamLauncher
+                | GroundKind::Farp => {}
             }
         }
         self.units = units;

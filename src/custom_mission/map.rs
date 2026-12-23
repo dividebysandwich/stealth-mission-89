@@ -11,7 +11,7 @@ use stealth_mission::custom::{
 };
 use stealth_mission::world::flags as F;
 
-use super::editor::{Editor, Selection, Tool, unit_name, waypoint_at};
+use super::editor::{Editor, Selection, Tool, waypoint_at};
 use super::{Tables, compass};
 use crate::app6::Affiliation;
 use crate::campaign::shell;
@@ -194,9 +194,7 @@ pub fn map(
                 let (x, y) = span.clamp(p.x as i32, p.y as i32, 0x40);
                 match grab {
                     Grab::Unit(id) => {
-                        if let Some(u) = e.mission.unit_mut(id) {
-                            (u.x, u.y) = (x, y);
-                        }
+                        e.mission.move_unit(id, x, y);
                     }
                     Grab::Heading(id) => {
                         let centre = units_pos.iter().find(|u| u.0 == id).map(|u| u.1);
@@ -406,7 +404,7 @@ pub fn map(
         let selected = e.selected == Selection::Unit(u.id);
         let colour = unit_colour(u);
         let (heading, editable) = compass::facing(u, runway);
-        if selected {
+        if selected && !u.is_farp() {
             // Its compass, the heading's handle on the ring.
             let r = compass::RADIUS;
             painter.circle_filled(p, r, egui::Color32::BLACK.gamma_multiply(0.35));
@@ -425,7 +423,7 @@ pub fn map(
         if selected {
             painter.circle_stroke(p, 13.0, egui::Stroke::new(1.5, BRIGHT));
         }
-        let name = unit_name(u, tables);
+        let name = super::editor::label_of(m, u, tables);
         if e.view.scale < 32.0 || selected {
             painter.text(
                 p + egui::vec2(if selected { compass::RADIUS + 14.0 } else { 11.0 }, 0.0),
@@ -536,7 +534,10 @@ fn unit_symbol(p: &egui::Painter, at: egui::Pos2, u: &Unit, heading: u16, colour
             p.add(egui::Shape::convex_polygon(pts, fill, stroke));
         }
         UnitKind::Ground { kind, .. } => {
-            p.line_segment([at, at + ahead * 15.0], stroke);
+            // (A forward point always lies the same way.)
+            if !u.is_farp() {
+                p.line_segment([at, at + ahead * 15.0], stroke);
+            }
             let r = egui::Rect::from_center_size(at, egui::vec2(12.0, 9.0));
             p.rect(
                 r,
@@ -546,7 +547,13 @@ fn unit_symbol(p: &egui::Painter, at: egui::Pos2, u: &Unit, heading: u16, colour
                 egui::StrokeKind::Middle,
             );
             let k = stealth_sim::custom::ground_kind(kind);
-            if k.is_some_and(|k| k.structure()) {
+            if u.is_farp() {
+                // A helicopter pad's H.
+                let (dx, dy) = (egui::vec2(3.0, 0.0), egui::vec2(0.0, 3.0));
+                p.line_segment([at - dx - dy, at - dx + dy], stroke);
+                p.line_segment([at + dx - dy, at + dx + dy], stroke);
+                p.line_segment([at - dx, at + dx], stroke);
+            } else if k.is_some_and(|k| k.structure()) {
                 p.line_segment([r.left_top(), r.right_bottom()], stroke);
                 p.line_segment([r.right_top(), r.left_bottom()], stroke);
             } else if k.is_some_and(|k| k.ship()) {

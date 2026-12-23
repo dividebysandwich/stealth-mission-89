@@ -510,6 +510,88 @@ fn a_sam_battery_stands_where_it_is_placed() {
     assert!(custom(&s).done[0]);
 }
 
+/// A helicopter's AI type.
+fn heli() -> UnitKind {
+    let t = &data().gdata.tables.planes;
+    let p = t.iter().find(|p| p.name.contains("AH-64")).expect("a helicopter");
+    UnitKind::Aircraft { ty: p.id.clone(), count: 2 }
+}
+
+#[test]
+fn helicopters_start_and_land_at_a_placed_farp() {
+    let b = world(CE).objects[field(CE, true)];
+    let (x, y) = (b.x + 20 * KM, b.y + 3 * KM);
+    let farp =
+        |id, x, y| unit(id, Side::Blue, x, y, UnitKind::Ground { kind: "Farp".into(), count: 1 });
+    let mut cm = CustomMission::new(&data().gdata, CE, Default::default());
+    cm.units = vec![farp(5, x, y), farp(7, x + 10 * KM, y)];
+    let (first, second) = (cm.units[0].as_base().unwrap(), cm.units[1].as_base().unwrap());
+    let w = world(CE);
+    // A helicopter snaps to it, an aeroplane does not, nor does the other side's helicopter.
+    let farps = SnapTo::Field { farp: true };
+    assert_eq!(snap_to_base(&cm, w, x + 9, y, Side::Blue, farps), Some((first, false)));
+    let field_only = snap_to_base(&cm, w, x, y, Side::Blue, SnapTo::Field { farp: false });
+    assert!(field_only.unwrap().0 < PLACED_BASE);
+    assert!(snap_to_base(&cm, w, x, y, Side::Red, farps).unwrap().0 < PLACED_BASE);
+    // The player on one, two helicopters from it to the other.
+    let start = Start::Ground { base: first };
+    let player = UnitKind::Player { aircraft: "ah64".into(), wingmen: 0 };
+    cm.units.push(Unit { start, ..unit(1, Side::Blue, x, y, player) });
+    let land = Waypoint { action: Action::Land { base: second }, ..Waypoint::at(x + 10 * KM, y) };
+    cm.units.push(Unit { start, route: vec![land], ..unit(2, Side::Blue, x, y, heli()) });
+    cm.primary = vec![TargetRef::Object(field(CE, false) as i16)];
+    assert_eq!(cm.validate(w), vec![]);
+    // Moved, everything there goes along; removed, it is missed.
+    let mut moved = cm.clone();
+    moved.move_unit(5, x + 64, y);
+    assert!(moved.units.iter().filter(|u| u.x == x + 64).count() == 3);
+    moved.remove_unit(7);
+    assert_eq!(moved.unit(2).unwrap().route[0].action, Action::Continue);
+    moved.remove_unit(5);
+    assert_eq!(moved.validate(w), vec![Issue::NoBase(1), Issue::NoBase(2)]);
+
+    let m = to_mission(&data().gdata, &cm, "Test").unwrap();
+    assert_eq!(m.takeoff.name, "FARP Alpha");
+    let mut s = sim(&m);
+    let ps = s.start_state();
+    assert!(ps.on_ground);
+    assert_eq!((ps.x >> 5, 0x8000 - (ps.y >> 5)), (x, y));
+    let up = |s: &Sim| -> Vec<FlightUnit> {
+        let slots: Vec<usize> = custom(s).air.iter().filter_map(|a| a.slot).collect();
+        slots.into_iter().map(|i| s.flights()[i].clone()).collect()
+    };
+    let near = |u: &FlightUnit, x: i32| (u.x - x).abs() < 10 && (u.y - y).abs() < 10;
+    assert!(near(&up(&s)[0], x), "off its pad: {:?}", up(&s)[0]);
+    // Both come down on the other one's yard.
+    let mut down = Vec::new();
+    for _ in 0..400 * 15 {
+        for e in s.step(&ps, 15) {
+            if let SimEvent::CampaignFlightLanded { x: lx, y: ly, .. } = e {
+                down.push((lx - x - 10 * KM, ly - y));
+            }
+        }
+    }
+    assert_eq!(down.len(), 2);
+    assert!(down.iter().all(|d| d.0.abs() < 6 && d.1.abs() < 6), "short of it: {down:?}");
+}
+
+#[test]
+fn a_placed_farp_is_bombed_like_a_building() {
+    let b = world(CE).objects[field(CE, true)];
+    let farp = UnitKind::Ground { kind: "Farp".into(), count: 1 };
+    let m = mission(CE, vec![unit(2, Side::Red, b.x + 8 * KM, b.y, farp)]);
+    let mut s = sim(&m);
+    let object = world(CE).objects.len();
+    let k = s.carrier_of(object).unwrap();
+    let ps = s.start_state();
+    s.step(&ps, 15);
+    assert!(!custom(&s).done[0]);
+    s.units_mut()[k].destroyed = true;
+    s.step(&ps, 15);
+    assert!(custom(&s).done[0]);
+    assert!(s.objects()[object].flags & oflags::DESTROYED != 0);
+}
+
 /// The player at `base` made blue (whoever's it was) rolls along its runway and climbs out:
 /// what ended the mission meanwhile, if anything.
 fn take_off_from(theater: usize, base: usize) -> Option<i32> {

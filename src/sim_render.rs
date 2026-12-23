@@ -247,6 +247,7 @@ fn placed_model(k: stealth_sim::aaa::GroundKind) -> Option<u16> {
         K::MissileBoat => 3,
         K::CargoShip => 4,
         K::Tanker => 5,
+        K::Farp => 6,
         _ => return None,
     })
 }

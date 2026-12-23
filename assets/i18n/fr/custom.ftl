@@ -98,6 +98,7 @@ cust-battery = Batterie { $system }
 cust-red-sam-sites = Une batterie de cette liste se place n'importe où, ses lanceurs autour de son radar. Les sites SAM propres au théâtre peuvent aussi être activés : cliquez dessus sur la carte.
 cust-help-place = Cliquez sur la carte pour le placer.
 cust-help-units = Choisissez une unité, puis cliquez sur la carte pour la placer.
+cust-in-water = Ceci se trouve dans l'eau : sa place est à terre.
 cust-ship-aground = Ce navire ou une partie de sa route est à terre : les navires ont besoin d'eau.
 cust-help-route = Cliquez sur la carte pour ajouter des waypoints. ESC pour terminer.
 cust-help-pick = Cliquez sur la cible sur la carte.

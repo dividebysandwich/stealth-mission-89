@@ -32,6 +32,10 @@ pub fn label(heading: u16) -> String {
 /// sets off along its route, an aircraft on a base points along its runway (`runway`: the
 /// theater's).
 pub fn facing(u: &Unit, runway: u16) -> (u16, bool) {
+    // (A forward arming and refuelling point lies one way.)
+    if u.is_farp() {
+        return (0, false);
+    }
     match (&u.kind, u.start) {
         (UnitKind::Ground { .. }, _) => {
             let first = u

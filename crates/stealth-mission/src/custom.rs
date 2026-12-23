@@ -34,6 +34,19 @@ pub const MAX_VEHICLES: u8 = 8;
 pub const MAX_UNITS: usize = 200;
 pub const MAX_WAYPOINTS: usize = 32;
 
+/// `GroundKind`'s name of a placed forward arming and refuelling point: a ground unit that is a
+/// base of its side's helicopters.
+pub const FARP: &str = "Farp";
+/// A base ([`Start`], [`Action::Land`]) from here on is a placed one: this + its unit's id. Below
+/// it is an object of the theater's world.
+pub const PLACED_BASE: i16 = 0x4000;
+/// What the placed ones are called, in the order they were placed.
+const FARP_NAMES: [&str; 26] = [
+    "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett",
+    "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango",
+    "Uniform", "Victor", "Whiskey", "X-ray", "Yankee", "Zulu",
+];
+
 /// A side of the war.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Side {
@@ -275,6 +288,28 @@ pub struct Unit {
     pub looped: bool,
 }
 
+impl Unit {
+    /// It is a forward arming and refuelling point.
+    pub fn is_farp(&self) -> bool {
+        matches!(&self.kind, UnitKind::Ground { kind, .. } if kind == FARP)
+    }
+
+    /// The base it is to the units that start and land there.
+    pub fn as_base(&self) -> Option<i16> {
+        self.is_farp().then(|| PLACED_BASE.saturating_add(self.id.min(0x3FFF) as i16))
+    }
+}
+
+/// A base of a mission: the theater's, or a placed forward arming and refuelling point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BaseAt {
+    pub x: i32,
+    pub y: i32,
+    pub owner: Owner,
+    /// Object flags (`world::flags`).
+    pub flags: i16,
+}
+
 /// A mission made in the editor (the saved and exported file).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomMission {
@@ -425,15 +460,85 @@ impl CustomMission {
         }
     }
 
+    /// Base `b` as the units refer to it (None: there is no such base).
+    pub fn base_at(&self, world: &MissionWorld, b: i16) -> Option<BaseAt> {
+        if b >= PLACED_BASE {
+            let u = self.units.iter().find(|u| u.as_base() == Some(b))?;
+            let owner = if u.side.blue() { Owner::Blue } else { Owner::Red };
+            return Some(BaseAt { x: u.x, y: u.y, owner, flags: F::FARP });
+        }
+        let i = usize::try_from(b).ok()?;
+        let o = world.objects.get(i).filter(|o| is_base(o.flags))?;
+        Some(BaseAt { x: o.x, y: o.y, owner: self.owner(world, i), flags: o.flags })
+    }
+
+    /// All its bases: the theater's and the placed.
+    pub fn bases(&self, world: &MissionWorld) -> Vec<i16> {
+        let placed = self.units.iter().filter_map(Unit::as_base);
+        bases(world).into_iter().map(|i| i as i16).chain(placed).collect()
+    }
+
+    /// The name of the forward arming and refuelling point unit `id` is ("Alpha").
+    pub fn farp_name(&self, id: u32) -> Option<&'static str> {
+        self.unit(id).filter(|u| u.is_farp())?;
+        let before = self.units.iter().filter(|u| u.is_farp() && u.id < id).count();
+        Some(FARP_NAMES[before % FARP_NAMES.len()])
+    }
+
+    /// Moves unit `id`; what starts and lands at it goes along.
+    pub fn move_unit(&mut self, id: u32, x: i32, y: i32) {
+        let Some(u) = self.unit_mut(id) else { return };
+        (u.x, u.y) = (x, y);
+        let Some(b) = u.as_base() else { return };
+        for u in &mut self.units {
+            if u.start.base() == Some(b) {
+                (u.x, u.y) = (x, y);
+            }
+            for w in u.route.iter_mut().filter(|w| w.action == Action::Land { base: b }) {
+                (w.x, w.y) = (x, y);
+            }
+        }
+    }
+
+    /// The placed bases as the objects they are in the mission's world (`carried`: unit id, its
+    /// object).
+    fn placed_bases_resolved(&self, carried: &[(u32, u16)]) -> Self {
+        let mut m = self.clone();
+        let object: Vec<(i16, i16)> = self
+            .units
+            .iter()
+            .filter_map(|u| Some((u.as_base()?, carried.iter().find(|c| c.0 == u.id)?.1 as i16)))
+            .collect();
+        let at = |b: i16| object.iter().find(|o| o.0 == b).map(|o| o.1);
+        for u in &mut m.units {
+            if let Start::Ground { base } = &mut u.start
+                && *base >= PLACED_BASE
+            {
+                *base = at(*base).unwrap_or(-1);
+            }
+            for w in &mut u.route {
+                if let Action::Land { base } = w.action
+                    && base >= PLACED_BASE
+                {
+                    // (Gone since: it flies on, home at the end.)
+                    w.action = at(base).map_or(Action::Continue, |base| Action::Land { base });
+                }
+            }
+        }
+        m
+    }
+
     /// Remove a unit and everything that refers to it.
     pub fn remove_unit(&mut self, id: u32) {
+        let base = self.unit(id).and_then(Unit::as_base);
         self.units.retain(|u| u.id != id);
         let gone = TargetRef::Unit(id);
         self.primary.retain(|t| *t != gone);
         self.secondary.retain(|t| *t != gone);
         for u in &mut self.units {
             for w in &mut u.route {
-                if w.action == Action::Attack(gone) {
+                let landing = base.is_some_and(|base| w.action == Action::Land { base });
+                if w.action == Action::Attack(gone) || landing {
                     w.action = Action::Continue;
                 }
             }
@@ -475,14 +580,13 @@ impl CustomMission {
             if u.kind.is_air()
                 && let Some(b) = u.start.base()
             {
-                let base = (b >= 0).then(|| world.objects.get(b as usize)).flatten();
-                match base {
-                    Some(o) if is_base(o.flags) => {
-                        if self.owner(world, b as usize).side().is_some_and(|s| s != u.side) {
+                match self.base_at(world, b) {
+                    Some(at) => {
+                        if at.owner.side().is_some_and(|s| s != u.side) {
                             issues.push(Issue::EnemyBase(u.id));
                         }
                     }
-                    _ => issues.push(Issue::NoBase(u.id)),
+                    None => issues.push(Issue::NoBase(u.id)),
                 }
             }
         }
@@ -538,9 +642,9 @@ pub enum SnapTo {
     Carrier,
 }
 
-/// The base nearest (x, y) to start from, preferring one of `side`'s (or a neutral one):
-/// None when the theater has no such base at all. The second value: it is the other side's
-/// (none of the side's own was found).
+/// The base nearest (x, y) to start from ([`CustomMission::base_at`]), preferring one of
+/// `side`'s (or a neutral one): None when the theater has no such base at all. The second
+/// value: it is the other side's (none of the side's own was found).
 pub fn snap_to_base(
     m: &CustomMission,
     world: &MissionWorld,
@@ -548,26 +652,19 @@ pub fn snap_to_base(
     y: i32,
     side: Side,
     to: SnapTo,
-) -> Option<(usize, bool)> {
-    let fits = |i: usize| {
-        let f = world.objects[i].flags;
-        match to {
-            SnapTo::Carrier => f & F::CARRIER != 0,
-            SnapTo::Field { farp } => {
-                f & F::AIRFIELD != 0 && f & F::CARRIER == 0 || farp && f & F::FARP != 0
-            }
+) -> Option<(i16, bool)> {
+    let fits = |f: i16| match to {
+        SnapTo::Carrier => f & F::CARRIER != 0,
+        SnapTo::Field { farp } => {
+            f & F::AIRFIELD != 0 && f & F::CARRIER == 0 || farp && f & F::FARP != 0
         }
     };
-    let candidates: Vec<usize> = bases(world).into_iter().filter(|&i| fits(i)).collect();
-    let pos = |i: usize| (world.objects[i].x, world.objects[i].y);
-    let nearest = |list: &mut dyn Iterator<Item = usize>| list.min_by_key(|&i| d2(pos(i), (x, y)));
-    let own = nearest(
-        &mut candidates.iter().copied().filter(|&i| m.owner(world, i).side() != Some(side.other())),
-    );
-    match own {
-        Some(i) => Some((i, false)),
-        None => nearest(&mut candidates.iter().copied()).map(|i| (i, true)),
-    }
+    m.bases(world)
+        .into_iter()
+        .filter_map(|b| Some((b, m.base_at(world, b).filter(|at| fits(at.flags))?)))
+        .map(|(b, at)| (at.owner.side() == Some(side.other()), d2((at.x, at.y), (x, y)), b))
+        .min()
+        .map(|(other, _, b)| (b, other))
 }
 
 /// A unit's spawn and route, resolved for the simulation (aircraft and ground units, not the
@@ -650,7 +747,13 @@ pub fn target_name(
                 .iter()
                 .find(|p| p.id == *ty)
                 .map_or_else(|| ty.clone(), |p| p.name.clone()),
-            Some(UnitKind::Ground { kind, .. }) => kind.clone(),
+            Some(UnitKind::Ground { kind, .. }) => {
+                let farp = cm.units.iter().find(|u| TargetRef::Unit(u.id) == t && u.is_farp());
+                match farp.and_then(|u| cm.farp_name(u.id)) {
+                    Some(name) => format!("FARP {name}"),
+                    None => carried(kind).map_or_else(|| kind.clone(), |c| c.name.to_string()),
+                }
+            }
             Some(UnitKind::Player { .. }) | None => String::new(),
         },
         TargetRef::Object(i) => {
@@ -678,8 +781,8 @@ pub struct Carried {
     pub name: &'static str,
     /// Its radar (`assets/sim/units.ron` `radars` id), "none" without.
     pub radar: &'static str,
-    /// What the weapons take it for (`TARGET_CLASSES`: 8 a radar, 12 and 13 a small and a
-    /// large ship).
+    /// What the weapons take it for (`TARGET_CLASSES`: 3 a building, 8 a radar, 12 and 13 a
+    /// small and a large ship).
     pub class: u8,
     pub flags: i16,
 }
@@ -708,6 +811,7 @@ pub fn carried(kind: &str) -> Option<Carried> {
         "MissileBoat" => ship("Missile boat", "san5", 12),
         "CargoShip" => ship("Cargo ship", "none", 13),
         "Tanker" => ship("Tanker", "none", 13),
+        FARP => Carried { name: "FARP", radar: "none", class: 3, flags: F::FARP },
         _ => return None,
     })
 }
@@ -729,7 +833,7 @@ fn add_carried(
         let Some(shape) = of(c.class).or_else(small) else { continue };
         let radar = tables.radars.iter().position(|r| r == c.radar && !u.side.blue()).unwrap_or(0);
         w.names.resize(w.names.len().max(crate::world::TABLE), String::new());
-        w.names.push(c.name.to_string());
+        w.names.push(cm.farp_name(u.id).unwrap_or(c.name).to_string());
         let mut o = WorldObject {
             name: (w.names.len() - 1) as i16,
             x: u.x,
@@ -760,7 +864,6 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     if let Some(i) = issues.first() {
         bail!("the mission cannot be flown: {i:?}");
     }
-    let player = cm.player().expect("validated");
     let (hour, minute) = (cm.time.0.min(23), cm.time.1.min(59));
     let settings = MissionSettings {
         theater,
@@ -784,6 +887,8 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     m.world = stock;
     apply_world(&mut m.world, cm, &data.tables);
     let carried = add_carried(&mut m.world, cm, &data.tables);
+    let cm = &cm.placed_bases_resolved(&carried);
+    let player = cm.player().expect("validated");
 
     // The player's start: the base he starts at, else (in the air) the nearest of his side's.
     let w = &m.world;
@@ -791,7 +896,11 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         bases(w)
             .into_iter()
             .filter(|&i| w.objects[i].flags & (F::FRIENDLY | F::NEUTRAL) != 0)
-            .min_by_key(|&i| d2((w.objects[i].x, w.objects[i].y), (x, y)))
+            .min_by_key(|&i| {
+                // (A helicopters' forward point only where there is nothing else.)
+                let o = &w.objects[i];
+                (o.flags & F::FARP != 0, d2((o.x, o.y), (x, y)))
+            })
     };
     let start = match player.start.base() {
         Some(b) => b.max(0) as usize,
@@ -1011,10 +1120,11 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
             blue: u.side.blue(),
             x: u.x,
             y: u.y,
-            heading: u.heading % 360,
+            heading: if u.is_farp() { 0 } else { u.heading % 360 },
             kind,
             start: u.start,
-            delay_s: u.delay_min as u32 * 60,
+            // (A base is there from the start.)
+            delay_s: if u.is_farp() { 0 } else { u.delay_min as u32 * 60 },
             route: u.route.iter().take(MAX_WAYPOINTS).copied().collect(),
             looped: u.looped && u.route.len() >= 2,
             object: carried.iter().find(|c| c.0 == u.id).map(|c| c.1),

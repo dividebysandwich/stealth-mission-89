@@ -101,6 +101,7 @@ cust-battery = Batterija { $system }
 cust-red-sam-sites = Batterija minn din il-lista tista' toqgħod kullimkien, bil-lanċaturi madwar ir-radar tagħha. Jistgħu jinxtegħlu wkoll is-siti SAM tat-teatru stess: ikklikkja fuq wieħed fuq il-mappa.
 cust-help-place = Ikklikkja fuq il-mappa biex tqiegħdu.
 cust-help-units = Agħżel unità, imbagħad ikklikkja fuq il-mappa biex tqiegħedha.
+cust-in-water = Dan qiegħed fl-ilma: postu fuq l-art.
 cust-ship-aground = Dan il-bastiment jew parti mir-rotta tiegħu qiegħed fuq l-art: il-bastimenti jeħtieġu l-ilma.
 cust-help-route = Ikklikkja fuq il-mappa biex iżżid punti tar-rotta. ESC meta tlesti.
 cust-help-pick = Ikklikkja l-mira fuq il-mappa.

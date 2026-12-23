@@ -99,6 +99,7 @@ cust-battery = Bitnica { $system }
 cust-red-sam-sites = Baterija s ovog popisa može stajati bilo gdje, s lanserima oko svog radara. Mogu se uključiti i vlastiti SAM položaji bojišta: kliknite na jedan na karti.
 cust-help-place = Kliknite na kartu da ga postavite.
 cust-help-units = Odaberite postrojbu, zatim kliknite na kartu da je postavite.
+cust-in-water = Ovo stoji u vodi: mjesto mu je na kopnu.
 cust-ship-aground = Ovaj brod ili dio njegove rute je na kopnu: brodovi trebaju vodu.
 cust-help-route = Klikanjem na kartu dodajte waypointe. ESC za kraj.
 cust-help-pick = Kliknite cilj na karti.

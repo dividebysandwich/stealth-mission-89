@@ -99,6 +99,7 @@ cust-battery = { $system } baterija
 cust-red-sam-sites = Šī saraksta baterija var atrasties jebkur, palaišanas iekārtas ap tās radaru. Var ieslēgt arī paša reģiona SAM pozīcijas: noklikšķiniet uz kādas kartē.
 cust-help-place = Noklikšķiniet kartē, lai to izvietotu.
 cust-help-units = Izvēlieties vienību, tad noklikšķiniet kartē, lai to izvietotu.
+cust-in-water = Tas atrodas ūdenī: tā vieta ir uz sauszemes.
 cust-ship-aground = Šis kuģis vai daļa tā maršruta ir uz sauszemes: kuģiem vajag ūdeni.
 cust-help-route = Noklikšķiniet kartē, lai pievienotu maršruta punktus. ESC — pabeigt.
 cust-help-pick = Noklikšķiniet uz mērķa kartē.

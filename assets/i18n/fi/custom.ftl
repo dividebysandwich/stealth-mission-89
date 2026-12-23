@@ -98,6 +98,7 @@ cust-battery = { $system }-patteri
 cust-red-sam-sites = Tämän luettelon patteri voi seistä missä tahansa, laukaisulavetit tutkansa ympärillä. Myös alueen omat SAM-asemat voi kytkeä päälle: napsauta asemaa kartalla.
 cust-help-place = Napsauta karttaa sijoittaaksesi sen.
 cust-help-units = Valitse yksikkö ja napsauta sitten karttaa sijoittaaksesi sen.
+cust-in-water = Tämä on vedessä: sen paikka on maalla.
 cust-ship-aground = Tämä laiva tai osa sen reitistä on maalla: laivat tarvitsevat vettä alleen.
 cust-help-route = Napsauta karttaa lisätäksesi reittipisteitä. ESC lopettaa.
 cust-help-pick = Napsauta kohdetta kartalla.

@@ -98,6 +98,7 @@ cust-battery = { $system } patarei
 cust-red-sam-sites = Selle loendi patarei võib seista kõikjal, laskeseadmed radari ümber. Sisse saab lülitada ka sõjatandri enda SAM-positsioone: klõpsa kaardil mõnda.
 cust-help-place = Klõpsa kaardil, et see paigutada.
 cust-help-units = Vali üksus, seejärel klõpsa kaardil, et see paigutada.
+cust-in-water = See asub vees: selle koht on maismaal.
 cust-ship-aground = See laev või osa selle teekonnast on maismaal: laevad vajavad vett.
 cust-help-route = Klõpsa kaardil, et lisada marsruudipunkte. ESC lõpetab.
 cust-help-pick = Klõpsa kaardil sihtmärgil.

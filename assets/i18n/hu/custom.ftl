@@ -98,6 +98,7 @@ cust-battery = { $system } üteg
 cust-red-sam-sites = A lista ütegei bárhol állhatnak, indítóállványaik a radarjuk körül. A hadszíntér saját SAM-állásai is bekapcsolhatók: kattints egyre a térképen.
 cust-help-place = Kattints a térképre az elhelyezéshez.
 cust-help-units = Válassz egy egységet, aztán kattints a térképre az elhelyezéséhez.
+cust-in-water = Ez a vízben áll: a szárazföldön a helye.
 cust-ship-aground = Ez a hajó vagy útvonalának egy része a szárazföldön van: a hajóknak víz kell.
 cust-help-route = Kattints a térképre waypointok hozzáadásához. ESC, ha kész.
 cust-help-pick = Kattints a célpontra a térképen.

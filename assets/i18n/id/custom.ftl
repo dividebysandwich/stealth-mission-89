@@ -95,6 +95,7 @@ cust-battery = Baterai { $system }
 cust-red-sam-sites = Baterai dari daftar ini dapat berdiri di mana saja, peluncurnya mengelilingi radarnya. Situs SAM milik wilayah itu sendiri juga dapat diaktifkan: klik salah satunya di peta.
 cust-help-place = Klik di peta untuk menempatkannya.
 cust-help-units = Pilih unit, lalu klik di peta untuk menempatkannya.
+cust-in-water = Ini berada di air: tempatnya di darat.
 cust-ship-aground = Kapal ini atau sebagian rutenya berada di darat: kapal memerlukan air.
 cust-help-route = Klik di peta untuk menambah waypoint. ESC jika selesai.
 cust-help-pick = Klik sasaran di peta.

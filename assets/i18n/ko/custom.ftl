@@ -95,6 +95,7 @@ cust-battery = { $system } 포대
 cust-red-sam-sites = 이 목록의 포대는 어디에나 배치할 수 있으며 발사대가 레이더를 둘러쌉니다. 전역에 원래 있는 SAM 기지도 지도에서 클릭해 켤 수 있습니다.
 cust-help-place = 지도를 클릭해 배치하십시오.
 cust-help-units = 유닛을 고른 뒤 지도를 클릭해 배치하십시오.
+cust-in-water = 물 위에 있습니다. 육지에 배치해야 합니다.
 cust-ship-aground = 이 함선 또는 경로의 일부가 육지에 있습니다. 함선은 물 위에 있어야 합니다.
 cust-help-route = 지도를 클릭해 웨이포인트를 추가하십시오. 끝나면 ESC.
 cust-help-pick = 지도에서 목표를 클릭하십시오.

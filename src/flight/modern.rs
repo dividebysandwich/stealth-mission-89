@@ -1683,8 +1683,8 @@ pub(super) fn step(
         } else {
             roll_stick
         };
-        let yaw_rate =
-            steer * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6).min(super::taxi_yaw_limit(along));
+        let yaw_rate = steer
+            * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6).min(super::taxi_yaw_limit(along));
         a.orientation = Aircraft::from_euler(heading + yaw_rate * dt, new_pitch, sr);
         // Lift off once the lift and the nozzles' thrust exceed the weight.
         let climb = ((n_lift * new_pitch.cos() + thrust * thrust_dir.y - 1.0) * G).max(0.0) * dt;
