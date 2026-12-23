@@ -78,6 +78,13 @@ pub(crate) fn ground_unit(kind: GroundKind) -> [f64; 3] {
         CivTruck | ArmyTruck => [1.25, 3.6, 3.0],
         Technical => [1.0, 2.7, 2.0],
         Usv => [1.0, 2.8, 1.2],
+        // Ships (tools/models/placed.py).
+        Burke => [11.2, 77.0, 30.0],
+        Destroyer => [7.9, 78.0, 30.0],
+        Frigate => [5.4, 62.0, 15.0],
+        MissileBoat => [4.9, 29.5, 12.0],
+        CargoShip => [12.8, 67.5, 25.0],
+        Tanker => [17.0, 120.0, 22.0],
         // Structures take nothing from gun rounds.
         _ => [6.0, 6.0, 6.0],
     }

@@ -1433,7 +1433,7 @@ impl Sim {
         let blue = self.aaa_blue(center as usize);
         for k in 0..self.units.len() {
             let a = self.units[k];
-            if !a.destroyed && ((a.x - x) as f64).hypot((a.y - y) as f64) < r {
+            if !a.destroyed && !a.kind.ship() && ((a.x - x) as f64).hypot((a.y - y) as f64) < r {
                 self.units[k].destroyed = true;
                 self.units[k].burst = 0;
                 self.msg(text!("sim-destroyed", target = a.kind.name_on(self.aaa_blue(k))));

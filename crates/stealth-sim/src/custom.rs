@@ -164,6 +164,11 @@ pub fn placeable_kinds(blue: bool) -> Vec<GroundKind> {
     } else {
         &[K::T90, K::T72, K::T55, K::Bmp2, K::Btr60, K::ArmyTruck, K::CivTruck, K::Technical]
     };
+    let ships: &[K] = if blue {
+        &[K::Burke, K::CargoShip, K::Tanker]
+    } else {
+        &[K::Destroyer, K::Frigate, K::MissileBoat, K::CargoShip, K::Tanker]
+    };
     let structures = [
         K::AmmoDepot,
         K::FuelDepot,
@@ -172,7 +177,7 @@ pub fn placeable_kinds(blue: bool) -> Vec<GroundKind> {
         K::DroneFactory,
         K::Headquarters,
     ];
-    air_defence.iter().chain(armour).chain(&structures).copied().collect()
+    air_defence.iter().chain(armour).chain(ships).chain(&structures).copied().collect()
 }
 
 impl Sim {
@@ -497,7 +502,7 @@ impl Sim {
             // It faces the way its author set: a vehicle from the start of a column's way, the
             // rest where they stand (the middle of the map unit).
             let missiles = kind.sam_vehicle() || kind.ir_vehicle() || kind.radar_sam();
-            let vehicle = kind.armour() || missiles || kind.supply();
+            let vehicle = kind.armour() || missiles || kind.supply() || kind.ship();
             let [e, n] = crate::ground::metres_of(x, y);
             let mid = if vehicle { 0.0 } else { crate::aaa::M_PER_MAP / 2.0 };
             unit.fine = Some(Fine { e: e + mid, n: n - mid, heading });
@@ -582,11 +587,13 @@ impl Sim {
                             if !over && t >= a.look {
                                 let r = radius_km.max(1) as i32 * 64;
                                 let found = self.recon_target(w.x, w.y, r, f.blue);
-                                if let Some((tx, ty)) = found {
+                                if let Some((tx, ty, ship)) = found {
                                     self.with_flight(i, |f| {
                                         f.goal = (tx, ty);
-                                        f.strike = Some(0);
-                                        f.strike_unit = true;
+                                        // (A ship is attacked as the world object it is.)
+                                        f.strike = Some(ship.map_or(0, |o| o as i32));
+                                        f.strike_unit = ship.is_none();
+                                        f.strike_aaa = false;
                                         f.passes = CAS_PASSES;
                                         f.pass_wait = 0;
                                     });
@@ -855,8 +862,15 @@ impl Sim {
         u.timer = 0x7FFF;
     }
 
-    /// The other side's ground unit nearest (x, y) within `r` map units (its position).
-    fn recon_target(&self, x: i32, y: i32, r: i32, blue: bool) -> Option<(i32, i32)> {
+    /// The other side's ground unit nearest (x, y) within `r` map units: its position, and a
+    /// ship's world object.
+    fn recon_target(
+        &self,
+        x: i32,
+        y: i32,
+        r: i32,
+        blue: bool,
+    ) -> Option<(i32, i32, Option<usize>)> {
         let c = self.campaign.as_ref()?;
         (0..self.units.len())
             .filter(|&k| {
@@ -868,7 +882,10 @@ impl Sim {
             .map(|k| (k, approx(self.units[k].x - x, self.units[k].y - y)))
             .filter(|&(_, d)| d < r)
             .min_by_key(|&(_, d)| d)
-            .map(|(k, _)| (self.units[k].x, self.units[k].y))
+            .map(|(k, _)| {
+                let u = &self.units[k];
+                (u.x, u.y, self.carried_by(k).filter(|_| u.kind.ship()))
+            })
     }
 
     /// The other side's air defence radar to fire at next within `r` map units of (x, y), with

@@ -232,12 +232,22 @@ struct Shot {
     knockout: f64,
 }
 
+/// How fast a ship comes round (rad/s).
+const SHIP_TURN: f64 = 0.03;
+
+/// A ship's heading after `dt` seconds of coming round from `from` to `to` (rad).
+fn come_round(from: f64, to: f64, dt: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    let off = (to - from + pi).rem_euclid(2.0 * pi) - pi;
+    from + off.clamp(-SHIP_TURN * dt, SHIP_TURN * dt)
+}
+
 /// How unit kind `a` fights ground unit kind `b`, if it does. A tank round knocks out an
 /// infantry fighting vehicle with a hit and another tank with one or two; it takes about a
 /// dozen autocannon hits on an infantry fighting vehicle and 20 to 30 on a tank.
 fn shot(a: GroundKind, b: GroundKind) -> Option<Shot> {
-    // The ground war leaves the strategic facilities' buildings to the aircraft.
-    if a.structure() || b.structure() {
+    // The ground war leaves the strategic facilities' buildings and the ships to the aircraft.
+    if a.structure() || b.structure() || a.ship() || b.ship() {
         return None;
     }
     let light = b.tracked_gun() || b.sam_vehicle() || b.radar_sam();
@@ -960,7 +970,8 @@ impl Sim {
         match v.mode {
             ConvoyMode::Halt => {}
             ConvoyMode::March => {
-                v.along += speed * dt;
+                let ship = v.units.first().and_then(|&k| self.units[k as usize].kind.ship_speed());
+                v.along += ship.unwrap_or(speed) * dt;
                 if !v.looped {
                     v.along = v.along.min(length);
                 }
@@ -971,6 +982,11 @@ impl Sim {
                     }
                     let (p, heading) = v.at(v.along - i as f64 * GAP, length);
                     let u = &mut self.units[k];
+                    let heading = match u.fine {
+                        // A ship comes round to its new course in time.
+                        Some(f) if ship.is_some() => come_round(f.heading as f64, heading, dt),
+                        _ => heading,
+                    };
                     place(u, p, heading, span);
                     if u.kind.armour() {
                         u.aim_az = heading as f32;

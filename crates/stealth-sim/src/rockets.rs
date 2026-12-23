@@ -452,8 +452,8 @@ impl Sim {
         let near: Vec<(usize, f64)> = (0..self.units.len())
             .filter_map(|k| {
                 let u = &self.units[k];
-                // (A rocket's warhead does nothing to a building.)
-                if u.destroyed || u.gone || u.kind.structure() {
+                // (A rocket's warhead does nothing to a building; a ship is an object.)
+                if u.destroyed || u.gone || u.kind.structure() || u.kind.ship() {
                     return None;
                 }
                 let (x, y) = u.drawn_xy();

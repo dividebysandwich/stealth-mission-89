@@ -549,6 +549,11 @@ fn unit_symbol(p: &egui::Painter, at: egui::Pos2, u: &Unit, heading: u16, colour
             if k.is_some_and(|k| k.structure()) {
                 p.line_segment([r.left_top(), r.right_bottom()], stroke);
                 p.line_segment([r.right_top(), r.left_bottom()], stroke);
+            } else if k.is_some_and(|k| k.ship()) {
+                // A hull's outline.
+                let keel = at + egui::vec2(0.0, 3.0);
+                p.line_segment([r.left_center(), keel], stroke);
+                p.line_segment([keel, r.right_center()], stroke);
             } else if k.is_some_and(|k| k.armour()) {
                 p.circle_stroke(at, 3.0, stroke);
             } else {

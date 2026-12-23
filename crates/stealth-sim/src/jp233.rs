@@ -385,6 +385,7 @@ impl Sim {
                     && !self.aaa_blue(k)
                     && !matches!(u.kind, GroundKind::Manpads | GroundKind::DroneCenter)
                     && !u.kind.structure()
+                    && !u.kind.ship()
                     && (u.x as f64 - mx).abs() < r_map + 2.0
                     && (u.y as f64 - my).abs() < r_map + 2.0
             })

@@ -3472,12 +3472,17 @@ the theater's own SAM sites stand (each on the side of the airfield nearest it) 
 *Real* air defence (chapter 1.2), the enemy's places have their guns.
 
 **UNITS** page: choose BLUE or RED, a kind (your aircraft, aircraft, helicopters, air defence,
-armour, buildings), then a type, and click on the map to place it. The other side's aircraft types
+armour, ships, buildings), then a type, and click on the map to place it. The other side's aircraft types
 are listed too, under their own side's. The blue air defence is the missile batteries (Patriot,
 NASAMS, I-Hawk: a radar with three launchers), the Gepard, M163, Chaparral and Stinger teams;
 the red one the mobile SAMs (SA-8, SA-9, SA-13 and SA-15, each a vehicle that drives a route like
 a tank and fires on its own), the guns (ZSU-23-4, ZSU-57-2, S-60, KS-19 with its Fire Can radar)
 and SA-14 teams.
+The ships are an Arleigh Burke for blue, a destroyer (SA-N-7), a Krivak frigate (SA-N-4) and a
+missile boat (SA-N-5) for red, and a cargo ship and a tanker for both. They sail their route one at
+a time, at 14 to 25 knots, and need water under them all the way (the card says so when they are on
+land). The blue ones are there to protect: they do not shoot. Bombs, anti-ship missiles and, against
+the missile boat, gun rounds sink a ship as they do the theater's own.
 The enemy's SAM sites stand where the theater has them: click one on the map and choose its system
 on its card (SA-2 to SA-21) to switch it on.
 
@@ -3519,7 +3524,7 @@ aircraft that have a cold start, chapter 3).
 | Continue | Flies on to the next waypoint. |
 | Attack | Attacks the target picked with PICK (click it on the map): bombs or a missile at a building or an airfield, rockets in passes at vehicles, the missiles and the gun at a flight of aircraft; then flies on. |
 | CAP | A combat air patrol round the waypoint for the minutes set: it engages the other side's aircraft within the radius set (and goes for you), then flies on. |
-| Armed recon | Circles the waypoint for the minutes set and attacks the other side's vehicles it finds within the radius, pass after pass, then flies on. |
+| Armed recon | Circles the waypoint for the minutes set and attacks the other side's vehicles and ships it finds within the radius, pass after pass, then flies on. |
 | SEAD | Suppresses the air defences round the waypoint for the minutes set: fires anti-radiation missiles at the other side's radars within the radius, one after another (SAM sites and missile batteries first, then the guns' radars), then flies on. |
 | Hold | Orbits the waypoint for the minutes set (a column halts there). |
 | Land | Flies to the airfield nearest the waypoint and lands. |

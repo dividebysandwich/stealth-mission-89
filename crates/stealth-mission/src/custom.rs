@@ -678,7 +678,8 @@ pub struct Carried {
     pub name: &'static str,
     /// Its radar (`assets/sim/units.ron` `radars` id), "none" without.
     pub radar: &'static str,
-    /// What the weapons take it for (`TARGET_CLASSES`: 8 a radar).
+    /// What the weapons take it for (`TARGET_CLASSES`: 8 a radar, 12 and 13 a small and a
+    /// large ship).
     pub class: u8,
     pub flags: i16,
 }
@@ -686,9 +687,16 @@ pub struct Carried {
 /// The world object of ground unit kind `kind` (`GroundKind`'s name), if it has one.
 pub fn carried(kind: &str) -> Option<Carried> {
     let vehicle = |name, radar| Carried { name, radar, class: 8, flags: 0 };
+    let ship = |name, radar, class| Carried { name, radar, class, flags: F::SHIP };
     Some(match kind {
         "Sa8" => vehicle("SA-8", "sa8"),
         "Sa15" => vehicle("SA-15", "sa15"),
+        "Burke" => ship("Arleigh Burke", "none", 13),
+        "Destroyer" => ship("Destroyer", "san7", 13),
+        "Frigate" => ship("Krivak", "san4", 13),
+        "MissileBoat" => ship("Missile boat", "san5", 12),
+        "CargoShip" => ship("Cargo ship", "none", 13),
+        "Tanker" => ship("Tanker", "none", 13),
         _ => return None,
     })
 }
@@ -704,16 +712,19 @@ fn add_carried(
     for u in &cm.units {
         let UnitKind::Ground { kind, count } = &u.kind else { continue };
         let Some(c) = carried(kind) else { continue };
-        // A shape of the theater's that the weapons take for the same.
-        let class = |s: &u8| s & 0xF == c.class;
-        let Some(shape) = w.shape_class.iter().position(class) else { continue };
+        // A shape of the theater's that the weapons take for the same (some have no large ships).
+        let of = |class: u8| w.shape_class.iter().position(|s| s & 0xF == class);
+        let small = || (c.class == 13).then(|| of(12)).flatten();
+        let Some(shape) = of(c.class).or_else(small) else { continue };
+        let radar = tables.radars.iter().position(|r| r == c.radar && !u.side.blue()).unwrap_or(0);
         w.names.resize(w.names.len().max(crate::world::TABLE), String::new());
         w.names.push(c.name.to_string());
         let mut o = WorldObject {
             name: (w.names.len() - 1) as i16,
             x: u.x,
             y: u.y,
-            unit_type: tables.radars.iter().position(|r| r == c.radar).unwrap_or(0) as i16,
+            // (A site of the theater's is the enemy's.)
+            unit_type: radar as i16,
             flags: c.flags,
             object_idx: shape as i16,
             ..Default::default()

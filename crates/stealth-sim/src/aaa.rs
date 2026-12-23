@@ -268,6 +268,18 @@ pub enum GroundKind {
     Sa8,
     /// SA-15 Gauntlet (9K330 Tor): the same on a tracked one, eight missiles.
     Sa15,
+    /// A custom mission's ships, each a world object that goes with it (`carried.rs`): weapons
+    /// treat it as the theater's ships, by that object. An Arleigh Burke class destroyer.
+    Burke,
+    /// A destroyer with SA-N-7s.
+    Destroyer,
+    /// A Krivak class frigate with SA-N-4s.
+    Frigate,
+    /// A missile boat with SA-N-5s.
+    MissileBoat,
+    /// Merchantmen, on either side.
+    CargoShip,
+    Tanker,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -418,6 +430,12 @@ impl GroundKind {
             GroundKind::Sa13 => "SA-13",
             GroundKind::Sa8 => "SA-8",
             GroundKind::Sa15 => "SA-15",
+            GroundKind::Burke => "Arleigh Burke",
+            GroundKind::Destroyer => "Destroyer",
+            GroundKind::Frigate => "Krivak",
+            GroundKind::MissileBoat => "Missile boat",
+            GroundKind::CargoShip => "Cargo ship",
+            GroundKind::Tanker => "Tanker",
         }
     }
 
@@ -457,12 +475,28 @@ impl GroundKind {
         matches!(self, GroundKind::Sa8 | GroundKind::Sa15)
     }
 
+    /// A ship: afloat, hit and sunk as the world object that goes with it.
+    pub fn ship(self) -> bool {
+        self.ship_speed().is_some()
+    }
+
+    /// How fast a ship goes (m/s).
+    pub fn ship_speed(self) -> Option<f64> {
+        Some(match self {
+            GroundKind::Burke | GroundKind::Destroyer | GroundKind::Frigate => 9.0,
+            GroundKind::MissileBoat => 13.0,
+            GroundKind::CargoShip | GroundKind::Tanker => 7.0,
+            _ => return None,
+        })
+    }
+
     /// No gun and no MANPADS of its own to fire at aircraft: a missile battery's launcher or
     /// radar, a drone command center, a tank or an infantry fighting vehicle (the SA-8 and
     /// SA-15 fire as world objects).
     pub fn unarmed(self) -> bool {
         self.battery().is_some()
             || self.radar_sam()
+            || self.ship()
             || matches!(self, GroundKind::DroneCenter | GroundKind::Usv | GroundKind::FireCan)
             || self.missile_launcher()
             || self.armour()
@@ -556,6 +590,7 @@ impl GroundKind {
             || self.sam_vehicle()
             || self.ir_vehicle()
             || self.radar_sam()
+            || self.ship()
     }
 
     /// A tracked air defence missile vehicle (the Chaparral): its launch station turns and
@@ -1455,7 +1490,13 @@ impl Sim {
                 | GroundKind::FireCan
                 | GroundKind::Chaparral
                 | GroundKind::Sa8
-                | GroundKind::Sa15 => {}
+                | GroundKind::Sa15
+                | GroundKind::Burke
+                | GroundKind::Destroyer
+                | GroundKind::Frigate
+                | GroundKind::MissileBoat
+                | GroundKind::CargoShip
+                | GroundKind::Tanker => {}
             }
         }
         self.units = units;
@@ -1629,7 +1670,8 @@ impl Sim {
         self.sync_carried();
         for k in 0..self.units.len() {
             let u = self.units[k];
-            if u.destroyed {
+            // (A ship is hit as its world object.)
+            if u.destroyed || u.kind.ship() {
                 continue;
             }
             let (ux, uy) = u.map_xy();
@@ -1672,7 +1714,7 @@ impl Sim {
     pub(crate) fn heavy_blast(&mut self, x: i32, y: i32, scale: f64) {
         for k in 0..self.units.len() {
             let u = self.units[k];
-            if u.destroyed || u.gone {
+            if u.destroyed || u.gone || u.kind.ship() {
                 continue;
             }
             let (ux, uy) = u.map_xy();

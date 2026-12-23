@@ -4524,11 +4524,12 @@ pub(crate) fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -
     let objects = c.sim.objects().iter().enumerate().skip(1);
     let objects = objects
         .filter(|&(i, o)| i >= 3 || (o.x, o.y) != (0, 0))
-        // (A SAM vehicle's radar site is the vehicle.)
-        .filter(|&(i, _)| !c.sim.object_carried(i))
+        // (A SAM vehicle's radar site is the vehicle; a ship is its object.)
+        .filter(|&(i, _)| !c.sim.object_carried(i) || c.sim.object_is_ship(i))
         .filter(|(_, o)| o.flags & (oflags::DESTROYED | oflags::AIRFIELD) == 0)
         .map(|(i, o)| (Snap::Object(i), centre(o.x, o.y)));
     let guns = (0..c.sim.units().len())
+        .filter(|&k| !c.sim.units()[k].kind.ship())
         .filter_map(|k| vehicle_at(c, k, ground).map(|at| (Snap::Gun(k, at), at)));
     let (e, n, _) = bevy_to_wu(p);
     let tile = c.sim.target_tile_near(e as i32, n as i32).map(|(x, y)| {

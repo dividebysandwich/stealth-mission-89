@@ -220,7 +220,8 @@ impl Sim {
         let mut out = carriers.clone();
         for i in 0..self.objects.len() {
             let o = self.objects[i];
-            let enemy = i < self.ground_units && o.unit_type != 0;
+            // (A custom mission's own ships carry no Phalanx.)
+            let enemy = i < self.ground_units && o.unit_type != 0 || self.object_carried(i);
             if out.contains(&i) || enemy || !self.is_ship(i as i32) {
                 continue;
             }

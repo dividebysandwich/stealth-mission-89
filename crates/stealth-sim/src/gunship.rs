@@ -531,8 +531,8 @@ impl Sim {
         let mut armour = false;
         for k in 0..self.units.len() {
             let u = self.units[k];
-            // The 40 mm does nothing to a building.
-            if u.destroyed || (gun == 0 && u.kind.structure()) {
+            // The 40 mm does nothing to a building; a ship is hit as an object.
+            if u.destroyed || u.kind.ship() || (gun == 0 && u.kind.structure()) {
                 continue;
             }
             let m = u.metres_on(&hills);

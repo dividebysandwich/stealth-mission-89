@@ -66,6 +66,7 @@ enum Category {
     Player,
     AirDefence,
     Armour,
+    Ships,
     Structures,
 }
 
@@ -200,11 +201,16 @@ impl Editor {
         if heli != was {
             u.route.iter_mut().for_each(|w| w.alt_ft = None);
         }
-        // A building or a battery stands alone where it is.
-        if let UnitKind::Ground { kind, count } = &mut u.kind
-            && !stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.mobile())
-        {
+        // A building or a battery stands alone where it is, a ship sails alone.
+        let UnitKind::Ground { kind, count } = &mut u.kind else {
+            self.snap(id, world, tables);
+            return;
+        };
+        let to = stealth_sim::custom::ground_kind(kind);
+        if !to.is_some_and(|k| k.mobile() && !k.ship()) {
             *count = 1;
+        }
+        if !to.is_some_and(|k| k.mobile()) {
             u.route.clear();
             u.looped = false;
             if self.tool == Tool::Route(id) {
@@ -395,7 +401,7 @@ pub fn ui(
                 let map_w =
                     (width - left - right - 4.0 * ui.spacing().item_spacing.x - 8.0).max(200.0);
                 map::map(ui, e, world, tables, planner, egui::vec2(map_w, height));
-                column(ui, "cm right", right, height, |ui| card(ui, e, world, tables));
+                column(ui, "cm right", right, height, |ui| card(ui, e, data, world, tables));
             });
             issues_line(ui, e, world, tables, &issues);
         },
@@ -654,6 +660,7 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
         (Category::Helicopters, t!("cust-cat-helicopters")),
         (Category::AirDefence, t!("cust-cat-air-defence")),
         (Category::Armour, t!("cust-cat-armour")),
+        (Category::Ships, t!("cust-cat-ships")),
         (Category::Structures, t!("cust-cat-structures")),
     ];
     ui.horizontal_wrapped(|ui| {
@@ -699,12 +706,13 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
                 item(ui, &mut e.tool, Placing::Aircraft(p.id.clone()), &p.name, c);
             }
         }
-        Category::AirDefence | Category::Armour | Category::Structures => {
+        Category::AirDefence | Category::Armour | Category::Ships | Category::Structures => {
             let kinds = stealth_sim::custom::placeable_kinds(e.side == Side::Blue);
             for k in kinds.into_iter().filter(|k| match e.category {
                 Category::Structures => k.structure(),
                 Category::Armour => k.armour() || k.supply(),
-                _ => !k.structure() && !k.armour() && !k.supply(),
+                Category::Ships => k.ship(),
+                _ => !k.structure() && !k.armour() && !k.supply() && !k.ship(),
             }) {
                 let name = kind_label(k, e.side);
                 item(ui, &mut e.tool, Placing::Ground(k), &name, colour);
@@ -727,7 +735,7 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
 }
 
 /// The selection's card.
-fn card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables) {
+fn card(ui: &mut egui::Ui, e: &mut Editor, data: &GameData, world: &MissionWorld, tables: &Tables) {
     match e.selected {
         Selection::None => {
             ui.label(egui::RichText::new(t!("cust-nothing-selected")).color(BRIGHT));
@@ -735,7 +743,28 @@ fn card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables
             targets_summary(ui, e, world, tables);
         }
         Selection::Object(i) => object_card(ui, e, world, tables, i),
-        Selection::Unit(id) => unit_card(ui, e, world, tables, id),
+        Selection::Unit(id) => {
+            aground(ui, e, data, id);
+            unit_card(ui, e, world, tables, id);
+        }
+    }
+}
+
+/// Says so where ship `id` or its route is on land.
+fn aground(ui: &mut egui::Ui, e: &Editor, data: &GameData, id: u32) {
+    let Some(u) = e.mission.unit(id) else { return };
+    let UnitKind::Ground { kind, .. } = &u.kind else { return };
+    let theater = e.mission.theater_index().and_then(|t| data.theaters.get(t));
+    let (Some(theater), true) =
+        (theater, stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.ship()))
+    else {
+        return;
+    };
+    let way = u.route.iter().map(|w| (w.x, w.y));
+    if std::iter::once((u.x, u.y)).chain(way).any(|(x, y)| !theater.is_water(x, y)) {
+        ui.label(
+            egui::RichText::new(t!("cust-ship-aground")).color(crate::map_draw::ENGAGE_YELLOW),
+        );
     }
 }
 
@@ -876,7 +905,8 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
                 shell::count_picker(ui, wingmen, 0, 3, t!("cust-wingmen"));
             }
             UnitKind::Ground { kind, count } => {
-                if stealth_sim::custom::ground_kind(kind).is_some_and(|k| k.mobile()) {
+                let ground = stealth_sim::custom::ground_kind(kind);
+                if ground.is_some_and(|k| k.mobile() && !k.ship()) {
                     // (A number field: eight cells would not fit the card.)
                     ui.horizontal(|ui| {
                         let max = stealth_mission::custom::MAX_VEHICLES;

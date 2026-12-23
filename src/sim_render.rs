@@ -229,8 +229,28 @@ pub(crate) fn unit_node(
     if let Some(n) = crate::sam_models::vehicle(k, desert) {
         return (crate::sam_models::FILE, format!("sams_{n:03}"), crate::world::WU);
     }
+    if let Some(n) = placed_model(k) {
+        return ("placed", format!("placed_{n:03}"), AIRCRAFT_MODEL_SCALE);
+    }
     ("aaa", crate::model_files::node_of(unit_model(k)), AIRCRAFT_MODEL_SCALE)
 }
+
+/// What only a custom mission places: its number in placed.glb (tools/models/placed.py).
+fn placed_model(k: stealth_sim::aaa::GroundKind) -> Option<u16> {
+    use stealth_sim::aaa::GroundKind as K;
+    Some(match k {
+        K::Burke => 0,
+        K::Destroyer => 1,
+        K::Frigate => 2,
+        K::MissileBoat => 3,
+        K::CargoShip => 4,
+        K::Tanker => 5,
+        _ => return None,
+    })
+}
+
+/// A ship's state slot: 1 under way (its wake shows).
+const UNDER_WAY_SLOT: usize = 26;
 
 /// How far off a bridge's road (m) a supply vehicle still drives on its deck.
 const VEHICLE_DECK_REACH: f64 = 20.0;
@@ -854,6 +874,8 @@ fn sync_aaa(
     drawn.0.resize(units.len(), (DVec3::ZERO, 0.0));
     for (i, (u, &e)) in units.iter().zip(&av.units).enumerate() {
         let Ok((mut pos, mut tf, state, mut vis)) = q.get_mut(e) else { continue };
+        let ship = u.kind.ship();
+        let mut under_way = false;
         let (at, heading) = match u.fine {
             // A vehicle where it drives (between the last two frames), on the ground.
             Some(f) => {
@@ -875,12 +897,15 @@ fn sync_aaa(
                     .as_ref()
                     .filter(|_| u.kind.supply())
                     .and_then(|t| t.roads.deck_height(e, n, VEHICLE_DECK_REACH));
-                let at = flat + DVec3::Y * deck.unwrap_or_else(|| ground(flat));
+                // (A ship is on the water: no hill's skin under it.)
+                let up = if ship { 0.0 } else { deck.unwrap_or_else(|| ground(flat)) };
+                let at = flat + DVec3::Y * up;
                 let heading = h0 + turn * a as f32;
                 // Driving (a frame's move, at the simulation's rate): dust behind the hull.
                 let gap = combat.frame_gap.max(1.0) / crate::combat::FS as f32;
                 let speed = (f.e - e0).hypot(f.n - n0) as f32 / gap;
-                if !u.destroyed && speed > 1.0 && u.kind != stealth_sim::aaa::GroundKind::Usv {
+                under_way = !u.destroyed && speed > 1.0;
+                if under_way && !ship && u.kind != stealth_sim::aaa::GroundKind::Usv {
                     let dir = Vec3::new(heading.sin(), 0.0, -heading.cos());
                     dust.0.push((i, at - (dir * VEHICLE_REAR).as_dvec3(), dir, speed));
                 }
@@ -902,10 +927,15 @@ fn sync_aaa(
                 let m = u.metres();
                 t.roads.deck_height(m[0], m[1], VEHICLE_DECK_REACH).is_some()
             });
-        tf.rotation = if on_deck { Quat::from_rotation_y(-heading) } else { on_slope(at, heading) };
+        tf.rotation =
+            if on_deck || ship { Quat::from_rotation_y(-heading) } else { on_slope(at, heading) };
         vis.set_if_neq(if u.gone { Visibility::Hidden } else { Visibility::Inherited });
         if let Some(mut s) = state {
             s.0[1] = u.destroyed as i16;
+            if ship {
+                s.0[UNDER_WAY_SLOT] = under_way as i16;
+                continue;
+            }
             // A missile launcher's erector is fixed along its hull (no turret).
             s.0[AAA_TURRET_SLOT] =
                 if u.kind.missile_launcher() { 0 } else { bam16(u.aim_az - heading) };

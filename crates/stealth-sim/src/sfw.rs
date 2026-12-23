@@ -461,6 +461,7 @@ impl Sim {
                 || u.gone
                 || matches!(u.kind, GroundKind::Manpads | GroundKind::DroneCenter)
                 || u.kind.structure()
+                || u.kind.ship()
             {
                 return None;
             }

@@ -101,9 +101,32 @@ impl Sim {
     /// World object at a map point. Returns the world object at the nearest tile
     /// object, 0 for a plain tile (written into scratch object 0), -1 if there is no tile.
     ///
+    /// A custom mission's ship there comes first, all over its hull (`carried.rs`).
+    pub(crate) fn find_object_at(&mut self, x: i32, y: i32) -> i32 {
+        if let Some(i) = self.ship_at(x, y) {
+            let o = self.objects[i];
+            self.pl.last_tile = Some(TileHit {
+                shape: o.shape & 0x7F,
+                base_shape: o.shape & 0x7F,
+                dist: 0,
+                wx: x << 5,
+                wy: (0x8000 - y) << 5,
+                level: 0,
+                index: i as u16,
+                col: -1,
+                row: -1,
+                damaged: false,
+            });
+            return i as i32;
+        }
+        self.find_tile_object_at(x, y)
+    }
+
+    /// [`Self::find_object_at`] without the ships a custom mission placed: the tile object.
+    ///
     /// Without theater tile data (tests) the nearest world object within 0x100 map units is
     /// used instead.
-    pub(crate) fn find_object_at(&mut self, x: i32, y: i32) -> i32 {
+    pub(crate) fn find_tile_object_at(&mut self, x: i32, y: i32) -> i32 {
         if self.tiles.is_none() {
             let mut best = (-1, 0x100);
             for (i, o) in self.objects.iter().enumerate().skip(3) {

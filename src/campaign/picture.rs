@@ -317,7 +317,7 @@ pub fn picture(state: &CampaignState, sim: &Sim) -> Picture {
         }
         // A supply convoy's vehicles: drawn with their convoy; the strategic facilities from the
         // campaign's list.
-        if u.kind.supply() || u.kind.structure() {
+        if u.kind.supply() || u.kind.structure() || u.kind.ship() {
             continue;
         }
         // Armour, and the guns with a convoy: the enemy's only while seen.

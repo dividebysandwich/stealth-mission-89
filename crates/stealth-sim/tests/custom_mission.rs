@@ -414,3 +414,53 @@ fn a_sead_flight_takes_out_a_radar_sam_vehicle() {
     let k = custom(&s).ground[0].units[0] as usize;
     assert!(s.units()[k].destroyed);
 }
+
+/// A placed ship is a ship to everything: it sails its route, its missiles are a site's, its
+/// hull is what the weapons find there, and an attack on it sinks it.
+#[test]
+fn a_placed_ship_sails_and_is_sunk() {
+    let b = world(CE).objects[field(CE, true)];
+    let ship = |k: &str| UnitKind::Ground { kind: k.into(), count: 1 };
+    let mut frigate = unit(2, Side::Red, b.x + 60 * KM, b.y, ship("Frigate"));
+    frigate.route = vec![Waypoint::at(b.x + 60 * KM, b.y - 5 * KM)];
+    let tanker = unit(3, Side::Red, b.x + 30 * KM, b.y, ship("Tanker"));
+    let mut strike =
+        unit(4, Side::Blue, b.x + 8 * KM, b.y, UnitKind::Aircraft { ty: "f16".into(), count: 1 });
+    strike.route = vec![Waypoint {
+        action: Action::Attack(TargetRef::Unit(3)),
+        ..Waypoint::at(b.x + 12 * KM, b.y)
+    }];
+    let mut m = mission(CE, vec![frigate, tanker, strike]);
+    m.custom.as_mut().unwrap().primary = vec![TargetRef::Unit(3)];
+    let stock = world(CE).objects.len();
+    let mut s = sim(&m);
+    assert!(s.object_is_ship(stock) && s.object_is_ship(stock + 1));
+    assert_eq!(s.threat_name(s.objects()[stock].unit_type), "SA-N-4");
+    assert_eq!(s.objects()[stock + 1].unit_type, 0, "a tanker is unarmed");
+    let start = s.objects()[stock];
+    // The tanker lies bow north, 240 m by 34 m: some 15 map units long, 2 wide.
+    let t = s.objects()[stock + 1];
+    assert_eq!(s.ship_at(t.x, t.y - 7), Some(stock + 1), "its bow");
+    assert_eq!(s.ship_at(t.x, t.y + 6), Some(stock + 1), "its stern");
+    assert_eq!(s.ship_at(t.x, t.y - 10), None, "ahead of it");
+    assert_eq!(s.ship_at(t.x + 4, t.y), None, "beside it");
+    let ps = s.start_state();
+    let mut sunk = None;
+    for n in 0..20 * 60 * 15 {
+        s.step(&ps, 15);
+        if n == 100 * 15 {
+            // 900 m at 9 m/s.
+            let gone = start.y - s.objects()[stock].y;
+            assert!((50..66).contains(&gone), "the frigate made {gone} map units");
+        }
+        if s.objects()[stock + 1].flags & oflags::DESTROYED != 0 {
+            sunk = Some(n);
+            break;
+        }
+    }
+    assert!(sunk.is_some(), "the tanker was never sunk: {:?}", custom(&s).air[0]);
+    s.step(&ps, 15);
+    assert!(s.units()[s.carrier_of(stock + 1).unwrap()].destroyed);
+    assert!(custom(&s).done[0]);
+    assert_eq!(s.objects()[stock].flags & oflags::DESTROYED, 0);
+}

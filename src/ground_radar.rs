@@ -1170,8 +1170,8 @@ pub fn candidates(
     // Not scratch object 0 (the designated ground point); objects 1 and 2 are the mission's
     // own targets where it places them (a tank column, say), else at 0, 0.
     for (i, o) in sim.objects().iter().enumerate().skip(1) {
-        // (A SAM vehicle's radar site is the vehicle, below.)
-        if o.x == 0 && o.y == 0 || sim.object_carried(i) {
+        // (A SAM vehicle's radar site is the vehicle, below; a ship is its object.)
+        if o.x == 0 && o.y == 0 || sim.object_carried(i) && !sim.object_is_ship(i) {
             continue;
         }
         let (e, n) = (o.x as f64 * MAP_M, (0x8000 - o.y) as f64 * MAP_M);
@@ -1190,7 +1190,7 @@ pub fn candidates(
         out.push(Candidate { east: e, north: n, height, rcs, target: RadarTarget::Object(i) });
     }
     for (k, u) in sim.units().iter().enumerate() {
-        if u.gone {
+        if u.gone || u.kind.ship() {
             continue;
         }
         let [e, n, _] = u.metres();

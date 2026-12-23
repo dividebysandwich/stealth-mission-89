@@ -471,7 +471,7 @@ impl Sim {
                         if s >= 8 && self.pl.spi == Some((gx, gy)) {
                             self.ground_point(gx, gy);
                         } else {
-                            self.find_object_at(gx, gy);
+                            self.find_tile_object_at(gx, gy);
                             self.objects[0].flags = 0;
                         }
                     }

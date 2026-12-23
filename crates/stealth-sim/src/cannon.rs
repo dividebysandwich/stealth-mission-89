@@ -48,7 +48,7 @@ pub(crate) fn anti_armour(p: &Pilot) -> bool {
 pub(crate) fn unit_toughness(kind: GroundKind, anti_armour: bool) -> Option<f64> {
     use GroundKind::*;
     Some(match kind {
-        k if k.structure() => return None,
+        k if k.structure() || k.ship() => return None,
         k if k.tank() && !anti_armour => return None,
         k if k.tank() => 10.0,
         // The armoured personnel carriers' thinner armour.

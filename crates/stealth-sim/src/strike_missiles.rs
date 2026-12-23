@@ -936,7 +936,7 @@ impl Sim {
         let units: Vec<usize> = (0..self.units.len())
             .filter(|&k| {
                 let u = &self.units[k];
-                !u.destroyed && !u.gone && {
+                !u.destroyed && !u.gone && !u.kind.ship() && {
                     let (x, y) = u.map_xy();
                     (x * M_PER_MAP - e).hypot((0x8000 as f64 - y) * M_PER_MAP - n) < r
                 }
