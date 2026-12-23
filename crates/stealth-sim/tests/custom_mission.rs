@@ -647,3 +647,54 @@ fn the_player_takes_off_from_any_airfield_made_friendly() {
     }
     assert_eq!(crashed, vec![]);
 }
+
+/// Gun rounds on ground unit `k` until it is destroyed.
+fn shoot(s: &mut Sim, k: usize) {
+    let p = s.units()[k].map_xy();
+    for _ in 0..1000 {
+        if s.units()[k].destroyed {
+            return;
+        }
+        s.drop_gun_round(p);
+    }
+    panic!("unit {k} stands");
+}
+
+/// The debrief counts and lists the ground units the player destroyed, each once (a radar SAM
+/// vehicle is a world object too), and the objective; none of his own side's.
+#[test]
+fn the_debrief_lists_the_ground_units_destroyed() {
+    let b = world(CE).objects[field(CE, false)];
+    let ground = |id, side, east: i32, kind: &str| {
+        let kind = UnitKind::Ground { kind: kind.into(), count: 1 };
+        unit(id, side, b.x + east * KM, b.y, kind)
+    };
+    let m = mission(
+        CE,
+        vec![
+            ground(2, Side::Red, 10, "ArmyTruck"),
+            ground(3, Side::Red, 14, "S60"),
+            ground(4, Side::Red, 18, "Sa8"),
+            ground(5, Side::Blue, 22, "ArmyTruck"),
+        ],
+    );
+    let mut s = sim(&m);
+    run(&mut s, 2, |_, _| false);
+    assert_eq!(s.mission_report().ground_kills, 0);
+    let units: Vec<usize> = custom(&s).ground.iter().map(|g| g.units[0] as usize).collect();
+    for k in units {
+        shoot(&mut s, k);
+    }
+    run(&mut s, 2, |_, _| false);
+    let r = s.mission_report();
+    let lines: Vec<String> =
+        r.timeline.iter().map(|e| e.text.tr_in(stealth_i18n::Language::En).to_string()).collect();
+    println!("{lines:?} {:?}", r.points);
+    assert_eq!(r.ground_kills, 3);
+    for name in ["Ural truck", "S-60", "SA-8"] {
+        assert_eq!(lines.iter().filter(|l| l.contains(name)).count(), 1, "{name}: {lines:?}");
+    }
+    assert!(r.primary_done);
+    assert!(lines.iter().any(|l| l.contains("primary")), "{lines:?}");
+    assert!(r.points.iter().any(|p| p.1 == 30));
+}

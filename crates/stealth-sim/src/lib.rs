@@ -976,9 +976,16 @@ impl Sim {
     }
 
     pub(crate) fn emit(&mut self, e: SimEvent) {
+        let kill = match e {
+            SimEvent::AaaDestroyed { unit, by: Some(by) } => Some((unit, by)),
+            _ => None,
+        };
         self.events.push(e);
         self.event_pilot.push(self.pl.id);
         self.event_credit.push(self.credit);
+        if let Some((unit, by)) = kill {
+            self.log_unit_kill(unit, by);
+        }
     }
 
     /// A HUD message, translated where it is shown.
@@ -998,15 +1005,20 @@ impl Sim {
 
     /// Append an event to the debrief log.
     pub(crate) fn log_event(&mut self, kind: i32, arg: i32) {
-        let e = LogEvent {
+        let e = self.log_entry(kind, arg);
+        self.pl.log.push(e);
+        self.emit(SimEvent::Log(e));
+    }
+
+    /// An entry of the debrief log: now, where the active pilot is.
+    pub(crate) fn log_entry(&self, kind: i32, arg: i32) -> LogEvent {
+        LogEvent {
             tick: self.mission_tick,
             x: (self.pl.p.mx >> 7) as i16,
             y: (self.pl.p.my >> 7) as i16,
             kind: kind as u8,
             arg: arg as u8,
-        };
-        self.pl.log.push(e);
-        self.emit(SimEvent::Log(e));
+        }
     }
 
     /// World name of object i.

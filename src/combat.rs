@@ -1433,12 +1433,12 @@ impl EndSource for Option<FlightEnd> {
 fn end_info(sim: &Sim, how: impl EndSource) -> EndInfo {
     let o = sim.objectives();
     let done = |b: bool| tf!(if b { "end-accomplished" } else { "end-not-accomplished" });
-    // Debrief log kinds: 1/12 world object, 2 tile object, 3 aircraft.
+    // Debrief log kinds: 1/12 world object, 2 tile object, LOG_UNIT ground unit, 3 aircraft.
     let (mut air, mut ground) = (0, 0);
     for e in sim.event_log() {
         match e.kind & 0x3F {
             3 => air += 1,
-            1 | 2 | 12 => ground += 1,
+            1 | 2 | 12 | stealth_sim::score::LOG_UNIT => ground += 1,
             _ => {}
         }
     }

@@ -2,6 +2,7 @@ use crate::Sim;
 use crate::math::{abs16, cdiv, clamp_q, s16};
 use crate::types::*;
 use stealth_i18n::text;
+use stealth_mission::custom::CUSTOM_TARGET;
 
 /// A helicopter's base landing area: the whole airfield beside the runway (half width, map
 /// units << 5; the flight model's `landing_corridor`, keep in step).
@@ -22,7 +23,7 @@ impl Sim {
             return false;
         }
         let t = self.pl.targets[k];
-        if matches!(t.mission_type, 3 | 4) {
+        if matches!(t.mission_type, 3 | 4) || t.mission_type == CUSTOM_TARGET as i32 {
             self.log_event(0x0B | if k == 1 { 0x40 } else { 0x80 }, t.object);
         }
         if k == 1 {

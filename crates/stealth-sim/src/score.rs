@@ -2,11 +2,16 @@
 //! Its texts are [`Text`]s, translated where the debrief is shown (a coop server's reports go
 //! to players of other languages).
 
+use serde::de::{IntoDeserializer, value::U32Deserializer};
 use serde::{Deserialize, Serialize};
 use stealth_i18n::{Text, text};
 
 use crate::Sim;
-use crate::types::MissionEnd;
+use crate::aaa::GroundKind;
+use crate::types::{MissionEnd, oflags};
+
+/// Debrief log: a ground unit destroyed (`arg`: its [`GroundKind`] as a number).
+pub const LOG_UNIT: u8 = 0x0E;
 
 /// How the flight ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,7 +153,33 @@ pub fn multiplier(diff: i32, roe: i32, training: bool) -> f32 {
     if training { m * 0.5 } else { m }
 }
 
+impl GroundKind {
+    /// The kind whose number (`self as u8`) this is.
+    fn from_number(n: u8) -> Option<Self> {
+        let d: U32Deserializer<serde::de::value::Error> = (n as u32).into_deserializer();
+        Self::deserialize(d).ok()
+    }
+}
+
 impl Sim {
+    /// Pilot `by` destroyed ground unit `k`: into his debrief log, unless it is of his own side
+    /// or went with its world object, which is there already ([`Sim::destroy_ground`]).
+    pub(crate) fn log_unit_kill(&mut self, k: usize, by: u8) {
+        let Some(kind) = self.units.get(k).map(|u| u.kind) else { return };
+        let object = self.carried_by(k).and_then(|i| self.objects.get(i));
+        if self.aaa_blue(k) || object.is_some_and(|o| o.flags & oflags::DESTROYED != 0) {
+            return;
+        }
+        let me = self.pl.id;
+        self.activate(by as usize);
+        if self.pl.id == by {
+            self.pl.log.push(self.log_entry(LOG_UNIT as i32, kind as i32));
+        }
+        self.activate(me as usize);
+        // (Its object goes now, not to be destroyed and counted once more by the same blast.)
+        self.sync_carried();
+    }
+
     /// Debrief for the mission so far (complete once `mission_end` is set or the mission was quit).
     pub fn mission_report(&self) -> MissionReport {
         let o = self.objectives();
@@ -173,6 +204,13 @@ impl Sim {
                 2 => {
                     ground += 1;
                     Some(text!("timeline-destroyed-ground", tag = tag))
+                }
+                LOG_UNIT => {
+                    ground += 1;
+                    Some(match GroundKind::from_number(e.arg) {
+                        Some(k) => text!("timeline-destroyed", place = k.name(), tag = tag),
+                        None => text!("timeline-destroyed-ground", tag = tag),
+                    })
                 }
                 3 => {
                     let spec = e.arg as i32 & 0x7F;
@@ -295,6 +333,14 @@ mod tests {
         assert_eq!(rating(100), "Satisfactory");
         assert_eq!(rating(200), "Excellent");
         assert_eq!(rating(500), "Outstanding");
+    }
+
+    #[test]
+    fn ground_kinds_from_their_numbers() {
+        for k in [GroundKind::Zsu, GroundKind::Headquarters, GroundKind::T72, GroundKind::Farp] {
+            assert_eq!(GroundKind::from_number(k as u8), Some(k));
+        }
+        assert_eq!(GroundKind::from_number(u8::MAX), None);
     }
 
     #[test]
