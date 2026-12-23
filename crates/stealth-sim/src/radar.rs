@@ -402,7 +402,7 @@ impl Sim {
         }
         self.alarm_window = 0xFF;
         let lo = (self.roe + self.diff - 1) << 4;
-        for o in self.objects.iter_mut().take(self.woc) {
+        for o in &mut self.objects {
             if o.unit_type != 0 {
                 o.alert = clamp_q(o.alert, lo, 255);
             }
@@ -573,7 +573,9 @@ impl Sim {
             if self.pl.threat_count_last <= self.diff
                 && alert > 0xC0
                 && o.unit_type != 21
-                && self.pl.nearest_base_dist > 0x500
+                // (Where an author placed a site, it fires near a base too.)
+                && (self.pl.nearest_base_dist > 0x500
+                    || self.object_carried(i) && !self.pl.on_ground)
             {
                 self.pl.tracking += 1;
                 if self.objects[i].flags & oflags::RADAR_ID == 0 && alert >= 0xFA {

@@ -101,6 +101,22 @@ pub fn remember(radars: &[String]) {
     let _ = RADARS.set(radars.to_vec());
 }
 
+/// The model of a SAM vehicle that is a ground unit (SA-8, SA-15): the system's launcher.
+pub(crate) fn vehicle(kind: stealth_sim::aaa::GroundKind, desert: bool) -> Option<u16> {
+    use stealth_sim::aaa::GroundKind as K;
+    let system = match kind {
+        K::Sa8 => System::Osa,
+        K::Sa15 => System::Tor,
+        _ => return None,
+    };
+    Some(model(system, Role::Launcher, desert))
+}
+
+/// The desert paint in theater library `library`.
+pub(crate) fn desert(library: &str) -> bool {
+    DESERT.contains(&library)
+}
+
 /// The shared model (sams.glb number) of a system's launcher or radar.
 fn model(system: System, role: Role, desert: bool) -> u16 {
     system as u16 * 4 + if desert { 2 } else { 0 } + if role == Role::Radar { 1 } else { 0 }
@@ -117,7 +133,7 @@ pub fn swaps(
     let mut out = HashMap::new();
     let Some(radars) = RADARS.get() else { return out };
     let Some((_, tiles)) = TILES.iter().find(|t| t.0 == library) else { return out };
-    let desert = DESERT.contains(&library);
+    let desert = desert(library);
     // The library's SAM tile objects: key, position (world units), role, system.
     let lod = 1usize;
     let unit = LEVEL_UNIT[lod];

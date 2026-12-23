@@ -7,6 +7,7 @@ pub mod asw;
 pub mod awacs;
 pub mod ballistics;
 pub mod campaign;
+pub mod carried;
 mod cannon;
 pub mod catapult;
 pub mod claims;
@@ -121,6 +122,10 @@ pub struct PlayerView {
     pub height: i32,
 }
 
+fn no_objects(n: &usize) -> bool {
+    *n == 0
+}
+
 /// The complete simulation state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Sim {
@@ -211,6 +216,10 @@ pub struct Sim {
     // ---- world ----
     pub(crate) objects: Vec<GroundObject>,
     pub(crate) ground_units: usize,
+    /// How many of the objects, at their end, go with a custom mission's ground units
+    /// (`carried.rs`).
+    #[serde(default, skip_serializing_if = "no_objects")]
+    pub(crate) placed: usize,
     pub(crate) woc: usize,
     /// Per shape; low nibble = weapon suitability class, 0 = not a tile target.
     pub(crate) shape_class: Vec<u8>,
@@ -705,7 +714,14 @@ impl Sim {
                 crew_rounds: Vec::new(),
             },
             weather: m.weather,
-            ground_units: (w.ground_unit_count as usize).min(objects.len()),
+            // (Objects that a custom mission placed are sites too; the theater's in between
+            // have no radar.)
+            ground_units: if w.placed > 0 {
+                objects.len()
+            } else {
+                (w.ground_unit_count as usize).min(objects.len())
+            },
+            placed: (w.placed as usize).min(objects.len()),
             woc: (w.world_object_count as usize).min(objects.len()),
             objects,
             shape_class: w.shape_class.clone(),

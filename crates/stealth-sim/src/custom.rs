@@ -107,6 +107,9 @@ pub struct CustomRun {
     pub ground: Vec<GroundRun>,
     /// The primary and secondary targets are done.
     pub done: [bool; 2],
+    /// The world objects that go with its ground units.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::carried::Link>,
 }
 
 impl CustomRun {
@@ -143,7 +146,18 @@ pub fn placeable_kinds(blue: bool) -> Vec<GroundKind> {
             K::Manpads,
         ]
     } else {
-        &[K::Zsu, K::Zsu572, K::S60, K::Ks19, K::FireCan, K::Manpads]
+        &[
+            K::Sa8,
+            K::Sa9,
+            K::Sa13,
+            K::Sa15,
+            K::Zsu,
+            K::Zsu572,
+            K::S60,
+            K::Ks19,
+            K::FireCan,
+            K::Manpads,
+        ]
     };
     let armour: &[K] = if blue {
         &[K::Leopard2, K::M48, K::Bradley, K::M113, K::ArmyTruck]
@@ -171,6 +185,7 @@ impl Sim {
         if self.aaa_rng.is_none() {
             self.aaa_rng = Some(Rng::new(self.rng.hold ^ 0x5EAD_AAA0));
         }
+        self.hide_carried();
         let mut setup = setup.clone();
         let mut air = Vec::new();
         let mut ground = Vec::new();
@@ -212,7 +227,14 @@ impl Sim {
                 }),
             }
         }
-        self.custom = Some(Box::new(CustomRun { setup, t: 0.0, air, ground, done: [false; 2] }));
+        self.custom = Some(Box::new(CustomRun {
+            setup,
+            t: 0.0,
+            air,
+            ground,
+            done: [false; 2],
+            links: Vec::new(),
+        }));
         self.custom_spawns();
     }
 
@@ -299,6 +321,7 @@ impl Sim {
             self.custom_fly(k);
         }
         self.custom_drive();
+        self.sync_carried();
         self.custom_targets();
     }
 
@@ -321,6 +344,9 @@ impl Sim {
             let u = &run.setup.units[g.unit];
             g.placed = true;
             self.place_custom_ground(u, g);
+            if let Some(object) = u.object {
+                self.link_carried(g, object, &mut run.links);
+            }
         }
         self.custom = Some(run);
     }
@@ -470,7 +496,8 @@ impl Sim {
             };
             // It faces the way its author set: a vehicle from the start of a column's way, the
             // rest where they stand (the middle of the map unit).
-            let vehicle = kind.armour() || kind.sam_vehicle() || kind.supply();
+            let missiles = kind.sam_vehicle() || kind.ir_vehicle() || kind.radar_sam();
+            let vehicle = kind.armour() || missiles || kind.supply();
             let [e, n] = crate::ground::metres_of(x, y);
             let mid = if vehicle { 0.0 } else { crate::aaa::M_PER_MAP / 2.0 };
             unit.fine = Some(Fine { e: e + mid, n: n - mid, heading });
@@ -728,6 +755,10 @@ impl Sim {
                 let alive: Vec<u16> =
                     units.into_iter().filter(|&k| !self.units[k as usize].destroyed).collect();
                 let Some(&first) = alive.first() else { return false };
+                // A SAM site of its own: as the theater's.
+                if let Some(o) = self.carried_by(first as usize) {
+                    return self.custom_attack(i, TargetRef::Object(o as i16));
+                }
                 let g = self.units[first as usize];
                 let tag = self.campaign_flight(i).map_or(0, |f| f.tag);
                 if g.kind.structure() {

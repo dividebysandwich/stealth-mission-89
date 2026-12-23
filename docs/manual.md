@@ -3475,7 +3475,9 @@ the theater's own SAM sites stand (each on the side of the airfield nearest it) 
 armour, buildings), then a type, and click on the map to place it. The other side's aircraft types
 are listed too, under their own side's. The blue air defence is the missile batteries (Patriot,
 NASAMS, I-Hawk: a radar with three launchers), the Gepard, M163, Chaparral and Stinger teams;
-the red one the guns (ZSU-23-4, ZSU-57-2, S-60, KS-19 with its Fire Can radar) and SA-14 teams.
+the red one the mobile SAMs (SA-8, SA-9, SA-13 and SA-15, each a vehicle that drives a route like
+a tank and fires on its own), the guns (ZSU-23-4, ZSU-57-2, S-60, KS-19 with its Fire Can radar)
+and SA-14 teams.
 The enemy's SAM sites stand where the theater has them: click one on the map and choose its system
 on its card (SA-2 to SA-21) to switch it on.
 
@@ -3489,7 +3491,13 @@ aircraft of a flight, all the vehicles of a column).
 **A unit's card**:
 
 - *Side*, and the *number* of aircraft (1 to 4) or vehicles (1 to 8, driving in column).
+- *Type*: another aircraft or vehicle in the unit's place; it keeps its route, start and targets
+  as far as the new type can use them.
 - *Your aircraft*: any aircraft of chapter 3, and up to three AI wingmen.
+- *Heading*: the compass shows which way the unit faces, in degrees; drag its needle, or the
+  handle on the compass round the unit on the map, or type the number. Every unit on the map
+  points the way it faces, and a compass rose stands in the map's corner. An aircraft that starts
+  on a runway or a deck faces the way that does.
 - *Start* (aircraft): **IN THE AIR** where it is placed, at the altitude, speed and heading set on
   the card; **AIRFIELD** on the runway of the nearest airfield of its side (a helicopter also on a
   FARP); **CARRIER** on the nearest carrier's deck, jets on a catapult. A unit dragged elsewhere
@@ -3499,6 +3507,10 @@ aircraft of a flight, all the vehicles of a column).
 - *Route*: **ADD WAYPOINTS**, then click on the map (Esc ends); the x on a waypoint's row, or a
   right click on it, takes it away. **LOOP** flies (drives) the route again and again, the last
   waypoint back to the first.
+
+**Before you fly**: FLY, in the list or in the editor, first asks for your loadout and, when you
+start at an airfield, how: lined up on the runway, parked on the apron, or cold and dark (the
+aircraft that have a cold start, chapter 3).
 
 **Waypoint actions**, each with an optional altitude for aircraft:
 

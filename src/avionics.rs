@@ -4524,6 +4524,8 @@ pub(crate) fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -
     let objects = c.sim.objects().iter().enumerate().skip(1);
     let objects = objects
         .filter(|&(i, o)| i >= 3 || (o.x, o.y) != (0, 0))
+        // (A SAM vehicle's radar site is the vehicle.)
+        .filter(|&(i, _)| !c.sim.object_carried(i))
         .filter(|(_, o)| o.flags & (oflags::DESTROYED | oflags::AIRFIELD) == 0)
         .map(|(i, o)| (Snap::Object(i), centre(o.x, o.y)));
     let guns = (0..c.sim.units().len())

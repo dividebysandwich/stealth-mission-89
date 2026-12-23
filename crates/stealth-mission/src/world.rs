@@ -94,16 +94,20 @@ pub struct MissionWorld {
     pub span: stealth_formats::Span,
     /// Place and type names, by name index.
     pub names: Vec<String>,
+    /// How many of `objects`, at their end, a custom mission's author placed (its mobile SAMs'
+    /// radars, ships...): they stand with a ground unit, not in the scenery.
+    #[serde(default, skip_serializing_if = "none_placed")]
+    pub placed: u16,
+}
+
+fn none_placed(n: &u16) -> bool {
+    *n == 0
 }
 
 impl MissionWorld {
     /// Name table entry, "" when out of range.
     pub fn name(&self, i: i32) -> &str {
-        if (0..TABLE as i32).contains(&i) {
-            self.names.get(i as usize).map_or("", String::as_str)
-        } else {
-            ""
-        }
+        usize::try_from(i).ok().and_then(|i| self.names.get(i)).map_or("", String::as_str)
     }
 
     /// Target role of a shape.

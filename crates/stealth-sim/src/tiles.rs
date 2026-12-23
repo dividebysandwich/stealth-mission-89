@@ -250,7 +250,8 @@ impl Sim {
             }
             let o = self.objects[iu];
             self.destroyed_at.push((o.x, o.y));
-            let res = if self.tiles.is_some() {
+            // (What goes with a ground unit has no tile object: `carried.rs`.)
+            let res = if self.tiles.is_some() && !self.object_carried(iu) {
                 self.find_nearest_tile(o.x << 5, (0x8000 - o.y) << 5)
             } else {
                 None

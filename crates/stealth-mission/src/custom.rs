@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use stealth_formats::{ALL_THEATERS, Era};
 
 use crate::text::translated;
-use crate::world::{MissionWorld, TheaterData, flags as F};
+use crate::world::{MissionWorld, TheaterData, WorldObject, flags as F};
 use crate::{
     Amount, Base, GameData, MapPoint, Mission, MissionKind, MissionSettings, OrdersLine, Seed, Sky,
     Target, WindLevel,
@@ -585,6 +585,9 @@ pub struct SetupUnit {
     pub delay_s: u32,
     pub route: Vec<Waypoint>,
     pub looped: bool,
+    /// The world object of its first vehicle ([`carried`]), the others' following it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -668,6 +671,63 @@ fn target_pos(cm: &CustomMission, w: &MissionWorld, t: TargetRef) -> Option<(i32
     }
 }
 
+/// What a placed ground unit has in the theater's world: an object that goes where it goes, so
+/// that everything that knows the theater's radar sites and ships knows it too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Carried {
+    pub name: &'static str,
+    /// Its radar (`assets/sim/units.ron` `radars` id), "none" without.
+    pub radar: &'static str,
+    /// What the weapons take it for (`TARGET_CLASSES`: 8 a radar).
+    pub class: u8,
+    pub flags: i16,
+}
+
+/// The world object of ground unit kind `kind` (`GroundKind`'s name), if it has one.
+pub fn carried(kind: &str) -> Option<Carried> {
+    let vehicle = |name, radar| Carried { name, radar, class: 8, flags: 0 };
+    Some(match kind {
+        "Sa8" => vehicle("SA-8", "sa8"),
+        "Sa15" => vehicle("SA-15", "sa15"),
+        _ => return None,
+    })
+}
+
+/// The mission's ground units' own world objects ([`carried`]) appended to `w`, one a vehicle:
+/// (unit id, its first object).
+fn add_carried(
+    w: &mut MissionWorld,
+    cm: &CustomMission,
+    tables: &crate::MissionTables,
+) -> Vec<(u32, u16)> {
+    let mut out = Vec::new();
+    for u in &cm.units {
+        let UnitKind::Ground { kind, count } = &u.kind else { continue };
+        let Some(c) = carried(kind) else { continue };
+        // A shape of the theater's that the weapons take for the same.
+        let class = |s: &u8| s & 0xF == c.class;
+        let Some(shape) = w.shape_class.iter().position(class) else { continue };
+        w.names.resize(w.names.len().max(crate::world::TABLE), String::new());
+        w.names.push(c.name.to_string());
+        let mut o = WorldObject {
+            name: (w.names.len() - 1) as i16,
+            x: u.x,
+            y: u.y,
+            unit_type: tables.radars.iter().position(|r| r == c.radar).unwrap_or(0) as i16,
+            flags: c.flags,
+            object_idx: shape as i16,
+            ..Default::default()
+        };
+        set_owner_flags(&mut o.flags, if u.side.blue() { Owner::Blue } else { Owner::Red });
+        out.push((u.id, w.objects.len() as u16));
+        for _ in 0..(*count).clamp(1, MAX_VEHICLES) {
+            w.objects.push(o);
+            w.placed += 1;
+        }
+    }
+    out
+}
+
 /// The mission a custom mission is flown as. `pilot`: the pilot's name for the briefing.
 pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mission> {
     let theater = cm.theater_index().ok_or_else(|| anyhow!("unknown theater {:?}", cm.theater))?;
@@ -701,6 +761,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let mut m = crate::generate(data, &settings, Seed::Srand(seed))?;
     m.world = stock;
     apply_world(&mut m.world, cm, &data.tables);
+    let carried = add_carried(&mut m.world, cm, &data.tables);
 
     // The player's start: the base he starts at, else (in the air) the nearest of his side's.
     let w = &m.world;
@@ -934,6 +995,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
             delay_s: u.delay_min as u32 * 60,
             route: u.route.iter().take(MAX_WAYPOINTS).copied().collect(),
             looped: u.looped && u.route.len() >= 2,
+            object: carried.iter().find(|c| c.0 == u.id).map(|c| c.1),
         });
     }
     let airborne = match player.start {

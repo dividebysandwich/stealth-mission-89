@@ -869,7 +869,7 @@ fn ground_type(k: GroundKind) -> &'static str {
         _ if k.tank() => "Ground+Heavy+Armor+Vehicle+Tank",
         _ if k.carrier() => "Ground+Medium+Armor+Vehicle",
         GroundKind::Manpads => "Ground+Light+Human+Infantry",
-        GroundKind::Sa9 => "Ground+Light+Armor+Vehicle+AntiAircraft",
+        GroundKind::Sa9 | GroundKind::Sa8 => "Ground+Light+Armor+Vehicle+AntiAircraft",
         GroundKind::DroneCenter => "Ground+Static+Building",
         _ if k.structure() => "Ground+Static+Building",
         _ if k.truck() => "Ground+Light+Vehicle",

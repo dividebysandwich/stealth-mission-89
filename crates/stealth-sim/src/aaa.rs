@@ -262,6 +262,12 @@ pub enum GroundKind {
     /// SA-13 Gopher (9A35): four Strela-10 infrared missiles and a range finder on an MT-LB, the
     /// SA-9's successor from 1976.
     Sa13,
+    /// SA-8 Gecko (9K33 Osa): a radar and six missiles on one amphibious vehicle. Its radar is
+    /// a world object that goes with it (`carried.rs`), which finds and fires as the theater's
+    /// sites do.
+    Sa8,
+    /// SA-15 Gauntlet (9K330 Tor): the same on a tracked one, eight missiles.
+    Sa15,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -410,6 +416,8 @@ impl GroundKind {
             GroundKind::Chaparral => "M48 Chaparral",
             GroundKind::Sa9 => "SA-9",
             GroundKind::Sa13 => "SA-13",
+            GroundKind::Sa8 => "SA-8",
+            GroundKind::Sa15 => "SA-15",
         }
     }
 
@@ -443,10 +451,18 @@ impl GroundKind {
             || matches!(self, GroundKind::FireCan | GroundKind::Zsu | GroundKind::Gepard)
     }
 
+    /// A SAM system on one vehicle with its radar (SA-8, SA-15): a world object's site that
+    /// drives about.
+    pub fn radar_sam(self) -> bool {
+        matches!(self, GroundKind::Sa8 | GroundKind::Sa15)
+    }
+
     /// No gun and no MANPADS of its own to fire at aircraft: a missile battery's launcher or
-    /// radar, a drone command center, a tank or an infantry fighting vehicle.
+    /// radar, a drone command center, a tank or an infantry fighting vehicle (the SA-8 and
+    /// SA-15 fire as world objects).
     pub fn unarmed(self) -> bool {
         self.battery().is_some()
+            || self.radar_sam()
             || matches!(self, GroundKind::DroneCenter | GroundKind::Usv | GroundKind::FireCan)
             || self.missile_launcher()
             || self.armour()
@@ -534,7 +550,12 @@ impl GroundKind {
 
     /// Goes with a convoy: armour, the tracked air defence guns and missile vehicles.
     pub fn mobile(self) -> bool {
-        self.armour() || self.supply() || self.tracked_gun() || self.sam_vehicle()
+        self.armour()
+            || self.supply()
+            || self.tracked_gun()
+            || self.sam_vehicle()
+            || self.ir_vehicle()
+            || self.radar_sam()
     }
 
     /// A tracked air defence missile vehicle (the Chaparral): its launch station turns and
@@ -1038,7 +1059,8 @@ impl Sim {
         // The era's guns and MANPADS (all of them in the theater's own).
         let fielder = self.fielder(false);
         // Airfields: Shilkas, and in a war an S-60 battery (2 to 4 guns around one spot).
-        for &o in &self.objects[self.ground_units..] {
+        let (from, to) = (m.world.ground_unit_count as usize, self.objects.len() - self.placed);
+        for &o in &self.objects[from.min(to)..to] {
             if o.flags & oflags::AIRFIELD == 0 || !hostile(&o) || (o.x, o.y) == (0, 0) {
                 continue;
             }
@@ -1080,7 +1102,7 @@ impl Sim {
             }
         }
         // MANPADS in and around the towns (the other places of the world).
-        for i in self.ground_units..self.objects.len() {
+        for i in from..to {
             let o = self.objects[i];
             if o.flags & (oflags::AIRFIELD | oflags::SHIP) != 0
                 || !hostile(&o)
@@ -1431,7 +1453,9 @@ impl Sim {
                 | GroundKind::M48
                 | GroundKind::M113
                 | GroundKind::FireCan
-                | GroundKind::Chaparral => {}
+                | GroundKind::Chaparral
+                | GroundKind::Sa8
+                | GroundKind::Sa15 => {}
             }
         }
         self.units = units;
@@ -1601,6 +1625,8 @@ impl Sim {
             return;
         }
         let Some(mut rng) = self.aaa_rng else { return };
+        // (A site hit already takes its vehicle with it.)
+        self.sync_carried();
         for k in 0..self.units.len() {
             let u = self.units[k];
             if u.destroyed {

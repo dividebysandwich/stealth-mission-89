@@ -352,3 +352,65 @@ fn a_sead_flight_takes_out_the_radars_of_its_area() {
     assert!(gun.is_some_and(|g| g >= radar.unwrap()), "gun {gun:?} before radar {radar:?}");
     assert!(!of(&s, 2), "it left the tank alone");
 }
+
+/// A radar SAM vehicle is a site of the theater's that drives: its world object goes with it,
+/// fires at the player, and dies with it (and it with the object).
+#[test]
+fn a_radar_sam_vehicle_is_a_site_on_wheels() {
+    let b = world(CE).objects[field(CE, true)];
+    let kind = |k: &str, count| UnitKind::Ground { kind: k.into(), count };
+    let mut osa = unit(2, Side::Red, b.x + 8 * KM, b.y, kind("Sa8", 2));
+    osa.route = vec![Waypoint::at(b.x + 8 * KM, b.y - 5 * KM)];
+    let mut tor = unit(3, Side::Red, b.x - 5 * KM, b.y, kind("Sa15", 1));
+    tor.delay_min = 1;
+    let m = mission(CE, vec![osa, tor]);
+    let stock = world(CE).objects.len();
+    assert_eq!(m.world.objects.len(), stock + 3);
+    let mut s = sim(&m);
+    let osa = s.objects()[stock];
+    assert_eq!(s.threat_name(osa.unit_type), "SA-8B");
+    assert_eq!(s.place_name(stock), "SA-8");
+    assert_eq!(s.objects()[stock + 2].unit_type, 0, "the Tor is not here yet");
+    let mut fired = [false; 3];
+    let mut ps = s.start_state();
+    (ps.altitude, ps.height) = (6000, 6000);
+    (ps.velocity, ps.roll, ps.gear_up) = (500 * 27, 0x3000, false);
+    for _ in 0..200 * 15 {
+        for e in s.step(&ps, 15) {
+            if let SimEvent::MissileLaunched { launcher: Launcher::Site(i), .. } = e
+                && i >= stock
+            {
+                fired[i - stock] = true;
+            }
+        }
+    }
+    assert!(fired[0] || fired[1], "no SA-8 fired");
+    let (now, k) = (s.objects()[stock], s.carrier_of(stock).unwrap());
+    assert!(now.y < osa.y - KM, "it drove its route");
+    assert_eq!((now.x, now.y), (s.units()[k].x, s.units()[k].y));
+    assert_eq!(s.threat_name(s.objects()[stock + 2].unit_type), "SA-15");
+
+    s.units_mut()[k].destroyed = true;
+    s.step(&ps, 15);
+    assert!(s.objects()[stock].flags & oflags::DESTROYED != 0, "the site went with its vehicle");
+    assert!(!custom(&s).done[0], "its other vehicle still drives");
+}
+
+/// A red radar SAM vehicle is found by a SEAD flight, and an attack on it goes for its radar.
+#[test]
+fn a_sead_flight_takes_out_a_radar_sam_vehicle() {
+    let b = world(CE).objects[field(CE, false)];
+    let (x, y) = (b.x - 20 * KM, b.y + 20 * KM);
+    let mut f = jet(3, Side::Blue, x - 40 * KM, y, "f16");
+    f.route = vec![
+        Waypoint { action: Action::Sead { minutes: 12, radius_km: 25 }, ..Waypoint::at(x, y) },
+        Waypoint::at(x - 60 * KM, y),
+    ];
+    let kind = UnitKind::Ground { kind: "Sa8".into(), count: 1 };
+    let m = mission(CE, vec![unit(2, Side::Red, x, y, kind), f]);
+    let mut s = sim(&m);
+    run(&mut s, 1500, |s, _| custom(s).done[0] || custom(s).air[0].destroyed);
+    assert!(custom(&s).done[0], "the SA-8 stands ({:?})", custom(&s).air[0]);
+    let k = custom(&s).ground[0].units[0] as usize;
+    assert!(s.units()[k].destroyed);
+}

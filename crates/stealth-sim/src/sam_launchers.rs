@@ -27,6 +27,9 @@ fn launcher_shapes(theater: usize) -> &'static [u8] {
 impl Sim {
     /// Site `site`'s launchers still standing: their places (world units east, south).
     pub(crate) fn site_launchers(&self, site: usize) -> Vec<[f64; 2]> {
+        if self.object_carried(site) {
+            return self.carried_launchers(site);
+        }
         let shapes = launcher_shapes(self.theater);
         let (Some(tiles), Some(o)) = (self.tiles.as_ref(), self.objects.get(site)) else {
             return Vec::new();

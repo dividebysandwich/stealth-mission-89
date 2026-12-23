@@ -516,7 +516,7 @@ pub(super) fn aircraft(painter: &egui::Painter, p: egui::Pos2, a: &Aircraft, col
 /// unit, `k` its size.
 fn gun(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, k: f32) {
     if app6() {
-        let missile = kind == GroundKind::Manpads || kind.ir_vehicle();
+        let missile = kind == GroundKind::Manpads || kind.ir_vehicle() || kind.radar_sam();
         let icon = if missile { Icon::AirDefenceMissile } else { Icon::AirDefenceGun };
         let mut sym = Symbol::new(Affiliation::Hostile, Dimension::Ground, icon);
         if kind == GroundKind::Manpads {
@@ -528,7 +528,7 @@ fn gun(painter: &egui::Painter, p: egui::Pos2, kind: GroundKind, k: f32) {
     let stroke = egui::Stroke::new(1.5, MISSILE_RED);
     if kind == GroundKind::Manpads {
         painter.circle_stroke(p, 2.5, stroke);
-    } else if kind.ir_vehicle() {
+    } else if kind.ir_vehicle() || kind.radar_sam() {
         // An SA-9 or SA-13: a ring with its launcher's rails raised.
         painter.circle_stroke(p, 2.5, stroke);
         for dx in [-2.0, 2.0] {
@@ -717,7 +717,7 @@ pub fn draw(
             scaled(c, &|p, c| map_draw::marked(p, ink, || gun(p, c, g.kind, 0.7)));
             let kind = match g.kind {
                 GroundKind::Manpads => t!("mt-enemy-manpads"),
-                GroundKind::Sa9 | GroundKind::Sa13 => t!("mt-enemy-sam"),
+                k if k.ir_vehicle() || k.radar_sam() => t!("mt-enemy-sam"),
                 GroundKind::FireCan => t!("mt-enemy-gun-radar"),
                 _ => t!("mt-enemy-gun"),
             };

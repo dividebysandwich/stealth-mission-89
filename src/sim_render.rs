@@ -219,6 +219,19 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
         k => AAA_MODELS + k as i32,
     }
 }
+
+/// The model a ground unit is drawn with: its file, root node and what its size is drawn times
+/// (the shared SAM models are the theaters' level 1 tile models, a world unit to theirs).
+pub(crate) fn unit_node(
+    k: stealth_sim::aaa::GroundKind,
+    desert: bool,
+) -> (&'static str, String, f64) {
+    if let Some(n) = crate::sam_models::vehicle(k, desert) {
+        return (crate::sam_models::FILE, format!("sams_{n:03}"), crate::world::WU);
+    }
+    ("aaa", crate::model_files::node_of(unit_model(k)), AIRCRAFT_MODEL_SCALE)
+}
+
 /// How far off a bridge's road (m) a supply vehicle still drives on its deck.
 const VEHICLE_DECK_REACH: f64 = 20.0;
 const POSITION_WALL_M: f64 = 10.0;
@@ -620,17 +633,30 @@ fn spawn_model(
     model: i32,
     no_fog: bool,
 ) -> Option<Entity> {
-    let e = assets.spawn(
+    spawn_node(
         commands,
+        assets,
         file,
         &crate::model_files::node_of(model),
-        LEVEL_AIRCRAFT,
+        AIRCRAFT_MODEL_SCALE,
         no_fog,
-    )?;
+    )
+}
+
+/// Root node `node` of a model file, drawn `scale` times its size.
+fn spawn_node(
+    commands: &mut Commands,
+    assets: &ModelAssets,
+    file: &Handle<bevy::gltf::Gltf>,
+    node: &str,
+    scale: f64,
+    no_fog: bool,
+) -> Option<Entity> {
+    let e = assets.spawn(commands, file, node, LEVEL_AIRCRAFT, no_fog)?;
     commands.entity(e).insert((
         SimObject,
         WorldPos::default(),
-        Transform::from_scale(Vec3::splat(AIRCRAFT_MODEL_SCALE as f32)),
+        Transform::from_scale(Vec3::splat(scale as f32)),
         Visibility::Inherited,
     ));
     Some(e)
@@ -766,10 +792,15 @@ fn sync_aaa(
             commands.entity(e).try_despawn();
         }
         av.kinds = kinds;
-        let file = library.load(&server, "aaa");
+        let desert = theater
+            .as_ref()
+            .is_some_and(|t| crate::sam_models::desert(crate::models::library_of(&t.id)));
         for u in units {
-            let model = unit_model(u.kind);
-            let Some(e) = spawn_model(&mut commands, &assets, &file, model, false) else { break };
+            let (file, node, scale) = unit_node(u.kind, desert);
+            let file = library.load(&server, file);
+            let Some(e) = spawn_node(&mut commands, &assets, &file, &node, scale, false) else {
+                break;
+            };
             let k = crate::camera::Observable::Unit(av.units.len());
             commands.entity(e).insert((crate::models::LodRange(AAA_LOD_RANGE), k));
             av.units.push(e);
