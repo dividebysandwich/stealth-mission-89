@@ -278,6 +278,12 @@ change is saved at once.
   show green in the list. Anything you bind or clear yourself overrides them; *CLEAR ALL* turns the
   built-in layouts off, *DEFAULT JOYSTICK* drops your own joystick bindings and turns the built-in
   layouts (and the gamepad layout) back on. Only the first of two identical devices gets the layout.
+- **WinWing ViperAce ICP** (Linux and Windows). Its display works with every aircraft: the F-16C's
+  DED, the F-15E's up-front control, and in the others the steerpoint, target, clock, bearing,
+  distance and ETA, and time on target or fuel. Between a campaign's sorties it shows the war: the
+  day and time, your materiel (*MAT*) and the enemy's (*RED*), the missions on the board (*MSN*),
+  your fighters (*FTR*) and helicopters (*HEL*), and the latest event. Switch it off under
+  OPTIONS > CONTROLS > MFD PANELS.
 - **Taken inputs.** A key, mouse button, joystick button or axis can only do one thing: binding it
   takes it away from whatever had it, and the line under the joysticks says so, e.g.
   `BRAKES -> ArrowLeft (was: ROLL LEFT)`. **UNDO** beside it puts the bindings back as they were

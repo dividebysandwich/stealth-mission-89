@@ -317,6 +317,30 @@ fn lines(u: &Ufc, d: &UfcData) -> [(String, String); 4] {
     }
 }
 
+/// The page as text for a ViperAce ICP's display (`viper::mirror`): its four lines over the
+/// scratchpad while something is keyed in, else the radios.
+pub fn page(u: &Ufc, d: &UfcData) -> crate::viper::ded::Ded {
+    use crate::viper::ded::COLS;
+    let mut ded = crate::viper::ded::Ded::default();
+    for (i, (left, right)) in lines(u, d).iter().enumerate() {
+        ded.put(i, 0, left);
+        ded.right(i, COLS, right);
+    }
+    if u.scratch.is_empty() {
+        ded.put(4, 0, RADIOS.0);
+        ded.right(4, COLS, RADIOS.1);
+    } else {
+        ded.put(4, 0, CHANNELS.0);
+        ded.centre(4, &u.scratch);
+        ded.right(4, COLS, CHANNELS.1);
+    }
+    ded
+}
+
+/// The radios' lines: the frequencies, the channels.
+const RADIOS: (&str, &str) = ("*U26 1000", "U 133000*");
+const CHANNELS: (&str, &str) = ("20", "GV");
+
 // The display's colours (the palette's: the same at every time of day).
 const BLACK: u8 = 5;
 const RED: u8 = 13;
@@ -357,8 +381,8 @@ pub fn draw(c: &mut Canvas, u: &Ufc, d: &UfcData) {
         let mid = y0 + row / 2.0;
         let (left, right) = match i {
             0..=3 => body[i].clone(),
-            4 => ("*U26 1000".to_string(), "U 133000*".to_string()),
-            _ => ("20".to_string(), "GV".to_string()),
+            4 => (RADIOS.0.to_string(), RADIOS.1.to_string()),
+            _ => (CHANNELS.0.to_string(), CHANNELS.1.to_string()),
         };
         // (The radios' frequencies are long: smaller.)
         let g = if i == 4 { glyph * 0.84 } else { glyph };
@@ -409,6 +433,19 @@ mod tests {
         for k in Key::ALL.into_iter().chain([Key::Dot, Key::Dash, Key::EmisLmt]) {
             assert!(!k.tip().is_empty());
         }
+    }
+
+    /// The page as text: the scratchpad takes the radios' line while keyed in.
+    #[test]
+    fn text_page() {
+        let mut u = Ufc::default();
+        let d = UfcData { steer: Some(1), autopilot: true, ..Default::default() };
+        let p = page(&u, &d);
+        assert_eq!(p.line(0), "LAW 250'          STR 2A");
+        assert_eq!(p.line(1), "TCN OFF          A/P ALT");
+        assert_eq!(p.line(4), "*U26 1000      U 133000*");
+        u.scratch = "1500".into();
+        assert_eq!(page(&u, &d).line(4), "20        1500        GV");
     }
 
     /// Preview aid: `SM89_A6_PNG=<dir> cargo test --lib strike_eagle::ufc::tests::preview --

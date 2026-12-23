@@ -797,6 +797,62 @@ pub fn hsi(
     );
 }
 
+/// The first `n` characters of `s`.
+fn cut(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+/// The data entry displays' texts: the time of day, the target and its place, the steerpoint,
+/// the bearing and distance to it and the time there, and the time on target or the fuel.
+struct Steering {
+    clock: String,
+    kind: String,
+    place: String,
+    steer: String,
+    bearing: i32,
+    dist: String,
+    eta: String,
+    right: String,
+}
+
+impl Steering {
+    /// Five lines of 24 columns.
+    fn lines(&self) -> [String; 5] {
+        let Self { clock, kind, place, steer, bearing, dist, eta, right } = self;
+        [
+            format!("{:<12}{:>12}", "UHF 305.00", steer),
+            format!("{:<12}{:>12}", cut(kind, 12), cut(place, 12)),
+            format!("{:<12}{:>12}", "VHF 123.45", clock),
+            format!("BRG {bearing:03} {dist:>6} ETA {eta}"),
+            format!("{:<12}{:>12}", "M3 1234", right),
+        ]
+    }
+
+    /// The F-117A's modern panel's: four lines of 38 columns.
+    fn wide_lines(&self) -> [String; 4] {
+        let Self { clock, kind, place, steer, bearing, dist, eta, right } = self;
+        [
+            format!("{:<12}{:<12}{:>14}", "UHF 305.00", "VHF 123.45", steer),
+            format!("{:<19}{:>19}", cut(kind, 19), cut(place, 19)),
+            format!("BRG {bearing:03} {dist:>6} ETA {eta}{clock:>14}"),
+            format!("{:<19}{:>19}", "M3 1234", right),
+        ]
+    }
+
+    /// The Typhoon's up-front display's: six lines of 20 columns.
+    fn typhoon_lines(&self) -> [String; 6] {
+        let Self { clock, kind, place, steer, bearing, dist, eta, right } = self;
+        [
+            format!("{:<11}{clock:>9}", steer.replace("STPT", "WAYPT")),
+            cut(kind, 20),
+            cut(place, 20),
+            format!("BRG {bearing:03} {dist:>12}"),
+            format!("ETA {eta} {right:>10}"),
+            "UHF 305.00 VHF 123.45".to_string(),
+        ]
+    }
+}
+
 #[derive(SystemParam)]
 pub struct PanelParams<'w, 's> {
     pub aircraft: Query<'w, 's, &'static Aircraft, With<Player>>,
@@ -1107,91 +1163,100 @@ impl PanelParams<'_, '_> {
         let green = matches!(settings.cockpit().0, PanelStyle::Fa18e | PanelStyle::Ea18gEwo);
         let ink = if green { GREEN.on.0 } else { AMBER };
         c.clear(5);
-        let a = self.aircraft.single().ok();
-        let t = self.clock.start_seconds
-            + self.clock.elapsed.unwrap_or_else(|| a.map_or(0.0, |a| a.time));
-        let (hh, mm, ss) = crate::mfd::hms(t);
-        let mission = self.mission.as_ref().map(|m| &m.0);
-        let target = mission.map(|m| {
-            (
-                crate::mission::clean_text(&m.primary.type_name).to_uppercase(),
-                crate::mission::clean_text(&m.primary.place_name).to_uppercase(),
-            )
-        });
-        let (kind, place) = target.unwrap_or_default();
-        let leg = a.and_then(|a| self.leg(a, t));
-        let bearing = a.filter(|_| leg.is_some()).map_or(0, |a| {
-            crate::flight::bam(a.waypoint_bearing).to_degrees().rem_euclid(360.0).round() as i32
-                % 360
-        });
-        let dist = leg.map_or("---".to_string(), |(km, _)| {
-            if km < 100.0 { format!("{km:.1}KM") } else { format!("{km:.0}KM") }
-        });
-        let eta = leg.map_or("--:--".to_string(), |(_, eta)| {
-            let (eh, em, _) = crate::mfd::hms(eta);
-            format!("{eh:02}:{em:02}")
-        });
-        let right = match mission.filter(|m| m.time.has_deadline) {
-            Some(m) => format!("TOT {}", m.time.deadline),
-            None => format!("FUEL {:>5.0}", a.map_or(0.0, |a| a.fuel)),
-        };
-        let steer = if self.waypoints.points.is_empty() {
-            "STPT -".to_string()
-        } else {
-            format!("STPT {}", self.waypoints.current + 1)
-        };
-        let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
-        let clock = format!("{hh:02}:{mm:02}:{ss:02}");
         // The Typhoon's up-front display: the steering, the target, the radios, in green.
         if self.settings.aircraft == crate::aircraft::AircraftKind::Typhoon {
-            let lines = [
-                format!("{:<11}{clock:>9}", steer.replace("STPT", "WAYPT")),
-                cut(&kind, 20),
-                cut(&place, 20),
-                format!("BRG {bearing:03} {dist:>12}"),
-                format!("ETA {eta} {right:>10}"),
-                "UHF 305.00 VHF 123.45".to_string(),
-            ];
-            crate::typhoon::small::draw_ufd(c, fonts, &lines);
+            crate::typhoon::small::draw_ufd(c, fonts, &self.steering().typhoon_lines());
             return;
         }
         // The F-117A's modern panel's display is wider and four lines tall.
-        if settings.cockpit().0 == PanelStyle::Modern {
-            use crate::cockpit3d::layout::DED4_COLS;
-            let lines = [
-                format!("{:<12}{:<12}{:>14}", "UHF 305.00", "VHF 123.45", steer),
-                format!("{:<19}{:>19}", cut(&kind, 19), cut(&place, 19)),
-                format!("BRG {bearing:03} {dist:>6} ETA {eta}{clock:>14}"),
-                format!("{:<19}{:>19}", "M3 1234", right),
-            ];
-            for (i, line) in lines.iter().enumerate() {
-                fonts.text_scaled(
-                    c,
-                    4,
-                    2 + i as i32 * 8 * DED_SCALE,
-                    cut(line, DED4_COLS as usize).as_bytes(),
-                    ink,
-                    DED_SCALE,
-                );
-            }
-            return;
-        }
-        let lines = [
-            format!("{:<12}{:>12}", "UHF 305.00", steer),
-            format!("{:<12}{:>12}", cut(&kind, 12), cut(&place, 12)),
-            format!("{:<12}{:>12}", "VHF 123.45", clock),
-            format!("BRG {bearing:03} {dist:>6} ETA {eta}"),
-            format!("{:<12}{:>12}", "M3 1234", right),
-        ];
+        let (lines, cols) = if settings.cockpit().0 == PanelStyle::Modern {
+            (self.steering().wide_lines().to_vec(), crate::cockpit3d::layout::DED4_COLS)
+        } else {
+            (self.steering().lines().to_vec(), DED_COLS)
+        };
         for (i, line) in lines.iter().enumerate() {
             fonts.text_scaled(
                 c,
                 4,
                 2 + i as i32 * 8 * DED_SCALE,
-                cut(line, DED_COLS as usize).as_bytes(),
+                cut(line, cols as usize).as_bytes(),
                 ink,
                 DED_SCALE,
             );
+        }
+    }
+
+    /// What the flown aircraft's data entry display says, on a ViperAce ICP's display
+    /// (`viper::mirror`): the F-16's page, the F-15E's up-front control's, the Typhoon's
+    /// up-front display's, else the steering page (also in a cockpit without such a display).
+    /// Dark while the avionics are.
+    pub fn icp_page(&self) -> crate::viper::ded::Ded {
+        use crate::aircraft::AircraftKind as K;
+        let mut ded = crate::viper::ded::Ded::default();
+        let kind = self.settings.aircraft;
+        if kind == K::F16 {
+            return self.ded.0.clone();
+        }
+        if !self.bus.ac {
+            return ded;
+        }
+        match kind {
+            K::F15E => return crate::strike_eagle::ufc::page(&self.ufc, &self.ufc_data()),
+            // (Its last line, the fixed radios, has no room.)
+            K::Typhoon => {
+                for (i, line) in self.steering().typhoon_lines().iter().take(5).enumerate() {
+                    ded.put(i, 2, line);
+                }
+            }
+            _ => {
+                for (i, line) in self.steering().lines().iter().enumerate() {
+                    ded.put(i, 0, line);
+                }
+            }
+        }
+        ded
+    }
+
+    /// What the data entry displays say of the flight.
+    fn steering(&self) -> Steering {
+        let a = self.aircraft.single().ok();
+        let t = self.clock.start_seconds
+            + self.clock.elapsed.unwrap_or_else(|| a.map_or(0.0, |a| a.time));
+        let (hh, mm, ss) = crate::mfd::hms(t);
+        let mission = self.mission.as_ref().map(|m| &m.0);
+        let (kind, place) = mission
+            .map(|m| {
+                (
+                    crate::mission::clean_text(&m.primary.type_name).to_uppercase(),
+                    crate::mission::clean_text(&m.primary.place_name).to_uppercase(),
+                )
+            })
+            .unwrap_or_default();
+        let leg = a.and_then(|a| self.leg(a, t));
+        Steering {
+            clock: format!("{hh:02}:{mm:02}:{ss:02}"),
+            kind,
+            place,
+            steer: if self.waypoints.points.is_empty() {
+                "STPT -".to_string()
+            } else {
+                format!("STPT {}", self.waypoints.current + 1)
+            },
+            bearing: a.filter(|_| leg.is_some()).map_or(0, |a| {
+                crate::flight::bam(a.waypoint_bearing).to_degrees().rem_euclid(360.0).round() as i32
+                    % 360
+            }),
+            dist: leg.map_or("---".to_string(), |(km, _)| {
+                if km < 100.0 { format!("{km:.1}KM") } else { format!("{km:.0}KM") }
+            }),
+            eta: leg.map_or("--:--".to_string(), |(_, eta)| {
+                let (eh, em, _) = crate::mfd::hms(eta);
+                format!("{eh:02}:{em:02}")
+            }),
+            right: match mission.filter(|m| m.time.has_deadline) {
+                Some(m) => format!("TOT {}", m.time.deadline),
+                None => format!("FUEL {:>5.0}", a.map_or(0.0, |a| a.fuel)),
+            },
         }
     }
 

@@ -2,8 +2,8 @@
 //! data entry display it drives (`ded`, its pages in `pages`).
 //!
 //! Each frame `update` takes what the DED shows of the aircraft (`pages::DedData`), draws the
-//! page into `DedScreen` (the cockpit's DED canvas shows it, a physical ICP's display would
-//! mirror it) and carries out what the ICP asked of the game (`icp::Request`). All of it is
+//! page into `DedScreen` (the cockpit's DED canvas shows it, a physical ICP's display
+//! mirrors it, `mirror`) and carries out what the ICP asked of the game (`icp::Request`). All of it is
 //! the cockpit's own: nothing goes over the network.
 
 mod alow;
@@ -15,6 +15,7 @@ pub mod hud_panel;
 pub mod icp;
 pub use crate::ins;
 pub mod keys;
+mod mirror;
 pub mod pages;
 pub mod plates;
 pub mod power;
@@ -46,7 +47,14 @@ impl Plugin for ViperPlugin {
                     update.after(crate::power_bus::PowerSet),
                     alow::monitor.after(update),
                     cmds::dispense.before(crate::input::InputSystemsSet),
-                    ded_device::send.after(update),
+                    (
+                        mirror::flight.run_if(mirror::flying),
+                        mirror::status.run_if(not(mirror::flying)),
+                        ded_device::send,
+                    )
+                        .chain()
+                        .after(update)
+                        .run_if(ded_device::wanted),
                 ),
             );
     }

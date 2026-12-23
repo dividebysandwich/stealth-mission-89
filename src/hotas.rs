@@ -592,7 +592,8 @@ pub struct InputConfig {
     pub cleared_defaults: Vec<Slot>,
     /// Force feedback strength on an FFB base (`ffb`): 0 off .. 1 full.
     pub ffb_strength: f32,
-    /// A WinWing ViperAce ICP plugged in shows the F-16's DED (`viper::ded_device`).
+    /// A WinWing ViperAce ICP plugged in shows the flown aircraft's DED, or the campaign's
+    /// status (`viper::mirror`).
     pub icp_ded: bool,
     /// Mapping version (`migrate`); files from before the versions read 0.
     #[serde(default)]

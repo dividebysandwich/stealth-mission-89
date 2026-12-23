@@ -1,4 +1,5 @@
-//! The WinWing ViperAce ICP (USB 4098:bf06): its own DED shows the cockpit's (`DedScreen`).
+//! The WinWing ViperAce ICP (USB 4098:bf06): its own DED shows the flown
+//! aircraft's, or the campaign's status (`mirror`).
 //! UNVERIFIED: written without the device, after the open DedSharp project's protocol (C#,
 //! MIT licence, Byron Roosa, github.com/broosa/DedSharp).
 //!
@@ -37,11 +38,24 @@ const CMD_REFRESH: u32 = 0x103;
 const MIN_GAP: f32 = 0.1;
 const KEEPALIVE: f32 = 5.0;
 
-/// The display's memory for a page: the 4-byte header, then the rows. The cells are 8 pixels
-/// across (the flight font doubled) on lines 13 apart.
-pub fn bitmap(ded: &Ded, fonts: &Fonts) -> Vec<u8> {
+/// A page as the display draws it (1: lit). The cells are 8 pixels across (the flight font
+/// doubled) on lines 13 apart.
+fn picture(ded: &Ded, fonts: &Fonts) -> Canvas {
     let mut c = Canvas::new(WIDTH, HEIGHT);
     super::ded::draw_pitched(&mut c, fonts, ded, 4, 2, 2, 13, 1, 0);
+    c
+}
+
+/// Preview aid: with `SM89_A6_PNG=<dir>` set, keeps a page's picture there.
+pub(super) fn preview(ded: &Ded, fonts: &Fonts, name: &'static str) {
+    let mut lut = [u32::from_le_bytes([0, 0, 0, 255]); 256];
+    lut[1] = u32::from_le_bytes([120, 255, 120, 255]);
+    crate::intruder::dump_png(&picture(ded, fonts), &lut, name);
+}
+
+/// The display's memory for a page: the 4-byte header, then the rows.
+pub fn bitmap(ded: &Ded, fonts: &Fonts) -> Vec<u8> {
+    let c = picture(ded, fonts);
     let mut out = vec![0u8; 4 + HEIGHT * ROW_BYTES];
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
@@ -97,38 +111,30 @@ pub fn reports(bytes: &[u8], seq: &mut u8) -> Vec<[u8; REPORT_LEN]> {
         .collect()
 }
 
-/// The output's state: the worker's channel (started at the first frame), the page last sent
-/// and when.
+/// The output's state: the page to show (`mirror` writes it), the worker's channel (started at
+/// the first frame), the page last sent and when.
 #[derive(Resource, Default)]
 pub struct DedOutput {
+    pub(super) page: Ded,
     tx: Option<std::sync::mpsc::Sender<Vec<u8>>>,
     sent: Option<Ded>,
     at: f32,
 }
 
-/// Sends the DED's page to the device when it changes (blank outside the F-16), if the
-/// output is on (`InputConfig::icp_ded`).
-pub(super) fn send(
-    screen: Res<super::DedScreen>,
-    settings: Res<crate::settings::Settings>,
-    config: Res<crate::hotas::InputConfig>,
-    fonts: Res<Fonts>,
-    time: Res<Time<Real>>,
-    mut out: ResMut<DedOutput>,
-) {
-    if !cfg!(any(target_os = "linux", windows)) || !config.icp_ded {
-        return;
-    }
-    let page = if settings.aircraft == crate::aircraft::AircraftKind::F16 {
-        screen.0.clone()
-    } else {
-        Ded::default()
-    };
+/// The output is on (`InputConfig::icp_ded`), on a system that has it.
+pub(super) fn wanted(config: Res<crate::hotas::InputConfig>) -> bool {
+    cfg!(any(target_os = "linux", windows)) && config.icp_ded
+}
+
+/// Sends the page to the device when it changes.
+pub(super) fn send(fonts: Res<Fonts>, time: Res<Time<Real>>, mut out: ResMut<DedOutput>) {
     let now = time.elapsed_secs();
-    let changed = out.sent.as_ref() != Some(&page);
+    let changed = out.sent.as_ref() != Some(&out.page);
     if now - out.at < MIN_GAP || !changed && now - out.at < KEEPALIVE {
         return;
     }
+    let bytes = frame(&bitmap(&out.page, &fonts));
+    preview(&out.page, &fonts, "icp");
     let tx = out.tx.get_or_insert_with(|| {
         let (tx, rx) = std::sync::mpsc::channel();
         if let Err(e) = std::thread::Builder::new().name("icp ded".into()).spawn(move || worker(rx))
@@ -137,10 +143,10 @@ pub(super) fn send(
         }
         tx
     });
-    if tx.send(frame(&bitmap(&page, &fonts))).is_err() {
+    if tx.send(bytes).is_err() {
         return;
     }
-    out.sent = Some(page);
+    out.sent = Some(out.page.clone());
     out.at = now;
 }
 
