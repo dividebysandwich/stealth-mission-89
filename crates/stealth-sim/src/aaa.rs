@@ -280,6 +280,21 @@ pub enum GroundKind {
     /// Merchantmen, on either side.
     CargoShip,
     Tanker,
+    /// The radars of a custom mission's SAM batteries ([`Self::sam_site`]), each a world object
+    /// that goes with it (`carried.rs`) and its launchers ([`Self::SamLauncher`]) round it.
+    SiteSa2,
+    SiteSa3,
+    SiteSa5,
+    SiteSa6,
+    SiteSa10,
+    SiteSa11,
+    SiteSa12,
+    SiteSa17,
+    SiteSa21,
+    SiteSa22,
+    SiteHawk,
+    /// A launcher of such a battery (what it looks like is its battery's system).
+    SamLauncher,
 }
 
 /// A friendly missile battery: a radar that tracks and the launchers around it that fire on
@@ -436,6 +451,18 @@ impl GroundKind {
             GroundKind::MissileBoat => "Missile boat",
             GroundKind::CargoShip => "Cargo ship",
             GroundKind::Tanker => "Tanker",
+            GroundKind::SiteSa2 => "SA-2",
+            GroundKind::SiteSa3 => "SA-3",
+            GroundKind::SiteSa5 => "SA-5",
+            GroundKind::SiteSa6 => "SA-6",
+            GroundKind::SiteSa10 => "SA-10",
+            GroundKind::SiteSa11 => "SA-11",
+            GroundKind::SiteSa12 => "SA-12",
+            GroundKind::SiteSa17 => "SA-17",
+            GroundKind::SiteSa21 => "SA-21",
+            GroundKind::SiteSa22 => "SA-22",
+            GroundKind::SiteHawk => "Hawk",
+            GroundKind::SamLauncher => "SAM launcher",
         }
     }
 
@@ -475,6 +502,30 @@ impl GroundKind {
         matches!(self, GroundKind::Sa8 | GroundKind::Sa15)
     }
 
+    /// The radar of a custom mission's SAM battery: its radar type's id (`units.ron`) and how
+    /// many launchers stand round it.
+    pub fn sam_site(self) -> Option<(&'static str, usize)> {
+        Some(match self {
+            GroundKind::SiteSa2 => ("sa2", 6),
+            GroundKind::SiteSa3 => ("sa3", 6),
+            GroundKind::SiteSa5 => ("sa5", 6),
+            GroundKind::SiteSa6 => ("sa6", 4),
+            GroundKind::SiteSa10 => ("sa10", 4),
+            GroundKind::SiteSa11 => ("sa11", 3),
+            GroundKind::SiteSa12 => ("sa12", 4),
+            GroundKind::SiteSa17 => ("sa17", 3),
+            GroundKind::SiteSa21 => ("sa21", 4),
+            GroundKind::SiteSa22 => ("sa22", 2),
+            GroundKind::SiteHawk => ("hawk", 3),
+            _ => return None,
+        })
+    }
+
+    /// Of a custom mission's SAM battery: its radar or a launcher.
+    pub fn sam_battery(self) -> bool {
+        self == GroundKind::SamLauncher || self.sam_site().is_some()
+    }
+
     /// A ship: afloat, hit and sunk as the world object that goes with it.
     pub fn ship(self) -> bool {
         self.ship_speed().is_some()
@@ -497,6 +548,7 @@ impl GroundKind {
         self.battery().is_some()
             || self.radar_sam()
             || self.ship()
+            || self.sam_battery()
             || matches!(self, GroundKind::DroneCenter | GroundKind::Usv | GroundKind::FireCan)
             || self.missile_launcher()
             || self.armour()
@@ -1496,7 +1548,19 @@ impl Sim {
                 | GroundKind::Frigate
                 | GroundKind::MissileBoat
                 | GroundKind::CargoShip
-                | GroundKind::Tanker => {}
+                | GroundKind::Tanker
+                | GroundKind::SiteSa2
+                | GroundKind::SiteSa3
+                | GroundKind::SiteSa5
+                | GroundKind::SiteSa6
+                | GroundKind::SiteSa10
+                | GroundKind::SiteSa11
+                | GroundKind::SiteSa12
+                | GroundKind::SiteSa17
+                | GroundKind::SiteSa21
+                | GroundKind::SiteSa22
+                | GroundKind::SiteHawk
+                | GroundKind::SamLauncher => {}
             }
         }
         self.units = units;

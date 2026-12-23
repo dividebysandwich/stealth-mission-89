@@ -1537,6 +1537,10 @@ fn clear_units(
 /// behind the radar, `station`) or a Gepard (metres).
 const AIR_DEFENCE_CLEARING: f64 = 45.0;
 
+/// No trees or buildings round a placed SAM battery's radar and its ring of launchers, 125 m
+/// out (metres).
+const SAM_SITE_CLEARING: f64 = 165.0;
+
 /// No trees or buildings round a new air defence site's helipad and the unit beside it
 /// (metres).
 const DEPLOYMENT_CLEARING: f64 = 90.0;
@@ -1596,6 +1600,7 @@ fn clear_air_defence(
             let u = &sim.units()[k];
             // (Either side's strategic facilities stand on their own ground too.)
             u.kind.structure()
+                || u.kind.sam_site().is_some()
                 || sim.aaa_blue(k)
                     && !sim.unit_moving(k)
                     && (u.kind.battery().is_some() || stealth_sim::station::mannable(u.kind))
@@ -1603,7 +1608,8 @@ fn clear_air_defence(
         .map(|k| {
             let u = &sim.units()[k];
             let p = DVec2::new((u.x as f64 + 0.5) * m, (0x8000 as f64 - u.y as f64 - 0.5) * m);
-            (p, u.kind.grounds_m().unwrap_or(AIR_DEFENCE_CLEARING))
+            let site = u.kind.sam_site().map(|_| SAM_SITE_CLEARING);
+            (p, u.kind.grounds_m().or(site).unwrap_or(AIR_DEFENCE_CLEARING))
         })
         .chain(pads)
         .collect();

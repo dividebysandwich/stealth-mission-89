@@ -101,13 +101,24 @@ pub fn remember(radars: &[String]) {
     let _ = RADARS.set(radars.to_vec());
 }
 
-/// The model of a SAM vehicle that is a ground unit (SA-8, SA-15): the system's launcher.
-pub(crate) fn vehicle(kind: stealth_sim::aaa::GroundKind, desert: bool) -> Option<u16> {
+/// The model of a ground unit of a SAM system: a vehicle's (SA-8, SA-15) the system's
+/// launcher; a placed battery's radar, and its launcher (`radar`: its battery's radar).
+pub(crate) fn vehicle(
+    kind: stealth_sim::aaa::GroundKind,
+    radar: Option<stealth_sim::aaa::GroundKind>,
+    desert: bool,
+) -> Option<u16> {
     use stealth_sim::aaa::GroundKind as K;
     let system = match kind {
         K::Sa8 => System::Osa,
         K::Sa15 => System::Tor,
-        _ => return None,
+        _ => {
+            let (role, site) = match radar {
+                Some(r) => (Role::Launcher, r),
+                None => (Role::Radar, kind),
+            };
+            return Some(model(system_of(site.sam_site()?.0)?, role, desert));
+        }
     };
     Some(model(system, Role::Launcher, desert))
 }
@@ -198,6 +209,14 @@ mod tests {
         // sams.glb holds 4 models per system (tools/models/sam_sites.py `SYSTEMS`).
         assert_eq!(model(System::Kub, Role::Radar, true), 35);
         assert_eq!(model(System::Sa5, Role::Launcher, false), 28);
+        use stealth_sim::aaa::GroundKind as K;
+        for k in stealth_sim::custom::placeable_kinds(false) {
+            if k.sam_site().is_some() {
+                assert!(vehicle(k, None, false).is_some_and(|n| n % 2 == 1), "{k:?}");
+                let launcher = vehicle(K::SamLauncher, Some(k), false);
+                assert!(launcher.is_some_and(|n| n % 2 == 0), "{k:?}");
+            }
+        }
         for r in ["sa2", "sa3", "sa5", "sa6", "sa8", "sa10", "sa11", "sa12", "sa15", "sa17"] {
             assert!(system_of(r).is_some(), "{r}");
         }

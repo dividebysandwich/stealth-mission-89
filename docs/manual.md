@@ -3483,8 +3483,11 @@ missile boat (SA-N-5) for red, and a cargo ship and a tanker for both. They sail
 a time, at 14 to 25 knots, and need water under them all the way (the card says so when they are on
 land). The blue ones are there to protect: they do not shoot. Bombs, anti-ship missiles and, against
 the missile boat, gun rounds sink a ship as they do the theater's own.
-The enemy's SAM sites stand where the theater has them: click one on the map and choose its system
-on its card (SA-2 to SA-21) to switch it on.
+The red air defence also has whole SAM batteries (SA-2, SA-3, SA-5, SA-6, SA-10, SA-11, SA-12, SA-17,
+SA-21, SA-22 and Hawk) that stand wherever you place them: the radar where you click, two to six
+launchers in a ring 125 m round it, the trees there cleared. The battery's missiles leave its
+launchers; without its radar it is done for, without its launchers it only looks. The theater's own
+SAM sites can be switched on too: click one on the map and choose its system on its card.
 
 **On the map**: click selects a unit, an airfield, a SAM site or a place; drag a unit or a
 waypoint to move it, drag elsewhere to pan, and the wheel or the + and - buttons zoom. An airfield's

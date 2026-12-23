@@ -266,6 +266,9 @@ impl Sim {
 
     /// Enemy SAM site `i` has a missile ready (always without magazines).
     pub(crate) fn site_ready(&self, i: usize) -> bool {
+        if self.launchers_gone(i) {
+            return false;
+        }
         self.campaign
             .as_ref()
             .filter(|c| c.magazines)

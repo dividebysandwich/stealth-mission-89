@@ -1,5 +1,5 @@
 //! World objects that go with a custom mission's ground units
-//! ([`stealth_mission::custom::carried`]): a mobile SAM's radar site, a ship. The object is the site to
+//! ([`stealth_mission::custom::carried`]): a mobile SAM's radar site, a SAM battery's radar, a ship. The object is the site to
 //! everything that knows the theater's (the site loop, the warning receiver, anti-radiation
 //! missiles, the AI's strikes), the ground unit is what stands and drives there (its model, its
 //! blast and gun damage); they stand at the same place and one is destroyed with the other.
@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Sim;
-use crate::aaa::M_PER_MAP;
+use crate::aaa::{GroundKind, M_PER_MAP};
 use crate::custom::GroundRun;
 use crate::types::*;
 
@@ -58,13 +58,41 @@ impl Sim {
         })
     }
 
-    /// Where the missiles of carried site `i` leave from (world units east, south): its vehicle.
+    /// The launchers of the SAM battery whose radar is ground unit `k`: the units after it.
+    fn site_battery(&self, k: usize) -> &[crate::aaa::GroundUnit] {
+        let rest = self.units.get(k + 1..).unwrap_or(&[]);
+        let n = self.units.get(k).and_then(|u| u.kind.sam_site()).map_or(0, |(_, n)| n);
+        let n = rest.iter().take(n).take_while(|u| u.kind == GroundKind::SamLauncher).count();
+        &rest[..n]
+    }
+
+    /// The radar of the SAM battery launcher `k` belongs to (ground units).
+    pub fn site_radar_of(&self, k: usize) -> Option<usize> {
+        self.units.get(k).filter(|u| u.kind == GroundKind::SamLauncher)?;
+        (0..k).rev().find(|&r| self.units[r].kind.sam_site().is_some())
+    }
+
+    /// Placed SAM battery `i` has lost all its launchers: it only looks.
+    pub(crate) fn launchers_gone(&self, i: usize) -> bool {
+        self.carrier_of(i).is_some_and(|k| {
+            self.units.get(k).is_some_and(|u| u.kind.sam_site().is_some())
+                && self.site_battery(k).iter().all(|u| u.destroyed)
+        })
+    }
+
+    /// Where the missiles of carried site `i` leave from (world units east, south): its vehicle,
+    /// a battery's launchers still standing.
     pub(crate) fn carried_launchers(&self, i: usize) -> Vec<[f64; 2]> {
-        let Some(u) = self.carrier_of(i).and_then(|k| self.units.get(k)) else {
-            return Vec::new();
+        let Some(k) = self.carrier_of(i) else { return Vec::new() };
+        let Some(own) = self.units.get(k) else { return Vec::new() };
+        let place = |u: &crate::aaa::GroundUnit| {
+            let (x, y) = u.map_xy();
+            [x * 32.0, y * 32.0]
         };
-        let (x, y) = u.map_xy();
-        vec![[x * 32.0, y * 32.0]]
+        if own.kind.sam_site().is_none() {
+            return vec![place(own)];
+        }
+        self.site_battery(k).iter().filter(|u| !u.destroyed).map(place).collect()
     }
 
     /// The carried objects are nowhere until their units are placed.
@@ -77,7 +105,12 @@ impl Sim {
 
     /// The units of `g` just placed take their objects, the first of them `object`.
     pub(crate) fn link_carried(&mut self, g: &GroundRun, object: u16, links: &mut Vec<Link>) {
-        for (n, &unit) in g.units.iter().enumerate() {
+        // (A battery's launchers have none, only its radar.)
+        let own = |k: &&u16| {
+            self.units.get(**k as usize).is_some_and(|u| u.kind != GroundKind::SamLauncher)
+        };
+        let units: Vec<u16> = g.units.iter().filter(own).copied().collect();
+        for (n, unit) in units.into_iter().enumerate() {
             let link = Link { object: object + n as u16, unit };
             let (i, k) = (link.object as usize, unit as usize);
             let radar = self.campaign.as_ref().and_then(|c| c.original.get(i)).map_or(0, |o| o.0);

@@ -464,3 +464,48 @@ fn a_placed_ship_sails_and_is_sunk() {
     assert!(custom(&s).done[0]);
     assert_eq!(s.objects()[stock].flags & oflags::DESTROYED, 0);
 }
+
+/// A placed SAM battery stands anywhere: its radar is a site, its missiles leave its launchers,
+/// without them it only looks, and it is done for without its radar.
+#[test]
+fn a_sam_battery_stands_where_it_is_placed() {
+    let b = world(CE).objects[field(CE, true)];
+    let site = |k: &str| UnitKind::Ground { kind: k.into(), count: 1 };
+    let sa10 = unit(2, Side::Red, b.x + 8 * KM, b.y, site("SiteSa10"));
+    let m = {
+        let mut m = mission(CE, vec![sa10]);
+        m.custom.as_mut().unwrap().primary = vec![TargetRef::Unit(2)];
+        m
+    };
+    let stock = world(CE).objects.len();
+    assert_eq!(m.world.objects.len(), stock + 1, "only the radar is a site");
+    let mut s = sim(&m);
+    assert_eq!(s.threat_name(s.objects()[stock].unit_type), "SA-10");
+    let radar = s.carrier_of(stock).unwrap();
+    let launchers: Vec<usize> =
+        (0..s.units().len()).filter(|&k| s.site_radar_of(k) == Some(radar)).collect();
+    assert_eq!(launchers.len(), 4);
+    let mut ps = s.start_state();
+    (ps.altitude, ps.height) = (6000, 6000);
+    (ps.velocity, ps.roll, ps.gear_up) = (500 * 27, 0x3000, false);
+    let launches = |s: &mut Sim, seconds: usize| {
+        let mut n = 0;
+        for _ in 0..seconds * 15 {
+            for e in s.step(&ps, 15) {
+                n += matches!(e, SimEvent::MissileLaunched { launcher: Launcher::Site(i), .. }
+                    if i == stock) as usize;
+            }
+        }
+        n
+    };
+    assert!(launches(&mut s, 150) > 0, "it never fired");
+    for &k in &launchers {
+        s.units_mut()[k].destroyed = true;
+    }
+    assert_eq!(launches(&mut s, 60), 0, "it fired without a launcher");
+    assert!(!custom(&s).done[0], "its radar still stands");
+    s.units_mut()[radar].destroyed = true;
+    s.units_mut()[launchers[0]].destroyed = false;
+    launches(&mut s, 1);
+    assert!(custom(&s).done[0]);
+}

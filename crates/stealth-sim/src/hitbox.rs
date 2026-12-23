@@ -78,6 +78,9 @@ pub(crate) fn ground_unit(kind: GroundKind) -> [f64; 3] {
         CivTruck | ArmyTruck => [1.25, 3.6, 3.0],
         Technical => [1.0, 2.7, 2.0],
         Usv => [1.0, 2.8, 1.2],
+        // SAM batteries' radars and launchers.
+        k if k.sam_site().is_some() => [1.7, 4.5, 5.0],
+        SamLauncher => [1.6, 5.0, 4.0],
         // Ships (tools/models/placed.py).
         Burke => [11.2, 77.0, 30.0],
         Destroyer => [7.9, 78.0, 30.0],

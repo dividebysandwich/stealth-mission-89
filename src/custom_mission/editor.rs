@@ -292,9 +292,9 @@ fn kind_id(k: GroundKind) -> String {
 
 /// What the palette and the cards call a ground unit kind of a side.
 fn kind_label(k: GroundKind, side: Side) -> String {
-    match k.battery_radar() {
-        Some(_) => t!("cust-battery", system = k.name().trim_end_matches(" radar")),
-        None => k.name_on(side == Side::Blue).to_string(),
+    match k.battery_radar().is_some() || k.sam_site().is_some() {
+        true => t!("cust-battery", system = k.name().trim_end_matches(" radar")),
+        false => k.name_on(side == Side::Blue).to_string(),
     }
 }
 
@@ -877,8 +877,13 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
     if player {
         dim(ui, t!("cust-player-unit"));
     }
-    // Side.
-    if !player {
+    // Side (the enemy's SAM systems are the enemy's only).
+    let ground = match &u.kind {
+        UnitKind::Ground { kind, .. } => stealth_sim::custom::ground_kind(kind),
+        _ => None,
+    };
+    let sam = ground.is_some_and(|k| k.radar_sam() || k.sam_site().is_some());
+    if !player && !sam {
         section(ui, t!("cust-side"));
         let sides = [(Side::Blue, None, t!("cust-blue")), (Side::Red, None, t!("cust-red"))];
         if let Some(s) = shell::segmented(ui, u.side, &sides, 40.0) {

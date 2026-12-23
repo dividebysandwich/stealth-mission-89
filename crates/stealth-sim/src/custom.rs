@@ -35,6 +35,8 @@ const ORBIT: i32 = 0x100;
 const TAKEOFF_GAP_S: f64 = 25.0;
 /// Map units between aircraft of a unit starting in the air.
 const AIR_GAP: i32 = 0x10;
+/// How far a placed SAM battery's launchers stand from its radar (map units, 125 m).
+const BATTERY_RING: f64 = 8.0;
 /// Map units between the vehicles of a standing ground unit.
 const VEHICLE_GAP: i32 = 4;
 /// An attack on an aircraft is given up after this long (s).
@@ -151,6 +153,17 @@ pub fn placeable_kinds(blue: bool) -> Vec<GroundKind> {
             K::Sa9,
             K::Sa13,
             K::Sa15,
+            K::SiteSa2,
+            K::SiteSa3,
+            K::SiteSa5,
+            K::SiteSa6,
+            K::SiteSa10,
+            K::SiteSa11,
+            K::SiteSa12,
+            K::SiteSa17,
+            K::SiteSa21,
+            K::SiteSa22,
+            K::SiteHawk,
             K::Zsu,
             K::Zsu572,
             K::S60,
@@ -431,7 +444,8 @@ impl Sim {
         let Some(kind) = ground_kind(kind) else { return };
         let heading = (u.heading as f64).to_radians();
         let count = count.max(1) as usize;
-        if !u.route.is_empty() && !kind.structure() && kind.battery().is_none() {
+        let stands = kind.structure() || kind.battery().is_some() || kind.sam_battery();
+        if !u.route.is_empty() && !stands {
             let mut route = vec![crate::ground::metres_of(u.x, u.y)];
             route.extend(u.route.iter().map(|w| crate::ground::metres_of(w.x, w.y)));
             if u.looped {
@@ -475,6 +489,15 @@ impl Sim {
                 let t = heading as f64 + (k as f64 - 1.0) * 1.2 + std::f64::consts::PI;
                 let r = 14.0;
                 parts.push((b.launcher(), x + (t.sin() * r) as i32, y - (t.cos() * r) as i32));
+            }
+        }
+        if let Some((_, n)) = kind.sam_site() {
+            // Its launchers in a ring round the radar, none straight ahead of it.
+            for k in 0..n {
+                let t = heading as f64 + (k as f64 + 0.5) * std::f64::consts::TAU / n as f64;
+                let (dx, dy) = (t.sin() * BATTERY_RING, t.cos() * BATTERY_RING);
+                let at = (x + dx.round() as i32, y - dy.round() as i32);
+                parts.push((GroundKind::SamLauncher, at.0, at.1));
             }
         }
         let span = self.span;
@@ -981,9 +1004,11 @@ impl Sim {
                             run.ground.iter().filter(|g| g.unit == n).collect();
                         !g.is_empty()
                             && g.iter().all(|g| g.placed)
+                            // (A SAM battery is done for without its radar.)
                             && g.iter()
                                 .flat_map(|g| &g.units)
-                                .all(|&k| self.units.get(k as usize).is_none_or(|u| u.destroyed))
+                                .filter_map(|&k| self.units.get(k as usize))
+                                .all(|u| u.destroyed || u.kind == GroundKind::SamLauncher)
                     }
                 }
             }

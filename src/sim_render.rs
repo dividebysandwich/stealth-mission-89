@@ -222,11 +222,13 @@ pub(crate) fn unit_model(k: stealth_sim::aaa::GroundKind) -> i32 {
 
 /// The model a ground unit is drawn with: its file, root node and what its size is drawn times
 /// (the shared SAM models are the theaters' level 1 tile models, a world unit to theirs).
+/// `radar`: of a SAM battery's launcher, its radar.
 pub(crate) fn unit_node(
     k: stealth_sim::aaa::GroundKind,
+    radar: Option<stealth_sim::aaa::GroundKind>,
     desert: bool,
 ) -> (&'static str, String, f64) {
-    if let Some(n) = crate::sam_models::vehicle(k, desert) {
+    if let Some(n) = crate::sam_models::vehicle(k, radar, desert) {
         return (crate::sam_models::FILE, format!("sams_{n:03}"), crate::world::WU);
     }
     if let Some(n) = placed_model(k) {
@@ -801,6 +803,7 @@ fn sync_aaa(
     mut dust: ResMut<crate::explosions::VehicleDust>,
     mut drawn: ResMut<DrawnUnits>,
     theater: Option<Res<crate::world::Theater>>,
+    palette: Option<Res<crate::palette::Palette>>,
 ) {
     dust.0.clear();
     drawn.0.clear();
@@ -815,8 +818,9 @@ fn sync_aaa(
         let desert = theater
             .as_ref()
             .is_some_and(|t| crate::sam_models::desert(crate::models::library_of(&t.id)));
-        for u in units {
-            let (file, node, scale) = unit_node(u.kind, desert);
+        for (i, u) in units.iter().enumerate() {
+            let radar = sim.site_radar_of(i).map(|r| units[r].kind);
+            let (file, node, scale) = unit_node(u.kind, radar, desert);
             let file = library.load(&server, file);
             let Some(e) = spawn_node(&mut commands, &assets, &file, &node, scale, false) else {
                 break;
@@ -871,6 +875,7 @@ fn sync_aaa(
         };
         turn * Quat::from_rotation_x(rise(fwd).atan()) * Quat::from_rotation_z(-rise(right).atan())
     };
+    let lights = palette.is_some_and(|p| p.lights_on());
     drawn.0.resize(units.len(), (DVec3::ZERO, 0.0));
     for (i, (u, &e)) in units.iter().zip(&av.units).enumerate() {
         let Ok((mut pos, mut tf, state, mut vis)) = q.get_mut(e) else { continue };
@@ -932,6 +937,11 @@ fn sync_aaa(
         vis.set_if_neq(if u.gone { Visibility::Hidden } else { Visibility::Inherited });
         if let Some(mut s) = state {
             s.0[1] = u.destroyed as i16;
+            if ship || u.kind.radar_sam() || u.kind.sam_battery() {
+                // (These models have lights of their own, as the scenery's.)
+                let on = (lights && !u.destroyed) as i16;
+                (s.0[10], s.0[11]) = (on, on);
+            }
             if ship {
                 s.0[UNDER_WAY_SLOT] = under_way as i16;
                 continue;
