@@ -509,3 +509,59 @@ fn a_sam_battery_stands_where_it_is_placed() {
     launches(&mut s, 1);
     assert!(custom(&s).done[0]);
 }
+
+/// The player at `base` made blue (whoever's it was) rolls along its runway and climbs out:
+/// what ended the mission meanwhile, if anything.
+fn take_off_from(theater: usize, base: usize) -> Option<i32> {
+    let w = world(theater);
+    let o = w.objects[base];
+    let mut cm = CustomMission::new(&data().gdata, theater, Default::default());
+    cm.set_owner(w, base, Owner::Blue);
+    let start = Start::Ground { base: base as i16 };
+    let player = UnitKind::Player { aircraft: "f16".into(), wingmen: 0 };
+    cm.units = vec![Unit { start, ..unit(1, Side::Blue, o.x, o.y, player) }];
+    let other = bases(w).into_iter().find(|&i| i != base).unwrap();
+    cm.primary = vec![TargetRef::Object(other as i16)];
+    let m = to_mission(&data().gdata, &cm, "Test").unwrap();
+    let mut s = sim(&m);
+    let mut ps = s.start_state();
+    let north = if ps.heading == 0 { 1 } else { -1 };
+    let mut v = 0.0;
+    for n in 0..60 * 15 {
+        v = f64::min(v + 6.0 / 15.0, 160.0);
+        ps.velocity = (v * 27.0 * 1.0) as u16;
+        // (A map unit is 32 world units, 15.625 m.)
+        ps.y += north * (v * 0.5144 / 15.0 * 2.048) as i32;
+        if v >= 150.0 {
+            (ps.on_ground, ps.altitude, ps.height) = (false, 200, 200);
+        }
+        for e in s.step(&ps, 15) {
+            if let SimEvent::MissionEnd(e) = e {
+                println!(
+                    "{theater} {} ended {} at {} s, {v:.0} kt, {} from it",
+                    w.name(o.name as i32),
+                    e.outcome,
+                    n / 15,
+                    0x8000 - (ps.y >> 5) - o.y
+                );
+                return Some(e.outcome as i32);
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn the_player_takes_off_from_any_airfield_made_friendly() {
+    let mut crashed = Vec::new();
+    for t in 0..data().gdata.theaters.len() {
+        for b in bases(world(t)) {
+            if world(t).objects[b].flags & (F::CARRIER | F::FARP) == 0 {
+                if let Some(end) = take_off_from(t, b) {
+                    crashed.push((t, b, end));
+                }
+            }
+        }
+    }
+    assert_eq!(crashed, vec![]);
+}

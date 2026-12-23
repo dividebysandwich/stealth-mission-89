@@ -506,9 +506,9 @@ pub fn theater_index(code: &str) -> Option<usize> {
 }
 
 /// An object with these flags is a base: an airfield, a carrier, a forward arming and
-/// refuelling point.
+/// refuelling point (not a disabled airstrip, too short to start from).
 pub fn is_base(flags: i16) -> bool {
-    flags & (F::AIRFIELD | F::CARRIER | F::FARP) != 0
+    flags & (F::AIRFIELD | F::CARRIER | F::FARP) != 0 && flags & F::DISABLED == 0
 }
 
 /// The bases of a world (object indices).

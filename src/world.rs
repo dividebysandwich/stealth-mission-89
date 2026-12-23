@@ -42,13 +42,48 @@ pub(crate) fn insert_theater(
     streamed: &mut StreamedCells,
     overrides: &mut TileOverrides,
 ) {
-    let theater = Theater::load(id);
+    let mut theater = Theater::load(id);
+    if let Some(m) = mission.filter(|m| m.custom.is_some()) {
+        theater.take_bases(m);
+    }
     streamed.cells.clear();
     *overrides = TileOverrides::default();
     let handles = ShapeHandles::new(&theater, mission, overrides, true);
     commands.insert_resource(handles);
     commands.insert_resource(Ships(theater.ships()));
     commands.insert_resource(theater);
+}
+
+impl Theater {
+    /// The bases as custom mission `m` has them, for the flight model's runways (it takes off
+    /// from and lands on friendly and neutral ones, `flight::landing_corridor`): the sides its
+    /// author gave them, and the placed forward arming and refuelling points.
+    pub(crate) fn take_bases(&mut self, m: &stealth_mission::Mission) {
+        use stealth_mission::world::flags as F;
+        const SIDE: i16 = F::FRIENDLY | F::NEUTRAL;
+        const BASE: i16 = F::AIRFIELD | F::CARRIER | F::FARP;
+        for (o, theirs) in self.world.objects.iter_mut().zip(&m.world.objects) {
+            if o.target_flags & BASE != 0 && (o.x, o.y) == (theirs.x, theirs.y) {
+                o.target_flags = o.target_flags & !SIDE | theirs.flags & SIDE;
+            }
+        }
+        for o in m.world.objects.iter().skip(m.world.objects.len() - m.world.placed as usize) {
+            if o.flags & F::FARP == 0 {
+                continue;
+            }
+            self.world.names.push(m.world.name(o.name as i32).to_string());
+            self.world.objects.push(stealth_formats::wld::WorldObject {
+                name: (self.world.names.len() - 1) as u16,
+                x: o.x,
+                y: o.y,
+                unit_type: 0,
+                target_flags: o.flags,
+                occupant_type: 0,
+                patrol_count: 0,
+                object_idx: o.object_idx,
+            });
+        }
+    }
 }
 
 /// Model file and index for each tile shape (the shape handle table): theater models, then the
@@ -812,8 +847,8 @@ fn stream_tiles(
             let drawn = if shape == o.shape { handles.drawn(key, shape) } else { shape as usize };
             let Some((model_file, name)) = handles.model(drawn) else { continue };
             let Some(gltf) = library.files.get(model_file) else { continue };
-            let priority =
-                (o.z == 0 && !ship).then(|| crate::scenery::projection::tile(lod as u32, k as u32, 0));
+            let priority = (o.z == 0 && !ship)
+                .then(|| crate::scenery::projection::tile(lod as u32, k as u32, 0));
             let Some(e) = assets.spawn_tile(&mut commands, gltf, &name, lod as u32, priority)
             else {
                 continue;
