@@ -142,6 +142,7 @@ cust-action-continue = Dalej
 cust-action-attack = Atak
 cust-action-cap = CAP
 cust-action-armed-recon = Rozpoznanie zbrojne
+cust-action-sead = SEAD
 cust-action-hold = Oczekiwanie
 cust-action-land = Lądowanie
 cust-remove-waypoint = Usuń waypoint

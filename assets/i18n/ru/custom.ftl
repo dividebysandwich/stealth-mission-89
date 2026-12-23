@@ -142,6 +142,7 @@ cust-action-continue = Продолжить
 cust-action-attack = Атака
 cust-action-cap = CAP
 cust-action-armed-recon = Вооружённая разведка
+cust-action-sead = SEAD
 cust-action-hold = Ожидание
 cust-action-land = Посадка
 cust-remove-waypoint = Удалить точку

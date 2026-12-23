@@ -140,6 +140,7 @@ cust-action-continue = Jätka
 cust-action-attack = Ründa
 cust-action-cap = CAP
 cust-action-armed-recon = Relvastatud luure
+cust-action-sead = SEAD
 cust-action-hold = Oota
 cust-action-land = Maandu
 cust-remove-waypoint = Eemalda punkt

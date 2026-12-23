@@ -143,6 +143,7 @@ cust-action-continue = Lean ar aghaidh
 cust-action-attack = Ionsaigh
 cust-action-cap = CAP
 cust-action-armed-recon = Taiscéalaíocht armtha
+cust-action-sead = SEAD
 cust-action-hold = Fan
 cust-action-land = Tuirling
 cust-remove-waypoint = Bain an pointe

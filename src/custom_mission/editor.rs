@@ -1098,6 +1098,7 @@ fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &
                             "attack" => Action::Attack(TargetRef::Unit(u32::MAX)),
                             "cap" => Action::Cap { minutes: 20, radius_km: 40 },
                             "armed_recon" => Action::ArmedRecon { minutes: 15, radius_km: 20 },
+                            "sead" => Action::Sead { minutes: 20, radius_km: 60 },
                             "hold" => Action::Hold { minutes: 5 },
                             "land" => {
                                 let base = stealth_mission::custom::bases(world)
@@ -1122,7 +1123,8 @@ fn route_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &
                 });
                 match &mut w.action {
                     Action::Cap { minutes, radius_km }
-                    | Action::ArmedRecon { minutes, radius_km } => {
+                    | Action::ArmedRecon { minutes, radius_km }
+                    | Action::Sead { minutes, radius_km } => {
                         ui.horizontal(|ui| {
                             ui.add(egui::DragValue::new(minutes).range(1..=600).suffix(" min"));
                             ui.add(egui::DragValue::new(radius_km).range(1..=160).suffix(" km"));

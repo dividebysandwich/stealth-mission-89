@@ -142,6 +142,7 @@ cust-action-continue = Nadaljuj
 cust-action-attack = Napad
 cust-action-cap = CAP
 cust-action-armed-recon = Oboroženo izvidovanje
+cust-action-sead = SEAD
 cust-action-hold = Čakanje
 cust-action-land = Pristanek
 cust-remove-waypoint = Odstrani waypoint

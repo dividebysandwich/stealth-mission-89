@@ -140,6 +140,7 @@ cust-action-continue = Fortsätt
 cust-action-attack = Anfall
 cust-action-cap = CAP
 cust-action-armed-recon = Väpnad spaning
+cust-action-sead = SEAD
 cust-action-hold = Vänta
 cust-action-land = Landa
 cust-remove-waypoint = Ta bort waypointen

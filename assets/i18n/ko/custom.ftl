@@ -137,6 +137,7 @@ cust-action-continue = 계속
 cust-action-attack = 공격
 cust-action-cap = CAP
 cust-action-armed-recon = 무장 정찰
+cust-action-sead = SEAD
 cust-action-hold = 대기
 cust-action-land = 착륙
 cust-remove-waypoint = 웨이포인트 삭제

@@ -140,6 +140,7 @@ cust-action-continue = Jatka
 cust-action-attack = Hyökkää
 cust-action-cap = CAP
 cust-action-armed-recon = Aseellinen tiedustelu
+cust-action-sead = SEAD
 cust-action-hold = Odota
 cust-action-land = Laskeudu
 cust-remove-waypoint = Poista reittipiste

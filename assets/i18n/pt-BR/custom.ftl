@@ -140,6 +140,7 @@ cust-action-continue = Prosseguir
 cust-action-attack = Atacar
 cust-action-cap = CAP
 cust-action-armed-recon = Reconhecimento armado
+cust-action-sead = SEAD
 cust-action-hold = Espera
 cust-action-land = Pousar
 cust-remove-waypoint = Remover o waypoint

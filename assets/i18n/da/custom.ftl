@@ -140,6 +140,7 @@ cust-action-continue = Fortsæt
 cust-action-attack = Angrib
 cust-action-cap = CAP
 cust-action-armed-recon = Væbnet rekognoscering
+cust-action-sead = SEAD
 cust-action-hold = Vent
 cust-action-land = Land
 cust-remove-waypoint = Fjern waypointet

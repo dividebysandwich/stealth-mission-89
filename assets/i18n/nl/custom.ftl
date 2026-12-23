@@ -140,6 +140,7 @@ cust-action-continue = Doorgaan
 cust-action-attack = Aanvallen
 cust-action-cap = CAP
 cust-action-armed-recon = Gewapende verkenning
+cust-action-sead = SEAD
 cust-action-hold = Wachten
 cust-action-land = Landen
 cust-remove-waypoint = Waypoint verwijderen

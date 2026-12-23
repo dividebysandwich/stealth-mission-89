@@ -142,6 +142,7 @@ cust-action-continue = Tęsti
 cust-action-attack = Pulti
 cust-action-cap = CAP
 cust-action-armed-recon = Ginkluota žvalgyba
+cust-action-sead = SEAD
 cust-action-hold = Laukti
 cust-action-land = Nusileisti
 cust-remove-waypoint = Pašalinti tašką

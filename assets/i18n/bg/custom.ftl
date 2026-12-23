@@ -140,6 +140,7 @@ cust-action-continue = Продължаване
 cust-action-attack = Атака
 cust-action-cap = CAP
 cust-action-armed-recon = Въоръжено разузнаване
+cust-action-sead = SEAD
 cust-action-hold = Изчакване
 cust-action-land = Кацане
 cust-remove-waypoint = Премахване на waypoint-а

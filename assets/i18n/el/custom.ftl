@@ -140,6 +140,7 @@ cust-action-continue = Συνέχεια
 cust-action-attack = Επίθεση
 cust-action-cap = CAP
 cust-action-armed-recon = Ένοπλη αναγνώριση
+cust-action-sead = SEAD
 cust-action-hold = Αναμονή
 cust-action-land = Προσγείωση
 cust-remove-waypoint = Αφαίρεση του σημείου

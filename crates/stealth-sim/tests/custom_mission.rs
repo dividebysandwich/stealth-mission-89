@@ -296,12 +296,13 @@ fn friendly_air_defences_engage_the_enemy_aircraft() {
 #[test]
 fn ground_units_face_the_way_they_were_set() {
     let b = world(CE).objects[field(CE, false)];
-    let units = ["S60", "Zsu", "Manpads", "FuelDepot", "T72"].iter().enumerate().map(|(k, kind)| {
-        let kind = UnitKind::Ground { kind: kind.to_string(), count: 1 };
-        let mut u = unit(2 + k as u32, Side::Red, b.x + 200 * k as i32, b.y + 4 * KM, kind);
-        u.heading = 90;
-        u
-    });
+    let units =
+        ["S60", "Zsu", "Manpads", "FuelDepot", "T72"].iter().enumerate().map(|(k, kind)| {
+            let kind = UnitKind::Ground { kind: kind.to_string(), count: 1 };
+            let mut u = unit(2 + k as u32, Side::Red, b.x + 200 * k as i32, b.y + 4 * KM, kind);
+            u.heading = 90;
+            u
+        });
     let m = mission(CE, units.collect());
     let s = sim(&m);
     for g in &custom(&s).ground {
@@ -312,4 +313,42 @@ fn ground_units_face_the_way_they_were_set() {
     }
     let dug = s.units().iter().filter(|u| u.emplaced()).count();
     assert_eq!(dug, 4, "all but the tank stand in the middle of their map unit");
+}
+
+/// A SEAD flight goes for the radars round its waypoint one after another, a missile system's
+/// before a gun's, leaves what has none, then flies on.
+#[test]
+fn a_sead_flight_takes_out_the_radars_of_its_area() {
+    let b = world(CE).objects[field(CE, false)];
+    let (x, y) = (b.x - 20 * KM, b.y + 20 * KM);
+    let kind = |k: &str| UnitKind::Ground { kind: k.into(), count: 1 };
+    let mut f = jet(4, Side::Red, x - 30 * KM, y, "su24");
+    f.route = vec![
+        Waypoint { action: Action::Sead { minutes: 12, radius_km: 25 }, ..Waypoint::at(x, y) },
+        Waypoint::at(x - 60 * KM, y),
+    ];
+    let m = mission(
+        CE,
+        vec![
+            unit(2, Side::Blue, x + 5 * KM, y, kind("Gepard")),
+            unit(3, Side::Blue, x + 15 * KM, y, kind("HawkRadar")),
+            f,
+            unit(5, Side::Blue, x, y + 5 * KM, kind("Leopard2")),
+        ],
+    );
+    let mut s = sim(&m);
+    let of = |s: &Sim, id: usize| s.units()[custom(s).ground[id].units[0] as usize].destroyed;
+    let (mut gun, mut radar) = (None, None);
+    run(&mut s, 1500, |s, t| {
+        if of(s, 0) {
+            gun.get_or_insert(t);
+        }
+        if of(s, 1) {
+            radar.get_or_insert(t);
+        }
+        custom(s).air[0].next == 1 || custom(s).air[0].destroyed
+    });
+    assert!(radar.is_some(), "the battery's radar stands (gun {gun:?}, {:?})", custom(&s).air[0]);
+    assert!(gun.is_some_and(|g| g >= radar.unwrap()), "gun {gun:?} before radar {radar:?}");
+    assert!(!of(&s, 2), "it left the tank alone");
 }

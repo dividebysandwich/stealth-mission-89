@@ -261,7 +261,7 @@ impl Sim {
             Phase::Transit => Some((w.x, w.y, z)),
             Phase::Acting => {
                 let striking = self.campaign_flight(i).is_some_and(|f| f.strike.is_some());
-                if matches!(w.action, Action::ArmedRecon { .. }) && striking {
+                if matches!(w.action, Action::ArmedRecon { .. } | Action::Sead { .. }) && striking {
                     return None;
                 }
                 if approx(u.x - w.x, u.y - w.y) > ORBIT + ARRIVE {
@@ -524,11 +524,16 @@ impl Sim {
                 {
                     f.goal = (w.x, w.y);
                 }
+                // A SEAD flight sets to work at the edge of its area, not over its middle.
+                let there = match w.action {
+                    Action::Sead { radius_km, .. } => (radius_km as i32 * 64).max(ARRIVE),
+                    _ => ARRIVE,
+                };
                 // Taking off: not there before it is up.
-                if u.flags & fflags::TAKEOFF != 0 && approx(u.x - w.x, u.y - w.y) < ARRIVE {
+                if u.flags & fflags::TAKEOFF != 0 && approx(u.x - w.x, u.y - w.y) < there {
                     return;
                 }
-                if approx(u.x - w.x, u.y - w.y) < ARRIVE {
+                if approx(u.x - w.x, u.y - w.y) < there {
                     self.custom_begin(k, i, w.action, t);
                 }
             }
@@ -561,6 +566,28 @@ impl Sim {
                                 }
                                 self.set_air(k, |a| a.look = t + RECON_LOOK_S);
                             }
+                        }
+                    }
+                    Action::Sead { radius_km, .. } if f.strike.is_none() => {
+                        // Its missile away (the strike's rules send it home): back to the point.
+                        self.flights[i].flags &= !fflags::RTB;
+                        if !over && t >= a.look {
+                            let r = radius_km.max(1) as i32 * 64;
+                            if let Some((n, unit)) = self.sead_target(w.x, w.y, r, f.blue) {
+                                let at = if unit {
+                                    (self.units[n].x, self.units[n].y)
+                                } else {
+                                    (self.objects[n].x, self.objects[n].y)
+                                };
+                                self.with_flight(i, |f| {
+                                    f.goal = at;
+                                    f.strike = Some(n as i32);
+                                    f.strike_aaa = unit;
+                                    f.strike_unit = false;
+                                    f.iron = false;
+                                });
+                            }
+                            self.set_air(k, |a| a.look = t + RECON_LOOK_S);
                         }
                     }
                     _ => {}
@@ -635,7 +662,7 @@ impl Sim {
                     a.until = t + minutes(m);
                 });
             }
-            Action::ArmedRecon { minutes: m, .. } => {
+            Action::ArmedRecon { minutes: m, .. } | Action::Sead { minutes: m, .. } => {
                 self.set_air(k, |a| {
                     a.phase = Phase::Acting;
                     a.until = t + minutes(m);
@@ -811,6 +838,39 @@ impl Sim {
             .filter(|&(_, d)| d < r)
             .min_by_key(|&(_, d)| d)
             .map(|(k, _)| (self.units[k].x, self.units[k].y))
+    }
+
+    /// The other side's air defence radar to fire at next within `r` map units of (x, y), with
+    /// no anti-radiation missile on its way to it yet and no other aircraft after it: a world
+    /// object, or a ground unit (true). The missile systems' before the guns', then the nearest.
+    fn sead_target(&self, x: i32, y: i32, r: i32, blue: bool) -> Option<(usize, bool)> {
+        let c = self.campaign.as_ref()?;
+        let taken = |n: usize, unit: bool| {
+            c.missiles.iter().any(|m| m.blue == blue && m.ground == Some(n) && m.ground_aaa == unit)
+                || c.flights.iter().flatten().any(|f| {
+                    f.blue == blue
+                        && f.strike == Some(n as i32)
+                        && f.strike_aaa == unit
+                        && !f.strike_unit
+                })
+        };
+        let sites = self.objects.iter().enumerate().skip(3).filter(|&(i, o)| {
+            i < self.ground_units
+                && o.unit_type != 0
+                && o.flags & (oflags::DESTROYED | oflags::NEUTRAL | oflags::AIRFIELD) == 0
+                && (o.flags & oflags::FRIENDLY != 0) != blue
+        });
+        let sites = sites.map(|(i, o)| (i, false, false, approx(o.x - x, o.y - y)));
+        let units = self.units.iter().enumerate().filter(|&(k, u)| {
+            !u.destroyed && u.kind.emits() && c.aaa_blue.get(k).copied().unwrap_or(false) != blue
+        });
+        let units =
+            units.map(|(k, u)| (k, true, u.kind.battery().is_none(), approx(u.x - x, u.y - y)));
+        sites
+            .chain(units)
+            .filter(|&(n, unit, _, d)| d < r && !taken(n, unit))
+            .min_by_key(|&(_, _, gun, d)| (gun, d))
+            .map(|(n, unit, ..)| (n, unit))
     }
 
     fn custom_unit_is_air(&self, id: u32) -> bool {

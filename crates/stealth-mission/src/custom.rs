@@ -20,7 +20,8 @@ use crate::{
 };
 
 /// The file format's version ([`CustomMission::format`]).
-pub const FORMAT: u32 = 1;
+/// 2: the SEAD task.
+pub const FORMAT: u32 = 2;
 /// A target's `mission_type` in a custom mission: only the simulation's custom mission
 /// evaluator marks it done ([`CustomSetup`]).
 pub const CUSTOM_TARGET: i16 = 12;
@@ -126,6 +127,9 @@ pub enum Action {
     /// Armed reconnaissance round the waypoint for `minutes`: attacks the enemy's ground units
     /// it finds within `radius_km`, then flies on.
     ArmedRecon { minutes: u16, radius_km: u16 },
+    /// Suppression of the air defences round the waypoint for `minutes`: fires anti-radiation
+    /// missiles at the enemy's radars within `radius_km`, then flies on.
+    Sead { minutes: u16, radius_km: u16 },
     /// Orbits the waypoint (a ground unit: halts there) for `minutes`.
     Hold { minutes: u16 },
     /// Lands at a base (object index) and stays there.
@@ -134,8 +138,8 @@ pub enum Action {
 
 impl Action {
     /// The kinds of action, in the editor's order.
-    pub const KINDS: [&'static str; 6] =
-        ["continue", "attack", "cap", "armed_recon", "hold", "land"];
+    pub const KINDS: [&'static str; 7] =
+        ["continue", "attack", "cap", "armed_recon", "sead", "hold", "land"];
 
     /// Its kind's name ([`Self::KINDS`]).
     pub fn kind(&self) -> &'static str {
@@ -144,6 +148,7 @@ impl Action {
             Action::Attack(_) => "attack",
             Action::Cap { .. } => "cap",
             Action::ArmedRecon { .. } => "armed_recon",
+            Action::Sead { .. } => "sead",
             Action::Hold { .. } => "hold",
             Action::Land { .. } => "land",
         }
@@ -154,15 +159,18 @@ impl Action {
         match *self {
             Action::Cap { minutes, .. }
             | Action::ArmedRecon { minutes, .. }
+            | Action::Sead { minutes, .. }
             | Action::Hold { minutes } => Some(minutes),
             _ => None,
         }
     }
 
-    /// Kilometres round the waypoint it looks for something to do (CAP, armed recon).
+    /// Kilometres round the waypoint it looks for something to do (CAP, armed recon, SEAD).
     pub fn radius_km(&self) -> Option<u16> {
         match *self {
-            Action::Cap { radius_km, .. } | Action::ArmedRecon { radius_km, .. } => Some(radius_km),
+            Action::Cap { radius_km, .. }
+            | Action::ArmedRecon { radius_km, .. }
+            | Action::Sead { radius_km, .. } => Some(radius_km),
             _ => None,
         }
     }
@@ -355,13 +363,15 @@ impl CustomMission {
 
     /// Read a saved or exported mission (newer formats refused).
     pub fn from_json(text: &str) -> Result<Self> {
-        let m: CustomMission = serde_json::from_str(text).context("custom mission JSON")?;
+        let mut m: CustomMission = serde_json::from_str(text).context("custom mission JSON")?;
         if m.format > FORMAT {
             bail!("custom mission format {} is newer than this game's ({FORMAT})", m.format);
         }
         if theater_index(&m.theater).is_none() {
             bail!("unknown theater {:?}", m.theater);
         }
+        // (Saved again it is this game's.)
+        m.format = FORMAT;
         Ok(m)
     }
 

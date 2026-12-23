@@ -141,6 +141,7 @@ cust-action-continue = Continuă
 cust-action-attack = Atac
 cust-action-cap = CAP
 cust-action-armed-recon = Recunoaștere armată
+cust-action-sead = SEAD
 cust-action-hold = Așteptare
 cust-action-land = Aterizare
 cust-remove-waypoint = Elimină waypointul

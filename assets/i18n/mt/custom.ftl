@@ -143,6 +143,7 @@ cust-action-continue = Kompli
 cust-action-attack = Attakka
 cust-action-cap = CAP
 cust-action-armed-recon = Rikonoxximent armat
+cust-action-sead = SEAD
 cust-action-hold = Stenna
 cust-action-land = Inżel
 cust-remove-waypoint = Neħħi l-punt

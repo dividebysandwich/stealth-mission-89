@@ -436,6 +436,13 @@ impl GroundKind {
         SamBattery::ALL.into_iter().find(|b| b.launcher() == self)
     }
 
+    /// Has a radar of its own that an anti-radiation missile can home on: a missile battery's,
+    /// a gun's Gun Dish or Fire Can.
+    pub fn emits(self) -> bool {
+        self.battery_radar().is_some()
+            || matches!(self, GroundKind::FireCan | GroundKind::Zsu | GroundKind::Gepard)
+    }
+
     /// No gun and no MANPADS of its own to fire at aircraft: a missile battery's launcher or
     /// radar, a drone command center, a tank or an infantry fighting vehicle.
     pub fn unarmed(self) -> bool {

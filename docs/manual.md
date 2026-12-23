@@ -3508,6 +3508,7 @@ aircraft of a flight, all the vehicles of a column).
 | Attack | Attacks the target picked with PICK (click it on the map): bombs or a missile at a building or an airfield, rockets in passes at vehicles, the missiles and the gun at a flight of aircraft; then flies on. |
 | CAP | A combat air patrol round the waypoint for the minutes set: it engages the other side's aircraft within the radius set (and goes for you), then flies on. |
 | Armed recon | Circles the waypoint for the minutes set and attacks the other side's vehicles it finds within the radius, pass after pass, then flies on. |
+| SEAD | Suppresses the air defences round the waypoint for the minutes set: fires anti-radiation missiles at the other side's radars within the radius, one after another (SAM sites and missile batteries first, then the guns' radars), then flies on. |
 | Hold | Orbits the waypoint for the minutes set (a column halts there). |
 | Land | Flies to the airfield nearest the waypoint and lands. |
 

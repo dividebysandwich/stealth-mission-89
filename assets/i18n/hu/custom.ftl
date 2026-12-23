@@ -140,6 +140,7 @@ cust-action-continue = Továbbhaladás
 cust-action-attack = Támadás
 cust-action-cap = CAP
 cust-action-armed-recon = Fegyveres felderítés
+cust-action-sead = SEAD
 cust-action-hold = Várakozás
 cust-action-land = Leszállás
 cust-remove-waypoint = Waypoint eltávolítása

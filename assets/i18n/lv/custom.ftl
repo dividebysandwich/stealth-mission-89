@@ -141,6 +141,7 @@ cust-action-continue = Turpināt
 cust-action-attack = Uzbrukt
 cust-action-cap = CAP
 cust-action-armed-recon = Bruņota izlūkošana
+cust-action-sead = SEAD
 cust-action-hold = Gaidīt
 cust-action-land = Nosēsties
 cust-remove-waypoint = Noņemt punktu

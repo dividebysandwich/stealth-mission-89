@@ -141,6 +141,7 @@ cust-action-continue = Pokračovať
 cust-action-attack = Útok
 cust-action-cap = CAP
 cust-action-armed-recon = Ozbrojený prieskum
+cust-action-sead = SEAD
 cust-action-hold = Vyčkávanie
 cust-action-land = Pristátie
 cust-remove-waypoint = Odobrať waypoint

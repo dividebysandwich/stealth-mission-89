@@ -137,6 +137,7 @@ cust-action-continue = Lanjutkan
 cust-action-attack = Serang
 cust-action-cap = CAP
 cust-action-armed-recon = Pengintaian bersenjata
+cust-action-sead = SEAD
 cust-action-hold = Tahan posisi
 cust-action-land = Mendarat
 cust-remove-waypoint = Hapus waypoint

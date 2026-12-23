@@ -382,7 +382,7 @@ pub fn map(
                     egui::FontId::monospace(12.0),
                     colour,
                 );
-                // A CAP's and an armed reconnaissance's reach.
+                // A CAP's, an armed reconnaissance's and a SEAD flight's reach.
                 if let Some(r) = w.action.radius_km() {
                     let r = r as f32 * stealth_mission::custom::MAP_PER_KM as f32 / view.scale;
                     painter.circle_stroke(p, r, egui::Stroke::new(1.0, colour.gamma_multiply(0.5)));
