@@ -9,8 +9,8 @@ Without options the game starts in the menu.
 Starting
   --mission <seed>             fly a generated mission directly
     --theater-index <n>        its theater by index (default: --theater's, else 3)
-    --kind <0..6>              air, strike, air training, strike training, drone defence,
-                               combat air patrol, intercept
+    --kind <0..7>              air, strike, air training, strike training, drone defence,
+                               combat air patrol, intercept, close air support
                                (default 1)
     --roe <0..2>               cold war .. conventional war (default 1)
     --opponents <0..3>         enemy skill (default 1)

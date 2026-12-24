@@ -500,11 +500,12 @@ pub(crate) const LIT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(23, 111, 70
 /// Width of the VEHICLE column (the aircraft preview above the choices).
 pub(crate) const VEHICLE_WIDTH: f32 = 260.0;
 
-const KINDS: [MissionKind; 7] = [
+const KINDS: [MissionKind; 8] = [
     MissionKind::Strike,
     MissionKind::Air,
     MissionKind::Cap,
     MissionKind::Intercept,
+    MissionKind::Cas,
     MissionKind::StrikeTraining,
     MissionKind::AirTraining,
     MissionKind::DroneDefense,

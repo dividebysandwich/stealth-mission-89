@@ -113,6 +113,10 @@ kind-intercept = Interceptação
     .facts =
         Abata os aviões de ataque antes que cheguem ao alvo
         Sem alvo em terra; mísseis ar-ar
+kind-cas = Apoio aéreo aproximado
+    .facts =
+        Destrua um grupo de tanques em volta de um local ou uma coluna em movimento
+        Para o A-10, os helicópteros e qualquer avião de ataque
 quick-patriot = Bateria Patriot
     .facts =
         Assuma o console de uma bateria Patriot

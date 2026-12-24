@@ -185,3 +185,6 @@ cust-briefing-defend = Apărați: { $targets }
 scen-cap = Sunt așteptate avioane de atac inamice deasupra { $place }. Țineți cerul până sunt respinse: chiar și unul singur care trece îl poate scoate din luptă.
 scen-intercept = Avertizarea timpurie raportează { $aircraft } în drum spre { $place }. Doborâți-le înainte să ajungă.
 scen-escorted = Le escortează avioane de vânătoare.
+scen-cas-column = O coloană inamică de { $count } vehicule blindate este în mișcare lângă { $place }. Găsiți-o și distrugeți-o.
+scen-cas-group = { $count } vehicule blindate inamice s-au adunat în jurul { $place }. Distrugeți-le înainte să plece mai departe.
+scen-armour = { $count } vehicule blindate lângă { $place }

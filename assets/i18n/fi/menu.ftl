@@ -113,6 +113,10 @@ kind-intercept = Torjunta
     .facts =
         Ammu rynnäkkökoneet alas ennen kuin ne ehtivät kohteeseensa
         Ei maamaalia; ilmataisteluohjukset
+kind-cas = Lähitulituki
+    .facts =
+        Tuhoa panssarijoukko paikan ympärillä tai liikkuva kolonna
+        A-10:lle, helikoptereille ja kaikille rynnäkkökoneille
 quick-patriot = Patriot-patteri
     .facts =
         Miehitä Patriot-patterin konsoli

@@ -113,6 +113,10 @@ kind-intercept = Intercettazione
     .facts =
         Abbatti gli aerei d'attacco in arrivo prima che raggiungano l'obiettivo
         Nessun bersaglio a terra; missili aria-aria
+kind-cas = Supporto aereo ravvicinato
+    .facts =
+        Distruggi un gruppo di carri attorno a un luogo o una colonna in marcia
+        Per l'A-10, gli elicotteri e ogni aereo d'attacco
 quick-patriot = Batteria Patriot
     .facts =
         Prendi la console di una batteria Patriot

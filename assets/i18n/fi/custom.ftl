@@ -184,3 +184,6 @@ cust-briefing-defend = Puolusta: { $targets }
 scen-cap = Vihollisen rynnäkkökoneita odotetaan kohteeseen { $place }. Pidä ilmatila, kunnes ne on torjuttu: yksikin läpi päässyt voi lamauttaa kohteen.
 scen-intercept = Ennakkovaroitus: { $aircraft } matkalla kohteeseen { $place }. Ammu ne alas ennen kuin ne ehtivät perille.
 scen-escorted = Hävittäjät saattavat niitä.
+scen-cas-column = Vihollisen { $count } panssariajoneuvon kolonna on liikkeellä lähellä paikkaa { $place }. Etsi ja tuhoa se.
+scen-cas-group = { $count } vihollisen panssariajoneuvoa on kokoontunut paikan { $place } ympärille. Tuhoa ne ennen kuin ne jatkavat matkaa.
+scen-armour = { $count } panssariajoneuvoa lähellä paikkaa { $place }

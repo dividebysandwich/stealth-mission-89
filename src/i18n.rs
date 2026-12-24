@@ -42,6 +42,7 @@ fn kind_id(k: MissionKind) -> &'static str {
         MissionKind::DroneDefense => "kind-drone-defense",
         MissionKind::Cap => "kind-cap",
         MissionKind::Intercept => "kind-intercept",
+        MissionKind::Cas => "kind-cas",
     }
 }
 

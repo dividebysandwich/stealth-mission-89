@@ -187,3 +187,6 @@ cust-briefing-defend = Cosain: { $targets }
 scen-cap = Táthar ag súil le haerárthaí ionsaithe namhad os cionn { $place }. Coinnigh an spéir go dtí go gcuirfear ar gcúl iad: is leor ceann amháin a thiocfaidh tríd chun í a chur as feidhm.
 scen-intercept = Tuairiscíonn an luathrabhadh { $aircraft } ar an mbealach go { $place }. Leag iad sula sroicheann siad í.
 scen-escorted = Tá trodairí á dtionlacan.
+scen-cas-column = Tá colún namhad de { $count } feithicil armúrtha ag gluaiseacht in aice le { $place }. Aimsigh agus scrios é.
+scen-cas-group = Tá { $count } feithicil armúrtha namhad cruinnithe timpeall { $place }. Scrios iad sula mbogann siad ar aghaidh.
+scen-armour = { $count } feithicil armúrtha in aice le { $place }

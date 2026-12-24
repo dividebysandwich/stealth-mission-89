@@ -184,3 +184,6 @@ cust-briefing-defend = Difendere: { $targets }
 scen-cap = Aerei d'attacco nemici sono attesi su { $place }. Tieni il cielo finché non saranno respinti: anche uno solo che passa può metterlo fuori uso.
 scen-intercept = L'allerta precoce segnala { $aircraft } diretti a { $place }. Abbattili prima che arrivino.
 scen-escorted = Li scortano dei caccia.
+scen-cas-column = Una colonna nemica di { $count } veicoli corazzati è in movimento vicino a { $place }. Trovala e distruggila.
+scen-cas-group = { $count } veicoli corazzati nemici si sono radunati attorno a { $place }. Distruggili prima che ripartano.
+scen-armour = { $count } veicoli corazzati vicino a { $place }

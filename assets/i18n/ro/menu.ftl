@@ -113,6 +113,10 @@ kind-intercept = Interceptare
     .facts =
         Doborâți avioanele de atac înainte să ajungă la țintă
         Fără țintă la sol; rachete aer-aer
+kind-cas = Sprijin aerian apropiat
+    .facts =
+        Distrugeți un grup de tancuri din jurul unui loc sau o coloană în mișcare
+        Pentru A-10, elicoptere și orice avion de atac
 quick-patriot = Baterie Patriot
     .facts =
         Preia consola unei baterii Patriot

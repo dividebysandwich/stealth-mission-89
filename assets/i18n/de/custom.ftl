@@ -184,3 +184,6 @@ cust-briefing-defend = Verteidigen: { $targets }
 scen-cap = Feindliche Jagdbomber werden über { $place } erwartet. Halten Sie den Luftraum, bis sie abgewehrt sind: Schon ein einziger, der durchkommt, kann das Ziel ausschalten.
 scen-intercept = Die Frühwarnung meldet { $aircraft } im Anflug auf { $place }. Schießen Sie sie ab, bevor sie ankommen.
 scen-escorted = Jäger begleiten sie.
+scen-cas-column = Eine feindliche Kolonne aus { $count } Panzerfahrzeugen ist bei { $place } unterwegs. Finden und zerstören Sie sie.
+scen-cas-group = { $count } feindliche Panzerfahrzeuge haben sich um { $place } gesammelt. Zerstören Sie sie, bevor sie weiterziehen.
+scen-armour = { $count } Panzerfahrzeuge bei { $place }

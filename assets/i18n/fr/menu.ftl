@@ -113,6 +113,10 @@ kind-intercept = Interception
     .facts =
         Abattre les avions d'attaque en route avant qu'ils n'atteignent leur cible
         Aucune cible au sol ; missiles air-air
+kind-cas = Appui aérien rapproché
+    .facts =
+        Détruire un groupe de chars autour d'un lieu ou une colonne en marche
+        Pour l'A-10, les hélicoptères et tout avion d'attaque
 quick-patriot = Batterie Patriot
     .facts =
         Prenez la console d'une batterie Patriot

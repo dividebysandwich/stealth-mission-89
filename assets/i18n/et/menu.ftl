@@ -113,6 +113,10 @@ kind-intercept = Pealtkuulamine
     .facts =
         Tulista ründelennukid alla enne, kui nad sihtmärgini jõuavad
         Maasihtmärki pole; õhk-õhk raketid
+kind-cas = Lähiõhutoetus
+    .facts =
+        Hävita tankirühm mõne paiga ümbruses või liikuv kolonn
+        A-10-le, kopteritele ja igale ründelennukile
 quick-patriot = Patriot-patarei
     .facts =
         Võta üle Patriot-patarei pult

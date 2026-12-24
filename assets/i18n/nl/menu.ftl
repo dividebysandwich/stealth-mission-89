@@ -113,6 +113,10 @@ kind-intercept = Onderschepping
     .facts =
         Schiet aanvalsvliegtuigen neer voordat ze hun doel bereiken
         Geen gronddoel; lucht-luchtraketten
+kind-cas = Directe luchtsteun
+    .facts =
+        Vernietig een groep tanks rond een plaats of een rijdende colonne
+        Voor de A-10, de helikopters en elk aanvalsvliegtuig
 quick-patriot = Patriot-batterij
     .facts =
         Bemand de console van een Patriot-batterij

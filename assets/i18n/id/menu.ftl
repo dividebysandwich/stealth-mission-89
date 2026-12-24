@@ -113,6 +113,10 @@ kind-intercept = Pencegatan
     .facts =
         Tembak jatuh pesawat serang sebelum mencapai targetnya
         Tanpa target darat; rudal udara ke udara
+kind-cas = Dukungan udara jarak dekat
+    .facts =
+        Hancurkan kelompok tank di sekitar suatu tempat atau konvoi yang bergerak
+        Untuk A-10, helikopter, dan semua jet serang
 quick-patriot = Baterai Patriot
     .facts =
         Awaki konsol baterai Patriot

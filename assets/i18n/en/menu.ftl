@@ -113,6 +113,10 @@ kind-intercept = Intercept
     .facts =
         Shoot down strike aircraft on their way in, before they reach their target
         No ground target; air-to-air missiles
+kind-cas = Close air support
+    .facts =
+        Destroy a group of tanks round a place, or a column on the move
+        For the A-10, the helicopters and any strike jet
 quick-patriot = Patriot battery
     .facts =
         Man a Patriot battery's console

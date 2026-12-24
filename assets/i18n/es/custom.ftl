@@ -184,3 +184,6 @@ cust-briefing-defend = Defender: { $targets }
 scen-cap = Se esperan aviones de ataque enemigos sobre { $place }. Mantén el cielo hasta rechazarlos: uno solo que pase puede dejarlo fuera de servicio.
 scen-intercept = La alerta temprana informa de { $aircraft } en camino hacia { $place }. Derríbalos antes de que lleguen.
 scen-escorted = Los escoltan cazas.
+scen-cas-column = Una columna enemiga de { $count } vehículos blindados avanza cerca de { $place }. Encuéntrala y destrúyela.
+scen-cas-group = { $count } vehículos blindados enemigos se han reunido alrededor de { $place }. Destrúyelos antes de que sigan adelante.
+scen-armour = { $count } vehículos blindados cerca de { $place }

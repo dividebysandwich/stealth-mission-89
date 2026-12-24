@@ -184,3 +184,6 @@ cust-briefing-defend = Megvédendő: { $targets }
 scen-cap = Ellenséges csapásmérő gépek várhatók itt: { $place }. Tartsd a légteret, amíg vissza nem vertük őket: egyetlen áttörő gép is harcképtelenné teheti.
 scen-intercept = A korai előrejelzés jelenti: { $aircraft } úton ide: { $place }. Lődd le őket, mielőtt odaérnek.
 scen-escorted = Vadászgépek kísérik őket.
+scen-cas-column = { $count } páncélozott járműből álló ellenséges oszlop mozog itt: { $place }. Találd meg és semmisítsd meg.
+scen-cas-group = { $count } ellenséges páncélozott jármű gyűlt össze itt: { $place }. Semmisítsd meg őket, mielőtt továbbindulnak.
+scen-armour = { $count } páncélozott jármű itt: { $place }

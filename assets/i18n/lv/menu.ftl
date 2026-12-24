@@ -113,6 +113,10 @@ kind-intercept = Pārtveršana
     .facts =
         Notrieciet triecienlidmašīnas, pirms tās sasniedz mērķi
         Bez zemes mērķa; raķetes gaiss-gaiss
+kind-cas = Tiešais gaisa atbalsts
+    .facts =
+        Iznīciniet tanku grupu ap kādu vietu vai kolonnu kustībā
+        A-10, helikopteriem un jebkurai triecienlidmašīnai
 quick-patriot = Patriot baterija
     .facts =
         Ieņem Patriot baterijas pulti

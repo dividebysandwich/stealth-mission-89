@@ -185,3 +185,6 @@ cust-briefing-defend = Brani: { $targets }
 scen-cap = Nad ciljem { $place } očekuju se neprijateljski jurišni zrakoplovi. Drži nebo dok ne budu odbijeni: i samo jedan koji prođe može ga izbaciti iz uporabe.
 scen-intercept = Rano upozorenje javlja: { $aircraft } na putu prema cilju { $place }. Obori ih prije nego što stignu.
 scen-escorted = Prate ih lovci.
+scen-cas-column = Neprijateljska kolona oklopnih vozila ({ $count }) kreće se u blizini: { $place }. Pronađi je i uništi.
+scen-cas-group = Neprijateljska oklopna vozila ({ $count }) okupila su se oko mjesta { $place }. Uništi ih prije nego što krenu dalje.
+scen-armour = Oklopna vozila ({ $count }) kod mjesta { $place }

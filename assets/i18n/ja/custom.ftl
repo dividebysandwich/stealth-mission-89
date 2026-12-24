@@ -181,3 +181,6 @@ cust-briefing-defend = 防衛目標：{ $targets }
 scen-cap = { $place }に敵攻撃機の来襲が予想される。撃退するまで上空を守れ。1機でも突破されれば機能を失うおそれがある。
 scen-intercept = 早期警戒によると{ $aircraft }が{ $place }へ向かっている。到達前に撃墜せよ。
 scen-escorted = 戦闘機が護衛している。
+scen-cas-column = 敵の装甲車両{ $count }両の車列が{ $place }付近を移動中。発見して破壊せよ。
+scen-cas-group = 敵の装甲車両{ $count }両が{ $place }周辺に集結している。移動する前に破壊せよ。
+scen-armour = { $place }付近の装甲車両{ $count }両

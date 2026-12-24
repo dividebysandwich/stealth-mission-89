@@ -113,6 +113,10 @@ kind-intercept = Abfangen
     .facts =
         Anfliegende Jagdbomber abschießen, bevor sie ihr Ziel erreichen
         Kein Bodenziel; Luft-Luft-Raketen
+kind-cas = Luftnahunterstützung
+    .facts =
+        Eine Panzergruppe um einen Ort oder eine fahrende Kolonne zerstören
+        Für die A-10, die Hubschrauber und jeden Jagdbomber
 quick-patriot = Patriot-Batterie
     .facts =
         Die Konsole einer Patriot-Batterie besetzen

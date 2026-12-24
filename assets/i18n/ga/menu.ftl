@@ -113,6 +113,10 @@ kind-intercept = Idircheapadh
     .facts =
         Leag na haerárthaí ionsaithe sula sroicheann siad a sprioc
         Gan sprioc talún; diúracáin aer go haer
+kind-cas = Dlúth-thacaíocht aeir
+    .facts =
+        Scrios grúpa tancanna timpeall áite, nó colún ag gluaiseacht
+        Don A-10, na héileacaptair agus aon scaird ionsaithe
 quick-patriot = Bataire Patriot
     .facts =
         Tóg consól bataire Patriot

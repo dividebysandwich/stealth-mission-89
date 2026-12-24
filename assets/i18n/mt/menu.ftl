@@ -113,6 +113,10 @@ kind-intercept = Interċettazzjoni
     .facts =
         Waqqa' l-ajruplani tal-attakk qabel ma jaslu fil-mira tagħhom
         L-ebda mira fuq l-art; missili ajru għal ajru
+kind-cas = Appoġġ mill-ajru mill-qrib
+    .facts =
+        Eqred grupp ta' tankijiet madwar post, jew kolonna miexja
+        Għall-A-10, il-ħelikopters u kull ajruplan tal-attakk
 quick-patriot = Batterija Patriot
     .facts =
         Ħu l-konsla ta' batterija Patriot

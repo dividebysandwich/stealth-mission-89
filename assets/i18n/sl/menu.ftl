@@ -113,6 +113,10 @@ kind-intercept = Prestrezanje
     .facts =
         Sestreli jurišna letala, preden dosežejo svoj cilj
         Brez kopenskega cilja; rakete zrak-zrak
+kind-cas = Neposredna zračna podpora
+    .facts =
+        Uniči skupino tankov okoli kraja ali kolono na pohodu
+        Za A-10, helikopterje in vsako jurišno letalo
 quick-patriot = Baterija Patriot
     .facts =
         Prevzemi konzolo baterije Patriot

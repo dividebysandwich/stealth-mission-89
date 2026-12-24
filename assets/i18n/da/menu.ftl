@@ -113,6 +113,10 @@ kind-intercept = Afskæring
     .facts =
         Skyd angrebsflyene ned på vej ind, før de når deres mål
         Intet jordmål; luft til luft-missiler
+kind-cas = Nær luftstøtte
+    .facts =
+        Ødelæg en gruppe kampvogne omkring et sted eller en kolonne i bevægelse
+        Til A-10, helikopterne og ethvert angrebsfly
 quick-patriot = Patriot-batteri
     .facts =
         Bemand konsollen i et Patriot-batteri

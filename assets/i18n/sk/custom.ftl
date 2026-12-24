@@ -185,3 +185,6 @@ cust-briefing-defend = Brániť: { $targets }
 scen-cap = Nad { $place } sa očakávajú nepriateľské bitevné lietadlá. Udržte tam vzdušný priestor, kým nebudú odrazené: aj jediné, ktoré prenikne, môže cieľ vyradiť.
 scen-intercept = Včasná výstraha hlási: { $aircraft } smeruje na { $place }. Zostreľte ich skôr, než tam dorazia.
 scen-escorted = Sprevádzajú ich stíhačky.
+scen-cas-column = Nepriateľská kolóna obrnených vozidiel ({ $count }) je na pochode blízko { $place }. Nájdite ju a zničte.
+scen-cas-group = Okolo { $place } sa zhromaždili nepriateľské obrnené vozidlá ({ $count }). Zničte ich, kým nevyrazia ďalej.
+scen-armour = Obrnené vozidlá blízko { $place }: { $count }

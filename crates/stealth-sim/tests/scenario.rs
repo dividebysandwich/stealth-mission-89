@@ -1,5 +1,6 @@
-//! The combat air patrol and intercept missions (`stealth_mission::scenario`): every theater
-//! has them, they are judged as a custom mission is, and nothing of the ground is a target.
+//! The combat air patrol, intercept and close air support missions
+//! (`stealth_mission::scenario`): every theater has them, and they are judged as a custom
+//! mission is.
 
 use std::sync::OnceLock;
 
@@ -163,5 +164,109 @@ fn no_fighters_without_enemy_aircraft() {
             .filter(|u| u.route.iter().any(|w| matches!(w.action, Action::Cap { .. })))
             .count();
         assert_eq!(caps, 0);
+    }
+}
+
+/// Every theater and era has its close air support: vehicles on land, near enough, of the time.
+#[test]
+fn close_air_support_finds_armour_everywhere() {
+    let g = &data().gdata;
+    let (mut columns, mut groups) = (0, 0);
+    for (t, th) in g.theaters.iter().enumerate() {
+        for era in std::iter::once(Era::Native).chain(th.periods()) {
+            for seed in 0..8u16 {
+                let mut s = settings(MissionKind::Cas, t, (seed % 4) as u8);
+                s.era = era;
+                s.helicopter = seed >= 6;
+                let m = mission(&s, seed * 91 + 3);
+                let c = m.custom.as_ref().expect("its units");
+                let what = format!("theater {t} {era:?} seed {seed}");
+                assert!(c.secondary.is_empty() && c.defend.is_empty(), "{what}");
+                assert!(c.primary.len() >= 2, "{what}: {:?}", c.units);
+                let moving = c.units.iter().any(|u| !u.route.is_empty());
+                if moving {
+                    columns += 1;
+                } else {
+                    groups += 1;
+                }
+                for u in &c.units {
+                    let SetupKind::Ground { kind, .. } = &u.kind else { panic!("{what}") };
+                    let k = stealth_sim::custom::ground_kind(kind).expect("a known kind");
+                    assert_eq!(k.armour(), c.primary.contains(&TargetRef::Unit(u.id)), "{what}");
+                    assert!(!th.is_water(u.x, u.y), "{what}: a {kind} in the water");
+                    assert!(u.route.iter().all(|w| !th.is_water(w.x, w.y)), "{what}");
+                    assert_eq!(u.looped, moving, "{what}");
+                }
+                let p = m.primary.position;
+                let d = from_takeoff(&m, p.x, p.y);
+                assert!(d < 420.0, "{what}: {d:.0} km away");
+            }
+        }
+    }
+    assert!(columns > 40 && groups > 40, "{columns} columns, {groups} groups");
+}
+
+/// The vehicles stand (or drive) in the simulation, and the job is done with the last of them.
+#[test]
+fn close_air_support_is_done_with_the_last_vehicle() {
+    let mut drove = 0;
+    for (theater, seed) in [(3, 1u16), (9, 2), (10, 3), (4, 4), (6, 5), (9, 6)] {
+        let m = mission(&settings(MissionKind::Cas, theater, 1), seed);
+        let mut s = sim(&m);
+        let armour: Vec<usize> = (0..s.units().len())
+            .filter(|&k| s.units()[k].kind.armour() && !s.aaa_blue(k))
+            .collect();
+        assert!(armour.len() >= 6, "theater {theater}: {}", armour.len());
+        let at: Vec<_> = armour.iter().map(|&k| (s.units()[k].x, s.units()[k].y)).collect();
+        assert_eq!(judged(&mut s, 60, |_| {}), (false, false), "theater {theater}");
+        let now: Vec<_> = armour.iter().map(|&k| (s.units()[k].x, s.units()[k].y)).collect();
+        let moving = m.custom.as_ref().unwrap().units[0].looped;
+        assert_eq!(at != now, moving, "theater {theater}");
+        drove += u32::from(moving);
+        for &k in &armour[1..] {
+            s.units_mut()[k].destroyed = true;
+        }
+        assert_eq!(judged(&mut s, 3, |_| {}), (false, false), "theater {theater}: one left");
+        s.units_mut()[armour[0]].destroyed = true;
+        assert_eq!(judged(&mut s, 3, |_| {}), (true, false), "theater {theater}");
+        assert!(!s.mission_report().has_secondary);
+    }
+    assert!((1..6).contains(&drove), "{drove} columns of 6");
+}
+
+/// Air defences switched off, nothing shoots back; on high there is more of it.
+#[test]
+fn close_air_support_has_the_air_defences_asked_for() {
+    let guns = |amount: Amount| -> usize {
+        (0..12u16)
+            .map(|seed| {
+                let mut s = settings(MissionKind::Cas, 9, 2);
+                s.air_defences = amount;
+                let c = mission(&s, seed).custom.unwrap();
+                c.units.len() - c.primary.len()
+            })
+            .sum()
+    };
+    let (none, low, high) = (guns(Amount::None), guns(Amount::Low), guns(Amount::High));
+    assert_eq!(none, 0);
+    assert!(low > 0 && high > low, "{low}, {high}");
+}
+
+/// A SEAD package and every amount of enemy aircraft go with them, in a career's situations.
+#[test]
+fn they_fly_with_the_other_options() {
+    for (n, kind) in
+        [MissionKind::Cap, MissionKind::Intercept, MissionKind::Cas].into_iter().enumerate()
+    {
+        for (k, amount) in Amount::ALL.into_iter().enumerate() {
+            let mut s = settings(kind, [3, 9, 10, 6][k], k as u8);
+            s.roe = (k % 3) as u8;
+            s.sead = true;
+            s.enemy_aircraft = amount;
+            s.air_defences = amount;
+            let m = mission(&s, (n * 10 + k) as u16);
+            let mut s = sim(&m);
+            assert!(!judged(&mut s, 20, |_| {}).0, "{kind:?} {amount:?}");
+        }
     }
 }

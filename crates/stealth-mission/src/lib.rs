@@ -73,6 +73,8 @@ pub enum MissionKind {
     Cap = 5,
     /// Strike aircraft to shoot down before they reach a friendly place ([`scenario`]).
     Intercept = 6,
+    /// The enemy's armour round a place or on the move to destroy ([`scenario`]).
+    Cas = 7,
 }
 
 impl MissionKind {
@@ -80,11 +82,13 @@ impl MissionKind {
     pub const ALL: [MissionKind; 4] =
         [Self::Air, Self::Strike, Self::AirTraining, Self::StrikeTraining];
     /// The remake's.
-    pub const REMAKE: [MissionKind; 3] = [Self::DroneDefense, Self::Cap, Self::Intercept];
+    pub const REMAKE: [MissionKind; 4] =
+        [Self::DroneDefense, Self::Cap, Self::Intercept, Self::Cas];
     /// Generator kind (bit 0 strike, bit 1 training).
     pub fn index(self) -> u8 {
         match self {
             Self::DroneDefense | Self::Cap | Self::Intercept => 0,
+            Self::Cas => 1,
             k => k as u8,
         }
     }
@@ -100,7 +104,7 @@ impl MissionKind {
     }
     /// Its targets are units of the mission's own ([`scenario`]).
     pub fn is_scenario(self) -> bool {
-        matches!(self, Self::Cap | Self::Intercept)
+        matches!(self, Self::Cap | Self::Intercept | Self::Cas)
     }
     pub fn is_strike(self) -> bool {
         self.index() & 1 != 0

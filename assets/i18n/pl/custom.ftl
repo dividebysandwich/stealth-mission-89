@@ -186,3 +186,6 @@ cust-briefing-defend = Bronić: { $targets }
 scen-cap = Nad celem { $place } spodziewane są wrogie samoloty uderzeniowe. Utrzymaj niebo, aż zostaną odparte: nawet jeden, który się przedrze, może wyłączyć go z walki.
 scen-intercept = Wczesne ostrzeganie melduje: { $aircraft } w drodze do celu { $place }. Zestrzel je, zanim tam dotrą.
 scen-escorted = Eskortują je myśliwce.
+scen-cas-column = Wroga kolumna pojazdów pancernych ({ $count }) jest w marszu w pobliżu: { $place }. Znajdź ją i zniszcz.
+scen-cas-group = Wrogie pojazdy pancerne ({ $count }) zebrały się wokół: { $place }. Zniszcz je, zanim ruszą dalej.
+scen-armour = Pojazdy pancerne ({ $count }) w pobliżu: { $place }

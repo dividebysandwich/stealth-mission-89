@@ -181,3 +181,6 @@ cust-briefing-defend = Pertahankan: { $targets }
 scen-cap = Pesawat serang musuh diperkirakan datang ke { $place }. Kuasai udara di atasnya sampai mereka dipukul mundur: satu saja yang lolos dapat melumpuhkannya.
 scen-intercept = Peringatan dini melaporkan { $aircraft } menuju { $place }. Tembak jatuh sebelum mereka tiba.
 scen-escorted = Pesawat tempur mengawal mereka.
+scen-cas-column = Konvoi musuh berisi { $count } kendaraan lapis baja bergerak di dekat { $place }. Temukan dan hancurkan.
+scen-cas-group = { $count } kendaraan lapis baja musuh berkumpul di sekitar { $place }. Hancurkan sebelum mereka bergerak lagi.
+scen-armour = { $count } kendaraan lapis baja dekat { $place }

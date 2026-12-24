@@ -113,6 +113,10 @@ kind-intercept = Avvärjning
     .facts =
         Skjut ner attackflygplan på väg in innan de når sitt mål
         Inget markmål; jaktrobotar
+kind-cas = Närunderstöd
+    .facts =
+        Förstör en grupp stridsvagnar runt en plats eller en kolonn i rörelse
+        För A-10, helikoptrarna och alla attackplan
 quick-patriot = Patriot-batteri
     .facts =
         Bemanna konsolen i ett Patriot-batteri

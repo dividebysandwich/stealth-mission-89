@@ -184,3 +184,6 @@ cust-briefing-defend = Forsvar: { $targets }
 scen-cap = Fjendtlige angrebsfly ventes over { $place }. Hold luftrummet, til de er slået tilbage: blot et enkelt, der slipper igennem, kan sætte stedet ud af spillet.
 scen-intercept = Tidlig varsling melder { $aircraft } på vej mod { $place }. Skyd dem ned, før de når frem.
 scen-escorted = Jagerfly eskorterer dem.
+scen-cas-column = En fjendtlig kolonne på { $count } pansrede køretøjer er på vej nær { $place }. Find den og ødelæg den.
+scen-cas-group = { $count } fjendtlige pansrede køretøjer har samlet sig omkring { $place }. Ødelæg dem, før de rykker videre.
+scen-armour = { $count } pansrede køretøjer nær { $place }

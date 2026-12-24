@@ -187,3 +187,6 @@ cust-briefing-defend = Iddefendi: { $targets }
 scen-cap = Mistennija ajruplani tal-attakk tal-għadu fuq { $place }. Żomm l-ajru sakemm jitreġġgħu lura: wieħed biss li jgħaddi jista' joħroġha mis-servizz.
 scen-intercept = It-twissija bikrija tirrapporta { $aircraft } fi triqthom lejn { $place }. Waqqagħhom qabel ma jaslu.
 scen-escorted = Jeskortawhom ajruplani tal-ġlied.
+scen-cas-column = Kolonna tal-għadu ta' { $count } vetturi korazzati miexja qrib { $place }. Sibha u eqridha.
+scen-cas-group = { $count } vetturi korazzati tal-għadu nġabru madwar { $place }. Eqridhom qabel ma jkomplu triqthom.
+scen-armour = { $count } vetturi korazzati qrib { $place }

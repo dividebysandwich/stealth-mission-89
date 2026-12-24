@@ -184,3 +184,6 @@ cust-briefing-defend = Försvara: { $targets }
 scen-cap = Fientligt attackflyg väntas över { $place }. Håll luftrummet tills de har slagits tillbaka: ett enda som tar sig igenom kan slå ut målet.
 scen-intercept = Förvarningen rapporterar { $aircraft } på väg mot { $place }. Skjut ner dem innan de kommer fram.
 scen-escorted = Jaktflyg eskorterar dem.
+scen-cas-column = En fientlig kolonn med { $count } pansarfordon är i rörelse nära { $place }. Hitta den och förstör den.
+scen-cas-group = { $count } fientliga pansarfordon har samlats runt { $place }. Förstör dem innan de drar vidare.
+scen-armour = { $count } pansarfordon nära { $place }

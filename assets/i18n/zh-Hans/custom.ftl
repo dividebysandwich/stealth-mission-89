@@ -181,3 +181,6 @@ cust-briefing-defend = 防守：{ $targets }
 scen-cap = 预计敌方攻击机将空袭{ $place }。守住上空直到击退它们：只要有一架突破，就可能使其失去作用。
 scen-intercept = 预警报告：{ $aircraft }正飞往{ $place }。在它们到达前将其击落。
 scen-escorted = 有战斗机护航。
+scen-cas-column = 敌方 { $count } 辆装甲车的车队正在{ $place }附近行进。找到并摧毁它。
+scen-cas-group = 敌方 { $count } 辆装甲车集结在{ $place }周围。在它们继续前进之前将其摧毁。
+scen-armour = { $place }附近的 { $count } 辆装甲车

@@ -113,6 +113,10 @@ kind-intercept = Perėmimas
     .facts =
         Numuškite smogiamuosius lėktuvus, kol jie nepasiekė taikinio
         Be antžeminio taikinio; raketos „oras–oras“
+kind-cas = Artimoji oro parama
+    .facts =
+        Sunaikinkite tankų grupę aplink vietovę arba judančią koloną
+        A-10, sraigtasparniams ir visiems smogiamiesiems lėktuvams
 quick-patriot = Patriot baterija
     .facts =
         Užimk Patriot baterijos pultą

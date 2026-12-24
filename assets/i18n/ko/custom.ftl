@@ -181,3 +181,6 @@ cust-briefing-defend = 방어: { $targets }
 scen-cap = { $place } 상공에 적 공격기가 올 것으로 보인다. 격퇴할 때까지 상공을 지켜라. 한 대만 통과해도 기능을 잃을 수 있다.
 scen-intercept = 조기 경보: { $aircraft } 이동 중, 목표 { $place }. 도착하기 전에 격추하라.
 scen-escorted = 전투기가 호위한다.
+scen-cas-column = 적 장갑 차량 { $count }대의 행렬이 { $place } 부근에서 이동 중이다. 찾아서 파괴하라.
+scen-cas-group = 적 장갑 차량 { $count }대가 { $place } 주변에 모여 있다. 이동하기 전에 파괴하라.
+scen-armour = { $place } 부근의 장갑 차량 { $count }대

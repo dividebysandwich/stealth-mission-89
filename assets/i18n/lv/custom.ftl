@@ -185,3 +185,6 @@ cust-briefing-defend = Aizsargāt: { $targets }
 scen-cap = Virs { $place } gaidāmas ienaidnieka triecienlidmašīnas. Turiet gaisa telpu, līdz tās atsistas: pat viena, kas izlaužas, var to izsist no ierindas.
 scen-intercept = Agrā brīdināšana ziņo: { $aircraft } ceļā uz { $place }. Notrieciet tās, pirms tās ierodas.
 scen-escorted = Tās pavada iznīcinātāji.
+scen-cas-column = Ienaidnieka bruņumašīnu kolonna ({ $count }) pārvietojas pie { $place }. Atrodiet un iznīciniet to.
+scen-cas-group = Ap { $place } sapulcējušās ienaidnieka bruņumašīnas ({ $count }). Iznīciniet tās, pirms tās dodas tālāk.
+scen-armour = Bruņumašīnas pie { $place }: { $count }

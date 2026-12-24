@@ -186,3 +186,6 @@ cust-briefing-defend = Ginti: { $targets }
 scen-cap = Virš { $place } laukiama priešo smogiamųjų lėktuvų. Laikykite dangų, kol jie bus atremti: net vienas prasiveržęs gali išvesti taikinį iš rikiuotės.
 scen-intercept = Išankstinis perspėjimas: { $aircraft } skrenda į { $place }. Numuškite juos, kol jie ten nepasiekė.
 scen-escorted = Juos lydi naikintuvai.
+scen-cas-column = Priešo šarvuotų mašinų kolona ({ $count }) juda netoli { $place }. Raskite ją ir sunaikinkite.
+scen-cas-group = Aplink { $place } susibūrė priešo šarvuotos mašinos ({ $count }). Sunaikinkite jas, kol nepajudėjo toliau.
+scen-armour = Šarvuotos mašinos netoli { $place }: { $count }

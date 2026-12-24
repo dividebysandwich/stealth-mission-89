@@ -113,6 +113,10 @@ kind-intercept = Elfogás
     .facts =
         Lődd le a csapásmérő gépeket, mielőtt elérik a céljukat
         Nincs földi cél; légiharc-rakéták
+kind-cas = Közvetlen légi támogatás
+    .facts =
+        Semmisíts meg egy harckocsicsoportot egy hely körül vagy egy mozgó oszlopot
+        Az A-10-hez, a helikopterekhez és minden csapásmérő géphez
 quick-patriot = Patriot üteg
     .facts =
         Vedd át egy Patriot üteg konzolját

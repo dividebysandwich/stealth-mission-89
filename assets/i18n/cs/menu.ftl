@@ -113,6 +113,10 @@ kind-intercept = Přepad
     .facts =
         Sestřelte útočící letouny dřív, než dosáhnou cíle
         Bez pozemního cíle; střely vzduch-vzduch
+kind-cas = Přímá letecká podpora
+    .facts =
+        Zničte skupinu tanků kolem místa nebo kolonu na pochodu
+        Pro A-10, vrtulníky a každý bitevní letoun
 quick-patriot = Baterie Patriot
     .facts =
         Obsaď konzoli baterie Patriot

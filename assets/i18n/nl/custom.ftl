@@ -184,3 +184,6 @@ cust-briefing-defend = Verdedigen: { $targets }
 scen-cap = Er worden vijandelijke aanvalsvliegtuigen verwacht boven { $place }. Houd het luchtruim tot ze zijn afgeslagen: één die doorkomt kan het al uitschakelen.
 scen-intercept = De vroegtijdige waarschuwing meldt { $aircraft } op weg naar { $place }. Schiet ze neer voordat ze er zijn.
 scen-escorted = Jagers begeleiden ze.
+scen-cas-column = Een vijandelijke colonne van { $count } pantservoertuigen is onderweg bij { $place }. Vind en vernietig die.
+scen-cas-group = { $count } vijandelijke pantservoertuigen hebben zich verzameld rond { $place }. Vernietig ze voordat ze verder trekken.
+scen-armour = { $count } pantservoertuigen bij { $place }

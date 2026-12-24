@@ -1,35 +1,55 @@
-//! The combat air patrol and intercept missions ([`MissionKind::Cap`],
-//! [`MissionKind::Intercept`]): a generated mission whose targets are
+//! The combat air patrol, intercept and close air support missions ([`MissionKind::Cap`],
+//! [`MissionKind::Intercept`], [`MissionKind::Cas`]): a generated mission whose targets are
 //! units of its own, spawned, flown and judged as a custom mission's are ([`crate::custom`]).
-//! Neither has a ground target to strike besides.
+//! None of them has a ground target to strike besides.
 //!
 //! - CAP: a friendly airfield or place to defend for some minutes against raids of strike
 //!   aircraft, one after the other, with fighters along.
 //! - Intercept: one package of strike aircraft or bombers on its way to a friendly place, to be
 //!   shot down (primary) before it gets there (secondary).
+//! - CAS: the enemy's tanks and fighting vehicles gathered round a town at the front, or a column
+//!   of them on the move, with guns and shoulder-fired missiles along.
 
 use anyhow::{Result, ensure};
 use stealth_formats::Years;
 
+use crate::airlift::sam_sites;
 use crate::custom::{
     Action, CUSTOM_TARGET, CustomSetup, Defend, MAP_PER_KM as KM, SetupKind, SetupUnit, Start,
     TargetRef, Waypoint, briefing_lines, object_name, say,
 };
 use crate::world::{TheaterData, WorldObject, flags as F};
-use crate::{Amount, Base, GameData, MapPoint, Mission, MissionKind, OrdersLine, Target};
+use crate::{
+    Amount, Base, GameData, MapPoint, Mission, MissionKind, OrdersLine, Target, WorldPoint,
+};
 
 /// Weapons (units.ron `weapons`).
 const AIM9: i16 = 0;
 const AIM120: i16 = 1;
+const MAVERICK: i16 = 5;
+const GBU12: i16 = 6;
+const ROCKEYE: i16 = 7;
 /// A knot in map units a minute.
 const KNOT_MIN: f64 = 1.852 / 60.0 * KM;
 /// The raids' speed (knots) and the farthest from their target they start (map units).
 const RAID_KTS: u16 = 430;
 const RAID_FAR: f64 = 260.0 * KM;
-/// The native eras' strike aircraft and fighters, the newest first (those of
-/// the mission's year are flown).
+/// Vehicles of a column stand this far apart (map units), its units a little more.
+const COLUMN_GAP: f64 = 0.35 * KM;
+/// The column's way (map units).
+const COLUMN_WAY: f64 = 12.0 * KM;
+/// Where the vehicles are is this far from every SAM site, if there is such a place.
+const SAM_CLEAR: f64 = 18.0 * KM;
+
+/// A friendly town this near an enemy place is at the front (map units).
+const FRONT: f64 = 80.0 * KM;
+
+/// The native eras' strike aircraft, bombers, fighters and armour, the newest first (those of
+/// the mission's year are flown and fielded).
 const STRIKE: [&str; 6] = ["su34", "su25", "su24", "mig23bn", "su22", "il28"];
 const FIGHTERS: [&str; 6] = ["su35", "su27", "mig29", "mig23", "mig21", "mig17"];
+const TANKS: [(&str, u16); 3] = [("T90", 1996), ("T72", 1973), ("T55", 0)];
+const CARRIERS: [(&str, u16); 2] = [("Bmp2", 1980), ("Btr60", 0)];
 
 /// Small LCG for the scenario's choices (the mission generator's RNG is not touched).
 struct R(u32);
@@ -113,6 +133,15 @@ impl Build<'_> {
         id
     }
 
+    fn ground(&mut self, kind: &str, count: u8, at: (i32, i32), way: Vec<Waypoint>) -> u32 {
+        let heading = match way.first() {
+            Some(w) => heading(toward(at, (w.x, w.y))),
+            None => self.r.r(360) as u16,
+        };
+        let kind = SetupKind::Ground { kind: kind.into(), count };
+        self.unit(kind, at, heading, Start::default(), 0, way)
+    }
+
     /// The enemy's aircraft for a job: the era's, else the native ones of the year.
     fn aircraft(&mut self, m: &Mission, fighters: bool) -> i32 {
         let planes = &self.data.tables.planes;
@@ -136,6 +165,34 @@ impl Build<'_> {
 
     fn plane_name(&self, spec: i32) -> String {
         self.data.tables.planes.get(spec as usize).map_or_else(String::new, |p| p.name.clone())
+    }
+
+    /// The enemy's tank and fighting vehicle.
+    fn armour(&self, m: &Mission) -> (String, String) {
+        if let Some(g) = m.roster.as_ref().and_then(|r| r.red.garrison.clone()) {
+            return g;
+        }
+        let of = |list: &[(&str, u16)]| {
+            list.iter().find(|k| k.1 <= self.year).map_or("T55", |k| k.0).to_string()
+        };
+        (of(&TANKS), of(&CARRIERS))
+    }
+
+    /// The air defence that goes with the enemy's armour.
+    fn defences(&self, m: &Mission) -> Vec<&'static str> {
+        let year = self.year;
+        crate::eras::AIR_DEFENCE
+            .iter()
+            .filter(|(n, y)| match &m.roster {
+                Some(r) => r.red.fields(n),
+                None => in_service(*y, year),
+            })
+            .map(|d| d.0)
+            .filter(|n| matches!(*n, "Zsu" | "Manpads" | "Sa9" | "Sa13" | "Zsu572"))
+            // (The SA-13 in the SA-9's place where both are there.)
+            .filter(|n| *n != "Sa9" || year < 1980)
+            .filter(|n| *n != "Zsu572" || year < 1970)
+            .collect()
     }
 
     /// `strikers` and their fighters up `minutes` before they are over object `target`, coming
@@ -223,10 +280,62 @@ fn choose(m: &Mission, r: &mut R, places: &[usize], from: (i32, i32)) -> Option<
     })
 }
 
+/// The friendly base nearest `p` the player's aircraft may take off from (object index): an
+/// airfield, or a helicopter's forward arming and refuelling point; not at `p` itself.
+fn base_near(m: &Mission, p: (i32, i32)) -> Option<(usize, f64)> {
+    let o = &m.world.objects;
+    let kinds = F::AIRFIELD | if m.settings.helicopter { F::FARP } else { 0 };
+    (3..o.len())
+        .filter(|&i| {
+            o[i].flags & kinds != 0
+                && o[i].flags & F::FRIENDLY != 0
+                && o[i].flags & (F::NEUTRAL | F::CARRIER | F::DISABLED) == 0
+        })
+        .map(|i| (i, dist(pos(&o[i]), p)))
+        .filter(|&(_, d)| d > 3.0 * KM)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+/// Takes off from the base nearest `p` instead when the generated one is out of reach of it;
+/// where it takes off.
+fn take_off_near(m: &mut Mission, p: (i32, i32)) -> (i32, i32) {
+    let from = (m.takeoff.position.x, m.takeoff.position.y);
+    let d = dist(from, p);
+    let Some((i, _)) = base_near(m, p).filter(|b| d > reach(m).1 && b.1 < d) else {
+        return from;
+    };
+    let old = m.takeoff.name.clone();
+    let at = pos(&m.world.objects[i]);
+    let name = object_name(&m.world, i);
+    m.takeoff = Base {
+        object_index: i as i16,
+        name: name.clone(),
+        position: MapPoint { x: at.0, y: at.1 },
+        carrier: false,
+        neutral: false,
+        distance: 0,
+    };
+    m.exit_code = 0x0C;
+    m.start_position = WorldPoint { x: at.0 << 5, y: ((0x8000 - at.1) << 5) - 0x708 };
+    let b = &mut m.briefing;
+    for l in [&mut b.base_date_line, &mut b.depart_line] {
+        *l = l.replace(&old, &name);
+    }
+    at
+}
+
 /// The object of a place that may be defended: a friendly airfield, or a named friendly place.
 fn defendable(o: &WorldObject) -> bool {
     o.flags & F::FRIENDLY != 0
         && o.flags & (F::NEUTRAL | F::DISABLED | F::CARRIER | F::SHIP | F::FARP) == 0
+        && o.name != 0
+        && (o.x, o.y) != (0, 0)
+}
+
+/// An enemy place on land the vehicles gather at.
+fn enemy_place(o: &WorldObject) -> bool {
+    o.flags & (F::FRIENDLY | F::NEUTRAL | F::DISABLED | F::AIRFIELD | F::CARRIER | F::SHIP) == 0
+        && o.unit_type == 0
         && o.name != 0
         && (o.x, o.y) != (0, 0)
 }
@@ -264,12 +373,13 @@ pub(crate) fn apply(m: &mut Mission, data: &GameData, th: &TheaterData) -> Resul
     }
     m.special_aircraft = None;
     m.escort = -1;
-    let from = (m.takeoff.position.x, m.takeoff.position.y);
     let story = match m.settings.kind {
-        MissionKind::Cap => patrol(m, &mut b, from)?,
-        _ => intercept(m, &mut b, from)?,
+        MissionKind::Cap => patrol(m, &mut b)?,
+        MissionKind::Intercept => intercept(m, &mut b)?,
+        _ => support(m, &mut b, th)?,
     };
     // By way of a point half way there.
+    let from = (m.takeoff.position.x, m.takeoff.position.y);
     let half = ((from.0 + story.at.0) / 2, (from.1 + story.at.1) / 2);
     b.setup.route = vec![half, story.at];
     m.custom = Some(b.setup);
@@ -277,8 +387,10 @@ pub(crate) fn apply(m: &mut Mission, data: &GameData, th: &TheaterData) -> Resul
     Ok(())
 }
 
-/// The friendly place to defend and where its attackers come from.
-fn threatened(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<(usize, (i32, i32))> {
+/// The friendly place to defend and where its attackers come from (the takeoff base moved near
+/// it when it is far from everything).
+fn threatened(m: &mut Mission, b: &mut Build) -> Result<(usize, (i32, i32))> {
+    let from = (m.takeoff.position.x, m.takeoff.position.y);
     let o = &m.world.objects;
     let places: Vec<usize> =
         (3..o.len()).filter(|&i| defendable(&o[i]) && i as i16 != m.takeoff.object_index).collect();
@@ -300,6 +412,7 @@ fn threatened(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<(usize, (i
         .map(|i| pos(&o[i]))
         .min_by(|a, c| dist(*a, p).total_cmp(&dist(*c, p)));
     ensure!(red.is_some(), "no enemy airfield in {}", m.theater_name);
+    take_off_near(m, p);
     Ok((place, red.unwrap_or(p)))
 }
 
@@ -314,8 +427,9 @@ fn escorts(m: &Mission, b: &mut Build) -> u8 {
     n.clamp(0, 4) as u8
 }
 
-fn patrol(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<Story> {
-    let (place, red) = threatened(m, b, from)?;
+fn patrol(m: &mut Mission, b: &mut Build) -> Result<Story> {
+    let (place, red) = threatened(m, b)?;
+    let from = (m.takeoff.position.x, m.takeoff.position.y);
     let at = pos(&m.world.objects[place]);
     let level = m.settings.opponents as i32;
     let raids = 2 + i32::from(level >= 2);
@@ -347,8 +461,9 @@ fn patrol(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<Story> {
     })
 }
 
-fn intercept(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<Story> {
-    let (place, red) = threatened(m, b, from)?;
+fn intercept(m: &mut Mission, b: &mut Build) -> Result<Story> {
+    let (place, red) = threatened(m, b)?;
+    let from = (m.takeoff.position.x, m.takeoff.position.y);
     let tp = pos(&m.world.objects[place]);
     let level = m.settings.opponents as i32;
     let spec = b.aircraft(m, false);
@@ -384,6 +499,156 @@ fn intercept(m: &Mission, b: &mut Build, from: (i32, i32)) -> Result<Story> {
         at: along(tp, toward(tp, start), (dist(tp, start) / 3.0).min(meet * KM)),
         second_at: tp,
         place: what,
+    })
+}
+
+fn support(m: &mut Mission, b: &mut Build, th: &TheaterData) -> Result<Story> {
+    let dry = |p: (i32, i32)| !th.is_water(p.0, p.1);
+    let o = &m.world.objects;
+    // The enemy's places and the friendly towns at the front, with how far they are from the
+    // friendly base nearest them.
+    let red: Vec<(i32, i32)> = o.iter().skip(3).filter(|o| enemy_place(o)).map(pos).collect();
+    let front = |o: &WorldObject| {
+        defendable(o) && o.flags & F::AIRFIELD == 0 && red.iter().any(|&q| dist(q, pos(o)) <= FRONT)
+    };
+    let mut places: Vec<(usize, f64)> = (3..o.len())
+        .filter(|&i| (enemy_place(&o[i]) || front(&o[i])) && dry(pos(&o[i])))
+        .map(|i| (i, base_near(m, pos(&o[i])).map_or(f64::MAX, |b| b.1)))
+        .collect();
+    ensure!(!places.is_empty(), "no enemy place on land in {}", m.theater_name);
+    places.sort_by(|a, b| a.1.total_cmp(&b.1));
+    // One the length asked for away, out of the immediate reach of the SAM sites if there is
+    // such a place; where there are few, one of the nearest.
+    let sams = sam_sites(m);
+    let clear = |i: usize| sams.iter().all(|&s| dist(s, pos(&o[i])) >= SAM_CLEAR);
+    let (lo, hi) = reach(m);
+    let mut within: Vec<usize> =
+        places.iter().filter(|p| (lo..=hi).contains(&p.1)).map(|p| p.0).collect();
+    if within.len() < 3 {
+        within =
+            places.iter().filter(|p| p.1 >= lo && p.1 <= hi * 2.0).take(4).map(|p| p.0).collect();
+    }
+    let calm: Vec<usize> = within.iter().copied().filter(|&i| clear(i)).collect();
+    let list = if calm.is_empty() { &within } else { &calm };
+    let place = b.r.pick(list).copied().unwrap_or(places[0].0);
+    let p = pos(&o[place]);
+    let from = take_off_near(m, p);
+    let level = m.settings.opponents as i32;
+    let (tank, carrier) = b.armour(m);
+    // The road: toward the friendly base first, then turning farther off that way.
+    let home = toward(p, from);
+    let road = (0..12).find_map(|k| {
+        let turn = (if k % 2 == 0 { k / 2 } else { -(k + 1) / 2 }) as f64 * 30f64.to_radians();
+        let u =
+            (home.0 * turn.cos() - home.1 * turn.sin(), home.0 * turn.sin() + home.1 * turn.cos());
+        // (The column's tail is behind its place.)
+        let ok = (-5..=12).all(|s| dry(along(p, u, s as f64 * COLUMN_WAY / 12.0)));
+        ok.then_some(u)
+    });
+    let column = b.r.r(2) == 0;
+    let mut targets = Vec::new();
+    let mut vehicles = 0;
+    let guns = b.defences(m);
+    let escort = match m.settings.air_defences {
+        Amount::None => 0,
+        Amount::Low => 1,
+        Amount::Normal => 1 + level / 2,
+        Amount::High => 2 + level,
+    };
+    let at = match road.filter(|_| column) {
+        Some(u) => {
+            let off = |d: f64, s: f64| along(along(p, u, d), (-u.1, u.0), s);
+            // A bend in the middle, where there is room for one.
+            let bend = Some((b.r.r(21) - 10) as f64 / 100.0)
+                .filter(|&b| {
+                    (0..=8).all(|k| {
+                        let f = k as f64 / 8.0;
+                        let side = COLUMN_WAY * b * (1.0 - (2.0 * f - 1.0).abs());
+                        dry(off(COLUMN_WAY * f, side))
+                    })
+                })
+                .unwrap_or(0.0);
+            // The tanks lead, the fighting vehicles behind them, a gun or missiles after each.
+            let mut back = 0.0;
+            let mut units = vec![(tank, 3 + b.r.r(2) as u8, true), (carrier, 4, true)];
+            // (What drives along: the teams with shoulder-fired missiles do not.)
+            let driven: Vec<&str> = guns.into_iter().filter(|g| *g != "Manpads").collect();
+            if escort > 0
+                && let Some(g) = b.r.pick(&driven)
+            {
+                units.push((g.to_string(), escort.min(3) as u8, false));
+            }
+            for (kind, count, target) in units {
+                let s = off(-back, 0.0);
+                let way = [off(COLUMN_WAY * 0.5, COLUMN_WAY * bend), off(COLUMN_WAY, 0.0)]
+                    .map(|(x, y)| Waypoint::at(x, y));
+                let id = b.ground(&kind, count, s, way.to_vec());
+                back += (count as f64 + 1.0) * COLUMN_GAP;
+                if target {
+                    targets.push(TargetRef::Unit(id));
+                    vehicles += count as i32;
+                }
+            }
+            off(COLUMN_WAY * 0.3, 0.0)
+        }
+        None => {
+            // Round the place: groups of two or three, a gun or a missile team between them.
+            let groups = 3 + level.min(2) / 2 + b.r.r(2);
+            let turn = b.r.r(360) as f64;
+            let n = groups + escort;
+            for k in 0..n {
+                let a = (turn + 360.0 * k as f64 / n as f64).to_radians();
+                let far = (0.7 + b.r.r(13) as f64 / 10.0) * KM;
+                // (A harbour: nearer in, where it is dry.)
+                let spot = [1.0, 0.7, 0.4, 0.2]
+                    .iter()
+                    .map(|s| along(p, (a.cos(), a.sin()), far * s))
+                    .find(|&q| dry(q));
+                let Some(q) = spot else { continue };
+                // The groups first round the ring, every other one of tanks.
+                if k * groups / n != (k + 1) * groups / n || escort == 0 {
+                    let count = 2 + b.r.r(2) as u8;
+                    let kind = if targets.len() % 2 == 0 { tank.clone() } else { carrier.clone() };
+                    let id = b.ground(&kind, count, q, Vec::new());
+                    targets.push(TargetRef::Unit(id));
+                    vehicles += count as i32;
+                } else if let Some(&g) = b.r.pick(&guns) {
+                    b.ground(g, 1, q, Vec::new());
+                }
+            }
+            p
+        }
+    };
+    ensure!(!targets.is_empty(), "no room for vehicles in {}", m.theater_name);
+    let moving = b.setup.units.iter().any(|u| !u.route.is_empty());
+    b.setup.primary = targets;
+    let name = object_name(&m.world, place);
+    let count = vehicles.to_string();
+    let (id, english) = if moving {
+        (
+            "scen-cas-column",
+            "An enemy column of {count} armoured vehicles is on the move near {place}. Find it \
+             and destroy it.",
+        )
+    } else {
+        (
+            "scen-cas-group",
+            "{count} enemy armoured vehicles have gathered around {place}. Destroy them before \
+             they move on.",
+        )
+    };
+    let armour = say(
+        "scen-armour",
+        "{count} armoured vehicles near {place}",
+        &[("count", &count), ("place", &name)],
+    );
+    Ok(Story {
+        summary: say(id, english, &[("count", &count), ("place", &name)]),
+        primary: vec![(armour, None)],
+        secondary: Vec::new(),
+        at,
+        second_at: at,
+        place: name,
     })
 }
 
@@ -431,12 +696,17 @@ fn brief(m: &mut Mission, data: &GameData, s: &Story, half: (i32, i32)) {
     m.fuel_lbs = (12 * (m.route_length as i32 + 150)).min(i16::MAX as i32) as i16;
     m.briefing.fuel_line = m.briefing.fuel_line.replace(&old_fuel, &m.fuel_lbs.to_string());
 
-    // The stores: air-to-air missiles (the real F-117A carries none: the generator's).
+    // The stores: air-to-air missiles, or what kills vehicles (the real F-117A: its bombs).
     let x = &data.tables;
     let unavailable = |w: i16| m.weapon_unavailable.get(w as usize).is_some_and(|&u| u != 0);
     let first = |list: &[i16]| list.iter().copied().find(|&w| !unavailable(w)).unwrap_or(list[0]);
-    let bays = match m.loadout.usable_bays {
-        2 => Vec::new(),
+    let bays = match (m.settings.kind, m.loadout.usable_bays) {
+        (MissionKind::Cas, 2) => vec![GBU12, first(&[ROCKEYE, GBU12])],
+        (MissionKind::Cas, _) => {
+            let (a, c) = (first(&[MAVERICK, GBU12]), first(&[ROCKEYE, GBU12]));
+            vec![a, GBU12, c, a]
+        }
+        (_, 2) => Vec::new(),
         _ => vec![first(&[AIM120, AIM9]), AIM9, first(&[AIM120, AIM9]), AIM9],
     };
     for (b, w) in m.loadout.bays.iter_mut().zip(bays) {
@@ -465,7 +735,8 @@ fn brief(m: &mut Mission, data: &GameData, s: &Story, half: (i32, i32)) {
     };
     let (id, title) = match m.settings.kind {
         MissionKind::Cap => ("kind-cap", "Combat air patrol"),
-        _ => ("kind-intercept", "Intercept"),
+        MissionKind::Intercept => ("kind-intercept", "Intercept"),
+        _ => ("kind-cas", "Close air support"),
     };
     let b = &mut m.briefing;
     b.title = say(id, title, &[]);

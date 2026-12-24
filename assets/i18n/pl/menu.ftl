@@ -113,6 +113,10 @@ kind-intercept = Przechwycenie
     .facts =
         Zestrzel samoloty uderzeniowe, zanim dotrą do celu
         Bez celu naziemnego; pociski powietrze-powietrze
+kind-cas = Bliskie wsparcie lotnicze
+    .facts =
+        Zniszcz grupę czołgów wokół miejscowości albo kolumnę w marszu
+        Dla A-10, śmigłowców i każdego samolotu uderzeniowego
 quick-patriot = Bateria Patriot
     .facts =
         Obsadź konsolę baterii Patriot

@@ -184,3 +184,6 @@ cust-briefing-defend = Kaitse: { $targets }
 scen-cap = Koha { $place } kohale oodatakse vaenlase ründelennukeid. Hoia õhuruumi, kuni nad on tagasi löödud: ka üksainus läbipääsenu võib selle rivist välja viia.
 scen-intercept = Eelhoiatus teatab: { $aircraft } on teel sihtkohta { $place }. Tulista nad alla enne kohalejõudmist.
 scen-escorted = Neid saadavad hävitajad.
+scen-cas-column = Vaenlase { $count } soomukist koosnev kolonn liigub paiga { $place } lähedal. Leia ja hävita see.
+scen-cas-group = { $count } vaenlase soomukit on kogunenud paiga { $place } ümbrusse. Hävita need enne, kui nad edasi liiguvad.
+scen-armour = { $count } soomukit paiga { $place } lähedal
