@@ -103,6 +103,11 @@ cust-help-select = 지도에서 유닛, 비행장, SAM 기지 또는 지점을 �
 cust-nothing-selected = 선택된 것 없음
 cust-primary = 주 목표
 cust-secondary = 보조 목표
+cust-defend = 방어
+    .facts =
+        파괴하지 않고 지켜야 하는 목표
+        이 시간이 지나거나 공격 부대가 없어지면 달성
+cust-defend-row = 방어: { $target } ({ $minutes } min)
 cust-target = 목표
 cust-owner = 소속
 cust-sam-site = SAM 기지
@@ -169,3 +174,4 @@ cust-briefing-title = 사용자 임무
 cust-briefing-none = 없음
 cust-briefing-primary = 파괴: { $targets }
 cust-briefing-secondary = 보조: { $targets }
+cust-briefing-defend = 방어: { $targets }

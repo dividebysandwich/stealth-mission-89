@@ -106,6 +106,11 @@ cust-help-select = Napsauta kartalla yksikköä, lentokenttää, SAM-paikkaa tai
 cust-nothing-selected = Mitään ei ole valittu
 cust-primary = PÄÄKOHDE
 cust-secondary = TOISSIJAINEN
+cust-defend = PUOLUSTA
+    .facts =
+        Sen on selvittävä, ei tuhouduttava
+        Valmis näiden minuuttien jälkeen tai kun hyökkääjät ovat poissa
+cust-defend-row = Puolusta: { $target } ({ $minutes } min)
 cust-target = Kohde
 cust-owner = Puoli
 cust-sam-site = SAM-paikka
@@ -172,3 +177,4 @@ cust-briefing-title = Oma tehtävä
 cust-briefing-none = Ei mitään
 cust-briefing-primary = Tuhoa: { $targets }
 cust-briefing-secondary = Toissijaiset: { $targets }
+cust-briefing-defend = Puolusta: { $targets }

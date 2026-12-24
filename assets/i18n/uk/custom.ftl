@@ -108,6 +108,11 @@ cust-help-select = Клацніть юніт, аеродром, позицію S
 cust-nothing-selected = Нічого не вибрано
 cust-primary = ОСНОВНА
 cust-secondary = ДРУГОРЯДНА
+cust-defend = ОБОРОНЯТИ
+    .facts =
+        Ціль має вціліти, а не бути знищеною
+        Виконано через стільки хвилин або коли нападників не лишиться
+cust-defend-row = Обороняти: { $target } ({ $minutes } min)
 cust-target = Ціль
 cust-owner = Сторона
 cust-sam-site = Позиція SAM
@@ -174,3 +179,4 @@ cust-briefing-title = Власна місія
 cust-briefing-none = Немає
 cust-briefing-primary = Знищити: { $targets }
 cust-briefing-secondary = Другорядні цілі: { $targets }
+cust-briefing-defend = Обороняти: { $targets }

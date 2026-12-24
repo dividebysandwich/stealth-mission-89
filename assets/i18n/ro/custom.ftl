@@ -107,6 +107,11 @@ cust-help-select = Faceți clic pe o unitate, un aerodrom, un amplasament SAM sa
 cust-nothing-selected = Nimic selectat
 cust-primary = PRINCIPALĂ
 cust-secondary = SECUNDARĂ
+cust-defend = APĂRĂ
+    .facts =
+        Trebuie să supraviețuiască, nu să fie distrusă
+        Îndeplinit după aceste minute sau când nu mai sunt atacatori
+cust-defend-row = Apărați: { $target } ({ $minutes } min)
 cust-target = Țintă
 cust-owner = Tabără
 cust-sam-site = Amplasament SAM
@@ -173,3 +178,4 @@ cust-briefing-title = Misiune proprie
 cust-briefing-none = Niciuna
 cust-briefing-primary = Distrugeți: { $targets }
 cust-briefing-secondary = Secundare: { $targets }
+cust-briefing-defend = Apărați: { $targets }

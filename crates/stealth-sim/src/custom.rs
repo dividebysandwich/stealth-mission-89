@@ -3,7 +3,8 @@
 //! some of them later; ground units standing or driving their routes), the aircraft fly their
 //! routes and do what each waypoint says (fly on, attack a target, a combat air patrol or an
 //! armed reconnaissance for some minutes, orbit, land), round and round when looped, and the
-//! player's targets are done when everything of them is destroyed.
+//! player's targets are done when everything of them is destroyed, or (those to defend,
+//! `defend`) when they outlast their time or their attackers.
 //!
 //! The aircraft are the campaign's AI aircraft ([`crate::campaign::CampaignFlight`]), hosted by
 //! its bookkeeping without making the mission a campaign (as a single mission's escort is):
@@ -11,6 +12,7 @@
 //! campaign's too (a side each, convoys for those with a route).
 
 use serde::{Deserialize, Serialize};
+use stealth_i18n::text;
 use stealth_mission::custom::{Action, CustomSetup, SetupKind, SetupUnit, Start, TargetRef};
 
 use crate::AircraftKind;
@@ -42,6 +44,15 @@ const VEHICLE_GAP: i32 = 4;
 /// How far (world units, 94 m) a forward arming and refuelling point's outer pads are from the
 /// middle one.
 const PAD_GAP: i32 = 193;
+/// A defended target is safe once its attackers have been gone this long (s: their last weapons
+/// have come down by then).
+const CLEAR_S: u32 = 30;
+/// Enemy armour alone within this of a defended place (map units, 1 km) for this long (s) has
+/// taken it.
+const OVERRUN: i32 = 0x40;
+const OVERRUN_S: u32 = 30;
+/// Enemy armour whose way leads this near a defended target (map units, 8 km) comes for it.
+const ARMOUR_NEAR: i32 = 0x200;
 /// An attack on an aircraft is given up after this long (s).
 const AIR_ATTACK_S: f64 = 600.0;
 /// An armed reconnaissance looks for a target again this often (s).
@@ -102,6 +113,25 @@ pub struct GroundRun {
     pub lap: u32,
 }
 
+/// How it goes with a target to defend ([`CustomSetup::defend`], in its order).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Defence {
+    #[default]
+    Open,
+    /// It outlasted its time, or its attackers.
+    Held,
+    Lost,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DefendRun {
+    pub state: Defence,
+    /// Seconds none of its attackers has been left, and seconds the enemy's armour has stood
+    /// in it alone.
+    pub clear: u32,
+    pub overrun: u32,
+}
+
 /// A custom mission running.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CustomRun {
@@ -112,6 +142,11 @@ pub struct CustomRun {
     pub ground: Vec<GroundRun>,
     /// The primary and secondary targets are done.
     pub done: [bool; 2],
+    /// They cannot be any more: a defended target lost, or an aircraft landed.
+    #[serde(default)]
+    pub failed: [bool; 2],
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defence: Vec<DefendRun>,
     /// The world objects that go with its ground units.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<crate::carried::Link>,
@@ -249,12 +284,15 @@ impl Sim {
                 }),
             }
         }
+        let defence = vec![DefendRun::default(); setup.defend.len()];
         self.custom = Some(Box::new(CustomRun {
+            defence,
             setup,
             t: 0.0,
             air,
             ground,
             done: [false; 2],
+            failed: [false; 2],
             links: Vec::new(),
         }));
         self.custom_spawns();
@@ -1063,19 +1101,177 @@ impl Sim {
         self.custom = Some(run);
     }
 
-    /// The player's targets done once everything of them is destroyed.
-    fn custom_targets(&mut self) {
-        let Some(run) = self.custom.as_ref() else { return };
-        let lists = [run.setup.primary.clone(), run.setup.secondary.clone()];
-        let done = run.done;
-        for (k, list) in lists.iter().enumerate() {
-            if done[k] || list.is_empty() || !list.iter().all(|&t| self.custom_down(t)) {
+    /// A defended target is lost: destroyed (a missile battery: without its radar), or taken.
+    fn custom_lost(&self, t: TargetRef) -> bool {
+        if self.custom_down(t) {
+            return true;
+        }
+        let TargetRef::Unit(id) = t else { return false };
+        let units = self.custom_ground_units(id);
+        let mut radars = units
+            .iter()
+            .filter_map(|&k| self.units.get(k as usize))
+            .filter(|u| u.kind.battery_radar().is_some())
+            .peekable();
+        radars.peek().is_some() && radars.all(|u| u.destroyed)
+    }
+
+    /// Target `t` is an aircraft unit of which some are home, and the rest shot down.
+    fn custom_landed(&self, t: TargetRef) -> bool {
+        let TargetRef::Unit(id) = t else { return false };
+        let Some(run) = self.custom.as_ref() else { return false };
+        let Some(n) = run.unit_index(id) else { return false };
+        let mut mine = run.air.iter().filter(|a| a.unit == n).peekable();
+        mine.peek().is_some()
+            && mine.clone().all(|a| a.phase == Phase::Done)
+            && mine.any(|a| !a.destroyed)
+    }
+
+    /// Target `t` is the blue side's.
+    fn custom_blue(&self, t: TargetRef) -> bool {
+        match t {
+            TargetRef::Object(o) => self
+                .objects
+                .get(o.max(0) as usize)
+                .is_some_and(|o| o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) != 0),
+            TargetRef::Unit(id) => self
+                .custom
+                .as_ref()
+                .is_some_and(|r| r.setup.units.iter().any(|u| u.id == id && u.blue)),
+        }
+    }
+
+    /// Whether anything of the other side is still to attack target `t`: aircraft with an attack
+    /// on it (or armed reconnaissance, SEAD or a CAP that covers it) ahead of them, armour on
+    /// its way there. None: nothing ever was.
+    fn attackers_left(&self, t: TargetRef) -> Option<bool> {
+        let run = self.custom.as_ref()?;
+        let blue = self.custom_blue(t);
+        let air = matches!(t, TargetRef::Unit(id) if self.custom_unit_is_air(id));
+        let unit = matches!(t, TargetRef::Unit(_)) && !air;
+        let at = match t {
+            TargetRef::Unit(id) if air => self.custom_air_position(id, 0, 0),
+            _ => self.custom_target_position(t),
+        };
+        let near = |x: i32, y: i32, r: i32| at.is_some_and(|p| approx(p.0 - x, p.1 - y) < r);
+        let covers = |w: &stealth_mission::custom::Waypoint| match w.action {
+            Action::Attack(a) => a == t,
+            Action::ArmedRecon { radius_km, .. } | Action::Sead { radius_km, .. } => {
+                unit && near(w.x, w.y, radius_km as i32 * 64)
+            }
+            Action::Cap { radius_km, .. } => air && near(w.x, w.y, radius_km as i32 * 64),
+            _ => false,
+        };
+        let mut left = None;
+        for a in &run.air {
+            let u = &run.setup.units[a.unit];
+            let Some(last) = u.route.iter().rposition(covers).filter(|_| u.blue != blue) else {
+                continue;
+            };
+            let over = a.destroyed
+                || a.phase == Phase::Done
+                || !u.looped && (a.phase == Phase::Landing || a.next > last);
+            left = Some(left.unwrap_or(false) || !over);
+        }
+        for g in &run.ground {
+            let u = &run.setup.units[g.unit];
+            let SetupKind::Ground { ref kind, .. } = u.kind else { continue };
+            let comes = near(u.x, u.y, ARMOUR_NEAR)
+                || u.route.last().is_some_and(|w| near(w.x, w.y, ARMOUR_NEAR));
+            if air || u.blue == blue || !comes || !ground_kind(kind).is_some_and(|k| k.armour()) {
                 continue;
             }
-            if let Some(r) = self.custom.as_mut() {
-                r.done[k] = true;
+            let over = g.placed && g.units.iter().all(|&k| self.units[k as usize].destroyed);
+            left = Some(left.unwrap_or(false) || !over);
+        }
+        left
+    }
+
+    /// The enemy's armour stands in the defended place `t` with none of its own side's there.
+    fn overrun(&self, t: TargetRef) -> bool {
+        let TargetRef::Object(_) = t else { return false };
+        let Some((x, y)) = self.custom_target_position(t) else { return false };
+        let blue = self.custom_blue(t);
+        let there = |side: bool| {
+            self.units.iter().enumerate().any(|(k, u)| {
+                !u.destroyed
+                    && u.kind.armour()
+                    && self.aaa_blue(k) == side
+                    && approx(u.x - x, u.y - y) < OVERRUN
+            })
+        };
+        there(!blue) && !there(blue)
+    }
+
+    /// One second of the targets to defend.
+    fn custom_defence(&mut self) {
+        let Some(run) = self.custom.as_ref() else { return };
+        let (t, list, mut defence) = (run.t, run.setup.defend.clone(), run.defence.clone());
+        defence.resize(list.len(), DefendRun::default());
+        for (d, r) in list.iter().zip(&mut defence).filter(|(_, r)| r.state == Defence::Open) {
+            let there = match d.target {
+                TargetRef::Unit(id) => run_delay(self.custom.as_deref(), id),
+                TargetRef::Object(_) => 0.0,
+            };
+            r.overrun = if self.overrun(d.target) { r.overrun + 1 } else { 0 };
+            if self.custom_lost(d.target) || r.overrun >= OVERRUN_S {
+                r.state = Defence::Lost;
+                continue;
             }
-            self.mark_target_reached(k);
+            r.clear = if self.attackers_left(d.target) == Some(false) { r.clear + 1 } else { 0 };
+            let left = there + d.minutes as f64 * 60.0 - t;
+            if left <= 0.0 || r.clear >= CLEAR_S || self.custom_landed(d.target) {
+                r.state = Defence::Held;
+                self.msg(text!("sim-defend-held"));
+                continue;
+            }
+            // The time to go, every five minutes and for the last one.
+            let secs = left.ceil() as i64;
+            if t > there + 5.0 && secs % 60 == 0 && (secs % 300 == 0 || secs == 60) {
+                self.msg(text!("sim-defend-left", count = secs / 60));
+            }
+        }
+        if let Some(run) = self.custom.as_mut() {
+            run.defence = defence;
+        }
+    }
+
+    /// The player's targets done once everything of them is destroyed, those to defend once
+    /// they are safe; failed once one of them is lost or got away.
+    fn custom_targets(&mut self) {
+        if self.frame % self.fs.max(1) == 0 {
+            self.custom_defence();
+        }
+        for k in 0..2 {
+            let Some(run) = self.custom.as_ref() else { return };
+            let list = if k == 0 { &run.setup.primary } else { &run.setup.secondary };
+            if run.done[k] || run.failed[k] || list.is_empty() {
+                continue;
+            }
+            let defence = |t: TargetRef| {
+                let n = run.setup.defend.iter().position(|d| d.target == t)?;
+                run.defence.get(n).map(|r| r.state)
+            };
+            let done = list.iter().all(|&t| match defence(t) {
+                Some(s) => s == Defence::Held,
+                None => self.custom_down(t),
+            });
+            let failed = list.iter().any(|&t| match defence(t) {
+                Some(s) => s == Defence::Lost,
+                None => self.custom_landed(t),
+            });
+            let Some(r) = self.custom.as_mut() else { return };
+            if done {
+                r.done[k] = true;
+                self.mark_target_reached(k);
+            } else if failed {
+                r.failed[k] = true;
+                self.msg(if k == 0 {
+                    text!("sim-primary-failed")
+                } else {
+                    text!("sim-secondary-failed")
+                });
+            }
         }
     }
 
@@ -1083,4 +1279,9 @@ impl Sim {
     pub fn custom_run(&self) -> Option<&CustomRun> {
         self.custom.as_deref()
     }
+}
+
+/// Seconds into the mission unit `id` appears.
+fn run_delay(run: Option<&CustomRun>, id: u32) -> f64 {
+    run.and_then(|r| r.setup.units.iter().find(|u| u.id == id)).map_or(0.0, |u| u.delay_s as f64)
 }

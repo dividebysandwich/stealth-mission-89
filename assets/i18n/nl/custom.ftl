@@ -106,6 +106,11 @@ cust-help-select = Klik op een eenheid, een vliegveld, een SAM-site of een plaat
 cust-nothing-selected = Niets geselecteerd
 cust-primary = PRIMAIR
 cust-secondary = SECUNDAIR
+cust-defend = VERDEDIGEN
+    .facts =
+        Het moet overleven in plaats van vernietigd worden
+        Volbracht na deze minuten, of als de aanvallers weg zijn
+cust-defend-row = Verdedigen: { $target } ({ $minutes } min)
 cust-target = Doel
 cust-owner = Kant
 cust-sam-site = SAM-site
@@ -172,3 +177,4 @@ cust-briefing-title = Eigen missie
 cust-briefing-none = Geen
 cust-briefing-primary = Vernietigen: { $targets }
 cust-briefing-secondary = Secundair: { $targets }
+cust-briefing-defend = Verdedigen: { $targets }

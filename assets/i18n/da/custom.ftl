@@ -106,6 +106,11 @@ cust-help-select = Klik på en enhed, en flyveplads, et SAM-sted eller et sted p
 cust-nothing-selected = Intet valgt
 cust-primary = PRIMÆRT
 cust-secondary = SEKUNDÆRT
+cust-defend = FORSVAR
+    .facts =
+        Det skal overleve i stedet for at blive ødelagt
+        Klaret efter disse minutter, eller når angriberne er væk
+cust-defend-row = Forsvar: { $target } ({ $minutes } min)
 cust-target = Mål
 cust-owner = Side
 cust-sam-site = SAM-sted
@@ -172,3 +177,4 @@ cust-briefing-title = Egen mission
 cust-briefing-none = Ingen
 cust-briefing-primary = Ødelæg: { $targets }
 cust-briefing-secondary = Sekundære: { $targets }
+cust-briefing-defend = Forsvar: { $targets }

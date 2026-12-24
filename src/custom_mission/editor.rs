@@ -5,8 +5,8 @@
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 use stealth_mission::custom::{
-    Action, BaseAt, CustomMission, Issue, Owner, SamSite, Side, SnapTo, Start, TargetRef, Unit,
-    UnitKind, Waypoint, snap_to_base,
+    Action, BaseAt, CustomMission, DEFEND_MAX, DEFEND_MIN, Issue, Owner, SamSite, Side, SnapTo,
+    Start, TargetRef, Unit, UnitKind, Waypoint, snap_to_base,
 };
 use stealth_mission::world::flags as F;
 use stealth_mission::{Era, GameData, MissionWorld};
@@ -120,6 +120,7 @@ impl Editor {
             sam_sites: Vec::new(),
             units: Vec::new(),
             primary: Vec::new(),
+            defend: Vec::new(),
             secondary: Vec::new(),
         };
         if let Ok(data) = stealth_host::theater::game_data() {
@@ -819,13 +820,29 @@ fn targets_summary(ui: &mut egui::Ui, e: &Editor, world: &MissionWorld, tables: 
             dim(ui, t!("cust-briefing-none"));
         }
         for &t in list {
-            ui.label(egui::RichText::new(target_label(&e.mission, world, tables, t)).color(GREEN));
+            let name = target_label(&e.mission, world, tables, t);
+            let line = match e.mission.defended(t) {
+                Some(minutes) => t!("cust-defend-row", target = name, minutes = minutes).into(),
+                None => name,
+            };
+            ui.label(egui::RichText::new(line).color(GREEN));
         }
     }
 }
 
-/// PRIMARY / SECONDARY switches of a target.
-fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, t: TargetRef) {
+/// Target `t` belongs to the player's side (or to nobody): one to defend rather than destroy.
+fn friendly(m: &CustomMission, world: &MissionWorld, t: TargetRef) -> bool {
+    match t {
+        TargetRef::Unit(id) => m.unit(id).is_some_and(|u| u.side == Side::Blue),
+        TargetRef::Object(i) => m.owner(world, i.max(0) as usize) != Owner::Red,
+    }
+}
+
+/// PRIMARY / SECONDARY switches of a target, and whether it is to be defended (what is on the
+/// player's side is, unless its author says otherwise).
+fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, world: &MissionWorld, t: TargetRef) {
+    let friendly = friendly(m, world, t);
+    let was = m.primary.contains(&t) || m.secondary.contains(&t);
     section(ui, t!("cust-target"));
     for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary"))] {
         let list = if primary { &mut m.primary } else { &mut m.secondary };
@@ -839,6 +856,27 @@ fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, t: TargetRef) {
                 other.retain(|x| *x != t);
             }
         }
+    }
+    let target = m.primary.contains(&t) || m.secondary.contains(&t);
+    if target && !was && friendly {
+        m.set_defended(t, Some(DEFEND_MIN));
+    } else if !target {
+        m.set_defended(t, None);
+    }
+    let minutes = m.defended(t);
+    if !target || !friendly && minutes.is_none() {
+        return;
+    }
+    let mut on = minutes.is_some();
+    let switch = shell::switch(ui, &mut on, t!("cust-defend"));
+    if switch.clicked() {
+        m.set_defended(t, on.then_some(DEFEND_MIN));
+    }
+    facts(switch, t_lines!("cust-defend.facts"));
+    if let Some(mut minutes) = m.defended(t)
+        && ui.add(egui::DragValue::new(&mut minutes).range(1..=DEFEND_MAX).suffix(" min")).changed()
+    {
+        m.set_defended(t, Some(minutes));
     }
 }
 
@@ -904,7 +942,7 @@ fn object_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: 
         }
         dim(ui, t!("cust-site-help"));
     }
-    target_switches(ui, &mut e.mission, TargetRef::Object(i as i16));
+    target_switches(ui, &mut e.mission, world, TargetRef::Object(i as i16));
 }
 
 /// A unit's card: its kind, side, count, start, delay, target switches and route.
@@ -1016,7 +1054,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         ui.add(egui::DragValue::new(&mut u.delay_min).range(0..=600).suffix(" min"));
     }
     if !player {
-        target_switches(ui, &mut e.mission, TargetRef::Unit(id));
+        target_switches(ui, &mut e.mission, world, TargetRef::Unit(id));
     }
     route_card(ui, e, world, tables, id);
     ui.add_space(10.0);

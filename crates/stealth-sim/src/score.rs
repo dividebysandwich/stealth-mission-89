@@ -102,12 +102,19 @@ pub struct TimelineEntry {
     pub text: Text,
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MissionReport {
     pub outcome: Outcome,
     pub training: bool,
     pub primary_done: bool,
     pub secondary_done: bool,
+    /// The mission has a secondary target.
+    #[serde(default = "yes")]
+    pub has_secondary: bool,
     /// Aircraft shot down (not counting drones).
     pub air_kills: i32,
     pub ground_kills: i32,
@@ -178,6 +185,11 @@ impl Sim {
         self.activate(me as usize);
         // (Its object goes now, not to be destroyed and counted once more by the same blast.)
         self.sync_carried();
+    }
+
+    /// The mission has a secondary target (a custom one, or a CAP, may have none).
+    pub fn has_secondary(&self) -> bool {
+        self.custom.as_ref().is_none_or(|r| !r.setup.secondary.is_empty())
     }
 
     /// Debrief for the mission so far (complete once `mission_end` is set or the mission was quit).
@@ -296,6 +308,7 @@ impl Sim {
             training,
             primary_done: o.primary_done,
             secondary_done: o.secondary_done,
+            has_secondary: self.has_secondary(),
             air_kills: air,
             ground_kills: ground,
             unseen_kills: unseen,

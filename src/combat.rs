@@ -1445,13 +1445,15 @@ fn end_info(sim: &Sim, how: impl EndSource) -> EndInfo {
     let d = sim.damage_effects();
     let mut lines = vec![
         tf!("end-primary", result = done(o.primary_done)),
-        tf!("end-secondary", result = done(o.secondary_done)),
         tf!("end-kills", air = air, ground = ground),
         tf!(
             "end-time",
             time = format!("{}:{:02}", sim.mission_tick() / 60, sim.mission_tick() % 60)
         ),
     ];
+    if sim.has_secondary() {
+        lines.insert(1, tf!("end-secondary", result = done(o.secondary_done)));
+    }
     if d.bits != 0 {
         lines.push(tf!("end-damage", hits = d.hits));
     }

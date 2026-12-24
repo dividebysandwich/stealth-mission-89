@@ -109,6 +109,11 @@ cust-help-select = Ikklikkja unità, ajrudrom, sit SAM jew post fuq il-mappa. Ka
 cust-nothing-selected = Xejn magħżul
 cust-primary = PRIMARJA
 cust-secondary = SEKONDARJA
+cust-defend = IDDEFENDI
+    .facts =
+        Trid tibqa' ħajja, mhux tinqered
+        Lest wara dawn il-minuti, jew meta l-attakkanti jispiċċaw
+cust-defend-row = Iddefendi: { $target } ({ $minutes } min)
 cust-target = Mira
 cust-owner = Naħa
 cust-sam-site = Sit SAM
@@ -175,3 +180,4 @@ cust-briefing-title = Missjoni tiegħek
 cust-briefing-none = Xejn
 cust-briefing-primary = Eqred: { $targets }
 cust-briefing-secondary = Sekondarji: { $targets }
+cust-briefing-defend = Iddefendi: { $targets }

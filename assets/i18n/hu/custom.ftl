@@ -106,6 +106,11 @@ cust-help-select = Kattints egy egységre, repülőtérre, SAM-állásra vagy he
 cust-nothing-selected = Nincs kijelölés
 cust-primary = ELSŐDLEGES
 cust-secondary = MÁSODLAGOS
+cust-defend = VÉDENI
+    .facts =
+        Túl kell élnie, nem megsemmisülnie
+        Teljesül ennyi perc után, vagy ha a támadók eltűntek
+cust-defend-row = Megvédendő: { $target } ({ $minutes } min)
 cust-target = Célpont
 cust-owner = Oldal
 cust-sam-site = SAM-állás
@@ -172,3 +177,4 @@ cust-briefing-title = Saját küldetés
 cust-briefing-none = Nincs
 cust-briefing-primary = Megsemmisítendő: { $targets }
 cust-briefing-secondary = Másodlagos: { $targets }
+cust-briefing-defend = Megvédendő: { $targets }

@@ -107,6 +107,11 @@ cust-help-select = Noklikšķiniet kartē uz vienības, lidlauka, SAM vietas vai
 cust-nothing-selected = Nekas nav atlasīts
 cust-primary = GALVENAIS
 cust-secondary = SEKUNDĀRAIS
+cust-defend = AIZSARGĀT
+    .facts =
+        Tam jāizdzīvo, nevis jātiek iznīcinātam
+        Izpildīts pēc šīm minūtēm vai kad uzbrucēju vairs nav
+cust-defend-row = Aizsargāt: { $target } ({ $minutes } min)
 cust-target = Mērķis
 cust-owner = Puse
 cust-sam-site = SAM vieta
@@ -173,3 +178,4 @@ cust-briefing-title = Pašu misija
 cust-briefing-none = Nav
 cust-briefing-primary = Iznīcināt: { $targets }
 cust-briefing-secondary = Sekundārie: { $targets }
+cust-briefing-defend = Aizsargāt: { $targets }

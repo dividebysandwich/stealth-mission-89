@@ -106,6 +106,11 @@ cust-help-select = Щракнете върху единица, летище, п�
 cust-nothing-selected = Нищо не е избрано
 cust-primary = ОСНОВНА
 cust-secondary = ВТОРИЧНА
+cust-defend = ЗАЩИТА
+    .facts =
+        Трябва да оцелее, а не да бъде унищожена
+        Изпълнено след тези минути или щом нападателите ги няма
+cust-defend-row = Защитете: { $target } ({ $minutes } min)
 cust-target = Цел
 cust-owner = Страна
 cust-sam-site = Позиция SAM
@@ -172,3 +177,4 @@ cust-briefing-title = Собствена мисия
 cust-briefing-none = Няма
 cust-briefing-primary = Унищожете: { $targets }
 cust-briefing-secondary = Вторични: { $targets }
+cust-briefing-defend = Защитете: { $targets }

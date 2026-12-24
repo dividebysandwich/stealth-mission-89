@@ -760,6 +760,7 @@ mod tests {
             training: false,
             primary_done: true,
             secondary_done: false,
+            has_secondary: true,
             air_kills: 0,
             ground_kills: 1,
             unseen_kills: 0,

@@ -106,6 +106,11 @@ cust-help-select = Klicka på en enhet, ett flygfält, en SAM-plats eller en pla
 cust-nothing-selected = Inget valt
 cust-primary = PRIMÄRT
 cust-secondary = SEKUNDÄRT
+cust-defend = FÖRSVARA
+    .facts =
+        Det ska överleva i stället för att förstöras
+        Klart efter så här många minuter, eller när angriparna är borta
+cust-defend-row = Försvara: { $target } ({ $minutes } min)
 cust-target = Mål
 cust-owner = Sida
 cust-sam-site = SAM-plats
@@ -172,3 +177,4 @@ cust-briefing-title = Eget uppdrag
 cust-briefing-none = Inga
 cust-briefing-primary = Förstör: { $targets }
 cust-briefing-secondary = Sekundära: { $targets }
+cust-briefing-defend = Försvara: { $targets }

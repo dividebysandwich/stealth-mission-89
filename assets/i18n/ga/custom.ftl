@@ -109,6 +109,11 @@ cust-help-select = Cliceáil aonad, aerpháirc, suíomh SAM nó áit ar an léar
 cust-nothing-selected = Níl aon rud roghnaithe
 cust-primary = PRÍOMHSPRIOC
 cust-secondary = TÁNAISTEACH
+cust-defend = COSAIN
+    .facts =
+        Caithfidh sé maireachtáil, gan a bheith scriosta
+        Déanta tar éis na nóiméad seo, nó nuair atá na hionsaitheoirí imithe
+cust-defend-row = Cosain: { $target } ({ $minutes } min)
 cust-target = Sprioc
 cust-owner = Taobh
 cust-sam-site = Suíomh SAM
@@ -175,3 +180,4 @@ cust-briefing-title = Misean de do chuid féin
 cust-briefing-none = Dada
 cust-briefing-primary = Scrios: { $targets }
 cust-briefing-secondary = Tánaisteach: { $targets }
+cust-briefing-defend = Cosain: { $targets }

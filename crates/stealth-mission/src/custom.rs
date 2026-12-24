@@ -20,8 +20,8 @@ use crate::{
 };
 
 /// The file format's version ([`CustomMission::format`]).
-/// 2: the SEAD task.
-pub const FORMAT: u32 = 2;
+/// 2: the SEAD task. 3: targets to defend.
+pub const FORMAT: u32 = 3;
 /// A target's `mission_type` in a custom mission: only the simulation's custom mission
 /// evaluator marks it done ([`CustomSetup`]).
 pub const CUSTOM_TARGET: i16 = 12;
@@ -125,6 +125,19 @@ pub enum TargetRef {
     Unit(u32),
     Object(i16),
 }
+
+/// A target ([`CustomMission::primary`], [`CustomMission::secondary`]) to be kept alive instead of
+/// destroyed: for `minutes` (from when it is there), or until everything that comes to attack it
+/// is shot down, destroyed or gone home.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Defend {
+    pub target: TargetRef,
+    pub minutes: u16,
+}
+
+/// How long a target is defended unless its author says otherwise (minutes), and at most.
+pub const DEFEND_MIN: u16 = 10;
+pub const DEFEND_MAX: u16 = 240;
 
 /// What a unit does at a waypoint of its route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -343,11 +356,14 @@ pub struct CustomMission {
     pub sam_sites: Vec<SamSite>,
     #[serde(default)]
     pub units: Vec<Unit>,
-    /// Everything of a target must be destroyed.
+    /// Everything of a target must be destroyed (or defended: `defend`).
     #[serde(default)]
     pub primary: Vec<TargetRef>,
     #[serde(default)]
     pub secondary: Vec<TargetRef>,
+    /// The targets among them to defend.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defend: Vec<Defend>,
 }
 
 /// What is wrong with a mission (it cannot be flown).
@@ -393,6 +409,7 @@ impl CustomMission {
             units: Vec::new(),
             primary: Vec::new(),
             secondary: Vec::new(),
+            defend: Vec::new(),
         }
     }
 
@@ -535,6 +552,7 @@ impl CustomMission {
         let gone = TargetRef::Unit(id);
         self.primary.retain(|t| *t != gone);
         self.secondary.retain(|t| *t != gone);
+        self.defend.retain(|d| d.target != gone);
         for u in &mut self.units {
             for w in &mut u.route {
                 let landing = base.is_some_and(|base| w.action == Action::Land { base });
@@ -542,6 +560,19 @@ impl CustomMission {
                     w.action = Action::Continue;
                 }
             }
+        }
+    }
+
+    /// How long target `t` is to be defended (minutes); None: it is to be destroyed.
+    pub fn defended(&self, t: TargetRef) -> Option<u16> {
+        self.defend.iter().find(|d| d.target == t).map(|d| d.minutes)
+    }
+
+    /// Target `t` is to be defended for `minutes`, or (None) destroyed.
+    pub fn set_defended(&mut self, t: TargetRef, minutes: Option<u16>) {
+        self.defend.retain(|d| d.target != t);
+        if let Some(minutes) = minutes {
+            self.defend.push(Defend { target: t, minutes: minutes.clamp(1, DEFEND_MAX) });
         }
     }
 
@@ -701,6 +732,8 @@ pub struct CustomSetup {
     pub units: Vec<SetupUnit>,
     pub primary: Vec<TargetRef>,
     pub secondary: Vec<TargetRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defend: Vec<Defend>,
     /// The player starts in the air: (altitude ft, knots, heading degrees, map x, map y).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub airborne: Option<(u32, u16, u16, i32, i32)>,
@@ -1033,7 +1066,23 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let home = m.takeoff.name.clone();
     let landing = m.landing.name.clone();
     let none = say("cust-briefing-none", "None", &[]);
-    let list = |v: &[String]| if v.is_empty() { none.clone() } else { v.join(", ") };
+    let named = |list: &[TargetRef], defended: bool| -> Vec<String> {
+        list.iter()
+            .filter(|&&t| cm.defended(t).is_some() == defended)
+            .map(|&t| {
+                let name = target_name(cm, &m.world, tables, t);
+                match cm.defended(t) {
+                    Some(minutes) => format!("{name} ({minutes} min)"),
+                    None => name,
+                }
+            })
+            .collect()
+    };
+    let (destroy, defend) = (named(&cm.primary, false), named(&cm.primary, true));
+    let (destroy2, defend2) = (named(&cm.secondary, false), named(&cm.secondary, true));
+    let defend_line = |v: &[String]| {
+        say("cust-briefing-defend", "Defend: {targets}", &[("targets", &v.join(", "))])
+    };
     let b = &mut m.briefing;
     // (The sky reads the date back in English.)
     b.date = english_date;
@@ -1044,17 +1093,25 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     };
     b.base_date_line = format!("{home} - {local_date}");
     b.primary_summary = cm.briefing.trim().to_string();
-    b.primary_objective =
-        say("cust-briefing-primary", "Destroy: {targets}", &[("targets", &list(&primary_names))]);
+    let destroy_line = |v: &[String]| {
+        let v = if v.is_empty() { none.clone() } else { v.join(", ") };
+        say("cust-briefing-primary", "Destroy: {targets}", &[("targets", &v)])
+    };
+    b.primary_objective = match (destroy.is_empty(), defend.is_empty()) {
+        (_, true) => destroy_line(&destroy),
+        (true, false) => defend_line(&defend),
+        (false, false) => format!("{}. {}", destroy_line(&destroy), defend_line(&defend)),
+    };
     b.secondary_summary = String::new();
     b.secondary_objective = if secondary_names.is_empty() {
         String::new()
     } else {
-        say(
-            "cust-briefing-secondary",
-            "Secondary: {targets}",
-            &[("targets", &list(&secondary_names))],
-        )
+        let mut what = destroy2.join(", ");
+        if !defend2.is_empty() {
+            let line = defend_line(&defend2);
+            what = if what.is_empty() { line } else { format!("{what}. {line}") };
+        }
+        say("cust-briefing-secondary", "Secondary: {targets}", &[("targets", &what)])
     };
     b.depart_line = b.depart_line.replace(&old_takeoff, &home).replace(&old_depart, &depart);
     b.land_line = b.land_line.replace(&old_landing, &landing);
@@ -1080,22 +1137,28 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     lines.push(b.wind_line.clone());
     lines.retain(|l| !l.is_empty());
     b.lines = lines;
-    let upper = |v: &[String]| list(v).to_uppercase();
+    let upper = |destroy: &[String], defend: &[String]| {
+        let part = |verb: &str, v: &[String]| {
+            (!v.is_empty()).then(|| format!("{verb} {}", v.join(", ").to_uppercase()))
+        };
+        [part("DESTROY", destroy), part("DEFEND", defend)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" / ")
+    };
     let o = &mut m.orders;
     o.lines = vec![OrdersLine { text: m.briefing.title.clone(), color: 0x11 }];
-    for n in &primary_names {
-        o.lines.push(OrdersLine { text: format!("Destroy {n}"), color: 0x29 });
-    }
-    for n in &secondary_names {
-        o.lines.push(OrdersLine { text: format!("Then {n}"), color: 0x29 });
+    for (verb, list) in
+        [("Destroy", &destroy), ("Defend", &defend), ("Then", &destroy2), ("Then defend", &defend2)]
+    {
+        for n in list {
+            o.lines.push(OrdersLine { text: format!("{verb} {n}"), color: 0x29 });
+        }
     }
     o.lines.push(OrdersLine { text: format!("Return to {landing}"), color: 0x29 });
-    o.primary = format!("DESTROY {}", upper(&primary_names));
-    o.secondary = if secondary_names.is_empty() {
-        String::new()
-    } else {
-        format!("DESTROY {}", upper(&secondary_names))
-    };
+    o.primary = upper(&destroy, &defend);
+    o.secondary = upper(&destroy2, &defend2);
     o.return_to = format!("RETURN TO {}", landing.to_uppercase());
 
     // The units for the simulation.
@@ -1140,6 +1203,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         units,
         primary: cm.primary.clone(),
         secondary: cm.secondary.clone(),
+        defend: cm.defend.clone(),
         airborne,
         defences: cm.theater_defences,
         route: player.route.iter().take(MAX_WAYPOINTS).map(|p| (p.x, p.y)).collect(),

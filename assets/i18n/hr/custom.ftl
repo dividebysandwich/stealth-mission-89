@@ -107,6 +107,11 @@ cust-help-select = Kliknite postrojbu, zračnu luku, mjesto SAM ili naselje na k
 cust-nothing-selected = Ništa nije odabrano
 cust-primary = GLAVNI
 cust-secondary = SEKUNDARNI
+cust-defend = BRANI
+    .facts =
+        Mora preživjeti, a ne biti uništen
+        Izvršeno nakon ovih minuta ili kad napadača više nema
+cust-defend-row = Brani: { $target } ({ $minutes } min)
 cust-target = Cilj
 cust-owner = Strana
 cust-sam-site = Mjesto SAM
@@ -173,3 +178,4 @@ cust-briefing-title = Vlastita misija
 cust-briefing-none = Nema
 cust-briefing-primary = Uništi: { $targets }
 cust-briefing-secondary = Sekundarni: { $targets }
+cust-briefing-defend = Brani: { $targets }

@@ -103,6 +103,11 @@ cust-help-select = 点击地图上的单位、机场、SAM 阵地或地点。拖
 cust-nothing-selected = 未选中任何对象
 cust-primary = 主要目标
 cust-secondary = 次要目标
+cust-defend = 防守
+    .facts =
+        要让它存活，而不是摧毁它
+        坚持这些分钟，或进攻者全部消失后完成
+cust-defend-row = 防守：{ $target } ({ $minutes } min)
 cust-target = 目标
 cust-owner = 归属
 cust-sam-site = SAM 阵地
@@ -169,3 +174,4 @@ cust-briefing-title = 自定义任务
 cust-briefing-none = 无
 cust-briefing-primary = 摧毁：{ $targets }
 cust-briefing-secondary = 次要：{ $targets }
+cust-briefing-defend = 防守：{ $targets }

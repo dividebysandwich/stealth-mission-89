@@ -106,6 +106,11 @@ cust-help-select = Click a unit, an airfield, a SAM site or a place on the map. 
 cust-nothing-selected = Nothing selected
 cust-primary = PRIMARY
 cust-secondary = SECONDARY
+cust-defend = DEFEND
+    .facts =
+        It is to survive instead of being destroyed
+        Done after these minutes, or once its attackers are gone
+cust-defend-row = Defend: { $target } ({ $minutes } min)
 cust-target = Target
 cust-owner = Side
 cust-sam-site = SAM site
@@ -172,3 +177,4 @@ cust-briefing-title = Custom Mission
 cust-briefing-none = None
 cust-briefing-primary = Destroy: { $targets }
 cust-briefing-secondary = Secondary: { $targets }
+cust-briefing-defend = Defend: { $targets }

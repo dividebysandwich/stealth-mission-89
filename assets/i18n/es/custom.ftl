@@ -106,6 +106,11 @@ cust-help-select = Hacer clic en una unidad, un aeródromo, un sitio SAM o un lu
 cust-nothing-selected = Nada seleccionado
 cust-primary = PRINCIPAL
 cust-secondary = SECUNDARIO
+cust-defend = DEFENDER
+    .facts =
+        Debe sobrevivir en vez de ser destruido
+        Cumplido tras estos minutos o cuando no queden atacantes
+cust-defend-row = Defender: { $target } ({ $minutes } min)
 cust-target = Objetivo
 cust-owner = Bando
 cust-sam-site = Sitio SAM
@@ -172,3 +177,4 @@ cust-briefing-title = Misión personalizada
 cust-briefing-none = Ninguno
 cust-briefing-primary = Destruir: { $targets }
 cust-briefing-secondary = Secundarios: { $targets }
+cust-briefing-defend = Defender: { $targets }

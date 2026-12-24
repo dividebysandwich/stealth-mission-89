@@ -3510,6 +3510,17 @@ with a landing. Every unit, airfield, SAM site or place can be made the **primar
 **secondary target** on its card: the target is done when everything of it is destroyed (all the
 aircraft of a flight, all the vehicles of a column).
 
+**DEFEND**, under the target switches of what is on your side (or neutral), turns the target round:
+it is to survive instead of being destroyed. It is on at once when you make a friendly airfield,
+missile battery, ship, column or aircraft a target; the number beside it is how many minutes it must
+last (10 to begin with), counted from when it appears. The objective is done after those minutes, or
+as soon as everything that came for it has been gone for half a minute: aircraft with an attack on
+it (or an armed recon, SEAD or CAP area that covers it) shot down or on their way home, armour
+whose route leads within 8 km of it destroyed. A defended aircraft is also safe once it has landed.
+The objective fails when everything of the target is destroyed (a missile battery: its radar), or
+when enemy armour stands alone within 1 km of a defended place for half a minute. A target aircraft
+you were to shoot down that lands safely fails its objective too. Messages tell the time to go.
+
 **A unit's card**:
 
 - *Side*, and the *number* of aircraft (1 to 4) or vehicles (1 to 8, driving in column).

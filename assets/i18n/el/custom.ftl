@@ -106,6 +106,11 @@ cust-help-select = Κάντε κλικ σε μια μονάδα, ένα αερο
 cust-nothing-selected = Δεν έχει επιλεγεί τίποτα
 cust-primary = ΚΥΡΙΟΣ
 cust-secondary = ΔΕΥΤΕΡΕΥΩΝ
+cust-defend = ΑΜΥΝΑ
+    .facts =
+        Πρέπει να επιβιώσει, όχι να καταστραφεί
+        Επιτυχία μετά από αυτά τα λεπτά ή όταν φύγουν οι επιτιθέμενοι
+cust-defend-row = Υπερασπιστείτε: { $target } ({ $minutes } min)
 cust-target = Στόχος
 cust-owner = Πλευρά
 cust-sam-site = Θέση SAM
@@ -172,3 +177,4 @@ cust-briefing-title = Δική σας αποστολή
 cust-briefing-none = Κανένας
 cust-briefing-primary = Καταστρέψτε: { $targets }
 cust-briefing-secondary = Δευτερεύοντες: { $targets }
+cust-briefing-defend = Υπερασπιστείτε: { $targets }

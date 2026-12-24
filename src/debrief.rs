@@ -188,10 +188,10 @@ fn summary(ui: &mut egui::Ui, d: &Debrief, width: f32) {
             let yes_no = |b: bool| {
                 if b { (t!("debrief-accomplished"), GREEN) } else { (t!("debrief-failed"), AMBER) }
             };
-            let rows = [
-                (t!("debrief-primary"), yes_no(r.primary_done)),
-                (t!("debrief-secondary"), yes_no(r.secondary_done)),
-            ];
+            let mut rows = vec![(t!("debrief-primary"), yes_no(r.primary_done))];
+            if r.has_secondary {
+                rows.push((t!("debrief-secondary"), yes_no(r.secondary_done)));
+            }
             egui::Grid::new("results").num_columns(2).spacing([14.0, 4.0]).show(ui, |ui| {
                 for (k, (v, c)) in rows {
                     ui.label(egui::RichText::new(k).size(14.0).color(DIM));

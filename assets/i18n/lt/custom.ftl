@@ -108,6 +108,11 @@ cust-help-select = Spustelėkite vienetą, aerodromą, SAM vietą ar vietovę ž
 cust-nothing-selected = Nieko nepasirinkta
 cust-primary = PAGRINDINIS
 cust-secondary = ANTRINIS
+cust-defend = GINTI
+    .facts =
+        Turi išlikti, o ne būti sunaikintas
+        Įvykdyta po šių minučių arba kai nebelieka puolėjų
+cust-defend-row = Ginti: { $target } ({ $minutes } min)
 cust-target = Tikslas
 cust-owner = Pusė
 cust-sam-site = SAM vieta
@@ -174,3 +179,4 @@ cust-briefing-title = Sava misija
 cust-briefing-none = Nėra
 cust-briefing-primary = Sunaikinti: { $targets }
 cust-briefing-secondary = Antriniai: { $targets }
+cust-briefing-defend = Ginti: { $targets }

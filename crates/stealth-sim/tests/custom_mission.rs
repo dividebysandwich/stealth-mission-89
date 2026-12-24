@@ -698,3 +698,118 @@ fn the_debrief_lists_the_ground_units_destroyed() {
     assert!(lines.iter().any(|l| l.contains("primary")), "{lines:?}");
     assert!(r.points.iter().any(|p| p.1 == 30));
 }
+
+/// The mission with its primary target `t` to be defended for `minutes`.
+fn defend(mut m: Mission, t: TargetRef, minutes: u16) -> Mission {
+    let c = m.custom.as_mut().expect("custom");
+    c.primary = vec![t];
+    c.defend = vec![Defend { target: t, minutes }];
+    m
+}
+
+/// Whether the primary objective is done, and whether it has failed.
+fn outcome(s: &Sim) -> (bool, bool) {
+    (s.objectives().primary_done, custom(s).failed[0])
+}
+
+/// A friendly column to defend: done once it has lasted its minutes, failed once it is gone.
+#[test]
+fn a_defended_column_has_to_outlast_its_minutes() {
+    let b = world(CE).objects[field(CE, true)];
+    let column = || tanks(2, Side::Blue, b.x + 4 * KM, b.y, 2);
+    let m = defend(mission(CE, vec![column()]), TargetRef::Unit(2), 1);
+    let mut s = sim(&m);
+    run(&mut s, 55, |_, _| false);
+    assert_eq!(outcome(&s), (false, false), "too early");
+    run(&mut s, 8, |_, _| false);
+    assert_eq!(outcome(&s), (true, false));
+    // Lost afterwards, it stays done.
+    for k in custom(&s).ground[0].units.clone() {
+        s.units_mut()[k as usize].destroyed = true;
+    }
+    run(&mut s, 3, |_, _| false);
+    assert_eq!(outcome(&s), (true, false));
+
+    let mut s = sim(&m);
+    let units = custom(&s).ground[0].units.clone();
+    s.units_mut()[units[0] as usize].destroyed = true;
+    run(&mut s, 3, |_, _| false);
+    assert_eq!(outcome(&s), (false, false), "one of two left");
+    s.units_mut()[units[1] as usize].destroyed = true;
+    run(&mut s, 90, |_, _| false);
+    assert_eq!(outcome(&s), (false, true), "lost, and lost it stays");
+    assert!(!s.mission_report().has_secondary);
+}
+
+/// An airfield to defend from a strike jet: lost when it is bombed, held once the jet is shot
+/// down before.
+#[test]
+fn a_defended_airfield_is_held_once_its_attackers_are_gone() {
+    let base = field(CE, true);
+    let b = world(CE).objects[base];
+    let target = TargetRef::Object(base as i16);
+    let mut f = jet(2, Side::Red, b.x - 60 * KM, b.y, "su24");
+    f.route = vec![Waypoint { action: Action::Attack(target), ..Waypoint::at(b.x, b.y) }];
+    let mut m = defend(mission(CE, vec![f]), target, 60);
+    // (The player out of the way.)
+    m.custom.as_mut().unwrap().airborne.as_mut().unwrap().3 -= 150 * KM;
+    let mut s = sim(&m);
+    run(&mut s, 900, |s, _| outcome(s) != (false, false));
+    assert_eq!(outcome(&s), (false, true), "bombed: {:?}", custom(&s).air[0]);
+
+    // Patriots in its way.
+    let mut c = m.custom.clone().unwrap();
+    let mut battery = c.units[0].clone();
+    battery.id = 3;
+    battery.blue = true;
+    battery.route.clear();
+    battery.kind = SetupKind::Ground { kind: "PatriotRadar".into(), count: 1 };
+    (battery.x, battery.y) = (b.x - 20 * KM, b.y + 2 * KM);
+    c.units.push(battery);
+    m.custom = Some(c);
+    let mut s = sim(&m);
+    let mut down = None;
+    run(&mut s, 900, |s, t| {
+        if custom(s).air[0].destroyed {
+            down.get_or_insert(t);
+        }
+        outcome(s) != (false, false)
+    });
+    assert!(down.is_some(), "the Patriots let it through");
+    assert_eq!(outcome(&s), (true, false));
+    assert!(custom(&s).t < 900.0, "long before its hour is up");
+}
+
+/// Enemy tanks alone in a defended airfield take it; with tanks of its own there they do not.
+#[test]
+fn enemy_armour_overruns_a_defended_airfield() {
+    let base = field(CE, true);
+    let b = world(CE).objects[base];
+    let red = tanks(2, Side::Red, b.x + 20, b.y + 20, 1);
+    let m = defend(mission(CE, vec![red]), TargetRef::Object(base as i16), 5);
+    let mut s = sim(&m);
+    run(&mut s, 20, |_, _| false);
+    assert_eq!(outcome(&s), (false, false));
+    run(&mut s, 20, |_, _| false);
+    assert_eq!(outcome(&s), (false, true));
+}
+
+/// A defended aircraft is safe once it has landed; one to shoot down that lands got away.
+#[test]
+fn an_aircraft_that_lands_is_safe_or_got_away() {
+    let base = field(CE, true);
+    let b = world(CE).objects[base];
+    let mut f = jet(2, Side::Blue, b.x + 25 * KM, b.y, "f16");
+    f.heading = 270;
+    f.route = vec![Waypoint {
+        action: Action::Land { base: base as i16 },
+        ..Waypoint::at(b.x + 15 * KM, b.y)
+    }];
+    let m = mission(CE, vec![f]);
+    let mut s = sim(&m);
+    run(&mut s, 1500, |s, _| outcome(s) != (false, false));
+    assert_eq!(outcome(&s), (false, true), "{:?}", custom(&s).air[0]);
+    let mut s = sim(&defend(m, TargetRef::Unit(2), 200));
+    run(&mut s, 1500, |s, _| outcome(s) != (false, false));
+    assert_eq!(outcome(&s), (true, false));
+}

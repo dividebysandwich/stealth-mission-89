@@ -106,6 +106,11 @@ cust-help-select = Klõpsa kaardil üksusel, lennuväljal, SAM-kohal või asulal
 cust-nothing-selected = Midagi pole valitud
 cust-primary = PÕHISIHTMÄRK
 cust-secondary = TEISENE
+cust-defend = KAITSE
+    .facts =
+        See peab ellu jääma, mitte hävima
+        Täidetud nende minutite järel või kui ründajad on läinud
+cust-defend-row = Kaitse: { $target } ({ $minutes } min)
 cust-target = Sihtmärk
 cust-owner = Pool
 cust-sam-site = SAM-koht
@@ -172,3 +177,4 @@ cust-briefing-title = Oma missioon
 cust-briefing-none = Puudub
 cust-briefing-primary = Hävita: { $targets }
 cust-briefing-secondary = Teisesed: { $targets }
+cust-briefing-defend = Kaitse: { $targets }

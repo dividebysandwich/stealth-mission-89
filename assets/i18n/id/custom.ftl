@@ -103,6 +103,11 @@ cust-help-select = Klik unit, lapangan terbang, situs SAM, atau tempat di peta. 
 cust-nothing-selected = Tidak ada yang dipilih
 cust-primary = UTAMA
 cust-secondary = SEKUNDER
+cust-defend = PERTAHANKAN
+    .facts =
+        Harus selamat, bukan dihancurkan
+        Tercapai setelah sekian menit, atau saat penyerang habis
+cust-defend-row = Pertahankan: { $target } ({ $minutes } min)
 cust-target = Sasaran
 cust-owner = Pihak
 cust-sam-site = Situs SAM
@@ -169,3 +174,4 @@ cust-briefing-title = Misi Kustom
 cust-briefing-none = Tidak ada
 cust-briefing-primary = Hancurkan: { $targets }
 cust-briefing-secondary = Sekunder: { $targets }
+cust-briefing-defend = Pertahankan: { $targets }

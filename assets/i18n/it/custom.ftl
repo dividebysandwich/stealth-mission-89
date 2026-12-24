@@ -106,6 +106,11 @@ cust-help-select = Cliccare su un'unità, un aeroporto, un sito SAM o una locali
 cust-nothing-selected = Nessuna selezione
 cust-primary = PRIMARIO
 cust-secondary = SECONDARIO
+cust-defend = DIFENDERE
+    .facts =
+        Deve sopravvivere invece di essere distrutto
+        Compiuto dopo questi minuti o quando non ci sono più attaccanti
+cust-defend-row = Difendere: { $target } ({ $minutes } min)
 cust-target = Obiettivo
 cust-owner = Schieramento
 cust-sam-site = Sito SAM
@@ -172,3 +177,4 @@ cust-briefing-title = Missione personalizzata
 cust-briefing-none = Nessuno
 cust-briefing-primary = Distruggere: { $targets }
 cust-briefing-secondary = Secondari: { $targets }
+cust-briefing-defend = Difendere: { $targets }

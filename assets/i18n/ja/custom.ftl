@@ -103,6 +103,11 @@ cust-help-select = マップ上のユニット、飛行場、SAMサイト、拠�
 cust-nothing-selected = 何も選択されていません
 cust-primary = 主目標
 cust-secondary = 副目標
+cust-defend = 防衛
+    .facts =
+        破壊ではなく、守り抜く目標
+        この分数が過ぎるか、攻撃部隊がいなくなれば達成
+cust-defend-row = 防衛目標：{ $target } ({ $minutes } min)
 cust-target = 目標
 cust-owner = 陣営
 cust-sam-site = SAMサイト
@@ -169,3 +174,4 @@ cust-briefing-title = カスタムミッション
 cust-briefing-none = なし
 cust-briefing-primary = 破壊目標：{ $targets }
 cust-briefing-secondary = 副目標：{ $targets }
+cust-briefing-defend = 防衛目標：{ $targets }

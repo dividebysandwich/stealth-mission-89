@@ -211,3 +211,26 @@ fn bases_sides_and_sam_sites_go_into_the_world() {
     assert!(site_slots(&m.world).iter().any(|&i| m.world.objects[i].unit_type != 0));
     assert_eq!(m.settings.air_defences, Amount::Normal);
 }
+
+/// A target to defend is briefed as one, is saved, and goes with its unit.
+#[test]
+fn a_target_to_defend_is_briefed_and_kept() {
+    let mut cm = sample();
+    let own = TargetRef::Object(fields(true)[0] as i16);
+    cm.primary.push(own);
+    cm.set_defended(own, Some(15));
+    cm.set_defended(TargetRef::Unit(3), Some(5));
+    let cm2 = CustomMission::from_json(&cm.to_json()).expect("read back");
+    assert_eq!(cm2, cm);
+    let m = to_mission(data(), &cm, "Pilot").expect("a mission");
+    let b = &m.briefing;
+    assert!(b.primary_objective.starts_with("Destroy: "), "{}", b.primary_objective);
+    assert!(b.primary_objective.contains(". Defend: "), "{}", b.primary_objective);
+    assert!(b.primary_objective.ends_with("(15 min)"), "{}", b.primary_objective);
+    assert!(b.secondary_objective.contains("Defend: "), "{}", b.secondary_objective);
+    assert!(m.orders.primary.starts_with("DESTROY ") && m.orders.primary.contains(" / DEFEND "));
+    assert_eq!(m.custom.as_ref().unwrap().defend, cm.defend);
+    cm.remove_unit(3);
+    assert_eq!(cm.defended(TargetRef::Unit(3)), None);
+    assert_eq!(cm.defended(own), Some(15));
+}

@@ -107,6 +107,11 @@ cust-help-select = Kliknite na jednotku, letisko, stanovište SAM alebo miesto n
 cust-nothing-selected = Nič nie je vybrané
 cust-primary = HLAVNÝ
 cust-secondary = VEDĽAJŠÍ
+cust-defend = BRÁNIŤ
+    .facts =
+        Má prežiť, nie byť zničený
+        Splnené po týchto minútach, alebo keď útočníci zmiznú
+cust-defend-row = Brániť: { $target } ({ $minutes } min)
 cust-target = Cieľ
 cust-owner = Strana
 cust-sam-site = Stanovište SAM
@@ -173,3 +178,4 @@ cust-briefing-title = Vlastná misia
 cust-briefing-none = Žiadne
 cust-briefing-primary = Zničiť: { $targets }
 cust-briefing-secondary = Vedľajšie: { $targets }
+cust-briefing-defend = Brániť: { $targets }
