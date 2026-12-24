@@ -18,7 +18,7 @@
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
-use stealth_i18n::{tf, ts};
+use stealth_i18n::{Text, ts};
 use stealth_sim::awacs::ReinforceReply;
 use stealth_sim::wingman::{Wing, WingCmd, WingReply};
 
@@ -27,6 +27,7 @@ use crate::awacs::AwacsCall;
 use crate::combat::Combat;
 use crate::crew_orders::{CrewCall, Group, Item, Role};
 use crate::input::{Action, ActionEvent, InputBlock, InputSystemsSet, RADIO_KEYS, RadioCapture};
+use crate::radio_text::english;
 use crate::settings::AppState;
 use crate::voice_command::{Order, spoken as spoken_line};
 
@@ -318,7 +319,6 @@ fn radio_menu(
     mut combat: ResMut<Combat>,
     mut campaign: Option<ResMut<crate::campaign::ActiveCampaign>>,
     mut atc: Option<ResMut<crate::atc::AtcState>>,
-    mut msgs: ResMut<crate::hud::HudMessages>,
     settings: Res<crate::settings::Settings>,
     places: (Option<Res<crate::mission::ActiveMission>>, Option<Res<crate::scenery::PapiSites>>),
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
@@ -426,8 +426,7 @@ fn radio_menu(
     {
         menu.open = None;
         menu.station = None;
-        chatter
-            .own(&crate::crew_orders::own_name(settings.aircraft, role), tf!(c.id()).to_string());
+        chatter.own(&crate::crew_orders::own_name(settings.aircraft, role), Text::new(c.id()));
         orders.pending.push(c);
     }
     if reach.crew.is_none() {
@@ -445,7 +444,7 @@ fn radio_menu(
             Station::Wingman => {
                 let cmd = WingCmd::ALL[k];
                 // The pilot's call over the radio, then the wingman's answer (`answers`).
-                chatter.own(&me_cs, tf!(call_id(cmd)).to_string());
+                chatter.own(&Text::raw(&me_cs), Text::new(call_id(cmd)));
                 match campaign.as_deref_mut() {
                     Some(c) => c.actions.push(crate::campaign::Action::Wing(cmd)),
                     // Its answer comes with the simulation's next step (`answers`).
@@ -492,18 +491,17 @@ fn radio_menu(
                         None
                     }
                 };
-                info!("AWACS {said} / {answer:?}");
+                info!("AWACS {} / {:?}", english(&said), answer.as_ref().map(english));
+                // The call first, then the answer; with no radio to say them on (air traffic
+                // control off), both written on the message panel.
                 let spoken = atc.as_mut().is_some_and(|a| {
-                    a.radio("", String::new(), Some(said.clone()));
-                    if let Some(text) = &answer {
-                        a.radio(station, text.clone(), None);
-                    }
-                    true
+                    a.pilot(said.clone())
+                        && answer.clone().is_none_or(|text| a.radio(station, text))
                 });
                 if !spoken {
-                    msgs.show(said);
+                    notices.chat(&me_cs, &said.tr(), true);
                     if let Some(text) = answer {
-                        msgs.show(text);
+                        notices.chat(station, &text.tr(), false);
                     }
                 }
             }
@@ -515,7 +513,7 @@ fn radio_menu(
             Station::Crew => {}
             Station::Ground => {
                 let call = crate::cold::GroundCall::ALL[k];
-                chatter.own(&me_cs, tf!(call.id()).to_string());
+                chatter.own(&Text::raw(&me_cs), Text::new(call.id()));
                 ground.call(call);
             }
         }
@@ -540,12 +538,13 @@ fn radio_menu(
     }
 }
 
-/// The wingman's and the AWACS's answers: spoken over the radio and shown on the HUD.
+/// The wingman's and the AWACS's answers: spoken over the radio and written on the message
+/// panel.
 #[allow(clippy::too_many_arguments)]
 fn answers(
     mut combat: ResMut<Combat>,
     mut atc: Option<ResMut<crate::atc::AtcState>>,
-    mut msgs: ResMut<crate::hud::HudMessages>,
+    mut notices: ResMut<crate::player_notices::PlayerNotices>,
     settings: Res<crate::settings::Settings>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
     mission: Option<Res<crate::mission::ActiveMission>>,
@@ -554,7 +553,7 @@ fn answers(
     // The wingman's, in the pilot's voice (`crew_chatter`).
     let replies: Vec<WingReply> = std::mem::take(&mut combat.wing_replies);
     for reply in replies {
-        chatter.wing(&tf!("radio-wing-callsign"), tf!(reply.id()).to_string());
+        chatter.wing(&Text::new("radio-wing-callsign"), Text::new(reply.id()));
     }
     let replies: Vec<ReinforceReply> = std::mem::take(&mut combat.awacs_replies);
     for reply in replies {
@@ -584,9 +583,9 @@ fn answers(
             station,
             &me_cs,
         );
-        info!("AWACS {text}");
-        if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone(), None)) {
-            msgs.show(text);
+        info!("AWACS {}", english(&text));
+        if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
+            notices.chat(station, &text.tr(), false);
         }
     }
 }

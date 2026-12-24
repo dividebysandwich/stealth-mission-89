@@ -13,15 +13,18 @@
 //! - A closed (bombed) or lost field: a diversion to the nearest open one, the landing
 //!   waypoint moved there.
 //!
-//! The AI aircraft don't listen: the controller only works the player around them.
+//! The AI aircraft don't listen: the controller only works the player around them. The words
+//! are `radio_text`'s: read in the player's language, said in English.
 
 use std::collections::VecDeque;
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
+use stealth_i18n::{Text, text};
 use stealth_sim::types::{fflags, oflags};
 
 use crate::flight::{Aircraft, Player};
+use crate::radio_text::{clauses, english};
 use crate::settings::AppState;
 use crate::world::{WU, WorldPos};
 
@@ -151,11 +154,11 @@ pub struct AtcInput<'a> {
     pub traffic: &'a [Traffic],
 }
 
-/// A radio call: who says it, what, and whether it is the player's own.
+/// A radio call: who says it, what (`radio_text`), and whether it is the player's own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
-    pub from: String,
-    pub text: String,
+    pub from: Text,
+    pub text: Text,
     pub own: bool,
 }
 
@@ -252,30 +255,31 @@ impl Atc {
         Self { callsign, wait: 2.0, ..default() }
     }
 
-    fn say(&mut self, from: String, text: String, own: bool) {
+    fn say(&mut self, from: Text, text: Text, own: bool) {
         let delay = if own { PILOT_DELAY } else { REPLY_DELAY };
         self.queue.push_back((delay, Call { from, text, own }));
     }
 
     /// The tower's wind check: "wind 270 at 15" (gusting when the gusts are strong).
-    fn wind_check(&self) -> String {
+    fn wind_check(&self) -> Text {
         let (from, kt, gust) = self.wind;
         let kt = kt.round() as i32;
         if kt < 3 {
-            return "wind calm".into();
+            return Text::new("atc-wind-calm");
         }
         let dir = ((from / 10.0).round() as i32 * 10).rem_euclid(360);
         let dir = if dir == 0 { 360 } else { dir };
         let gust = gust.round() as i32;
+        let dir = format!("{dir:03}");
         if gust >= kt + 5 {
-            format!("wind {dir:03} at {kt}, gusting {gust}")
+            text!("atc-wind-gusting", from = dir, knots = kt, gust = gust)
         } else {
-            format!("wind {dir:03} at {kt}")
+            text!("atc-wind", from = dir, knots = kt)
         }
     }
 
-    fn pilot(&mut self, text: String) {
-        let cs = self.callsign.clone();
+    fn pilot(&mut self, text: Text) {
+        let cs = Text::raw(&self.callsign);
         self.say(cs, text, true);
     }
 
@@ -375,60 +379,70 @@ impl Atc {
             .or_else(|| i.bases.iter().min_by(|a, b| d(a).total_cmp(&d(b))));
         let Some(b) = b else {
             // No friendly field: nobody answers.
-            self.pilot(format!("Any station, {cs}, radio check"));
+            self.pilot(text!("atc-radio-check", callsign = cs));
             return;
         };
         let rel = i.pos - b.pos;
         match r {
             AtcRequest::Weather => {
-                let station = format!("{} Tower", b.name);
-                self.pilot(format!("{station}, {cs}, request weather"));
-                let vis = if i.vis_km >= 10 {
-                    "visibility 10 kilometres or more".to_string()
+                let tower = station("atc-station-tower", b);
+                self.pilot(text!("atc-request-weather", station = tower.clone(), callsign = &cs));
+                let visibility = if i.vis_km >= 10 {
+                    Text::new("atc-visibility-good")
                 } else {
-                    format!("visibility {} kilometres", i.vis_km.max(1))
+                    text!("atc-visibility", km = i.vis_km.max(1))
                 };
                 let sky = match i.ceiling_ft {
-                    Some(c) => format!("ceiling {}", (c.max(100) + 50) / 100 * 100),
-                    None => "sky clear".to_string(),
+                    Some(c) => text!("atc-ceiling", feet = (c.max(100) + 50) / 100 * 100),
+                    None => Text::new("atc-sky-clear"),
                 };
-                let rules = if i.ifr { "field is IFR" } else { "field is VFR" };
-                let text = format!("{cs}, {}, {vis}, {sky}, {rules}", self.wind_check());
-                self.say(station, text, false);
+                let rules = Text::new(if i.ifr { "atc-field-ifr" } else { "atc-field-vfr" });
+                let text = text!(
+                    "atc-weather",
+                    callsign = cs,
+                    wind = self.wind_check(),
+                    visibility = visibility,
+                    sky = sky,
+                    rules = rules,
+                );
+                self.say(tower, text, false);
             }
             AtcRequest::Approach if i.on_ground => {
-                let station = format!("{} Tower", b.name);
-                self.pilot(format!("{station}, {cs}, request approach"));
-                self.say(
-                    station,
-                    format!("{cs}, you are on the ground, say again when airborne"),
-                    false,
-                );
+                let tower = station("atc-station-tower", b);
+                self.pilot(text!("atc-request-approach", station = tower.clone(), callsign = &cs));
+                self.say(tower, text!("atc-on-ground", callsign = cs), false);
             }
             AtcRequest::Approach if working => {
-                let station = format!("{} Approach", b.name);
-                self.pilot(format!("{station}, {cs}, request approach"));
-                self.say(station, format!("{cs}, radar contact, continue"), false);
+                let approach = station("atc-station-approach", b);
+                self.pilot(text!(
+                    "atc-request-approach",
+                    station = approach.clone(),
+                    callsign = &cs
+                ));
+                self.say(approach, text!("atc-radar-contact", callsign = cs), false);
             }
             AtcRequest::Approach if !b.carrier && rel.length() < RECOVERY_RANGE * 1.5 => {
                 // Close: the recovery starts now.
                 self.inbound(i, b);
             }
             AtcRequest::Approach => {
-                let station = format!("{} Approach", b.name);
-                self.pilot(format!("{station}, {cs}, request vectors"));
+                let approach = station("atc-station-approach", b);
+                self.pilot(text!(
+                    "atc-request-vectors",
+                    station = approach.clone(),
+                    callsign = &cs
+                ));
                 let to = b.pos - i.pos;
-                let (range, dir) = (miles(rel.length()), compass(rel));
-                let report = miles(RECOVERY_RANGE);
-                self.say(
-                    station,
-                    format!(
-                        "{cs}, radar contact, {range} miles {dir} of {}, fly heading {}, report {report} miles",
-                        b.name,
-                        heading_text(heading_of(to)),
-                    ),
-                    false,
+                let text = text!(
+                    "atc-vectors",
+                    callsign = cs,
+                    miles = miles(rel.length()),
+                    direction = Text::new(compass(rel)),
+                    base = b.name.as_str(),
+                    heading = heading_text(heading_of(to)),
+                    report = miles(RECOVERY_RANGE),
                 );
+                self.say(approach, text, false);
                 // On the way: the recovery starts once there.
                 self.away = true;
                 self.field = Some(b.id);
@@ -472,11 +486,12 @@ impl Atc {
                     f(x).total_cmp(&f(y))
                 })
                 .copied();
-            let ground = format!("{} Ground", b.name);
+            let ground = station("atc-station-ground", b);
             let cs = self.callsign.clone();
-            self.pilot(format!("{ground}, {cs}, ready to taxi"));
+            self.pilot(text!("atc-ready-taxi", station = ground.clone(), callsign = &cs));
             let rw = self.runway(b);
-            self.say(ground, format!("{cs}, taxi to runway {rw}, {}", self.wind_check()), false);
+            let text = text!("atc-taxi", callsign = cs, runway = rw, wind = self.wind_check());
+            self.say(ground, text, false);
             self.phase = Phase::Taxi;
             return;
         }
@@ -515,21 +530,23 @@ impl Atc {
     /// On the runway: the pilot's "ready for departure", the tower's clearance (or "line up
     /// and wait" with traffic on final).
     fn ready_for_departure(&mut self, i: &AtcInput, b: &Base) {
-        let tower = format!("{} Tower", b.name);
+        let tower = station("atc-station-tower", b);
+        let cs = self.callsign.clone();
         if i.helicopter {
-            self.pilot(format!("{tower}, {}, ready for departure from the pad", self.callsign));
+            self.pilot(text!("atc-ready-pad", station = tower.clone(), callsign = cs));
         } else {
             let rw = self.runway(b);
-            self.pilot(format!("{tower}, {}, ready for departure, runway {rw}", self.callsign));
+            self.pilot(text!(
+                "atc-ready-runway",
+                station = tower.clone(),
+                callsign = cs,
+                runway = rw
+            ));
         }
         if !i.helicopter && traffic_on_final(b, i.traffic) {
             let rw = self.runway(b);
             let cs = self.callsign.clone();
-            self.say(
-                tower,
-                format!("{cs}, runway {rw}, line up and wait, traffic on final"),
-                false,
-            );
+            self.say(tower, text!("atc-line-up", callsign = cs, runway = rw), false);
             self.phase = Phase::Holding;
             self.wait = 1.0;
         } else {
@@ -539,12 +556,13 @@ impl Atc {
 
     fn takeoff_clearance(&mut self, b: &Base, helicopter: bool) {
         let cs = self.callsign.clone();
+        let wind = self.wind_check();
         let text = if helicopter {
-            format!("{cs}, {}, cleared for takeoff", self.wind_check())
+            text!("atc-takeoff-pad", callsign = cs, wind = wind)
         } else {
-            format!("{cs}, {}, runway {}, cleared for takeoff", self.wind_check(), self.runway(b))
+            text!("atc-takeoff", callsign = cs, wind = wind, runway = self.runway(b))
         };
-        self.say(format!("{} Tower", b.name), text, false);
+        self.say(station("atc-station-tower", b), text, false);
         self.phase = Phase::Departing;
     }
 
@@ -574,17 +592,11 @@ impl Atc {
         }
         let cs = self.callsign.clone();
         if i.helicopter {
-            self.say(
-                format!("{} Tower", b.name),
-                format!("{cs}, frequency change approved"),
-                false,
-            );
+            let text = text!("atc-frequency-change", callsign = cs);
+            self.say(station("atc-station-tower", b), text, false);
         } else {
-            self.say(
-                format!("{} Departure", b.name),
-                format!("{cs}, radar contact, climb as filed, resume own navigation"),
-                false,
-            );
+            let text = text!("atc-departed", callsign = cs);
+            self.say(station("atc-station-departure", b), text, false);
         }
         self.base = None;
         self.phase = Phase::Enroute;
@@ -619,14 +631,20 @@ impl Atc {
     fn inbound(&mut self, i: &AtcInput, b: &Base) {
         let cs = self.callsign.clone();
         let rel = i.pos - b.pos;
-        let (range, dir) = (miles(rel.length()), compass(rel));
-        let approach = format!("{} Approach", b.name);
-        let (station, intent) = if i.helicopter {
-            (format!("{} Tower", b.name), "inbound to land")
+        let (range, dir) = (miles(rel.length()), Text::new(compass(rel)));
+        let approach = station("atc-station-approach", b);
+        let (called, id) = if i.helicopter {
+            (station("atc-station-tower", b), "atc-inbound-land")
         } else {
-            (approach.clone(), "inbound")
+            (approach.clone(), "atc-inbound")
         };
-        self.pilot(format!("{station}, {cs}, {range} miles {dir}, {intent}"));
+        self.pilot(text!(
+            id,
+            station = called,
+            callsign = &cs,
+            miles = range,
+            direction = dir.clone()
+        ));
         self.away = false;
         self.closing = 0.0;
         self.field = None;
@@ -635,27 +653,24 @@ impl Atc {
             match self.nearest(i) {
                 Some(d) => {
                     let to = d.pos - i.pos;
-                    self.say(
-                        approach,
-                        format!(
-                            "{cs}, {} is closed, divert {}, heading {}, {} miles",
-                            b.name,
-                            d.name,
-                            heading_text(heading_of(to)),
-                            miles(to.length())
-                        ),
-                        false,
+                    let text = text!(
+                        "atc-closed-divert",
+                        callsign = cs,
+                        base = b.name.as_str(),
+                        divert = d.name.as_str(),
+                        heading = heading_text(heading_of(to)),
+                        miles = miles(to.length()),
                     );
+                    self.say(approach, text, false);
                     self.divert = Some(d.id);
                     self.field = Some(d.id);
                     // On the way to the new field: the next approach there is a recovery.
                     self.away = true;
                 }
-                None => self.say(
-                    approach,
-                    format!("{cs}, {} is closed, no divert field, land at your discretion", b.name),
-                    false,
-                ),
+                None => {
+                    let text = text!("atc-closed-no-divert", callsign = cs, base = b.name.as_str());
+                    self.say(approach, text, false);
+                }
             }
             self.phase = Phase::Enroute;
             return;
@@ -684,36 +699,36 @@ impl Atc {
             .copied();
         let rw = self.runway(b);
         if i.helicopter {
-            self.say(
-                format!("{} Tower", b.name),
-                format!("{cs}, cleared to land at the helipad"),
-                false,
-            );
+            let text = text!("atc-cleared-helipad", callsign = cs);
+            self.say(station("atc-station-tower", b), text, false);
             self.cleared = true;
             self.phase = Phase::Final;
         } else if i.ifr {
             let Some(e) = self.end else { return };
             let h = self.vector_heading(i, &e);
-            let mut text = format!(
-                "{cs}, radar contact, {range} miles {dir}, expect GCA runway {rw}, fly heading {}",
-                heading_text(h)
+            let expect = text!(
+                "atc-expect-gca",
+                callsign = cs,
+                miles = range,
+                direction = dir,
+                runway = rw,
+                heading = heading_text(h),
             );
-            if i.alt_ft > GCA_ALT + 500.0 {
-                text += ", descend and maintain 2,000";
-                self.descent_given = true;
-            } else {
-                self.descent_given = false;
-            }
-            self.say(approach, text, false);
+            self.descent_given = i.alt_ft > GCA_ALT + 500.0;
+            let descend = self.descent_given.then(|| Text::new("atc-descend"));
+            self.say(approach, clauses([expect].into_iter().chain(descend)), false);
             self.last_heading = Some(round5(h));
             self.wait = 8.0;
             self.phase = Phase::Vectors;
         } else {
-            self.say(
-                approach,
-                format!("{cs}, radar contact, {range} miles {dir}, expect overhead runway {rw}, report initial"),
-                false,
+            let text = text!(
+                "atc-expect-overhead",
+                callsign = cs,
+                miles = range,
+                direction = dir,
+                runway = rw,
             );
+            self.say(approach, text, false);
             self.phase = Phase::ToInitial;
         }
     }
@@ -741,9 +756,9 @@ impl Atc {
         let far = b.is_some_and(|b| b.pos.distance(i.pos) > SERVICE_RANGE);
         if lost || far {
             if far {
-                let station = format!("{} Approach", b.unwrap().name);
+                let approach = station("atc-station-approach", b.unwrap());
                 let cs = self.callsign.clone();
-                self.say(station, format!("{cs}, radar service terminated"), false);
+                self.say(approach, text!("atc-service-terminated", callsign = cs), false);
             }
             self.base = None;
             self.away = true;
@@ -758,14 +773,16 @@ impl Atc {
     fn toward_initial(&mut self, i: &AtcInput) {
         let Some((b, e)) = self.approach_field(i) else { return };
         let (along, lateral) = e.along_lateral(i.pos);
-        let tower = format!("{} Tower", b.name);
+        let tower = station("atc-station-tower", b);
         let cs = self.callsign.clone();
         if on_final(&e, i) {
             if i.gear_down {
                 self.straight_in = true;
-                self.pilot(format!(
-                    "{tower}, {cs}, {} mile straight-in, gear down",
-                    miles(along).max(1)
+                self.pilot(text!(
+                    "atc-straight-in",
+                    station = tower,
+                    callsign = cs,
+                    miles = miles(along).max(1),
                 ));
                 self.landing_clearance(i, b, &e);
                 self.phase = Phase::Final;
@@ -777,15 +794,10 @@ impl Atc {
         let aligned = angle_diff(i.heading, e.heading()).abs() < 45.0;
         if (INITIAL * 0.5..INITIAL * 1.6).contains(&along) && lateral.abs() < 1500.0 && aligned {
             let rw = e.name();
-            self.pilot(format!("{tower}, {cs}, initial, runway {rw}"));
-            let text = if traffic_in_pattern(b, i.traffic) {
-                format!(
-                    "{cs}, runway {rw}, number two, break at the numbers, report base, gear down"
-                )
-            } else {
-                format!("{cs}, runway {rw}, break at the numbers, report base, gear down")
-            };
-            self.say(tower, text, false);
+            self.pilot(text!("atc-initial", station = tower.clone(), callsign = &cs, runway = &rw));
+            let id =
+                if traffic_in_pattern(b, i.traffic) { "atc-break-number-two" } else { "atc-break" };
+            self.say(tower, text!(id, callsign = cs, runway = rw), false);
             self.phase = Phase::Pattern;
         }
     }
@@ -796,7 +808,7 @@ impl Atc {
         if on_final(&e, i) {
             if i.gear_down {
                 let cs = self.callsign.clone();
-                self.pilot(format!("{cs}, base, gear down"));
+                self.pilot(text!("atc-base", callsign = cs));
                 self.landing_clearance(i, b, &e);
                 self.phase = Phase::Final;
             } else {
@@ -808,13 +820,13 @@ impl Atc {
     /// On final with the gear up: a warning, then a go-around.
     fn gear_check(&mut self, i: &AtcInput, b: &Base, e: &RunwayEnd, along: f64) {
         let cs = self.callsign.clone();
-        let tower = format!("{} Tower", b.name);
+        let tower = station("atc-station-tower", b);
         if along < 1500.0 {
-            self.say(tower, format!("{cs}, go around, go around, your gear is up"), false);
+            self.say(tower, text!("atc-go-around-gear", callsign = cs), false);
             self.go_around(i, b, e);
         } else if along < 3500.0 && !self.gear_warned {
             self.gear_warned = true;
-            self.say(tower, format!("{cs}, check gear down"), false);
+            self.say(tower, text!("atc-check-gear", callsign = cs), false);
         }
     }
 
@@ -824,17 +836,15 @@ impl Atc {
         self.gear_warned = false;
         let cs = self.callsign.clone();
         if i.ifr {
-            self.say(
-                format!("{} Approach", b.name),
-                format!("{cs}, missed approach, fly runway heading, climb and maintain 2,000"),
-                false,
-            );
+            let text = text!("atc-missed-approach", callsign = cs);
+            self.say(station("atc-station-approach", b), text, false);
             self.last_heading = Some(round5(e.heading()));
             self.descent_given = true;
             self.wait = 20.0;
             self.phase = Phase::Vectors;
         } else {
-            self.say(format!("{} Tower", b.name), format!("{cs}, re-enter initial"), false);
+            let text = text!("atc-re-enter", callsign = cs);
+            self.say(station("atc-station-tower", b), text, false);
             self.phase = Phase::ToInitial;
         }
     }
@@ -842,14 +852,15 @@ impl Atc {
     /// Cleared to land, or told to continue while the runway is not free.
     fn landing_clearance(&mut self, i: &AtcInput, b: &Base, e: &RunwayEnd) {
         let cs = self.callsign.clone();
-        let tower = format!("{} Tower", b.name);
+        let tower = station("atc-station-tower", b);
         let (along, _) = e.along_lateral(i.pos);
         if runway_busy(b, e, along, i.traffic) {
-            self.say(tower, format!("{cs}, continue, traffic on the runway"), false);
+            self.say(tower, text!("atc-continue", callsign = cs), false);
             self.cleared = false;
         } else {
             let w = self.wind_check();
-            self.say(tower, format!("{cs}, {w}, runway {}, cleared to land", e.name()), false);
+            let text = text!("atc-cleared-land", callsign = cs, wind = w, runway = e.name());
+            self.say(tower, text, false);
             self.cleared = true;
         }
         self.wait = 1.0;
@@ -861,10 +872,10 @@ impl Atc {
             return;
         };
         let cs = self.callsign.clone();
-        let tower = format!("{} Tower", b.name);
+        let tower = station("atc-station-tower", b);
         if i.helicopter {
             if i.on_ground && i.knots < 5.0 {
-                self.say(tower, format!("{cs}, welcome home"), false);
+                self.say(tower, text!("atc-welcome", callsign = cs), false);
                 self.phase = Phase::Landed;
             }
             return;
@@ -873,7 +884,7 @@ impl Atc {
         let (along, lateral) = e.along_lateral(i.pos);
         if i.on_ground {
             if i.knots < 60.0 {
-                self.say(tower, format!("{cs}, welcome home, taxi to parking"), false);
+                self.say(tower, text!("atc-welcome-taxi", callsign = cs), false);
                 self.phase = Phase::Landed;
             }
             return;
@@ -890,10 +901,11 @@ impl Atc {
             self.wait = 1.0;
             if !runway_busy(b, &e, along, i.traffic) {
                 let w = self.wind_check();
-                self.say(tower, format!("{cs}, {w}, runway {}, cleared to land", e.name()), false);
+                let text = text!("atc-cleared-land", callsign = cs, wind = w, runway = e.name());
+                self.say(tower, text, false);
                 self.cleared = true;
             } else if along < 800.0 {
-                self.say(tower, format!("{cs}, go around, traffic on the runway"), false);
+                self.say(tower, text!("atc-go-around-traffic", callsign = cs), false);
                 self.go_around(i, b, &e);
             }
         }
@@ -918,22 +930,16 @@ impl Atc {
 
     fn vectors(&mut self, i: &AtcInput) {
         let Some((b, e)) = self.approach_field(i) else { return };
-        let approach = format!("{} Approach", b.name);
-        let gca = format!("{} GCA", b.name);
+        let approach = station("atc-station-approach", b);
+        let gca = station("atc-station-gca", b);
         let cs = self.callsign.clone();
         let (along, lateral) = e.along_lateral(i.pos);
         let established = along > 4000.0
             && lateral.abs() < 600.0
             && angle_diff(i.heading, e.heading()).abs() < 25.0;
         if established {
-            self.say(
-                gca,
-                format!(
-                    "{cs}, on course, {} miles from touchdown, wheels should be down, begin descent at the glidepath",
-                    miles(along)
-                ),
-                false,
-            );
+            let text = text!("atc-established", callsign = cs, miles = miles(along));
+            self.say(gca, text, false);
             self.last_miles = miles(along);
             self.wait = 5.0;
             self.phase = Phase::Talkdown;
@@ -947,13 +953,12 @@ impl Atc {
         let off = self.last_heading.map_or(180.0, |l| angle_diff(l as f64, h).abs());
         let flying = angle_diff(h, i.heading);
         if off >= 15.0 || flying.abs() > 20.0 {
-            let turn = if flying > 0.0 { "turn right" } else { "turn left" };
-            let mut text = format!("{cs}, {turn} heading {}", heading_text(h));
-            if !self.descent_given && i.alt_ft > GCA_ALT + 500.0 {
-                text += ", descend and maintain 2,000";
-                self.descent_given = true;
-            }
-            self.say(approach, text, false);
+            let id = if flying > 0.0 { "atc-turn-right" } else { "atc-turn-left" };
+            let turn = text!(id, callsign = cs, heading = heading_text(h));
+            let descend = (!self.descent_given && i.alt_ft > GCA_ALT + 500.0)
+                .then(|| Text::new("atc-descend"));
+            self.descent_given |= descend.is_some();
+            self.say(approach, clauses([turn].into_iter().chain(descend)), false);
             self.last_heading = Some(given);
             self.wait = 12.0;
         } else {
@@ -963,7 +968,7 @@ impl Atc {
 
     fn talkdown(&mut self, i: &AtcInput) {
         let Some((b, e)) = self.approach_field(i) else { return };
-        let gca = format!("{} GCA", b.name);
+        let gca = station("atc-station-gca", b);
         let cs = self.callsign.clone();
         let (along, lateral) = e.along_lateral(i.pos);
         if i.on_ground {
@@ -972,13 +977,13 @@ impl Atc {
         }
         let loc = lateral.atan2(along.max(1.0)).to_degrees();
         if along < -200.0 || loc.abs() > 10.0 || along > GCA_FINAL * 1.6 {
-            self.say(gca, format!("{cs}, too far off course, climb and maintain 2,000"), false);
+            self.say(gca, text!("atc-too-far", callsign = cs), false);
             self.go_around(i, b, &e);
             return;
         }
         if along < 1300.0 || i.agl_ft < 250.0 {
-            self.say(gca, format!("{cs}, at decision height, say runway in sight?"), false);
-            self.pilot(format!("{cs}, runway in sight"));
+            self.say(gca, text!("atc-decision-height", callsign = &cs), false);
+            self.pilot(text!("atc-runway-in-sight", callsign = cs));
             self.phase = Phase::Final;
             self.wait = 1.0;
             return;
@@ -991,43 +996,48 @@ impl Atc {
         self.wait = if m <= 2 { 3.5 } else { 5.0 };
         let gs = i.alt_m.max(0.0).atan2(along).to_degrees() - GLIDE;
         if gs < -1.0 && i.agl_ft < 700.0 {
-            self.say(gca, format!("{cs}, too low, climb immediately"), false);
+            self.say(gca, text!("atc-too-low", callsign = cs), false);
             return;
         }
         let course = if loc.abs() < 0.5 {
-            "on course".to_string()
+            Text::new("atc-on-course")
         } else {
-            let side = if loc > 0.0 { "right" } else { "left" };
-            let size = if loc.abs() < 1.5 { "slightly " } else { "" };
+            let id = match (loc > 0.0, loc.abs() < 1.5) {
+                (true, true) => "atc-slightly-right",
+                (true, false) => "atc-right",
+                (false, true) => "atc-slightly-left",
+                (false, false) => "atc-left",
+            };
             let h = e.heading() - (loc * 4.0).clamp(-15.0, 15.0);
-            format!("{size}{side} of course, turn heading {}", heading_text(h))
+            text!(id, heading = heading_text(h))
         };
-        let path = match gs {
-            g if g.abs() < 0.3 => "on glidepath",
-            g if g > 1.0 => "well above glidepath",
-            g if g > 0.0 => "slightly above glidepath",
-            g if g > -1.0 => "slightly below glidepath",
-            _ => "below glidepath, adjust rate of descent",
-        };
-        let mut text = format!("{course}, {path}");
+        let path = Text::new(match gs {
+            g if g.abs() < 0.3 => "atc-on-glidepath",
+            g if g > 1.0 => "atc-well-above",
+            g if g > 0.0 => "atc-slightly-above",
+            g if g > -1.0 => "atc-slightly-below",
+            _ => "atc-below",
+        });
+        let mut parts = vec![Text::raw(cs)];
         if m != self.last_miles && m >= 1 {
             self.last_miles = m;
-            let unit = if m == 1 { "mile" } else { "miles" };
-            text = format!("{m} {unit} from touchdown, {text}");
+            parts.push(text!("atc-miles-touchdown", miles = m));
         }
+        parts.extend([course, path]);
         if !i.gear_down && m <= 4 && !self.gear_warned {
             self.gear_warned = true;
-            text += ", check wheels down";
+            parts.push(Text::new("atc-check-wheels"));
         }
         if m <= 4 && !self.cleared {
             if runway_busy(b, &e, along, i.traffic) {
-                text += ", continue, traffic on the runway";
+                parts.push(Text::new("atc-continue-traffic"));
             } else {
                 self.cleared = true;
-                text += &format!(", {}, cleared to land runway {}", self.wind_check(), e.name());
+                let wind = self.wind_check();
+                parts.push(text!("atc-cleared-runway", wind = wind, runway = e.name()));
             }
         }
-        self.say(gca, format!("{cs}, {text}"), false);
+        self.say(gca, clauses(parts), false);
     }
 }
 
@@ -1101,10 +1111,23 @@ fn miles(m: f64) -> i32 {
     (m / NM).round() as i32
 }
 
-/// Compass point of a direction from the field.
+/// A field's controller ("atc-station-tower": "Gutersloh Tower").
+fn station(id: &str, b: &Base) -> Text {
+    text!(id, base = b.name.as_str())
+}
+
+/// Compass point of a direction from the field (its message id).
 fn compass(v: DVec2) -> &'static str {
-    const POINTS: [&str; 8] =
-        ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+    const POINTS: [&str; 8] = [
+        "atc-north",
+        "atc-northeast",
+        "atc-east",
+        "atc-southeast",
+        "atc-south",
+        "atc-southwest",
+        "atc-west",
+        "atc-northwest",
+    ];
     POINTS[((heading_of(v) + 22.5) / 45.0) as usize % 8]
 }
 
@@ -1150,22 +1173,32 @@ pub(crate) fn callsign(
 #[derive(Resource, Default)]
 pub struct AtcState {
     atc: Option<Atc>,
+    /// Air traffic control switched off in the options: nothing goes out over its radio.
+    off: bool,
     /// The fields and their runways, rebuilt every second, and the countdown to that.
     bases: Vec<Base>,
     refresh: f32,
 }
 
 impl AtcState {
+    /// The controller whose radio is on: None with no sortie, or air traffic control off.
+    fn on_air(&mut self) -> Option<&mut Atc> {
+        self.atc.as_mut().filter(|_| !self.off)
+    }
+
     /// Another station's call over the controller's radio (spoken and logged as the
-    /// controller's): false with no sortie to say it to.
-    pub fn radio(&mut self, from: &str, text: String, readback: Option<String>) -> bool {
-        let Some(atc) = self.atc.as_mut() else { return false };
-        if !text.is_empty() {
-            atc.say(from.to_string(), text, false);
-        }
-        if let Some(r) = readback {
-            atc.pilot(r);
-        }
+    /// controller's): false with that radio not on air.
+    pub fn radio(&mut self, from: &str, text: Text) -> bool {
+        let Some(atc) = self.on_air() else { return false };
+        atc.say(Text::raw(from), text, false);
+        true
+    }
+
+    /// The pilot's own call over that radio (to such a station, or back to it): false with
+    /// that radio not on air.
+    pub fn pilot(&mut self, text: Text) -> bool {
+        let Some(atc) = self.on_air() else { return false };
+        atc.pilot(text);
         true
     }
 
@@ -1202,7 +1235,8 @@ fn control(
     mut tts: ResMut<crate::tts::Tts>,
 ) {
     let (Some(combat), Ok((a, pos))) = (combat, player.single()) else { return };
-    if !settings.atc || a.ended.is_some() || time.delta_secs() <= 0.0 {
+    state.off = !settings.atc;
+    if state.off || a.ended.is_some() || time.delta_secs() <= 0.0 {
         return;
     }
     // In a campaign only a sortie is flown: not the Ops screen (the aircraft parked behind
@@ -1273,8 +1307,8 @@ fn control(
         w.current = land;
     }
     for c in calls {
-        info!("ATC {}: {}", c.from, c.text);
-        notices.chat(&c.from, &c.text, c.own);
+        info!("ATC {}: {}", english(&c.from), english(&c.text));
+        notices.chat(&c.from.tr(), &c.text.tr(), c.own);
         // Spoken, the radio's loudspeaker clicks by itself.
         if !speak(&mut tts, &settings, &c) {
             sounds
@@ -1286,8 +1320,9 @@ fn control(
 /// The voices' pace on the radio (the Piper voices read at an audiobook's).
 pub const RADIO_TEMPO: f32 = 1.15;
 
-/// Says a call in the controllers' or the pilot's voice; false without one.
+/// Says a call (in English) in the controllers' or the pilot's voice; false without one.
 pub(crate) fn speak(tts: &mut crate::tts::Tts, s: &crate::settings::Settings, c: &Call) -> bool {
+    let words = english(&c.text);
     let atc = |station: &str| {
         let speakers = tts.speakers(&s.atc_voice);
         if s.atc_vary_station && speakers > 1 {
@@ -1300,10 +1335,10 @@ pub(crate) fn speak(tts: &mut crate::tts::Tts, s: &crate::settings::Settings, c:
         // The same voice as the controller's: a quicker pace tells them apart.
         let same = s.pilot_voice == s.atc_voice && s.pilot_speaker == s.atc_speaker;
         let tempo = if same { RADIO_TEMPO * 1.12 } else { RADIO_TEMPO };
-        tts.say(crate::tts::PILOT_TALKER, &s.pilot_voice, s.pilot_speaker, tempo, &c.text)
+        tts.say(crate::tts::PILOT_TALKER, &s.pilot_voice, s.pilot_speaker, tempo, &words)
     } else {
-        let speaker = atc(&c.from);
-        tts.say(crate::tts::ATC_TALKER, &s.atc_voice, speaker, RADIO_TEMPO, &c.text)
+        let speaker = atc(&english(&c.from));
+        tts.say(crate::tts::ATC_TALKER, &s.atc_voice, speaker, RADIO_TEMPO, &words)
     }
 }
 
@@ -1536,7 +1571,7 @@ mod tests {
         }
 
         fn said(&self, text: &str) -> bool {
-            self.calls.iter().any(|c| c.text.contains(text))
+            self.calls.iter().any(|c| english(&c.text).contains(text))
         }
 
         /// In the air at `pos` heading `heading`.
@@ -1647,11 +1682,11 @@ mod tests {
         f.fly(DVec2::new(0.0, -30_000.0), 2000.0, 0.0, 300.0);
         f.run(9.0);
         assert!(f.said("expect overhead runway 36"), "{:?}", f.calls);
-        assert_eq!(f.atc.wind_check(), "wind 010 at 4");
+        assert_eq!(english(&f.atc.wind_check()), "wind 010 at 4");
         f.atc.wind = (180.0, 15.0, 24.0);
-        assert_eq!(f.atc.wind_check(), "wind 180 at 15, gusting 24");
+        assert_eq!(english(&f.atc.wind_check()), "wind 180 at 15, gusting 24");
         f.atc.wind = (0.0, 1.0, 1.0);
-        assert_eq!(f.atc.wind_check(), "wind calm");
+        assert_eq!(english(&f.atc.wind_check()), "wind calm");
     }
 
     #[test]
@@ -1736,7 +1771,7 @@ mod tests {
         assert_eq!(f.ends[1].name(), "18");
         assert_eq!(heading_text(0.0), "360");
         assert_eq!(heading_text(242.0), "240");
-        assert_eq!(compass(DVec2::new(1.0, 1.0)), "northeast");
+        assert_eq!(compass(DVec2::new(1.0, 1.0)), "atc-northeast");
         assert!((angle_diff(10.0, 350.0) - 20.0).abs() < 1e-9);
     }
 
@@ -1774,7 +1809,11 @@ mod tests {
         // Over Gutersloh and on: still quiet until Wildenrath is near.
         f.run(180.0);
         assert!(f.said("Wildenrath Approach, Nighthawk 1-1"), "{:?}", f.calls);
-        assert!(!f.calls.iter().any(|c| c.from.starts_with("Gutersloh")), "{:?}", f.calls);
+        assert!(
+            !f.calls.iter().any(|c| english(&c.from).starts_with("Gutersloh")),
+            "{:?}",
+            f.calls
+        );
         assert_eq!(f.atc.base, Some(9));
     }
 
@@ -1817,5 +1856,21 @@ mod tests {
             "{:?}",
             t.calls
         );
+    }
+
+    #[test]
+    fn the_radio_takes_calls_in_order_and_none_with_atc_off() {
+        let mut s = AtcState { atc: Some(Atc::new("Viper 1-1".into())), ..default() };
+        assert!(s.pilot(Text::raw("request picture")));
+        assert!(s.radio("Magic", Text::raw("picture clean")));
+        let queued = |s: &AtcState| {
+            s.atc.as_ref().unwrap().queue.iter().map(|(_, c)| c.own).collect::<Vec<_>>()
+        };
+        assert_eq!(queued(&s), [true, false]);
+        // Switched off in flight: the caller shows the call itself.
+        s.off = true;
+        assert!(!s.pilot(Text::raw("request picture")));
+        assert!(!s.radio("Magic", Text::raw("picture clean")));
+        assert_eq!(queued(&s), [true, false]);
     }
 }

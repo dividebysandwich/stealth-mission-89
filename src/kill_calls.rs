@@ -14,10 +14,11 @@
 //! Each of the player's kills also goes out as an `OwnKill` (`kill_feedback`).
 
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::Text;
 
 use crate::combat::Victim;
 use crate::crew_orders::Role;
+use crate::radio_text::english;
 use crate::settings::AppState;
 use crate::sound::PlaySound;
 
@@ -111,16 +112,16 @@ fn objective_calls(
     let wingman = sim.wingman_of(me).is_some();
     let id = if primary { "crew-say-primary-destroyed" } else { "crew-say-secondary-destroyed" };
     match objective_caller(crew, wingman) {
-        Some(Caller::Crew(role)) => chatter.crew(&role.name(), tf!(id).to_string()),
-        Some(Caller::Wing) => chatter.wing(tf!("radio-wing-callsign"), tf!(id).to_string()),
+        Some(Caller::Crew(role)) => chatter.crew(&role.name(), Text::new(id)),
+        Some(Caller::Wing) => chatter.wing(&Text::new("radio-wing-callsign"), Text::new(id)),
         Some(Caller::Awacs) => {
             let me_cs =
                 crate::radio_menu::own_callsign(atc.as_deref(), &settings, campaign.as_deref(), me);
             let station = crate::awacs::station(sim);
             let text = crate::awacs::target_destroyed(station, &me_cs, primary);
-            info!("AWACS {text}");
-            if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone(), None)) {
-                msgs.show(text);
+            info!("AWACS {}", english(&text));
+            if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
+                msgs.show(text.tr_flight());
             }
         }
         None => {}
@@ -178,7 +179,7 @@ fn own_kill_calls(
         if let Some(role) = crew
             && chatter.may(CREW_KILL_TOPIC, CREW_KILL_EVERY)
         {
-            chatter.crew(&role.name(), tf!(crew_line(air, state.made)).to_string());
+            chatter.crew(&role.name(), Text::new(crew_line(air, state.made)));
             state.made += 1;
         }
         if sim.wingman_of(me).is_some() {
@@ -190,7 +191,7 @@ fn own_kill_calls(
                 None
             };
             if let Some(id) = call {
-                chatter.wing(tf!("radio-wing-callsign"), tf!(id).to_string());
+                chatter.wing(&Text::new("radio-wing-callsign"), Text::new(id));
             }
         }
     }
@@ -206,9 +207,9 @@ fn own_kill_calls(
     let me_cs = crate::radio_menu::own_callsign(atc.as_deref(), &settings, campaign.as_deref(), me);
     let station = crate::awacs::station(sim);
     let text = crate::awacs::splash(station, &me_cs, clean);
-    info!("AWACS {text}");
-    if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone(), None)) {
-        msgs.show(text);
+    info!("AWACS {}", english(&text));
+    if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
+        msgs.show(text.tr_flight());
     }
 }
 

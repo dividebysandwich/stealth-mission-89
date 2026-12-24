@@ -145,6 +145,7 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod radio_panel;
+mod radio_text;
 mod rafale;
 mod recon;
 mod recorder;

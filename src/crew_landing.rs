@@ -233,7 +233,8 @@ fn land(
             site.at.y,
             site.at.distance(here)
         );
-        chatter.crew(&stealth_i18n::tf!("crew-name-pilot"), stealth_i18n::tf!("crew-say-landing"));
+        let pilot = crate::crew_orders::Role::Pilot.name();
+        chatter.crew(&pilot, stealth_i18n::Text::new("crew-say-landing"));
         *landing = CrewLanding {
             site: Some(site),
             phase: if heli { Phase::Transit } else { Phase::Join },

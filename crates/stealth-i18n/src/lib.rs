@@ -506,8 +506,9 @@ macro_rules! tf {
 }
 
 /// [`t!`] for the texts drawn with the stroke font (the in-flight menu, the key guide, the
-/// kneeboard, the radio menu): in the player's language, which that font draws in any script (the letters it
-/// has no strokes for come from the outlines of the menus' fonts).
+/// kneeboard, the radio menu and the message panel): in the player's language, which that
+/// font draws in any script (the letters it has no strokes for come from the outlines of the
+/// menus' fonts).
 #[macro_export]
 macro_rules! ts {
     ($($args:tt)*) => {

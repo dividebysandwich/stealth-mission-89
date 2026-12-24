@@ -26,6 +26,10 @@ Like in the real aircraft and in the other flight simulators:
 In tooltips the title stays the cockpit's label when there is one (FLIR, MASTER CAUTION), the
 description is translated.
 
+The radio and the intercom are spoken in English too (the voices are English); the message panel
+writes each call in the player's language. A call is one `stealth_i18n::Text` for both
+(`src/radio_text.rs`; `radio.ftl`, `crew.ftl`): what the English file says is what is heard.
+
 ## Fonts
 
 - Menus, tooltips, the 2D overlays: egui's Hack (Latin, Greek, Cyrillic), then a subset of
@@ -34,12 +38,12 @@ description is translated.
   test `cjk_fonts_cover_the_texts` tells).
 - The HUD and displays: a 3x5 pixel font, ASCII capitals only: messages there are shown in
   capitals without accents (`stealth_i18n::ascii_upper`).
-- The in-flight menu, the kneeboard, the key guide, the radio menu: a stroke font with the
-  accents of the Latin languages; the other scripts (Greek, Cyrillic, Han, kana, hangul) are
-  drawn from the outlines of Hack and the CJK subsets (`src/font.rs`). These texts are in the
-  player's language in every script (the `ts!` macro). The HUD's messages are the only ones
-  that stay in English where the script is not Latin (`stealth_i18n::flight_language`, the
-  `tf!` macro).
+- The in-flight menu, the kneeboard, the key guide, the radio menu, the message panel: a
+  stroke font with the accents of the Latin languages; the other scripts (Greek, Cyrillic,
+  Han, kana, hangul) are drawn from the outlines of Hack and the CJK subsets (`src/font.rs`).
+  These texts are in the player's language in every script (the `ts!` macro). The HUD's
+  messages are the only ones that stay in English where the script is not Latin
+  (`stealth_i18n::flight_language`, the `tf!` macro).
 
 ## Fluent in short
 

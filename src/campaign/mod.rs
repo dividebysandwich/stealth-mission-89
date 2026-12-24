@@ -1876,12 +1876,15 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
                 .map_or(String::new(), |k| crate::input::key_label(k.mods, k.key));
             let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string));
             let me = me.unwrap_or_default();
-            // Radio calls are in English, as the controllers' are.
-            let what = title.tr_in(stealth_i18n::Language::En);
-            let call = format!("{me}, {station}, divert: {what}, how copy");
-            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone(), None));
+            let call = stealth_i18n::text!(
+                "awacs-divert",
+                callsign = me,
+                station = station,
+                mission = title.clone(),
+            );
+            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone()));
             if !spoken {
-                s.players.chat(station, &call, false);
+                s.players.chat(station, &call.tr(), false);
             }
             s.msgs.show(tf!("hud-divert-accept", title = title.tr_flight(), key = key));
         }
@@ -1890,8 +1893,8 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
         c.actions.push(Action::Retask { offer });
         let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string)).unwrap_or_default();
         if let Some(atc) = s.atc.as_mut() {
-            let ack = format!("{station}, {me}, wilco, diverting");
-            atc.radio(station, String::new(), Some(ack));
+            let ack = stealth_i18n::text!("awacs-wilco", station = station, callsign = me);
+            atc.pilot(ack);
         }
     }
 }

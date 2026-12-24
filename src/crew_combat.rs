@@ -319,7 +319,7 @@ pub(crate) fn fight(
             } else {
                 "crew-say-break-left"
             };
-            chatter.crew_once("crew-break", 20.0, &pilot, stealth_i18n::tf!(id).to_string());
+            chatter.crew_once("crew-break", 20.0, &pilot, stealth_i18n::Text::new(id));
         }
         a.waypoint_bearing = crate::flight::to_bam(steer).rem_euclid(65536.0);
         a.ap_bank = Some(if gunship {
@@ -369,7 +369,7 @@ pub(crate) fn fight(
     };
     if fight.engage.is_none() {
         info!("crew combat: engages");
-        chatter.crew(&pilot, stealth_i18n::tf!("crew-say-engaging").to_string());
+        chatter.crew(&pilot, stealth_i18n::Text::new("crew-say-engaging"));
         fight.engage = Some(Engage { alt: a.autopilot_alt, steer: tomcat.then_some(panel.steer) });
     }
     // The HUD in A/A: the F-14's by its steering mode, the others' by the master mode key.
@@ -428,7 +428,7 @@ pub(crate) fn fight(
         fight.shot_wait = SHOT_GAP;
         fight.shots += 1;
         info!("crew combat: fires weapon {selected} at {:.0} m", d);
-        chatter.crew(&pilot, stealth_i18n::tf!(fox(selected)).to_string());
+        chatter.crew(&pilot, stealth_i18n::Text::new(fox(selected)));
         actions.write(ActionEvent(Action::FireWeapon));
     }
     log(&mut fight, dt, &a, "engage", Some(off.to_degrees()));

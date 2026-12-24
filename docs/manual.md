@@ -2256,6 +2256,10 @@ controllers (ATC, while their radio is on), **5** the ground crew (in an aircraf
 their carts, the F-4E and the F-14B, standing still on the ground: chapters 16.11 and 16.12). Then a number makes the call.
 **\\** again closes the menu. The calls can also be said (4.7b).
 
+The panel beside the HUD writes what is said on the radio and the intercom (yours, the
+wingmen's, the AWACS's, the controllers', Paddles's and your crew's) in the game's language. The
+voices say the same calls in English, whatever that language.
+
 The wingmen's calls:
 
 | Key | Call | What it does |
@@ -3338,7 +3342,8 @@ be switched off under *Air traffic control* in the options and the in-flight men
 **Spoken ATC.** The calls can also be heard, through the radio's loudspeaker. No voice comes
 with the game: open *Options > Sound > Voices* and download one (60-80 MB each, freely
 licensed Piper voices; the dialog shows each one's licence and credit). Choose one for the
-controllers and one for yourself, and press *Preview* to hear them. VCTK (British) and
+controllers and one for yourself, and press *Preview* to hear them. The voices are English and
+say the calls in English; the panel writes them in the game's language. VCTK (British) and
 LibriTTS-R (American) hold many speakers in one download: pick a different speaker for yourself,
 and with *A different controller at each station* the tower, approach and GCA each talk with
 their own. Piper voices (`.onnx` with its `.onnx.json`) put into the voices folder by hand are

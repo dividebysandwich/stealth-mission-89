@@ -173,14 +173,14 @@ impl PlayerNotices {
         };
         for p in new.iter().filter(|p| p.id != me) {
             if here(new, p.id) && !here(old, p.id) {
-                self.push(stealth_i18n::tf!("notice-joined", pilot = p.name.as_str()));
+                self.push(stealth_i18n::ts!("notice-joined", pilot = p.name.as_str()));
             }
         }
         for p in old.iter().filter(|p| p.id != me) {
             if here(old, p.id) && !here(new, p.id) {
                 let dropped = new.iter().any(|q| q.id == p.id);
                 let id = if dropped { "notice-lost-connection" } else { "notice-left" };
-                self.push(stealth_i18n::tf!(id, pilot = p.name.as_str()));
+                self.push(stealth_i18n::ts!(id, pilot = p.name.as_str()));
             }
         }
     }
@@ -220,38 +220,44 @@ struct Line {
     ink: u8,
 }
 
-/// `s` broken into lines `width` pixels wide at most, between words where it can. Measured,
-/// not counted: a Chinese or Japanese character is wider than a letter.
+/// Whether a line may break between `a` and `b`: after a space, and next to a Chinese or
+/// Japanese character (they are written without spaces), though not before the marks that stay
+/// with what they follow. Never inside a number or a callsign.
+fn may_break(a: char, b: char) -> bool {
+    let wide = |c| matches!(c, '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ff00}'..='\u{ff60}');
+    let clings = "、。，．：；！？）」』ーっゃゅょァィゥェォッャュョ・".contains(b);
+    b != ' ' && (a == ' ' || (wide(a) || wide(b)) && !clings)
+}
+
+/// `s` broken into lines `width` pixels wide at most, where `may_break`. Measured, not
+/// counted: a Chinese or Japanese character is wider than a letter.
 fn wrap(s: &str, width: f32) -> Vec<String> {
-    let fits = |s: &str| stroke_width(s, GLYPH) <= width;
+    // (The spaces a line ends with take no room.)
+    let fits = |s: &str| stroke_width(s.trim_end(), GLYPH) <= width;
     if fits(s) {
         return vec![s.to_string()];
     }
     let mut lines = Vec::new();
     let mut line = String::new();
-    // At each space: two of them stay two (after the radio menu's keys).
-    for word in s.split(' ') {
-        let next = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-        if fits(&next) {
-            line = next;
-            continue;
-        }
-        if !line.is_empty() {
+    let breaks = s.char_indices().zip(s.chars().skip(1)).filter(|&((_, a), b)| may_break(a, b));
+    let ends = breaks.map(|((i, a), _)| i + a.len_utf8()).chain([s.len()]);
+    let mut start = 0;
+    for end in ends {
+        let piece = &s[start..end];
+        start = end;
+        if !line.is_empty() && !fits(&format!("{line}{piece}")) {
             lines.push(std::mem::take(&mut line).trim_end().to_string());
         }
-        // Longer than a line (Chinese and Japanese have no spaces): cut, a character a line
-        // at least.
-        let mut rest = word;
-        while !fits(rest) {
-            let ends = rest.char_indices().map(|(i, c)| i + c.len_utf8());
-            let end = ends
-                .take_while(|&e| fits(&rest[..e]))
+        line.push_str(piece);
+        // Longer than a line by itself: cut, a character a line at least.
+        while !fits(&line) {
+            let ends = line.char_indices().map(|(i, c)| i + c.len_utf8());
+            let cut = ends
+                .take_while(|&e| fits(&line[..e]))
                 .last()
-                .unwrap_or_else(|| rest.chars().next().map_or(rest.len(), char::len_utf8));
-            lines.push(rest[..end].to_string());
-            rest = &rest[end..];
+                .unwrap_or_else(|| line.chars().next().map_or(line.len(), char::len_utf8));
+            lines.push(line.drain(..cut).collect());
         }
-        line = rest.to_string();
     }
     if !line.is_empty() || lines.is_empty() {
         lines.push(line);
@@ -649,6 +655,13 @@ mod tests {
         assert!(cjk.len() > 1 && cjk.iter().all(|l| stroke_width(l, GLYPH) <= LINE), "{cjk:?}");
         assert_eq!(cjk.concat(), "掩护我".repeat(20));
         assert!(cjk[0].chars().count() < wrap(&"a".repeat(60), LINE)[0].len(), "{cjk:?}");
+        // Japanese: a number stays whole, a comma with what it follows, and what comes after a
+        // space fills the rest of the line.
+        assert_eq!(wrap("方位141", letters(4)), ["方位", "141"]);
+        assert_eq!(wrap("了解、", stroke_width("了解", GLYPH)), ["了", "解、"]);
+        assert_eq!(wrap("ab 掩护我", letters(6))[0], "ab 掩护");
+        let bogey = wrap("ボギー・ドープ", stroke_width("ボギー", GLYPH));
+        assert_eq!(bogey, ["ボ", "ギー・", "ドープ"]);
         let m = Notice { from: Some("BOB".into()), text: "x ".repeat(40), own: false, age: 0.0 };
         let l = lines(&[m]);
         assert!(l.len() > 1 && l.iter().all(|l| stroke_width(&l.text, GLYPH) <= LINE));
