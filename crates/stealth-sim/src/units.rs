@@ -340,7 +340,7 @@ mod tests {
     fn units_build_the_tables() {
         let t = shipped();
         assert_eq!(t.threats.len(), 29);
-        assert_eq!(t.aircraft.len(), 66);
+        assert_eq!(t.aircraft.len(), 67);
         // The Su-27 family's Su-33 and Su-30SM, appended, and the Su-35 on its own model.
         assert_eq!(t.aircraft[crate::ai_missions::SU33 as usize].name, "Su-33");
         assert_eq!(t.aircraft[crate::ai_missions::SU30 as usize].name, "Su-30SM");
@@ -370,6 +370,11 @@ mod tests {
         // The Typhoon, appended.
         let typhoon = &t.aircraft[crate::ai_missions::TYPHOON as usize];
         assert_eq!((typhoon.name.as_str(), typhoon.model), ("Typhoon", 205));
+        // The A-4E, appended, and the Hornets.
+        let a4 = &t.aircraft[crate::ai_missions::A4 as usize];
+        assert_eq!((a4.name.as_str(), a4.model), ("A-4E", 211));
+        assert_eq!(t.aircraft[crate::ai_missions::F18 as usize].model, 26);
+        assert_eq!(t.aircraft[crate::ai_missions::F18D as usize].model, 3);
         // The blue F-14 (units.ron `f14_blue`): the friendly one, model 5.
         let f14 = &t.aircraft[crate::ai_missions::F14 as usize];
         assert_eq!((f14.model, f14.radar), (5, -1));

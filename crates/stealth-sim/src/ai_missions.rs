@@ -45,6 +45,11 @@ pub const RAFALE: i32 = 64;
 /// The Typhoon: the AI's friendly Eurofighter Typhoon (units.ron `typhoon`, appended), flown by
 /// players too.
 pub const TYPHOON: i32 = 65;
+/// The AI's friendly F/A-18C and F/A-18D Hornets (units.ron `f18`, `f18d`).
+pub const F18: i32 = 8;
+pub const F18D: i32 = 10;
+/// The A-4E Skyhawk (units.ron `a4`, appended), flown by the AI only.
+pub const A4: i32 = 66;
 /// The eras' Su-24M Fencer (units.ron `su24`, appended), a low-level strike jet.
 pub const SU24: i32 = 56;
 /// The Su-27 family's later fighters: the Su-35, the Su-33 and the Su-30SM (units.ron `su35`,

@@ -922,23 +922,92 @@ def su27():
     return flanker("su27")
 
 
-def f18(two_seat=False):
-    g = loft([(8.5, 0.1, 0, 0), (7.6, 0.1, 0.33, 0.33), (6.0, 0.15, 0.55, 0.6), (4.0, 0.2, 0.65, 0.72), (1.5, 0.15, 0.95, 0.65),
-              (-2.0, 0.1, 1.05, 0.6), (-5.6, 0.1, 0.95, 0.55), (-6.9, 0.1, 0.85, 0.5)], GREY_B, n=8, power=2.6)
-    g.add(loft([(8.5, 0.1, 0, 0), (7.6, 0.1, 0.33, 0.33), (6.9, 0.12, 0.45, 0.47)], RADOME, n=8))
+def narrowed(x, root, k):
+    """`x` with what is beyond `root` of the centreline drawn in by `k`: a contributed model's
+    wing wider than the aircraft's."""
+    return x if abs(x) <= root else math.copysign(root + (abs(x) - root) * k, x)
+
+
+# Contributed model (assets-src/blend/f18c.blend, by JustMob): the F/A-18C in the game's model
+# units about a tenth long, with its nose forward and its landing gear beside it; scaled to
+# 17.07 m here. Its wing (alone: the tail's span is right) is drawn a good third too wide and is
+# drawn in to 11.43 m over the launch rails, which gives the leading edge its 20 degrees too.
+F18_BLEND = os.path.join(ROOT, "assets-src", "blend", "f18c.blend")
+F18_SCALE = 17.07 / 312.256
+F18_WING = (24.0, -80.0, 0.638)
+# The lowest wheel (z of the file), and the right nozzle's exit (x, y, centre's height, radius).
+F18_WHEELS = -17.388
+F18_NOZZLE = (7.3, -155.0, 20.5, 5.7)
+# The gear's paints: its legs, the tyres and the hubs.
+F18_GEAR = {None: GREY_B, "Material.014": GREY_B, **{f"Material.{n:03}": DARK for n in (17, 19, 21, 23)},
+            **{f"Material.{n:03}": GREY_L for n in (18, 20, 22, 24)}}
+
+
+def f18():
+    """The F/A-18C, and the F/A-18D drawn as it."""
+    k = F18_SCALE
+    root, aft, narrow = F18_WING
+    # On its wheels at `F18_GROUND`.
+    to = lambda p: Vector((p.x * k, p.y * k, (p.z - F18_WHEELS) * k + F18_GROUND))
+    wing_in = lambda p: Vector((narrowed(p.x, root, narrow), p.y, p.z)) if p.y > aft else p
+    nose, right = ["FrontLandingGear", "Wheels"], ["Right Landing Gear", "Wheel"]
+    faces = mklib.contributed(F18_BLEND, ["aircraft_026_lod0"] + nose + right, named=True)
+    g = mklib.painted(faces["aircraft_026_lod0"], {227: GREY_B, 144: CANOPY, 238: DARK, 239: BLACK},
+                      lambda p: to(wing_in(p)))
+    gear = Geo()
+    for name in nose:
+        gear.add(mklib.painted(faces[name], F18_GEAR, to))
+    # The file's left main leg stands further in than its right one: the right one for both.
+    for name in right:
+        gear.add(mirror(mklib.painted(faces[name], F18_GEAR, to)))
+    fl = Geo()
+    nx, ny, nz, nr = F18_NOZZLE
+    c = to(Vector((nx, ny, nz)))
     for s in (-1, 1):
-        g.add(box_intake(s * 1.15, 1.6, -1.6, -0.35, 0.38, 0.45, slant=-0.4))
-        g.add(nozzle(s * 0.55, -6.8, 0.1, 0.5, 1.0))
-    g.add(canopy(6.3, 2.6 if two_seat else 3.6, 0.8, 0.42, 0.5))
-    g.add(wing((0.5, 6.0, 0.25), 6.0, (1.3, 0.6, 0.2), 1.0, GREY_B, t=0.03))
-    g.add(wing((1.2, 0.6, 0.15), 4.0, (6.1, -2.2, 0.1), 1.5, GREY_B, t=0.05))
-    g.add(wing((1.0, -4.9, 0.0), 2.8, (3.4, -6.8, -0.1), 1.3, GREY_B, t=0.05))
-    for s in (-1, 1):
-        g.add(wing((s * 1.0, -2.2, 0.75), 3.2, (s * 2.1, -4.4, 3.5), 1.4, GREY_B, t=0.05, vertical=True, mirror=False))
-        g.add(missile(s * 6.3, -0.6, 0.1, 3.0))
-    fl = Geo().add(flame(0.55, -7.8, 0.1, 0.45, 3.0)).add(flame(-0.55, -7.8, 0.1, 0.45, 3.0))
-    gear = tricycle(F18_GROUND, (4.0, -0.5, 0.28, True), (-1.4, 1.3, -0.8, 1.55, 0.38), GREY_B)
-    return Craft(g, (-6.3, -3.0, 0.1), (6.3, -3.0, 0.1), [(-2.1, -5.0, 3.5), (2.1, -5.0, 3.5)], fl, gear=gear)
+        # The hot turbine face inside the nozzle, and the afterburner's plume behind it.
+        g.add(frustum((s * c.x, c.y + 0.4, c.z), (s * c.x, c.y + 0.3, c.z), nr * k * 0.8, nr * k * 0.8, FLAME, 8, caps=True))
+        fl.add(flame(s * c.x, c.y, c.z, nr * k, 3.0))
+    tip = to(wing_in(Vector((150.3, -60.0, 23.0))))
+    fins = [(s * 37 * k, -107 * k, to(Vector((0, 0, 69))).z) for s in (-1, 1)]
+    return Craft(g, (-tip.x, tip.y, tip.z), tuple(tip), fins, fl, gear=gear)
+
+
+# Contributed model (assets-src/blend/a4e.blend, by JustMob): the A-4E Skyhawk at about a fifth of
+# its size with the nose towards -y; turned round and scaled to 12.22 m here, its wing and
+# tailplane, drawn a seventh too wide, drawn in to the wing's 8.38 m.
+A4_BLEND = os.path.join(ROOT, "assets-src", "blend", "a4e.blend")
+A4_SCALE = 12.22 / 2.537
+A4_WING = (0.25, 0.835)
+# z of the ground under the wheels (`gear_depth` in src/aircraft.rs), the nose wheel's lowest
+# point and how far the main wheels hang above it (z of the file).
+A4_GROUND = -2.45
+A4_WHEELS = -0.363
+A4_MAIN_UP = 0.029
+# The tail pipe's end (y, centre's height, radius of the file).
+A4_NOZZLE = (1.30, 0.21, 0.075)
+A4_GEAR = {228: GREY, 238: DARK}
+
+
+def a4():
+    k = A4_SCALE
+    to = lambda p: Vector((-narrowed(p.x, *A4_WING) * k, -p.y * k, (p.z - A4_WHEELS) * k + A4_GROUND))
+    nose = ["Cube.002", "Cube.005", "Cube.006"]
+    main = ["Cube.001", "Cube.003", "Cube.004", "Cube.007", "Cube.008", "Cube.009"]
+    faces = mklib.contributed(A4_BLEND, ["Cube"] + nose + main)
+    g = mklib.painted(faces["Cube"], {228: GREY, 144: CANOPY, 238: DARK, 239: BLACK}, to)
+    # The J52 has no afterburner: only its hot turbine face up the tail pipe.
+    ny, nz, nr = A4_NOZZLE
+    c = to(Vector((0, ny - 0.06, nz)))
+    g.add(frustum((0, c.y + 0.1, c.z), (0, c.y, c.z), nr * k * 0.7, nr * k * 0.7, FLAME, 8, caps=True))
+    gear = Geo()
+    for name in nose:
+        gear.add(mklib.painted(faces[name], A4_GEAR, to))
+    # The main legs down to the nose wheel's ground.
+    for name in main:
+        gear.add(mklib.painted(faces[name], A4_GEAR, lambda p: to(p - Vector((0, 0, A4_MAIN_UP)))))
+    tip = max((to(p) for pts, _ in faces["Cube"] for p in pts), key=lambda p: p.x)
+    fin = max((to(p) for pts, _ in faces["Cube"] for p in pts), key=lambda p: p.z)
+    return Craft(g, (-tip.x, tip.y, tip.z), tuple(tip), [tuple(fin)], gear=gear)
 
 
 def mig25():
@@ -4390,7 +4459,7 @@ def wreck():
 BUILDERS = {
     0: mig25,
     2: mig19,
-    3: lambda: f18(two_seat=True),
+    3: f18,
     4: il28,
     5: f14,
     6: an72,
@@ -4430,6 +4499,7 @@ BUILDERS = {
     # The first model numbered after the hundred (tools/models/model_files.py).
     200: rafale,
     205: typhoon,
+    211: a4,
 }
 STORES = {1: air_missile, 10: maverick, 11: supply_drop, 12: bomb, 15: sam_missile, 44: wreck}
 # The strike missiles the AI flies as aircraft (stores.py): Iskander, Kh-101, FP-7, Flamingo,

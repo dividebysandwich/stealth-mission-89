@@ -183,19 +183,22 @@ fn a_cap_holds_its_minutes_then_flies_on() {
 fn an_attack_destroys_its_target_and_the_aircraft_flies_on() {
     let b = world(CE).objects[field(CE, true)];
     let (x, y) = (b.x + 30 * KM, b.y + 20 * KM);
-    let target = tanks(2, Side::Red, x + 15 * KM, y, 1);
-    let mut f = jet(3, Side::Blue, x, y, "a10");
-    f.route = vec![
-        Waypoint { action: Action::Attack(TargetRef::Unit(2)), ..Waypoint::at(x + 10 * KM, y) },
-        Waypoint::at(x - 20 * KM, y),
-    ];
-    let m = mission(CE, vec![target, f]);
-    let mut s = sim(&m);
-    run(&mut s, 900, |s, _| custom(s).air[0].next == 1);
-    let k = custom(&s).ground[0].units[0] as usize;
-    assert!(s.units()[k].destroyed, "the tank stands");
-    assert_eq!(custom(&s).air[0].next, 1);
-    assert!(s.objectives().primary_done, "the primary target is done");
+    // The A-10, and the AI-only A-4E and F/A-18C.
+    for ty in ["a10", "a4", "f18"] {
+        let target = tanks(2, Side::Red, x + 15 * KM, y, 1);
+        let mut f = jet(3, Side::Blue, x, y, ty);
+        f.route = vec![
+            Waypoint { action: Action::Attack(TargetRef::Unit(2)), ..Waypoint::at(x + 10 * KM, y) },
+            Waypoint::at(x - 20 * KM, y),
+        ];
+        let m = mission(CE, vec![target, f]);
+        let mut s = sim(&m);
+        run(&mut s, 900, |s, _| custom(s).air[0].next == 1);
+        let k = custom(&s).ground[0].units[0] as usize;
+        assert!(s.units()[k].destroyed, "{ty}: the tank stands");
+        assert_eq!(custom(&s).air[0].next, 1, "{ty}");
+        assert!(s.objectives().primary_done, "{ty}: the primary target is done");
+    }
 }
 
 #[test]

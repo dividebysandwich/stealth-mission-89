@@ -345,6 +345,8 @@ pub fn gear_depth(model: i32) -> Option<f32> {
         37 => Some(F35C_LIFT),
         200 => Some(RAFALE_LIFT),
         205 => Some(TYPHOON_LIFT),
+        // The A-4E (tools/models/aircraft.py `A4_GROUND`).
+        211 => Some(2.45),
         79 | 81 => Some(FA18E_LIFT),
         27 => Some(A6_LIFT),
         5 => Some(F14_LIFT),
@@ -387,6 +389,7 @@ pub fn landing_light(model: i32) -> Vec3 {
         37 => f35c_point(0.0, 4.0, -0.80) - Vec3::Y * F35C_LIFT,
         200 => rafale_point(0.0, 3.6, -1.15) - Vec3::Y * RAFALE_LIFT,
         205 => typhoon_point(0.0, 5.75, -1.55) - Vec3::Y * TYPHOON_LIFT,
+        211 => Vec3::new(0.0, -1.15, -3.6),
         79 | 81 => fa18e_point(0.0, 5.75, -0.50) - Vec3::Y * FA18E_LIFT,
         27 => a6_point(0.0, 2.25, -1.00) - Vec3::Y * A6_LIFT,
         5 => f14_point(0.0, 4.95, -0.85) - Vec3::Y * F14_LIFT,
@@ -1861,7 +1864,7 @@ fn ai_engine_exits(model: i32) -> &'static [Vec3] {
         // MiG-19.
         2 => &const { pair(0.29, 0.07, 5.21) },
         // F/A-18D and C.
-        3 | 26 => &const { pair(0.55, 0.10, 7.85) },
+        3 | 26 => &const { pair(0.40, 0.42, 7.87) },
         // Il-28.
         4 => &const { pair(3.0, 0.10, 3.18) },
         // An-72: over the wing.
@@ -1894,6 +1897,8 @@ fn ai_engine_exits(model: i32) -> &'static [Vec3] {
         31 => &const { pair(0.62, -0.05, 10.05) },
         // Su-25.
         33 => &const { pair(0.90, -0.05, 4.60) },
+        // A-4E.
+        211 => &const { single(0.31, 5.40) },
         // Su-35, Su-33, Su-30.
         38 => &const { pair(1.18, -0.17, 8.35) },
         39 => &const { pair(1.18, -0.17, 9.28) },

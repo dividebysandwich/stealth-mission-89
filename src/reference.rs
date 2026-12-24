@@ -238,7 +238,8 @@ pub(crate) struct Entry {
 fn years_of(name: &str) -> Years {
     let (from, to) = match name {
         "F-15 Eagle" => (1976, None),
-        "F/A-18 Hornet" => (1983, None),
+        "F/A-18C Hornet" => (1983, None),
+        "A-4E Skyhawk" => (1956, Some(2003)),
         "F/A-18D Hornet" => (1988, None),
         "F-4E Phantom II" => (1960, None),
         "EF-111 Raven" => (1981, Some(1998)),
@@ -386,14 +387,15 @@ impl Entry {
 }
 
 /// The AI's aircraft, drones and missiles: (name, type, side, model number), the model in
-/// aircraft.glb, or from 100 in drones.glb (`sim_render::model_file`).
-const FLIGHTS: [(&str, Category, Side, u16); 42] = {
+/// the file holding it (`model_files::file_of`).
+const FLIGHTS: [(&str, Category, Side, u16); 43] = {
     use Category::{Aircraft as A, Drone as D, Helicopter as H, Missile as M};
     use Side::{Blue as B, Red as R};
     [
         ("F-15 Eagle", A, B, 21),
-        ("F/A-18 Hornet", A, B, 26),
+        ("F/A-18C Hornet", A, B, 26),
         ("F/A-18D Hornet", A, B, 3),
+        ("A-4E Skyhawk", A, B, 211),
         ("EF-111 Raven", A, B, 29),
         ("MiG-17 Fresco", A, R, 18),
         ("MiG-19 Farmer", A, R, 2),

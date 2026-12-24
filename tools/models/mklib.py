@@ -385,13 +385,13 @@ def outward(faces):
     return out
 
 
-def contributed(path, names):
+def contributed(path, names, named=False):
     """The meshes of a contributor's file as they stand in it: for each object of `names`, its
     faces [(points, palette number)] in the file's world space, modifiers (a mirror) applied.
     The objects' own scales and their parents' only count once they are in a scene, so they
     are linked for the reading; a mirrored (negative) scale turns the faces round, and closed
     pieces are turned to point out (`outward`). A material `pal_NNN[.00x]` gives the number,
-    none gives None."""
+    none gives None; `named`: any other material its name."""
     before = {x.as_pointer() for x in bpy.data.materials}
     with bpy.data.libraries.load(path) as (src, dst):
         missing = [n for n in names if n not in src.objects]
@@ -409,7 +409,8 @@ def contributed(path, names):
         me = ev.to_mesh()
         world = ob.matrix_world.copy()
         flip = world.determinant() < 0
-        pal = [int(m.name[4:7]) if m is not None and m.name.startswith("pal_") else None for m in me.materials]
+        pal = [None if m is None else int(m.name[4:7]) if m.name.startswith("pal_") else m.name if named else None
+               for m in me.materials]
         pts = [world @ v.co for v in me.vertices]
         faces = []
         for f in me.polygons:

@@ -137,6 +137,9 @@
         // The Eurofighter Typhoon, a player's aircraft, flown by the AI on patrols and strikes too
         // (appended).
         (id: "typhoon", name: "Typhoon", nato: "Typhoon", mach: 2.0, radius_km: 1390, agility: 5, radar: "friendly", model: 205, from: 2003),
+        // The A-4E Skyhawk, the carriers' and Israel's light attack jet (appended), flown by the
+        // AI only: JustMob's model. In service from the first A-4s on.
+        (id: "a4", name: "A-4E", nato: "Skyhawk", mach: 0.88, radius_km: 1000, agility: 4, radar: "friendly", model: 211, from: 1956, to: 2003),
     ],
     // `family`: Sam, Air (air-to-air), Ground (air-to-ground), or Special with the game values
     // given directly (`lock`, `speed`, `turn`). `seeker`: RearIr, Ir, Command, SemiActive,

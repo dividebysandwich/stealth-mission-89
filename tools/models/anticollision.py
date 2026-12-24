@@ -70,6 +70,7 @@ LIGHTS = {
     37: [(SINGLE, "fin")],  # F-35C: strobes on both fin tips
     200: [(SINGLE, "fin")],  # Rafale
     205: [(SINGLE, "fin")],  # Typhoon
+    211: [(BEACON, "top", -32), (BEACON, "bottom", 0)],  # A-4E
     79: [(SINGLE, "fin")],  # F/A-18E: strobes on both fin tips
     81: [(SINGLE, "fin")],  # EA-18G: the same
     76: [(BEACON, "top", -32), (BEACON, "bottom", 0), (DOUBLE, "wingtips")],  # AC-130

@@ -4857,7 +4857,8 @@ East, DS Desert Storm, CU Cuba, KO Korea, UA Ukraine, GF Gulf of Finland, SG Suw
 | <img src="images/units/ac_uh60.png" width="200"> | **UH-60 Black Hawk** | Friendly rescue helicopter (chapter 7.10). |
 | <img src="images/units/ac_geran2.png" width="200"> | **Geran-2** (Shahed-136) | Attack drone (Ukraine). Piston engine and pusher propeller, about 185 km/h, low. No radar, unarmed: it flies straight at its target and dives into it. Shown on the TAC display as an open delta. |
 | <img src="images/units/ac_geran3.png" width="200"> | **Geran-3** (Shahed-238) | The jet version: about 600 km/h, flies higher. Otherwise like the Geran-2. |
-| <img src="images/units/ac_f18.png" width="200"> | **F/A-18 Hornet** | Friendly fighter. No threat. LB, ME, NC, PG, CE, UA, GF. |
+| <img src="images/units/ac_f18.png" width="200"> | **F/A-18C/D Hornet** | Friendly fighter. No threat. LB, ME, NC, PG, CE, GF. In the Modern era's campaigns it flies patrols and strikes, defending itself with AMRAAMs and Sidewinders. |
+| <img src="images/units/ac_a4.png" width="200"> | **A-4E Skyhawk** | Friendly light attack jet of the carriers and of Israel. No threat. The Vietnam era of VN, CU, KO and ME, where it flies the campaign's strikes too, with a pair of Sidewinders. |
 | <img src="images/units/ac_f15.png" width="200"> | **F-15 Eagle** | Friendly fighter. No threat. DS. |
 | <img src="images/units/ac_a10.png" width="200"> | **A-10 Thunderbolt II** | Friendly ground attack aircraft. No threat. DS. |
 

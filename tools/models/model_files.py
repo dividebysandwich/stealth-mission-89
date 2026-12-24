@@ -44,6 +44,7 @@ BLUE = {
     81,  # EA-18G
     200,  # Rafale
     205,  # Typhoon
+    211,  # A-4E
 }
 RED = {
     0,  # MiG-25

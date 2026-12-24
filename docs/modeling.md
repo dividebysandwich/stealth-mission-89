@@ -532,7 +532,9 @@ turning radar part) and the M48 Chaparral
 (`aaa_154`, `chaparral.blend`; the four MIM-72 on its rails are the Sidewinder's store model,
 each hidden once fired) in `air_defence.py`; the MiG-29 (`aircraft_016`, `mig29.blend`) and the Su-27 family (`su27.blend`, the
 variants side by side in one file: the Su-27 `aircraft_022`, Su-35 `038`, Su-33 `039` and Su-30SM
-`040`; its Su-30MKK is not used) in `aircraft.py`; the Tomahawk (`aircraft_097`, `tomahawk.blend`) and the SM-6 with its booster and
+`040`; its Su-30MKK is not used), the F/A-18C (`f18c.blend`: `aircraft_026`, and the F/A-18D
+`aircraft_003` drawn as it) and the A-4E (`aircraft_211`, `a4e.blend`), both with their landing gear
+and their wings drawn in to the real span (`narrowed`), in `aircraft.py`; the Tomahawk (`aircraft_097`, `tomahawk.blend`) and the SM-6 with its booster and
 without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) the R-77 (`aircraft_041`,
 `r77.blend`, drawn in flight) and the ALARM (`aircraft_042`, `alarm.blend`, the Tornado's store) in
 `stores.py`; the Arleigh
