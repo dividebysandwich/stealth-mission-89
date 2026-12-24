@@ -146,4 +146,5 @@ kg-pan = Privire în jur (ținut), ca mouse-ul
 kg-mouse-look = Privire în jur cu mouse-ul (ținut; afară: camera orbitează), rotița face zoom
 kg-click-control = Apăsarea comutatorului sau butonului din carlingă, sau a filei planșetei, de sub cursorul mouse-ului
 kg-ptt = Radio, țineți apăsat pentru a vorbi (multiplayer)
+kg-voice-command = Comandă vocală, țineți apăsat și spuneți comanda
 kg-radio-menu = Meniu radio: coechipier, AWACS, ATC, echipaj (1-4, apoi 1-7)

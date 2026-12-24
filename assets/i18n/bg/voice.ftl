@@ -43,3 +43,48 @@ vr-pilot = Пилот { $id }
 vr-on-radio = { $name } в радиото
 vr-transmitting = Предава
 vr-microphone = Микрофон: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Слушам...
+vo-not-an-order = Глас: това не е команда
+vo-heard = Глас: „{ $words }“ не е команда
+vo-nothing-heard = Глас: нищо не се чу
+vo-unavailable = Глас: „{ $order }“ не може да се повика сега
+vo-no-model = Гласови команди: изтеглете говорния модел от ОПЦИИ > ЗВУК
+vo-error = Гласови команди: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Кула
+# OPTIONS > SOUND.
+vo-section = Гласови команди
+vo-privacy = Разпознава се на вашия компютър: гласът ви не се изпраща никъде
+vo-installed = Говорен модел: Whisper tiny
+vo-download = ИЗТЕГЛЯНЕ НА ГОВОРНИЯ МОДЕЛ ({ $size } МБ)
+    .facts =
+        Whisper tiny на OpenAI, от huggingface.co/onnx-community
+        Проверява се преди употреба
+vo-downloading = Изтегля се говорният модел
+vo-failed = Изтеглянето не успя: { $error }
+vo-delete =
+    .facts = Премахва файловете на говорния модел (пита отново)
+vo-mode-off = Изключено
+    .facts = Командите се избират само от радиоменюто
+vo-mode-key = Натисни и говори
+    .facts =
+        Задръжте клавиша за гласови команди ({ $key } или зададен към него бутон на джойстик или VR), кажете командата и пуснете
+        Кажете реда от радиоменюто, самостоятелно или след този, когото викате: „Втори, прикривай ме“
+vo-mode-auto = Автоматично
+    .facts =
+        Кажете команда по всяко време: приема се, когато направите пауза
+        Най-добре със слушалки с микрофон; докато радиото говори, не се слуша
+        Клавишът за гласови команди също работи
+vo-english = Гласови команди на английски
+    .facts = Казвайте командите на английски, какъвто и да е езикът на играта
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = СПИСЪК С КОМАНДИ
+    .facts = Всички фрази, които можете да кажете, на разпознавания език
+vo-list-intro = Кажете фраза самостоятелно или след името на този, когото викате. Предлаганите команди зависят от самолета и обстановката.
+vo-list-language = Език на командите: { $language }
+vo-list-callers = Можете да започнете с: { $names }
+vo-list-to-pilot = Екипаж: вашият пилот
+vo-list-to-seat = Екипаж: другото място

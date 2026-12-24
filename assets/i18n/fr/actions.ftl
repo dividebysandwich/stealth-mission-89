@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod vers le casque
 action-kneeboard = Planchette
 action-hide-controls = Masquer / afficher le manche et la manette des gaz
 action-chat = Chat
+action-voice-command = Ordre vocal
 action-camera-zoom-in = Zoom avant de la caméra
 action-camera-zoom-out = Zoom arrière de la caméra
 action-slew-left = Curseur à gauche

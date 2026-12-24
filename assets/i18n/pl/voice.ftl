@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } w radiu
 vr-transmitting = Nadawanie
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Słucham...
+vo-not-an-order = Głos: to nie rozkaz
+vo-heard = Głos: "{ $words }" to nie rozkaz
+vo-nothing-heard = Głos: nic nie słychać
+vo-unavailable = Głos: "{ $order }" nie można teraz nadać
+vo-no-model = Rozkazy głosowe: pobierz model mowy w Opcje > Dźwięk
+vo-error = Rozkazy głosowe: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Wieża
+# OPTIONS > SOUND.
+vo-section = Rozkazy głosowe
+vo-privacy = Rozpoznawanie na twoim komputerze: twój głos nie jest nigdzie wysyłany
+vo-installed = Model mowy: Whisper tiny
+vo-download = POBIERZ MODEL MOWY ({ $size } MB)
+    .facts =
+        Whisper tiny od OpenAI, z huggingface.co/onnx-community
+        Sprawdzany przed użyciem
+vo-downloading = Pobieranie modelu mowy
+vo-failed = Pobieranie nie powiodło się: { $error }
+vo-delete =
+    .facts = Usuwa pliki modelu mowy (zapyta ponownie)
+vo-mode-off = Wył.
+    .facts = Rozkazy wybiera się tylko w menu radiowym
+vo-mode-key = Naciśnij i mów
+    .facts =
+        Przytrzymaj klawisz rozkazu głosowego ({ $key } lub przypisany do niego przycisk joysticka albo VR), wypowiedz rozkaz, puść
+        Wypowiedz pozycję z menu radiowego, samą lub po tym, kogo wywołujesz: "Dwójka, osłaniaj mnie"
+vo-mode-auto = Automatycznie
+    .facts =
+        Wypowiedz rozkaz w dowolnej chwili: zostanie przyjęty, gdy zrobisz pauzę
+        Najlepiej używać słuchawek z mikrofonem; gdy mówi radio, nic nie jest nasłuchiwane
+        Klawisz rozkazu głosowego też działa
+vo-english = Rozkazy głosowe po angielsku
+    .facts = Wypowiadaj rozkazy po angielsku niezależnie od języka gry
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LISTA KOMEND
+    .facts = Wszystkie zdania, które można powiedzieć, w rozpoznawanym języku
+vo-list-intro = Powiedz samo zdanie albo poprzedź je nazwą wywoływanego. Dostępne rozkazy zależą od samolotu i sytuacji.
+vo-list-language = Język rozkazów: { $language }
+vo-list-callers = Można zacząć od: { $names }
+vo-list-to-pilot = Załoga: twój pilot
+vo-list-to-seat = Załoga: drugie miejsce

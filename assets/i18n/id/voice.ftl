@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } di radio
 vr-transmitting = Memancar
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Mendengarkan...
+vo-not-an-order = Suara: bukan perintah
+vo-heard = Suara: "{ $words }" bukan perintah
+vo-nothing-heard = Suara: tidak ada yang terdengar
+vo-unavailable = Suara: "{ $order }" tidak bisa dipanggil sekarang
+vo-no-model = Perintah suara: unduh model ucapan di OPSI > SUARA
+vo-error = Perintah suara: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Menara
+# OPTIONS > SOUND.
+vo-section = Perintah suara
+vo-privacy = Dikenali di komputer Anda: suara Anda tidak dikirim ke mana pun
+vo-installed = Model ucapan: Whisper tiny
+vo-download = UNDUH MODEL UCAPAN ({ $size } MB)
+    .facts =
+        Whisper tiny dari OpenAI, dari huggingface.co/onnx-community
+        Diperiksa sebelum digunakan
+vo-downloading = Mengunduh model ucapan
+vo-failed = Unduhan gagal: { $error }
+vo-delete =
+    .facts = Menghapus berkas model ucapan (bertanya lagi)
+vo-mode-off = Mati
+    .facts = Perintah hanya dipilih di menu radio
+vo-mode-key = Tekan untuk bicara
+    .facts =
+        Tahan tombol perintah suara ({ $key }, atau tombol joystick atau VR yang ditetapkan untuknya), ucapkan perintah, lalu lepas
+        Ucapkan baris di menu radio, langsung atau setelah nama yang Anda panggil: "Dua, lindungi aku"
+vo-mode-auto = Otomatis
+    .facts =
+        Ucapkan perintah kapan saja: diterima saat Anda berhenti sejenak
+        Sebaiknya pakai headset; tidak ada yang didengarkan saat radio berbicara
+        Tombol perintah suara juga berfungsi
+vo-english = Perintah suara dalam bahasa Inggris
+    .facts = Ucapkan perintah dalam bahasa Inggris, apa pun bahasa gimnya
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = DAFTAR PERINTAH
+    .facts = Semua kalimat yang bisa diucapkan, dalam bahasa yang dikenali
+vo-list-intro = Ucapkan satu kalimat saja, atau setelah nama pihak yang Anda panggil. Perintah yang tersedia bergantung pada pesawat dan situasi.
+vo-list-language = Bahasa perintah: { $language }
+vo-list-callers = Bisa diawali dengan: { $names }
+vo-list-to-pilot = Awak: pilot Anda
+vo-list-to-seat = Awak: kursi lainnya

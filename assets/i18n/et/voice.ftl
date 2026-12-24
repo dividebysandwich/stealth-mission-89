@@ -43,3 +43,48 @@ vr-pilot = Piloot { $id }
 vr-on-radio = { $name } raadios
 vr-transmitting = Edastab
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Kuulan...
+vo-not-an-order = Hääl: see pole käsklus
+vo-heard = Hääl: „{ $words }“ pole käsklus
+vo-nothing-heard = Hääl: midagi ei kuuldud
+vo-unavailable = Hääl: kutset „{ $order }“ ei saa praegu teha
+vo-no-model = Häälkäsklused: laadi kõnemudel alla: Seaded > Heli
+vo-error = Häälkäsklused: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Torn
+# OPTIONS > SOUND.
+vo-section = Häälkäsklused
+vo-privacy = Tuvastatakse sinu arvutis: sinu häält ei saadeta kuhugi
+vo-installed = Kõnemudel: Whisper tiny
+vo-download = LAADI ALLA KÕNEMUDEL ({ $size } MB)
+    .facts =
+        OpenAI Whisper tiny, aadressilt huggingface.co/onnx-community
+        Kontrollitakse enne kasutamist
+vo-downloading = Kõnemudeli allalaadimine
+vo-failed = Allalaadimine ebaõnnestus: { $error }
+vo-delete =
+    .facts = Eemaldab kõnemudeli failid (küsib uuesti)
+vo-mode-off = Väljas
+    .facts = Käsklusi saab valida ainult raadiomenüüst
+vo-mode-key = Vajuta ja räägi
+    .facts =
+        Hoia all häälkäskluse klahvi ({ $key } või sellele määratud joysticki või VR-i nupp), ütle käsklus, lase lahti
+        Ütle raadiomenüü rida, üksi või pärast seda, keda kutsud: "Kaks, kata mind"
+vo-mode-auto = Automaatne
+    .facts =
+        Ütle käsklus mis tahes ajal: see võetakse vastu, kui teed pausi
+        Parim on peakomplekt; raadio rääkimise ajal midagi ei kuulata
+        Töötab ka häälkäskluse klahv
+vo-english = Häälkäsklused inglise keeles
+    .facts = Ütle käsklused inglise keeles, olenemata mängu keelest
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = KÄSKLUSTE LOEND
+    .facts = Kõik laused, mida saab öelda, tuvastatavas keeles
+vo-list-intro = Öelge lause üksi või kutsutava nime järel. Pakutavad käsklused sõltuvad lennukist ja olukorrast.
+vo-list-language = Käskluste keel: { $language }
+vo-list-callers = Võite alustada nii: { $names }
+vo-list-to-pilot = Meeskond: teie piloot
+vo-list-to-seat = Meeskond: teine koht

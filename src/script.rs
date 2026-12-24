@@ -9,7 +9,7 @@
 //! `msl<2:ViewChase` / `air<2:HudMode` = an enemy missile / an airborne aircraft within 2 km. The step `Screenshot` takes the
 //! `--screenshot` picture at that moment. `yaw=0.5` sets the rudder, `throttle=0.8` holds an
 //! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
-//! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
+//! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `order=1` / `order=0` the voice order key, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
 //! lock does), `lock=primary` / `lock=secondary` the mission's target object, `press=Gear` pushes the 3D-cockpit control bound to that action
 //! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
@@ -75,6 +75,8 @@ enum Step {
     ViewZoom(f32),
     /// Holds or releases the radio's push-to-talk (`talk=1`, `talk=0`).
     Talk(bool),
+    /// Holds or releases the voice order key (`order=1`, `order=0`).
+    Order(bool),
     /// Locks another player's aircraft by pilot id (`lockpilot=1`).
     LockPilot(u8),
     /// Locks the mission's primary (0) or secondary (1) target object (`lock=primary`,
@@ -136,6 +138,7 @@ struct Axes {
     mark: bool,
     magnify: Option<f32>,
     talk: bool,
+    order: bool,
     lock_pilot: Option<u8>,
     /// The mission target to lock, and when (the HUD's GND mode first: entering it drops the
     /// ground lock).
@@ -173,6 +176,8 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::ViewZoom(x.parse::<f32>().ok()?.max(1.0))
     } else if let Some(x) = what.strip_prefix("talk=") {
         Step::Talk(x.parse::<u8>().ok()? != 0)
+    } else if let Some(x) = what.strip_prefix("order=") {
+        Step::Order(x.parse::<u8>().ok()? != 0)
     } else if let Some(x) = what.strip_prefix("lockpilot=") {
         Step::LockPilot(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("lock=") {
@@ -311,6 +316,7 @@ fn apply(
         Step::Mark(t) => axes.mark = *t,
         Step::ViewZoom(z) => axes.magnify = Some(*z),
         Step::Talk(t) => axes.talk = *t,
+        Step::Order(t) => axes.order = *t,
         Step::LockPilot(k) => axes.lock_pilot = Some(*k),
         Step::LockTarget(k) => axes.lock_target = Some((*k, f32::NAN)),
         Step::Osb(side, slot) => axes.osb = Some((*side, *slot)),
@@ -537,6 +543,7 @@ fn run_script(
         view.magnify = m;
     }
     controls.talk |= script.axes.talk;
+    controls.voice_command |= script.axes.order;
     if script.axes.throttle.is_some() {
         controls.throttle = script.axes.throttle;
     }
@@ -558,6 +565,7 @@ fn step_name(s: &Step) -> String {
         Step::Mark(t) => format!("mark={}", *t as u8),
         Step::ViewZoom(z) => format!("zoom={z}"),
         Step::Talk(t) => format!("talk={}", *t as u8),
+        Step::Order(t) => format!("order={}", *t as u8),
         Step::LockPilot(k) => format!("lockpilot={k}"),
         Step::LockTarget(k) => format!("lock={}", if *k == 0 { "primary" } else { "secondary" }),
         Step::Osb(side, slot) => format!("osb={side:?} {slot}"),

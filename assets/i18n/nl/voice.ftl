@@ -43,3 +43,48 @@ vr-pilot = Piloot { $id }
 vr-on-radio = { $name } op de radio
 vr-transmitting = Zendt uit
 vr-microphone = Microfoon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Luistert...
+vo-not-an-order = Stem: geen bevel
+vo-heard = Stem: "{ $words }" is geen bevel
+vo-nothing-heard = Stem: niets gehoord
+vo-unavailable = Stem: "{ $order }" kan nu niet
+vo-no-model = Spraakbevelen: download het spraakmodel in Opties > Geluid
+vo-error = Spraakbevelen: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Toren
+# OPTIONS > SOUND.
+vo-section = Spraakbevelen
+vo-privacy = Herkend op uw computer: uw stem wordt nergens heen gestuurd
+vo-installed = Spraakmodel: Whisper tiny
+vo-download = SPRAAKMODEL DOWNLOADEN ({ $size } MB)
+    .facts =
+        Whisper tiny van OpenAI, van huggingface.co/onnx-community
+        Gecontroleerd voor gebruik
+vo-downloading = Spraakmodel wordt gedownload
+vo-failed = Download mislukt: { $error }
+vo-delete =
+    .facts = Verwijdert de bestanden van het spraakmodel (vraagt nogmaals)
+vo-mode-off = Uit
+    .facts = De bevelen worden alleen in het radiomenu gekozen
+vo-mode-key = Push-to-talk
+    .facts =
+        Houd de spraakbeveltoets ingedrukt ({ $key }, of een joystick- of VR-knop die eraan is gekoppeld), zeg het bevel, laat los
+        Zeg de regel uit het radiomenu, alleen of na wie u oproept: "Twee, dek me"
+vo-mode-auto = Automatisch
+    .facts =
+        Zeg op elk moment een bevel: dat wordt aangenomen zodra u pauzeert
+        Een headset werkt het best; terwijl de radio praat, wordt er niet geluisterd
+        De spraakbeveltoets werkt ook
+vo-english = Spraakbevelen in het Engels
+    .facts = Zeg de bevelen in het Engels, ongeacht de taal van het spel
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LIJST MET OPDRACHTEN
+    .facts = Alle zinnen die je kunt zeggen, in de herkende taal
+vo-list-intro = Zeg een zin alleen, of na de naam van wie je oproept. Welke bevelen er zijn hangt af van het toestel en de situatie.
+vo-list-language = Taal van de bevelen: { $language }
+vo-list-callers = Je kunt beginnen met: { $names }
+vo-list-to-pilot = Bemanning: je piloot
+vo-list-to-seat = Bemanning: de andere stoel

@@ -364,10 +364,20 @@ pub fn stroke_has(ch: char) -> bool {
 /// Advance of the stroke font in grid units (4 wide + 2 apart).
 const STROKE_ADVANCE: f32 = 6.0;
 
+/// Whether the stroke font or the outlines' draw `c`.
+fn drawn(c: char) -> bool {
+    c.is_ascii() || stroke_has(c) || stroke_has(capital(c)) || outlined(c)
+}
+
+/// Whether [`stroke_text`] draws all of `s` (accented letters without their accents, if need
+/// be): a Chinese character no game text has is in no font.
+pub fn stroke_draws(s: &str) -> bool {
+    stroke_safe(s).chars().all(drawn)
+}
+
 /// `s` with the characters neither font draws replaced by their letters without accents
 /// ("œ" -> "oe"); the others are left out when drawn.
 fn stroke_safe(s: &str) -> std::borrow::Cow<'_, str> {
-    let drawn = |c: char| c.is_ascii() || stroke_has(c) || stroke_has(capital(c)) || outlined(c);
     if s.chars().all(drawn) {
         return s.into();
     }

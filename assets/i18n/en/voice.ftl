@@ -45,3 +45,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } on the radio
 vr-transmitting = Transmitting
 vr-microphone = Microphone: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Listening...
+vo-not-an-order = Voice: not an order
+vo-heard = Voice: "{ $words }" is not an order
+vo-nothing-heard = Voice: nothing heard
+vo-unavailable = Voice: "{ $order }" can't be called now
+vo-no-model = Voice orders: download the speech model in Options > Sound
+vo-error = Voice orders: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Tower
+# OPTIONS > SOUND.
+vo-section = Voice orders
+vo-privacy = Recognized on your computer: your voice is not sent anywhere
+vo-installed = Speech model: Whisper tiny
+vo-download = DOWNLOAD THE SPEECH MODEL ({ $size } MB)
+    .facts =
+        OpenAI's Whisper tiny, from huggingface.co/onnx-community
+        Checked before it is used
+vo-downloading = Downloading the speech model
+vo-failed = Download failed: { $error }
+vo-delete =
+    .facts = Removes the speech model's files (asks again)
+vo-mode-off = Off
+    .facts = The orders are picked on the radio menu only
+vo-mode-key = Push-to-talk
+    .facts =
+        Hold the voice order key ({ $key }, or a joystick or VR button mapped to it), say the order, let go
+        Say the radio menu's line, alone or after who you call: "Two, cover me"
+vo-mode-auto = Automatic
+    .facts =
+        Give an order at any time: it is taken when you pause
+        A headset is best; nothing is heard while the radio talks
+        The voice order key works too
+vo-english = Voice orders in English
+    .facts = Say the orders in English whatever the game's language
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LIST OF COMMANDS
+    .facts = Every line you can say, in the language listened for
+vo-list-intro = Say a line alone, or after the name of who you call. Which orders are offered depends on the aircraft and the situation.
+vo-list-language = Language of the orders: { $language }
+vo-list-callers = You can start with: { $names }
+vo-list-to-pilot = Crew: your pilot
+vo-list-to-seat = Crew: the other seat

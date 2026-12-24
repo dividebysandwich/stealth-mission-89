@@ -1,6 +1,7 @@
-//! Downloading a voice from the catalogue, on its own thread: each file into `<file>.part`,
-//! checked against its SHA-256 and size, then renamed into place, the model last (a voice is
-//! only seen once it is whole). Cancelled or failed, the `.part` files go.
+//! Downloading a voice from the catalogue (or the speech recognition's model,
+//! `voice_command`), on its own thread: each file into `<file>.part`, checked against its
+//! SHA-256 and size, then renamed into place, the models last (a voice is only seen once it
+//! is whole). Cancelled or failed, the `.part` files go.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -20,36 +21,28 @@ pub enum State {
     Failed(String),
 }
 
-/// A download under way (or just over), shared with its thread.
-pub struct Download {
-    pub voice: &'static CatalogVoice,
+/// Files being fetched (or just done), shared with their thread.
+pub struct Transfer {
     pub total: u64,
     done: Arc<AtomicU64>,
     cancel: Arc<AtomicBool>,
     state: Arc<Mutex<State>>,
 }
 
-impl Download {
-    /// Starts fetching `voice` into `dir`.
-    pub fn start(voice: &'static CatalogVoice, dir: PathBuf) -> Self {
-        let urls: Vec<String> = voice.files.iter().map(|f| voice.url(f)).collect();
-        Self::start_from(voice, dir, urls)
-    }
-
-    /// From these addresses (one per file; tests serve them locally).
-    pub fn start_from(voice: &'static CatalogVoice, dir: PathBuf, urls: Vec<String>) -> Self {
+impl Transfer {
+    /// Fetches `files` into `dir`, each from its address in `urls`.
+    pub fn start(files: &'static [VoiceFile], dir: PathBuf, urls: Vec<String>) -> Self {
         let d = Self {
-            voice,
-            total: voice.size(),
+            total: files.iter().map(|f| f.size).sum(),
             done: Arc::default(),
             cancel: Arc::default(),
             state: Arc::new(Mutex::new(State::Running)),
         };
         let (done, cancel, state) = (d.done.clone(), d.cancel.clone(), d.state.clone());
         std::thread::Builder::new()
-            .name("voice download".into())
+            .name("download".into())
             .spawn(move || {
-                let result = fetch(voice, &dir, &urls, &done, &cancel);
+                let result = fetch(files, &dir, &urls, &done, &cancel);
                 let end = match result {
                     Ok(()) => State::Done,
                     Err(_) if cancel.load(Ordering::SeqCst) => State::Cancelled,
@@ -57,7 +50,7 @@ impl Download {
                 };
                 if end != State::Done {
                     // Nothing of it stays (the companions renamed before the model failed).
-                    for f in &voice.files {
+                    for f in files {
                         let _ = std::fs::remove_file(part(&dir, f));
                         let _ = std::fs::remove_file(dir.join(f.name));
                     }
@@ -89,12 +82,39 @@ impl Download {
     }
 }
 
+/// A voice's download under way (or just over).
+pub struct Download {
+    pub voice: &'static CatalogVoice,
+    transfer: Transfer,
+}
+
+impl std::ops::Deref for Download {
+    type Target = Transfer;
+
+    fn deref(&self) -> &Transfer {
+        &self.transfer
+    }
+}
+
+impl Download {
+    /// Starts fetching `voice` into `dir`.
+    pub fn start(voice: &'static CatalogVoice, dir: PathBuf) -> Self {
+        let urls: Vec<String> = voice.files.iter().map(|f| voice.url(f)).collect();
+        Self::start_from(voice, dir, urls)
+    }
+
+    /// From these addresses (one per file; tests serve them locally).
+    pub fn start_from(voice: &'static CatalogVoice, dir: PathBuf, urls: Vec<String>) -> Self {
+        Self { voice, transfer: Transfer::start(&voice.files, dir, urls) }
+    }
+}
+
 fn part(dir: &Path, f: &VoiceFile) -> PathBuf {
     dir.join(format!("{}.part", f.name))
 }
 
 fn fetch(
-    voice: &CatalogVoice,
+    files: &[VoiceFile],
     dir: &Path,
     urls: &[String],
     done: &AtomicU64,
@@ -107,11 +127,11 @@ fn fetch(
         .user_agent(concat!("stealth-mission-89/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    // The model goes last: until it is there, the voice isn't.
-    let mut order: Vec<usize> = (0..voice.files.len()).collect();
-    order.sort_by_key(|&k| voice.files[k].name.ends_with(".onnx"));
+    // The models go last: until they are there, what they are part of isn't.
+    let mut order: Vec<usize> = (0..files.len()).collect();
+    order.sort_by_key(|&k| files[k].name.ends_with(".onnx"));
     for k in order {
-        let (f, url) = (&voice.files[k], &urls[k]);
+        let (f, url) = (&files[k], &urls[k]);
         let tmp = part(dir, f);
         let response = agent.get(url).call().map_err(|e| format!("{}: {e}", f.name))?;
         let mut body = response.into_body();

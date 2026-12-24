@@ -1001,6 +1001,9 @@ pub(super) fn grab_levers(
                         grabs.brakes = true;
                     }
                 }
+                ButtonTarget::Action(Action::VoiceCommand) => {
+                    controls.voice_command |= held && !block.0;
+                }
                 ButtonTarget::Action(Action::LockCursor) if held && !block.0 => {
                     controls.mark = true;
                     if pressed {

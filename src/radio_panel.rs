@@ -402,7 +402,7 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
     for i in 0..2 {
         slash(c, Vec2::new(20.0 + 14.0 * i as f32, 44.0), 8.0, 24.0, 10.0, ink::TEXT);
     }
-    let title = page.title_text(|id| ts!(id).to_string());
+    let title = page.title_text();
     let x0 = 62.0;
     let size = fit(&title, 24.0, W as f32 - x0 - 24.0);
     let mid = (EDGE + HEADER_Y) / 2.0 + 1.0;

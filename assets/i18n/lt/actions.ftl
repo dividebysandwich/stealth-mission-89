@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod į šalmą
 action-kneeboard = Kneeboard
 action-hide-controls = Slėpti / rodyti vairalazdę ir droselį
 action-chat = Pokalbis
+action-voice-command = Balso komanda
 action-camera-zoom-in = Kameros priartinimas
 action-camera-zoom-out = Kameros nutolinimas
 action-slew-left = Žymeklis kairėn

@@ -20,6 +20,9 @@ use crate::net::NetLink;
 use crate::sound::{Channel, Mixed};
 
 pub use capture::devices;
+// The voice orders' (not in the browser).
+#[cfg(not(target_arch = "wasm32"))]
+pub use capture::Mic;
 #[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
 pub use playback::RadioMix;
 
@@ -85,19 +88,25 @@ impl Voice {
 }
 
 /// `--voice-file <wav>` (test automation): a 16-bit PCM recording stands in for the
-/// microphone, looped.
-fn test_file(mut voice: ResMut<Voice>) {
+/// microphone, looped. Its mono samples and rate.
+pub fn test_recording() -> Option<(Vec<f32>, u32)> {
     let args: Vec<String> = std::env::args().collect();
-    let Some(path) = args.windows(2).find(|w| w[0] == "--voice-file").map(|w| w[1].clone()) else {
-        return;
-    };
+    let path = args.windows(2).find(|w| w[0] == "--voice-file").map(|w| w[1].clone())?;
     match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| wav(&b)) {
         Ok((samples, rate)) => {
             info!("voice: {path}, {} s at {rate} Hz", samples.len() as u32 / rate.max(1));
-            voice.file = Some((samples, rate, 0));
+            Some((samples, rate))
         }
-        Err(e) => warn!("voice: {path}: {e}"),
+        Err(e) => {
+            warn!("voice: {path}: {e}");
+            None
+        }
     }
+}
+
+/// The test recording for the coop radio.
+fn test_file(mut voice: ResMut<Voice>) {
+    voice.file = test_recording().map(|(samples, rate)| (samples, rate, 0));
 }
 
 /// A WAV file's 16-bit PCM samples (the channels mixed) and rate.

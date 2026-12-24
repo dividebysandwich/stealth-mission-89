@@ -43,3 +43,48 @@ vr-pilot = Πιλότος { $id }
 vr-on-radio = { $name } στο ραδιόφωνο
 vr-transmitting = Εκπομπή
 vr-microphone = Μικρόφωνο: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Ακρόαση...
+vo-not-an-order = Φωνή: δεν είναι εντολή
+vo-heard = Φωνή: το «{ $words }» δεν είναι εντολή
+vo-nothing-heard = Φωνή: δεν ακούστηκε τίποτα
+vo-unavailable = Φωνή: το «{ $order }» δεν μπορεί να κληθεί τώρα
+vo-no-model = Φωνητικές εντολές: κατεβάστε το μοντέλο ομιλίας στο Επιλογές > Ήχος
+vo-error = Φωνητικές εντολές: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Πύργε
+# OPTIONS > SOUND.
+vo-section = Φωνητικές εντολές
+vo-privacy = Αναγνωρίζεται στον υπολογιστή σας: η φωνή σας δεν στέλνεται πουθενά
+vo-installed = Μοντέλο ομιλίας: Whisper tiny
+vo-download = ΛΗΨΗ ΜΟΝΤΕΛΟΥ ΟΜΙΛΙΑΣ ({ $size } MB)
+    .facts =
+        Το Whisper tiny της OpenAI, από το huggingface.co/onnx-community
+        Ελέγχεται πριν χρησιμοποιηθεί
+vo-downloading = Λήψη του μοντέλου ομιλίας
+vo-failed = Η λήψη απέτυχε: { $error }
+vo-delete =
+    .facts = Αφαιρεί τα αρχεία του μοντέλου ομιλίας (ρωτά ξανά)
+vo-mode-off = Ανενεργό
+    .facts = Οι εντολές επιλέγονται μόνο από το μενού ασυρμάτου
+vo-mode-key = Πάτα και μίλα
+    .facts =
+        Κρατήστε πατημένο το πλήκτρο φωνητικής εντολής ({ $key } ή κουμπί joystick ή VR αντιστοιχισμένο σε αυτό), πείτε την εντολή, αφήστε
+        Πείτε τη γραμμή του μενού ασυρμάτου, μόνη ή μετά από αυτόν που καλείτε: "Δύο, κάλυψέ με"
+vo-mode-auto = Αυτόματο
+    .facts =
+        Πείτε μια εντολή οποιαδήποτε στιγμή: λαμβάνεται όταν κάνετε παύση
+        Καλύτερα με ακουστικά· δεν ακούγεται τίποτα όσο μιλά ο ασύρματος
+        Λειτουργεί και το πλήκτρο φωνητικής εντολής
+vo-english = Φωνητικές εντολές στα αγγλικά
+    .facts = Πείτε τις εντολές στα αγγλικά, όποια κι αν είναι η γλώσσα του παιχνιδιού
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = ΛΙΣΤΑ ΕΝΤΟΛΩΝ
+    .facts = Όλες οι φράσεις που μπορείτε να πείτε, στη γλώσσα που αναγνωρίζεται
+vo-list-intro = Πείτε μια φράση μόνη της ή μετά το όνομα εκείνου που καλείτε. Οι διαθέσιμες εντολές εξαρτώνται από το αεροσκάφος και την κατάσταση.
+vo-list-language = Γλώσσα των εντολών: { $language }
+vo-list-callers = Μπορείτε να αρχίσετε με: { $names }
+vo-list-to-pilot = Πλήρωμα: ο πιλότος σας
+vo-list-to-seat = Πλήρωμα: η άλλη θέση

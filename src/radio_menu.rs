@@ -18,7 +18,7 @@
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::{tf, ts};
 use stealth_sim::awacs::ReinforceReply;
 use stealth_sim::wingman::{Wing, WingCmd, WingReply};
 
@@ -28,6 +28,7 @@ use crate::combat::Combat;
 use crate::crew_orders::{CrewCall, Group, Item, Role};
 use crate::input::{Action, ActionEvent, InputBlock, InputSystemsSet, RADIO_KEYS, RadioCapture};
 use crate::settings::AppState;
+use crate::voice_command::{Order, spoken as spoken_line};
 
 /// Seconds the menu stays open without a call.
 const OPEN_SECS: f64 = 12.0;
@@ -90,7 +91,7 @@ impl Station {
     }
 
     /// Its calls on the menu (the crew's are on its pages, `crew_orders::page`).
-    fn calls(self) -> usize {
+    pub(crate) fn calls(self) -> usize {
         match self {
             Station::Wingman => WingCmd::ALL.len(),
             Station::Awacs => AwacsCall::ALL.len(),
@@ -100,7 +101,7 @@ impl Station {
         }
     }
 
-    fn call_id(self, k: usize) -> &'static str {
+    pub(crate) fn call_id(self, k: usize) -> &'static str {
         match self {
             Station::Wingman => call_id(WingCmd::ALL[k]),
             Station::Awacs => AwacsCall::ALL[k].id(),
@@ -124,6 +125,10 @@ pub struct RadioMenu {
     /// A script's call (`radio=n`: the wingman's call on key n; `radio=an` the AWACS's,
     /// `radio=tn` the ATC's: 10 + n, 20 + n), the menu open or not.
     pub script_pick: Option<u8>,
+    /// A spoken order (`voice_command`): what it may be, the menu open or not.
+    pub voice_pick: Option<Vec<Order>>,
+    /// The crewman there is to order (the voice orders call him by name).
+    pub crew: Option<Role>,
     /// The page open now (None: the menu is closed), for the VR panel (`radio_panel.rs`).
     pub shown: Option<Page>,
     /// What the VR panel chose this frame.
@@ -184,6 +189,14 @@ impl Reach {
         }
     }
 
+    /// Whether this order can be given now.
+    fn can(&self, order: Order) -> bool {
+        match order {
+            Order::Call(st, k) => self.offers(st) && self.offers_call(st, k),
+            Order::Crew(c) => self.crew.is_some_and(|r| c.for_role(r)),
+        }
+    }
+
     /// Whether the menu offers call `k` of `station`: SAMs only with anti-radiation missiles
     /// aboard.
     fn offers_call(&self, station: Station, k: usize) -> bool {
@@ -209,10 +222,10 @@ pub struct Page {
 }
 
 impl Page {
-    /// The title in a language (`tr`: `tf!` for the HUD font, `ts!` for the stroke font).
-    pub fn title_text(&self, tr: impl Fn(&str) -> String) -> String {
-        let t = tr(self.title);
-        if self.caps { title(&t) } else { t }
+    /// The title, in the player's language (the stroke font's, `ts!`).
+    pub fn title_text(&self) -> String {
+        let t = ts!(self.title);
+        if self.caps { title(t) } else { t.to_string() }
     }
 }
 
@@ -265,8 +278,8 @@ fn page(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Option
 /// The menu's lines on the message panel: its title, then each entry on its key.
 fn lines(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
     let Some(p) = page(station, group, reach) else { return Vec::new() };
-    let mut out = vec![p.title_text(|id| tf!(id).to_string())];
-    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", key_digit(k), tf!(id))));
+    let mut out = vec![p.title_text()];
+    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", key_digit(k), ts!(id))));
     out
 }
 
@@ -354,6 +367,7 @@ fn radio_menu(
         ground: crate::cold::needs_carts(settings.aircraft)
             && player.single().is_ok_and(|a| a.on_ground && a.ground_knots() < 1.0),
     };
+    menu.crew = reach.crew;
     let key = menu.open.and_then(|_| {
         RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)).or(match panel {
             Some(PanelPick::Key(k)) => Some(k),
@@ -367,6 +381,19 @@ fn radio_menu(
         Some((*st, (n as usize + 9) % 10))
     });
     let mut crew_call = menu.crew_pick.take();
+    // A spoken order: the first of those it may be that can be given.
+    let mut spoken = None;
+    if let Some(orders) = menu.voice_pick.take() {
+        match orders.iter().copied().find(|&o| reach.can(o)) {
+            Some(Order::Crew(c)) => crew_call = Some(c),
+            Some(Order::Call(st, k)) => spoken = Some((st, k)),
+            None => {
+                if let Some(o) = orders.first() {
+                    notices.voice_said(ts!("vo-unavailable", order = spoken_line(ts!(o.id()))));
+                }
+            }
+        }
+    }
     let picked = match (menu.station, key) {
         (None, Some(k)) => {
             if let Some(&st) = Station::ALL.get(k).filter(|&&st| reach.offers(st)) {
@@ -406,8 +433,10 @@ fn radio_menu(
     if reach.crew.is_none() {
         orders.pending.clear();
     }
-    let picked =
-        picked.or(scripted).filter(|&(st, k)| reach.offers(st) && reach.offers_call(st, k));
+    let picked = picked
+        .or(scripted)
+        .or(spoken)
+        .filter(|&(st, k)| reach.offers(st) && reach.offers_call(st, k));
     if let Some((st, k)) = picked {
         menu.open = None;
         menu.station = None;
@@ -573,6 +602,7 @@ fn close(
     menu.shown = None;
     menu.panel_pick = None;
     menu.panel_busy = false;
+    menu.voice_pick = None;
     capture.0 = false;
     notices.menu.clear();
 }

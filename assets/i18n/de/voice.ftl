@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } im Funk
 vr-transmitting = Sendet
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Hört zu...
+vo-not-an-order = Sprache: kein Befehl
+vo-heard = Sprache: "{ $words }" ist kein Befehl
+vo-nothing-heard = Sprache: nichts gehört
+vo-unavailable = Sprache: "{ $order }" ist gerade nicht möglich
+vo-no-model = Sprachbefehle: Sprachmodell unter Optionen > Ton herunterladen
+vo-error = Sprachbefehle: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Turm
+# OPTIONS > SOUND.
+vo-section = Sprachbefehle
+vo-privacy = Erkennung auf Ihrem Computer: Ihre Stimme wird nirgendwohin gesendet
+vo-installed = Sprachmodell: Whisper tiny
+vo-download = SPRACHMODELL HERUNTERLADEN ({ $size } MB)
+    .facts =
+        Whisper tiny von OpenAI, von huggingface.co/onnx-community
+        Wird vor der Verwendung geprüft
+vo-downloading = Sprachmodell wird heruntergeladen
+vo-failed = Download fehlgeschlagen: { $error }
+vo-delete =
+    .facts = Entfernt die Dateien des Sprachmodells (fragt noch einmal)
+vo-mode-off = Aus
+    .facts = Die Befehle werden nur im Funkmenü ausgewählt
+vo-mode-key = Push-to-Talk
+    .facts =
+        Sprachbefehlstaste halten ({ $key }, oder eine Joystick- oder VR-Taste, die darauf gelegt ist), den Befehl sagen, loslassen
+        Die Zeile aus dem Funkmenü sagen, allein oder nach dem Angerufenen: "Zwei, gib mir Deckung"
+vo-mode-auto = Automatisch
+    .facts =
+        Sagen Sie jederzeit einen Befehl: Er wird übernommen, sobald Sie eine Pause machen
+        Am besten mit Headset; während der Funk spricht, wird nichts gehört
+        Die Sprachbefehlstaste funktioniert ebenfalls
+vo-english = Sprachbefehle auf Englisch
+    .facts = Die Befehle auf Englisch sagen, unabhängig von der Sprache des Spiels
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = BEFEHLSLISTE
+    .facts = Alle Sätze, die man sagen kann, in der erkannten Sprache
+vo-list-intro = Sagen Sie einen Satz allein oder nach dem Namen des Angerufenen. Welche Befehle angeboten werden, hängt vom Flugzeug und von der Lage ab.
+vo-list-language = Sprache der Befehle: { $language }
+vo-list-callers = Davor möglich: { $names }
+vo-list-to-pilot = Besatzung: Ihr Pilot
+vo-list-to-seat = Besatzung: der andere Sitz

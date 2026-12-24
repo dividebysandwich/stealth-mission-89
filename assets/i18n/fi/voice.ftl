@@ -43,3 +43,48 @@ vr-pilot = Lentäjä { $id }
 vr-on-radio = { $name } radiossa
 vr-transmitting = Lähettää
 vr-microphone = Mikrofoni: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Kuunnellaan...
+vo-not-an-order = Ääni: ei ole käsky
+vo-heard = Ääni: ”{ $words }” ei ole käsky
+vo-nothing-heard = Ääni: mitään ei kuulunut
+vo-unavailable = Ääni: ”{ $order }” ei onnistu juuri nyt
+vo-no-model = Äänikäskyt: lataa puhemalli kohdassa ASETUKSET > ÄÄNI
+vo-error = Äänikäskyt: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Torni
+# OPTIONS > SOUND.
+vo-section = Äänikäskyt
+vo-privacy = Tunnistetaan omalla tietokoneellasi: ääntäsi ei lähetetä minnekään
+vo-installed = Puhemalli: Whisper tiny
+vo-download = LATAA PUHEMALLI ({ $size } MB)
+    .facts =
+        OpenAI:n Whisper tiny osoitteesta huggingface.co/onnx-community
+        Tarkistetaan ennen käyttöä
+vo-downloading = Ladataan puhemallia
+vo-failed = Lataus epäonnistui: { $error }
+vo-delete =
+    .facts = Poistaa puhemallin tiedostot (kysyy uudelleen)
+vo-mode-off = Pois
+    .facts = Käskyt valitaan vain radiovalikosta
+vo-mode-key = Paina ja puhu
+    .facts =
+        Pidä äänikäskynäppäintä painettuna ({ $key } tai siihen liitetty joystick- tai VR-painike), sano käsky ja päästä irti
+        Sano radiovalikon rivi sellaisenaan tai kutsuttavan jälkeen: ”Kakkonen, suojaa minua”
+vo-mode-auto = Automaattinen
+    .facts =
+        Sano käsky milloin tahansa: se otetaan vastaan, kun pidät tauon
+        Kuulokemikrofoni on paras; mitään ei kuunnella radion puhuessa
+        Myös äänikäskynäppäin toimii
+vo-english = Äänikäskyt englanniksi
+    .facts = Sano käskyt englanniksi pelin kielestä riippumatta
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = KOMENTOLUETTELO
+    .facts = Kaikki sanottavat lauseet tunnistettavalla kielellä
+vo-list-intro = Sano lause yksinään tai kutsuttavan nimen jälkeen. Tarjolla olevat käskyt riippuvat koneesta ja tilanteesta.
+vo-list-language = Käskyjen kieli: { $language }
+vo-list-callers = Voit aloittaa näin: { $names }
+vo-list-to-pilot = Miehistö: lentäjäsi
+vo-list-to-seat = Miehistö: toinen istuin

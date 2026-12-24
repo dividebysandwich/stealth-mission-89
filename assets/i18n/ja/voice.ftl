@@ -43,3 +43,48 @@ vr-pilot = パイロット { $id }
 vr-on-radio = { $name } が無線中
 vr-transmitting = 送信中
 vr-microphone = マイク：{ $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = 聞いています...
+vo-not-an-order = 音声：コマンドではありません
+vo-heard = 音声：「{ $words }」はコマンドではありません
+vo-nothing-heard = 音声：何も聞こえませんでした
+vo-unavailable = 音声：「{ $order }」は今は呼び出せません
+vo-no-model = 音声コマンド：オプション > サウンドで音声認識モデルをダウンロードしてください
+vo-error = 音声コマンド：{ $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = タワー
+# OPTIONS > SOUND.
+vo-section = 音声コマンド
+vo-privacy = このコンピューターで認識します。あなたの声はどこにも送信されません
+vo-installed = 音声認識モデル：Whisper tiny
+vo-download = 音声認識モデルをダウンロード ({ $size } MB)
+    .facts =
+        OpenAI の Whisper tiny、huggingface.co/onnx-community から
+        使用前に検証されます
+vo-downloading = 音声認識モデルをダウンロード中
+vo-failed = ダウンロードに失敗しました：{ $error }
+vo-delete =
+    .facts = 音声認識モデルのファイルを削除します (再度確認します)
+vo-mode-off = オフ
+    .facts = コマンドは無線メニューでのみ選びます
+vo-mode-key = プッシュトゥトーク
+    .facts =
+        音声コマンドキー ({ $key }、または割り当てたジョイスティック/VRボタン) を押し続け、コマンドを話して離します
+        無線メニューの行をそのまま、または呼び出し相手に続けて話します：「2番機、援護しろ」
+vo-mode-auto = 自動
+    .facts =
+        いつでもコマンドを話せます。話すのを止めると受け付けます
+        ヘッドセットの使用がおすすめです。無線の送話中は聞き取りません
+        音声コマンドキーも使えます
+vo-english = 英語の音声コマンド
+    .facts = ゲームの言語に関係なく、コマンドを英語で話します
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = コマンド一覧
+    .facts = 認識される言語で言えるすべての指示
+vo-list-intro = 指示だけを言うか、呼びかける相手の名前に続けて言ってください。使えるコマンドは機体と状況によります。
+vo-list-language = コマンドの言語: { $language }
+vo-list-callers = 先に言える名前: { $names }
+vo-list-to-pilot = 乗員: パイロット
+vo-list-to-seat = 乗員: もう一方の座席

@@ -16,7 +16,7 @@ use crate::canvas::Canvas;
 use crate::cockpit3d::hud_glass::{LeaveSharp, OverlayMaterial};
 use crate::cockpit3d::layout::PanelStyle;
 use crate::cockpit3d::{CockpitRoot, HudGlass};
-use crate::font::stroke_text;
+use crate::font::{stroke_text, stroke_width};
 
 /// Seconds a message fades in, stays (and a little more for each character) and fades out.
 const FADE_IN: f32 = 0.3;
@@ -26,6 +26,8 @@ const FADE_OUT: f32 = 0.6;
 /// Messages on the panel at most (the oldest go), and its lines at most (the oldest go).
 const MAX_NOTICES: usize = 6;
 const MAX_LINES: usize = 12;
+/// Seconds a line of the voice orders stays.
+const VOICE_SECS: f32 = 4.0;
 /// Messages kept for the CHAT tab.
 const MAX_LOG: usize = 500;
 
@@ -35,6 +37,8 @@ const W: usize = 640;
 const GLYPH: f32 = 22.0;
 const PITCH: usize = 32;
 const PAD: usize = 14;
+/// The width a line of the panel has for its text.
+const LINE: f32 = (W - 2 * PAD) as f32;
 const WIDTH: f32 = 0.3;
 const GAP: f32 = 0.015;
 /// The panel is pulled this far towards the eye from the glass (in front of the glareshield).
@@ -104,11 +108,22 @@ pub struct PlayerNotices {
     /// The coop radio: who is talking, or this player transmitting (a line under the
     /// messages, keeping the panel up).
     pub radio: Option<String>,
+    /// The voice orders (`voice_command`): listening, or what became of one (a line of its
+    /// own, as the radio's).
+    pub voice: Option<String>,
+    /// Seconds it stays.
+    voice_left: f32,
     /// The radio menu while it is open (`radio_menu.rs`): its lines, keeping the panel up.
     pub menu: Vec<String>,
 }
 
 impl PlayerNotices {
+    /// The voice orders' line, up for a few seconds.
+    pub fn voice_said(&mut self, text: String) {
+        self.voice = Some(text);
+        self.voice_left = VOICE_SECS;
+    }
+
     pub fn push(&mut self, text: String) {
         self.add(Notice { from: None, text, own: false, age: 0.0 });
     }
@@ -188,6 +203,12 @@ fn age(time: Res<Time<Real>>, mut notices: ResMut<PlayerNotices>) {
     for m in &mut notices.log[n.saturating_sub(MAX_NOTICES)..] {
         m.age += dt;
     }
+    if notices.voice.is_some() {
+        notices.voice_left -= dt;
+        if notices.voice_left <= 0.0 {
+            notices.voice = None;
+        }
+    }
 }
 
 /// A line of the panel: its first `name` characters in `name_ink`, the rest in `ink`.
@@ -199,36 +220,38 @@ struct Line {
     ink: u8,
 }
 
-/// Characters on a line of the panel.
-fn line_chars() -> usize {
-    // A glyph advances by its height (stroke_width).
-    (((W - 2 * PAD) as f32 + GLYPH / 3.0) / GLYPH).floor() as usize
-}
-
-/// `s` broken into lines of `n` characters at most, between words where it can.
-fn wrap(s: &str, n: usize) -> Vec<String> {
-    let n = n.max(1);
+/// `s` broken into lines `width` pixels wide at most, between words where it can. Measured,
+/// not counted: a Chinese or Japanese character is wider than a letter.
+fn wrap(s: &str, width: f32) -> Vec<String> {
+    let fits = |s: &str| stroke_width(s, GLYPH) <= width;
+    if fits(s) {
+        return vec![s.to_string()];
+    }
     let mut lines = Vec::new();
     let mut line = String::new();
-    for word in s.split_whitespace() {
-        let mut word: Vec<char> = word.chars().collect();
-        loop {
-            let len = line.chars().count();
-            let room = if len == 0 { n } else { n.saturating_sub(len + 1) };
-            if word.len() <= room {
-                if len > 0 {
-                    line.push(' ');
-                }
-                line.extend(&word);
-                break;
-            }
-            if len > 0 {
-                lines.push(std::mem::take(&mut line));
-                continue;
-            }
-            // Longer than a line.
-            lines.push(word.drain(..n).collect());
+    // At each space: two of them stay two (after the radio menu's keys).
+    for word in s.split(' ') {
+        let next = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+        if fits(&next) {
+            line = next;
+            continue;
         }
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line).trim_end().to_string());
+        }
+        // Longer than a line (Chinese and Japanese have no spaces): cut, a character a line
+        // at least.
+        let mut rest = word;
+        while !fits(rest) {
+            let ends = rest.char_indices().map(|(i, c)| i + c.len_utf8());
+            let end = ends
+                .take_while(|&e| fits(&rest[..e]))
+                .last()
+                .unwrap_or_else(|| rest.chars().next().map_or(rest.len(), char::len_utf8));
+            lines.push(rest[..end].to_string());
+            rest = &rest[end..];
+        }
+        line = rest.to_string();
     }
     if !line.is_empty() || lines.is_empty() {
         lines.push(line);
@@ -238,7 +261,6 @@ fn wrap(s: &str, n: usize) -> Vec<String> {
 
 /// The messages' lines, the newest at the bottom (at most `MAX_LINES`).
 fn lines(notices: &[Notice]) -> Vec<Line> {
-    let n = line_chars();
     let mut out = Vec::new();
     for m in notices {
         let (text, name, name_ink, ink) = match &m.from {
@@ -249,7 +271,7 @@ fn lines(notices: &[Notice]) -> Vec<Line> {
             None => (m.text.clone(), 0, NEWS, NEWS),
         };
         let mut name = name;
-        for text in wrap(&text, n) {
+        for text in wrap(&text, LINE) {
             let len = text.chars().count();
             out.push(Line { text, name: name.min(len), name_ink, ink });
             name = name.saturating_sub(len + 1);
@@ -338,7 +360,8 @@ fn cockpit_panel(
     }
     let shown = notices.shown();
     let typing = notices.typing.is_some();
-    if shown.is_empty() && !typing && notices.radio.is_none() && notices.menu.is_empty() {
+    let status = notices.radio.is_some() || notices.voice.is_some() || !notices.menu.is_empty();
+    if shown.is_empty() && !typing && !status {
         *up = 0.0;
         for (_, _, mut v, _) in &mut panels {
             v.set_if_neq(Visibility::Hidden);
@@ -448,13 +471,13 @@ fn place_panel(
         format!("{t}{}", if blink { "_" } else { " " })
     });
     let mut lines = lines(shown);
-    if let Some(radio) = &notices.radio {
-        for text in wrap(radio, line_chars()) {
+    for status in notices.radio.iter().chain(&notices.voice) {
+        for text in wrap(status, LINE) {
             lines.push(Line { text, name: 0, name_ink: OWN, ink: OWN });
         }
     }
-    for text in &notices.menu {
-        lines.push(Line { text: text.clone(), name: 0, name_ink: NEWS, ink: NEWS });
+    for text in notices.menu.iter().flat_map(|entry| wrap(entry, LINE)) {
+        lines.push(Line { text, name: 0, name_ink: NEWS, ink: NEWS });
     }
     let want = (lines, field);
     let mut height = PITCH;
@@ -476,7 +499,8 @@ fn place_panel(
         let at = centre * (1.0 - forward);
         Transform::from_translation(at).with_scale(size.extend(1.0) * PULL * (1.0 - forward))
     };
-    let a = alpha(up, shown, typing || notices.radio.is_some() || !notices.menu.is_empty());
+    let status = notices.radio.is_some() || notices.voice.is_some() || !notices.menu.is_empty();
+    let a = alpha(up, shown, typing || status);
     for (_, mut tf, mut v, m) in panels.iter_mut() {
         *tf = place(0.005);
         v.set_if_neq(Visibility::Inherited);
@@ -533,11 +557,12 @@ fn draw(lines: &[Line], field: Option<&str>) -> Canvas {
             row(lines.len()) + PAD as f32
         };
         // The end of the text (with the cursor) when it is longer than the field.
-        let room = line_chars() - 2;
-        let n = text.chars().count();
-        let tail: String = text.chars().skip(n.saturating_sub(room)).collect();
         let x = stroke_text(&mut c, x0, y, "> ", GLYPH, pen, OWN);
-        stroke_text(&mut c, x, y, &tail, GLYPH, pen, TEXT);
+        let mut tail = text.chars();
+        while stroke_width(tail.as_str(), GLYPH) > LINE - (x - x0) {
+            tail.next();
+        }
+        stroke_text(&mut c, x, y, tail.as_str(), GLYPH, pen, TEXT);
     }
     c.frame(Vec2::splat(3.0), Vec2::new(W as f32 - 3.0, h as f32 - 3.0), 4.0, BORDER);
     c
@@ -610,13 +635,23 @@ mod tests {
 
     #[test]
     fn long_messages_wrap_between_words() {
-        assert_eq!(wrap("one two three", 7), ["one two", "three"]);
-        assert_eq!(wrap("abcdefghij", 4), ["abcd", "efgh", "ij"]);
-        assert_eq!(wrap("ab abcdefgh", 4), ["ab", "abcd", "efgh"]);
-        assert_eq!(wrap("", 4), [""]);
+        // The width of this many letters.
+        let letters = |n: usize| stroke_width(&"a".repeat(n), GLYPH);
+        assert_eq!(wrap("one two three", letters(7)), ["one two", "three"]);
+        assert_eq!(wrap("abcdefghij", letters(4)), ["abcd", "efgh", "ij"]);
+        assert_eq!(wrap("ab abcdefgh", letters(4)), ["ab", "abcd", "efgh"]);
+        assert_eq!(wrap("", letters(4)), [""]);
+        // The two spaces after a menu key, also on a line that is cut.
+        assert_eq!(wrap("1  Cover me", LINE), ["1  Cover me"]);
+        assert_eq!(wrap("1  Cover me", letters(8)), ["1  Cover", "me"]);
+        // Chinese: no spaces, and wider characters than the letters.
+        let cjk = wrap(&"掩护我".repeat(20), LINE);
+        assert!(cjk.len() > 1 && cjk.iter().all(|l| stroke_width(l, GLYPH) <= LINE), "{cjk:?}");
+        assert_eq!(cjk.concat(), "掩护我".repeat(20));
+        assert!(cjk[0].chars().count() < wrap(&"a".repeat(60), LINE)[0].len(), "{cjk:?}");
         let m = Notice { from: Some("BOB".into()), text: "x ".repeat(40), own: false, age: 0.0 };
         let l = lines(&[m]);
-        assert!(l.len() > 1 && l.iter().all(|l| l.text.chars().count() <= line_chars()));
+        assert!(l.len() > 1 && l.iter().all(|l| stroke_width(&l.text, GLYPH) <= LINE));
         assert_eq!((l[0].name, l[1].name), (4, 0));
         assert!(l[0].text.starts_with("BOB: x"));
     }

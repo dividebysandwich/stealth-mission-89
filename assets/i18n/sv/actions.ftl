@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod till hjälm
 action-kneeboard = Kneeboard
 action-hide-controls = Dölj / visa spak och gasreglage
 action-chat = Chatt
+action-voice-command = Röstorder
 action-camera-zoom-in = Kamerazoom in
 action-camera-zoom-out = Kamerazoom ut
 action-slew-left = Markör åt vänster

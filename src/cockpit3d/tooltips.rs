@@ -311,6 +311,7 @@ pub fn action_text(a: Action) -> (String, &'static str) {
         Kneeboard => "tip-kneeboard",
         Chat => "tip-chat",
         Ptt => "tip-ptt",
+        VoiceCommand => "tip-voice-command",
         RwrPriority => "tip-rwr-priority",
         RwrSeparate => "tip-rwr-separate",
         CameraZoomIn => "tip-camera-zoom-in",

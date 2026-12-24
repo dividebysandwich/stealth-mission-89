@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } u radiju
 vr-transmitting = Odašilje
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Slušam...
+vo-not-an-order = Glas: to nije naredba
+vo-heard = Glas: „{ $words }“ nije naredba
+vo-nothing-heard = Glas: ništa se nije čulo
+vo-unavailable = Glas: „{ $order }“ sada se ne može pozvati
+vo-no-model = Glasovne naredbe: preuzmite govorni model u OPCIJE > ZVUK
+vo-error = Glasovne naredbe: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Toranj
+# OPTIONS > SOUND.
+vo-section = Glasovne naredbe
+vo-privacy = Prepoznaje se na vašem računalu: vaš se glas nikamo ne šalje
+vo-installed = Govorni model: Whisper tiny
+vo-download = PREUZMI GOVORNI MODEL ({ $size } MB)
+    .facts =
+        Whisper tiny tvrtke OpenAI, s huggingface.co/onnx-community
+        Provjereno prije uporabe
+vo-downloading = Preuzimanje govornog modela
+vo-failed = Preuzimanje nije uspjelo: { $error }
+vo-delete =
+    .facts = Uklanja datoteke govornog modela (pita ponovno)
+vo-mode-off = Isključeno
+    .facts = Naredbe se biraju samo u radijskom izborniku
+vo-mode-key = Pritisni i govori
+    .facts =
+        Držite tipku za glasovne naredbe ({ $key } ili tipka joysticka ili VR-a dodijeljena njoj), izgovorite naredbu i pustite
+        Izgovorite redak radijskog izbornika, sam ili nakon onoga koga zovete: „Dvojka, pokrij me“
+vo-mode-auto = Automatski
+    .facts =
+        Izgovorite naredbu bilo kada: prihvaća se kad zastanete
+        Najbolje sa slušalicama s mikrofonom; dok radio govori, ne sluša se
+        Tipka za glasovne naredbe također radi
+vo-english = Glasovne naredbe na engleskom
+    .facts = Izgovarajte naredbe na engleskom bez obzira na jezik igre
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = POPIS NAREDBI
+    .facts = Sve rečenice koje možete izgovoriti, na jeziku koji se prepoznaje
+vo-list-intro = Izgovorite rečenicu samu ili nakon imena onoga koga zovete. Ponuđene naredbe ovise o zrakoplovu i situaciji.
+vo-list-language = Jezik naredbi: { $language }
+vo-list-callers = Možete početi s: { $names }
+vo-list-to-pilot = Posada: vaš pilot
+vo-list-to-seat = Posada: drugo sjedalo

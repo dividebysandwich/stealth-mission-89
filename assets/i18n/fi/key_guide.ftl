@@ -146,4 +146,5 @@ kg-pan = Katsele ympärille (pidetty), kuten hiirellä
 kg-mouse-look = Katsele ympärillesi hiirellä (pidetty; ulkona: kamera kiertää), rulla zoomaa
 kg-click-control = Paina ohjaamon kytkintä tai painiketta, tai polvitaulun välilehteä, hiiren osoittimen alla
 kg-ptt = Radio, pidä painettuna puhuaksesi (moninpeli)
+kg-voice-command = Äänikäsky, pidä painettuna ja sano käskysi
 kg-radio-menu = Radiovalikko: siipimies, AWACS, ATC, miehistö (1-4, sitten 1-7)

@@ -146,4 +146,5 @@ kg-pan = Dairytis (laikant), kaip pele
 kg-mouse-look = Dairytis pele (laikant; išorėje: kamera skrieja aplink), ratukas keičia mastelį
 kg-click-control = Paspausti kabinos jungiklį ar mygtuką, arba kelio planšetės skirtuką, po pelės žymekliu
 kg-ptt = Radijas, laikykite nuspaudę, kad kalbėtumėte (daugelio žaidėjų)
+kg-voice-command = Balso komanda, laikykite ir ištarkite savo komandą
 kg-radio-menu = Radijo meniu: sparnininkas, AWACS, ATC, įgula (1-4, tada 1-7)

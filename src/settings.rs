@@ -46,6 +46,17 @@ pub fn configure(app: &mut App) {
 pub const TRACKING_FOV: (f32, f32, f32) = (65.0, 30.0, 90.0);
 pub const TRACKING_FOV_RANGE: std::ops::RangeInclusive<f32> = 15.0..=120.0;
 
+/// When spoken orders are listened for, once the speech model is there (`voice_command`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum VoiceOrders {
+    Off,
+    /// While the voice order key is held.
+    #[default]
+    Key,
+    /// Whenever somebody speaks (and while the key is held).
+    Auto,
+}
+
 #[derive(Resource, Debug, Clone)]
 pub struct Settings {
     /// Modern shading: subtle directional shading, smooth haze.
@@ -172,6 +183,10 @@ pub struct Settings {
     pub atc_volume: f32,
     pub mic_gain: f32,
     pub mic_device: String,
+    /// The radio calls said instead of picked (`voice_command`), and in English whatever the
+    /// game's language.
+    pub voice_orders: VoiceOrders,
+    pub voice_orders_english: bool,
     /// The spoken ATC (`tts`): the controllers' voice and the pilot's (empty: text only) and
     /// the speaker of a multi-speaker voice; each station its own speaker of the controllers'.
     pub atc_voice: String,
@@ -608,6 +623,8 @@ impl Settings {
             atc_volume: 1.0,
             mic_gain: 1.0,
             mic_device: String::new(),
+            voice_orders: VoiceOrders::default(),
+            voice_orders_english: false,
             // `--atc-voice`/`--pilot-voice <name>[:speaker]` (test runs, which skip the prefs).
             atc_voice: voice_arg(&a, "--atc-voice").0,
             atc_speaker: voice_arg(&a, "--atc-voice").1,

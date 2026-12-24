@@ -144,4 +144,5 @@ kg-pan = Umschauen (gehalten), wie mit der Maus
 kg-mouse-look = Mit der Maus umsehen (gehalten; außen: Kamera umkreisen), das Mausrad zoomt
 kg-click-control = Den Schalter oder Knopf im Cockpit, oder den Reiter des Kniebretts, unter dem Mauszeiger drücken
 kg-ptt = Funk, zum Sprechen gedrückt halten (Mehrspieler)
+kg-voice-command = Sprachbefehl, halten und den Befehl sagen
 kg-radio-menu = Funkmenü: Rottenflieger, AWACS, ATC, Besatzung (1-4, dann 1-7)

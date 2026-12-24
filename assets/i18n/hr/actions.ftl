@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod prema kacigi
 action-kneeboard = Kneeboard
 action-hide-controls = Sakrij / prikaži palicu i ručicu gasa
 action-chat = Chat
+action-voice-command = Glasovna naredba
 action-camera-zoom-in = Zum kamere naprijed
 action-camera-zoom-out = Zum kamere natrag
 action-slew-left = Kursor lijevo

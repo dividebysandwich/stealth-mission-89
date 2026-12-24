@@ -43,3 +43,48 @@ vr-pilot = Pilotas { $id }
 vr-on-radio = { $name } radijuje
 vr-transmitting = Transliuoja
 vr-microphone = Mikrofonas: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Klausoma...
+vo-not-an-order = Balsas: tai ne komanda
+vo-heard = Balsas: „{ $words }“ nėra komanda
+vo-nothing-heard = Balsas: nieko neišgirsta
+vo-unavailable = Balsas: „{ $order }“ dabar iškviesti negalima
+vo-no-model = Balso komandos: atsisiųskite šnekos modelį: Nustatymai > Garsas
+vo-error = Balso komandos: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Bokšte
+# OPTIONS > SOUND.
+vo-section = Balso komandos
+vo-privacy = Atpažįstama jūsų kompiuteryje: jūsų balsas niekur nesiunčiamas
+vo-installed = Šnekos modelis: Whisper tiny
+vo-download = ATSISIŲSTI ŠNEKOS MODELĮ ({ $size } MB)
+    .facts =
+        OpenAI Whisper tiny iš huggingface.co/onnx-community
+        Patikrinama prieš naudojant
+vo-downloading = Atsisiunčiamas šnekos modelis
+vo-failed = Atsisiuntimas nepavyko: { $error }
+vo-delete =
+    .facts = Pašalina šnekos modelio failus (paklaus dar kartą)
+vo-mode-off = Išjungta
+    .facts = Komandos pasirenkamos tik radijo meniu
+vo-mode-key = Spausk ir kalbėk
+    .facts =
+        Laikykite nuspaudę balso komandos klavišą ({ $key } arba jam priskirtą joysticko ar VR mygtuką), ištarkite komandą, atleiskite
+        Ištarkite radijo meniu eilutę, vieną arba po kreipinio į kviečiamąjį: "Antrasis, pridenk mane"
+vo-mode-auto = Automatinis
+    .facts =
+        Ištarkite komandą bet kada: ji priimama, kai padarote pauzę
+        Geriausia naudoti ausines su mikrofonu; kol kalba radijas, nieko neklausoma
+        Balso komandos klavišas taip pat veikia
+vo-english = Balso komandos anglų kalba
+    .facts = Sakykite komandas angliškai, kad ir kokia būtų žaidimo kalba
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = KOMANDŲ SĄRAŠAS
+    .facts = Visos frazės, kurias galite pasakyti, atpažįstama kalba
+vo-list-intro = Pasakykite frazę atskirai arba po to, kurį kviečiate, vardo. Siūlomos komandos priklauso nuo orlaivio ir padėties.
+vo-list-language = Komandų kalba: { $language }
+vo-list-callers = Galite pradėti taip: { $names }
+vo-list-to-pilot = Įgula: jūsų pilotas
+vo-list-to-seat = Įgula: kita vieta

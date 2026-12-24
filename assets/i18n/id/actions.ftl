@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod ke helm
 action-kneeboard = Papan lutut
 action-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 action-chat = Obrolan
+action-voice-command = Perintah suara
 action-camera-zoom-in = Zoom in kamera
 action-camera-zoom-out = Zoom out kamera
 action-slew-left = Kursor ke kiri

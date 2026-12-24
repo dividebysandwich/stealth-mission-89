@@ -91,6 +91,7 @@ action-pod-to-helmet = ポッドをヘルメットへ
 action-kneeboard = ニーボード
 action-hide-controls = スティックとスロットルを表示／非表示
 action-chat = チャット
+action-voice-command = 音声コマンド
 action-camera-zoom-in = カメラ拡大
 action-camera-zoom-out = カメラ縮小
 action-slew-left = カーソル左

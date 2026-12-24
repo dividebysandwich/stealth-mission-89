@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } i radioen
 vr-transmitting = Sender
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Lytter...
+vo-not-an-order = Stemme: ikke en ordre
+vo-heard = Stemme: "{ $words }" er ikke en ordre
+vo-nothing-heard = Stemme: intet hørt
+vo-unavailable = Stemme: "{ $order }" kan ikke lade sig gøre nu
+vo-no-model = Stemmeordrer: hent talemodellen i Indstillinger > Lyd
+vo-error = Stemmeordrer: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Tårn
+# OPTIONS > SOUND.
+vo-section = Stemmeordrer
+vo-privacy = Genkendes på din computer: din stemme sendes ingen steder
+vo-installed = Talemodel: Whisper tiny
+vo-download = DOWNLOAD TALEMODELLEN ({ $size } MB)
+    .facts =
+        OpenAI's Whisper tiny, fra huggingface.co/onnx-community
+        Kontrolleres, før den bruges
+vo-downloading = Henter talemodellen
+vo-failed = Download mislykkedes: { $error }
+vo-delete =
+    .facts = Fjerner talemodellens filer (spørger igen)
+vo-mode-off = Fra
+    .facts = Ordrerne vælges kun i radiomenuen
+vo-mode-key = Tryk og tal
+    .facts =
+        Hold stemmeordretasten nede ({ $key } eller en joystick- eller VR-knap tildelt den), sig ordren, slip
+        Sig linjen fra radiomenuen, alene eller efter den, du kalder: "To, dæk mig"
+vo-mode-auto = Automatisk
+    .facts =
+        Sig en ordre når som helst: den tages, når du holder en pause
+        Et headset er bedst; der lyttes ikke, mens radioen taler
+        Stemmeordretasten virker også
+vo-english = Stemmeordrer på engelsk
+    .facts = Sig ordrerne på engelsk uanset spillets sprog
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LISTE OVER KOMMANDOER
+    .facts = Alle de sætninger, du kan sige, på det sprog der lyttes efter
+vo-list-intro = Sig en sætning alene eller efter navnet på den, du kalder. Hvilke ordrer der tilbydes, afhænger af flyet og situationen.
+vo-list-language = Ordrernes sprog: { $language }
+vo-list-callers = Du kan begynde med: { $names }
+vo-list-to-pilot = Besætning: din pilot
+vo-list-to-seat = Besætning: det andet sæde
