@@ -125,6 +125,7 @@ wing-reply-no-target = Negaliu, nėra taikinio
 wing-reply-no-harm = Negaliu, HARM nebeliko
 wing-reply-no-sam = Negaliu, jokio SAM nepasiekiama
 wing-reply-winchester = Winchester, prieš žemės taikinius nieko neliko
+wing-reply-no-missiles = Negaliu, raketų nebeliko
 wing-reply-none = Neturi sparnininko
 
 sim-sigint-on = SIGINT konteineris įjungtas.

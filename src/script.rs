@@ -93,7 +93,7 @@ enum Step {
     /// Sends a chat message (`say=`), opens the chat field with this text (`type=`).
     Say(String),
     Type(String),
-    /// Makes a radio menu call: wingman 1..9, AWACS 11..19, ATC 21..29, the ground crew 41..49
+    /// Makes a radio menu call: wingman 0..9 (0 the tenth), AWACS 11..19, ATC 21..29, the ground crew 41..49
     /// (`radio=1`, `radio=a2`, `radio=t1`, `radio=g2`).
     Radio(u8),
     /// Makes a crew station call (`crew=noe`, `crew=attack-primary`: `crew_orders::CrewCall`).

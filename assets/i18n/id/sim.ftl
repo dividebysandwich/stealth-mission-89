@@ -124,6 +124,7 @@ wing-reply-no-target = Tidak bisa, tidak ada sasaran
 wing-reply-no-harm = Tidak bisa, HARM habis
 wing-reply-no-sam = Tidak bisa, tidak ada SAM dalam jangkauan
 wing-reply-winchester = Winchester, tidak ada lagi untuk sasaran darat
+wing-reply-no-missiles = Tidak bisa, rudal habis
 wing-reply-none = Kamu tidak membawa wingman
 
 sim-sigint-on = Pod SIGINT menyala.

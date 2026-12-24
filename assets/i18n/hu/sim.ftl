@@ -125,6 +125,7 @@ wing-reply-no-target = Nem megy, nincs cél
 wing-reply-no-harm = Nem megy, nincs több HARM
 wing-reply-no-sam = Nem megy, nincs SAM hatótávon belül
 wing-reply-winchester = Winchester, földi célok ellen nincs több
+wing-reply-no-missiles = Nem megy, nincs több rakéta
 wing-reply-none = Nincs veled kísérő
 
 sim-sigint-on = SIGINT konténer be.

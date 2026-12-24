@@ -125,6 +125,7 @@ wing-reply-no-target = Kielteinen, ei maalia
 wing-reply-no-harm = Kielteinen, HARM loppu
 wing-reply-no-sam = Kielteinen, ei SAM-asemaa kantamalla
 wing-reply-winchester = Winchester, ei mitään maamaaleja vastaan
+wing-reply-no-missiles = Kielteinen, ohjukset loppu
 wing-reply-none = Sinulla ei ole siipimiestä
 
 sim-sigint-on = SIGINT-säiliö päällä.

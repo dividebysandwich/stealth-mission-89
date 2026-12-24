@@ -125,6 +125,7 @@ wing-reply-no-target = Ne morem, ni cilja
 wing-reply-no-harm = Ne morem, ni več HARM
 wing-reply-no-sam = Ne morem, noben SAM ni v dosegu
 wing-reply-winchester = Winchester, proti zemeljskim ciljem nič več
+wing-reply-no-missiles = Ne morem, ni več raket
 wing-reply-none = Nimaš krilnega pilota
 
 sim-sigint-on = SIGINT zabojnik vklopljen.

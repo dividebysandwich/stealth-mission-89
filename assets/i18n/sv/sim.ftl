@@ -124,6 +124,7 @@ wing-reply-no-target = Negativt, inget mål
 wing-reply-no-harm = Negativt, ingen HARM kvar
 wing-reply-no-sam = Negativt, ingen SAM inom räckvidd
 wing-reply-winchester = Winchester, inget kvar mot markmål
+wing-reply-no-missiles = Negativt, inga robotar kvar
 wing-reply-none = Ingen rotekamrat med dig
 
 sim-sigint-on = SIGINT-kapsel på.

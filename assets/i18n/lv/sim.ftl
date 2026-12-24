@@ -125,6 +125,7 @@ wing-reply-no-target = Nevaru, nav mērķa
 wing-reply-no-harm = Nevaru, HARM vairs nav
 wing-reply-no-sam = Nevaru, neviens SAM nav sasniedzams
 wing-reply-winchester = Winchester, pret zemes mērķiem nekā vairs
+wing-reply-no-missiles = Nevaru, raķešu vairs nav
 wing-reply-none = Tev nav pārinieka
 
 sim-sigint-on = SIGINT konteiners ieslēgts.

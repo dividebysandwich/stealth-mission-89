@@ -125,6 +125,7 @@ wing-reply-no-target = Negativ, nicio țintă
 wing-reply-no-harm = Negativ, nu mai am HARM
 wing-reply-no-sam = Negativ, niciun SAM în rază
 wing-reply-winchester = Winchester, nimic rămas contra solului
+wing-reply-no-missiles = Negativ, nu mai am rachete
 wing-reply-none = Nu ai coechipier
 
 sim-sigint-on = Containerul SIGINT pornit.

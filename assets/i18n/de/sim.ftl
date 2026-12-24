@@ -125,6 +125,7 @@ wing-reply-no-target = Negativ, kein Ziel
 wing-reply-no-harm = Negativ, keine HARM mehr
 wing-reply-no-sam = Negativ, kein SAM in Reichweite
 wing-reply-winchester = Winchester, nichts mehr gegen Bodenziele
+wing-reply-no-missiles = Negativ, keine Raketen mehr
 wing-reply-none = Kein Rottenflieger dabei
 
 sim-sigint-on = SIGINT-Behälter ein.

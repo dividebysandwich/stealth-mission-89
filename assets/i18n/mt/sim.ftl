@@ -125,6 +125,7 @@ wing-reply-no-target = Ma nistax, l-ebda mira
 wing-reply-no-harm = Ma nistax, m'hemmx aktar HARM
 wing-reply-no-sam = Ma nistax, l-ebda SAM fil-firxa
 wing-reply-winchester = Winchester, xejn għall-art
+wing-reply-no-missiles = Ma nistax, m'hemmx aktar missili
 wing-reply-none = M'għandekx wingman miegħek
 
 sim-sigint-on = Pod SIGINT mixgħul.

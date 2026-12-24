@@ -2266,6 +2266,14 @@ The wingmen's calls:
 | 4 | Rejoin | Back on your wing |
 | 5 | Return to base | Goes home and lands |
 | 6 / 7 | Go trail / Go spread | Changes its station |
+| 8 | Engage ground | Goes for the enemy's ground targets within about 20 km of you (vehicles, guns, SAM sites, ships, your mission's targets), one after the other, the nearest first |
+| 9 | Engage air | Goes for the enemy's aircraft within about 36 km of you until there are none left |
+| 0 | Engage target type | More of what you have targeted. With a tank under your targeting pod it attacks the armour within about 10 km of it, with a SAM site locked the SAMs and guns there; the same for trucks, ships and buildings. With an aircraft locked it takes that kind of aircraft (aeroplanes, helicopters or drones) |
+
+Calls 8, 9 and 0 are standing orders: it keeps attacking until nothing is left in reach or it has
+nothing left to attack with, then rejoins by itself. *Rejoin* calls it off earlier. Several wingmen
+pick different targets. It fires anti-radiation missiles at radars while it carries any, its other
+stores at the rest.
 
 It answers over the radio: *Copy*, *Engaging*, or why it can't (no target, no HARM, Winchester).
 If you land or eject it goes home.

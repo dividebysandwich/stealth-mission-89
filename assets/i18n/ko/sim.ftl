@@ -124,6 +124,7 @@ wing-reply-no-target = 불가, 표적 없음
 wing-reply-no-harm = 불가, HARM 없음
 wing-reply-no-sam = 불가, 사거리 내 SAM 없음
 wing-reply-winchester = 윈체스터, 대지 무장 없음
+wing-reply-no-missiles = 불가, 미사일 없음
 wing-reply-none = 윙맨이 없다
 
 sim-sigint-on = SIGINT 포드 켜짐.

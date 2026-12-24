@@ -123,6 +123,7 @@ wing-reply-no-target = Negativo, sin blanco
 wing-reply-no-harm = Negativo, sin HARM
 wing-reply-no-sam = Negativo, ningún SAM al alcance
 wing-reply-winchester = Winchester, nada más contra tierra
+wing-reply-no-missiles = Negativo, sin misiles
 wing-reply-none = No llevas punto
 
 sim-sigint-on = Contenedor SIGINT activado.

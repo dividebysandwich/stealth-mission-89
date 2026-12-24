@@ -124,6 +124,7 @@ wing-reply-no-target = Negativo, nessun bersaglio
 wing-reply-no-harm = Negativo, niente più HARM
 wing-reply-no-sam = Negativo, nessun SAM a portata
 wing-reply-winchester = Winchester, niente più contro terra
+wing-reply-no-missiles = Negativo, niente più missili
 wing-reply-none = Nessun gregario con te
 
 sim-sigint-on = Pod SIGINT acceso.

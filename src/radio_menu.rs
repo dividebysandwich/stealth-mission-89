@@ -1,6 +1,6 @@
 //! The radio menu: the radio key (`\`) opens the stations to call on the cockpit's message
 //! panel (`player_notices.rs`, on the screen and in the headset): 1 the AI wingmen, 2 the
-//! AWACS, 3 the controllers (ATC); then 1 to 7 make one of that station's calls. The radio key
+//! AWACS, 3 the controllers (ATC); then 1 to 9 and 0 make one of that station's calls. The radio key
 //! again (or a while without a call) closes it. A station is offered only while there is one
 //! to answer (a wingman with the pilot or on his way, the ATC with its radio on), its key left
 //! unused otherwise so the others keep theirs. "Engage SAMs" is there only while the wingman
@@ -153,6 +153,9 @@ pub fn call_id(cmd: WingCmd) -> &'static str {
         WingCmd::Rtb => "radio-wing-rtb",
         WingCmd::Trail => "radio-wing-trail",
         WingCmd::Spread => "radio-wing-spread",
+        WingCmd::Ground => "radio-wing-ground",
+        WingCmd::Air => "radio-wing-air",
+        WingCmd::Type => "radio-wing-type",
     }
 }
 
@@ -263,8 +266,13 @@ fn page(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Option
 fn lines(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
     let Some(p) = page(station, group, reach) else { return Vec::new() };
     let mut out = vec![p.title_text(|id| tf!(id).to_string())];
-    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", k + 1, tf!(id))));
+    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", key_digit(k), tf!(id))));
     out
+}
+
+/// The digit on the key of entry `k` (the tenth is on 0).
+pub(crate) fn key_digit(k: usize) -> usize {
+    (k + 1) % 10
 }
 
 /// The pilot's callsign on the radio.
@@ -355,7 +363,8 @@ fn radio_menu(
     // A script's call goes straight to its station.
     let scripted = menu.script_pick.take().and_then(|n| {
         let st = Station::ALL.get(n as usize / 10)?;
-        Some((*st, (n as usize % 10).checked_sub(1)?))
+        // (Key 0 is the tenth.)
+        Some((*st, (n as usize + 9) % 10))
     });
     let mut crew_call = menu.crew_pick.take();
     let picked = match (menu.station, key) {

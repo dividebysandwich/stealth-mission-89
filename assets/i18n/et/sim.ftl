@@ -125,6 +125,7 @@ wing-reply-no-target = Ei saa, sihtmärki pole
 wing-reply-no-harm = Ei saa, HARM-e pole
 wing-reply-no-sam = Ei saa, ükski SAM pole ulatuses
 wing-reply-winchester = Winchester, maasihtmärkide vastu pole midagi
+wing-reply-no-missiles = Ei saa, rakette pole
 wing-reply-none = Sul pole tiivameest
 
 sim-sigint-on = SIGINT-konteiner sees.

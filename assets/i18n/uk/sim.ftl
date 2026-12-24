@@ -125,6 +125,7 @@ wing-reply-no-target = Не можу, немає цілі
 wing-reply-no-harm = Не можу, ПРР скінчилися
 wing-reply-no-sam = Не можу, немає ЗРК у досяжності
 wing-reply-winchester = Порожньо, по землі нічим
+wing-reply-no-missiles = Не можу, ракети скінчилися
 wing-reply-none = З тобою немає веденого
 
 sim-sigint-on = Контейнер SIGINT увімкнено.

@@ -124,6 +124,7 @@ wing-reply-no-target = 不可、目標なし
 wing-reply-no-harm = 不可、HARM残弾なし
 wing-reply-no-sam = 不可、射程内にSAMなし
 wing-reply-winchester = ウィンチェスター、対地兵装なし
+wing-reply-no-missiles = 不可、ミサイル残弾なし
 wing-reply-none = 僚機がいない
 
 sim-sigint-on = SIGINTポッド オン。

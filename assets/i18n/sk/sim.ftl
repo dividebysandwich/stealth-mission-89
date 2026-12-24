@@ -124,6 +124,7 @@ wing-reply-no-target = Nemôžem, žiadny cieľ
 wing-reply-no-harm = Nemôžem, žiadne HARM
 wing-reply-no-sam = Nemôžem, žiadny SAM v dosahu
 wing-reply-winchester = Winchester, proti pozemným cieľom už nič
+wing-reply-no-missiles = Nemôžem, žiadne rakety
 wing-reply-none = Nemáš so sebou wingmana
 
 sim-sigint-on = SIGINT kontajner zapnutý.

@@ -67,6 +67,7 @@ pub mod uav;
 mod weapons;
 mod weather;
 mod wing_ground;
+pub mod wing_sweep;
 pub mod wingman;
 
 pub use data::{

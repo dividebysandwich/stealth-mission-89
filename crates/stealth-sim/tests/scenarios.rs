@@ -6317,6 +6317,128 @@ fn a_helicopter_wingman_engages_the_designated_vehicle() {
     assert!(along.hypot(right - 120.0) < 100.0, "{along:.0} {right:.0}");
 }
 
+/// Three tanks and three trucks a few km ahead of a helicopter with a wingman.
+fn wing_range(units: &[(aaa::GroundKind, i32, i32)]) -> (Sim, PlayerState, (i32, i32), u8) {
+    let (mut sim, mut p, at) = rocket_range(20, 60, units);
+    sim.set_loadout(&[(20, 4), (21, 2), (20, 4), (21, 2)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::AH64);
+    for _ in 0..15 * 60 {
+        wing_step(&mut sim, &mut p);
+    }
+    (sim, p, at, me)
+}
+
+/// "Engage target type" with a tank designated: the wingman goes for the tanks near it, one
+/// after the other, and leaves the trucks among them alone; then he is back on his station.
+#[test]
+fn a_wingman_engages_the_type_of_its_leads_target() {
+    use aaa::GroundKind::{ArmyTruck, T72};
+    use stealth_sim::wingman::{WingCmd, WingOrder, WingReply};
+    let (mut sim, mut p, (mx, my), me) = wing_range(&[
+        (T72, 0, -320),
+        (ArmyTruck, 20, -320),
+        (T72, 60, -340),
+        (ArmyTruck, -20, -330),
+    ]);
+    assert_eq!(sim.wing_command(me, WingCmd::Type), WingReply::NoTarget);
+    p.pod = Some(PodAim { heading: 0, pitch: 0, ground: Some((mx, my - 320)) });
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing_command(me, WingCmd::Type), WingReply::Engaging);
+    for _ in 0..15 * 240 {
+        wing_step(&mut sim, &mut p);
+    }
+    let down: Vec<bool> = sim.units().iter().map(|u| u.destroyed).collect();
+    assert_eq!(down, [true, false, true, false], "{:?}", sim.wing(me));
+    let w = sim.wing(me).unwrap();
+    assert_eq!((w.order, w.sweep), (WingOrder::Formation, None));
+}
+
+/// "Engage ground": the wingman attacks whatever of the enemy's is about until his weapons are
+/// gone, says so when called again, and "rejoin" calls him off.
+#[test]
+fn a_wingman_engages_ground_until_winchester() {
+    use aaa::GroundKind::{ArmyTruck, Bmp2, T72};
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let field: Vec<_> =
+        (0..8).map(|k| ([T72, ArmyTruck, Bmp2][k % 3], k as i32 * 30, -320)).collect();
+    let (mut sim, mut p, _, me) = wing_range(&field);
+    let rounds = sim.wing(me).unwrap().ground;
+    assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Engaging);
+    for _ in 0..15 * 3 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing_command(me, WingCmd::Rejoin), WingReply::Copy);
+    assert_eq!(sim.wing(me).unwrap().sweep, None);
+    assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Engaging);
+    for _ in 0..15 * 600 {
+        wing_step(&mut sim, &mut p);
+        if sim.wing(me).is_some_and(|w| w.ground == 0 && w.sweep.is_none()) {
+            break;
+        }
+    }
+    // The last missiles come down.
+    for _ in 0..15 * 40 {
+        wing_step(&mut sim, &mut p);
+    }
+    let down = sim.units().iter().filter(|u| u.destroyed).count();
+    assert!(down >= rounds as usize - 2 && down < 8, "{down} of {rounds}: {:?}", sim.wing(me));
+    assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Winchester);
+    // No enemy aircraft anywhere near.
+    assert_eq!(sim.wing_command(me, WingCmd::Air), WingReply::NoTarget);
+}
+
+/// "Engage air": enemy fighters far outside the bubble a wingman defends are attacked, and he
+/// rejoins once they are down.
+#[test]
+fn a_wingman_engages_the_enemy_aircraft_round_its_lead() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_loadout(&[(1, 2), (1, 2), (0, 2), (0, 2)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 8000, 0x4000, 400);
+    for _ in 0..15 * 10 {
+        wing_step(&mut sim, &mut p);
+    }
+    assert_eq!(sim.wing_command(me, WingCmd::Air), WingReply::NoTarget);
+    let i = sim.wingman_of(me).unwrap();
+    let w = sim.flights()[i];
+    let k = sim.flights_mut().iter().position(|u| u.flags & fflags::EXISTS == 0).expect("a slot");
+    let spec = (0..60).find(|&s| sim.aircraft_name(s).contains("MiG-29")).expect("a MiG-29");
+    sim.flights_mut()[k] = FlightUnit {
+        spec,
+        wx: w.wx + (1700 << 5),
+        wy: w.wy,
+        x: w.x + 1700,
+        y: w.y,
+        alt: w.alt,
+        heading: 0x4000,
+        speed: 300,
+        timer: 0x7FFF,
+        flags: fflags::EXISTS | fflags::AIRBORNE,
+        ..Default::default()
+    };
+    wing_step(&mut sim, &mut p);
+    assert_eq!(sim.wing_command(me, WingCmd::Air), WingReply::Engaging);
+    let mut fired = false;
+    for _ in 0..15 * 200 {
+        wing_step(&mut sim, &mut p);
+        fired |= sim.ai_missiles().iter().any(|m| m.blue && m.target == k);
+        if sim.flights()[k].flags & fflags::DESTROYED != 0 {
+            break;
+        }
+    }
+    assert!(fired, "no missile fired: {:?} {:?}", sim.wing(me), sim.campaign_flight(i));
+    for _ in 0..15 * 5 {
+        wing_step(&mut sim, &mut p);
+    }
+    let gone = sim.flights()[k].flags & fflags::DESTROYED != 0;
+    assert_eq!(sim.wing(me).unwrap().sweep.is_none(), gone);
+}
+
 /// Ploughs into the ground away from a runway at 200 kt: the mission ends crashed.
 fn crash_on_the_ground(sim: &mut Sim, x: i32, y: i32) -> PlayerState {
     let mut p = player_at(x, y, 0, 0, 200);

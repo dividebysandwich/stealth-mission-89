@@ -125,6 +125,7 @@ wing-reply-no-target = Ní féidir, níl sprioc ann
 wing-reply-no-harm = Ní féidir, níl HARM fágtha
 wing-reply-no-sam = Ní féidir, níl SAM ar bith i raon
 wing-reply-winchester = Winchester, faic fágtha don talamh
+wing-reply-no-missiles = Ní féidir, níl diúracáin fágtha
 wing-reply-none = Níl sciathánaí leat
 
 sim-sigint-on = Pod SIGINT air.

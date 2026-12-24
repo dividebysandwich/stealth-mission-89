@@ -125,6 +125,7 @@ wing-reply-no-target = Отрицателно, няма цел
 wing-reply-no-harm = Отрицателно, няма HARM
 wing-reply-no-sam = Отрицателно, няма ЗРК в обхват
 wing-reply-winchester = Winchester, нищо срещу наземни цели
+wing-reply-no-missiles = Отрицателно, няма ракети
 wing-reply-none = Нямаш водомий
 
 sim-sigint-on = SIGINT контейнерът е включен.

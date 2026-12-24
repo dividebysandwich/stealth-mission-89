@@ -67,14 +67,14 @@ impl Plugin for RadioPanelPlugin {
 pub struct PanelInput;
 
 /// The panel's size (metres) and where its middle is from the eye (right, up, back). A page
-/// with fewer than seven entries leaves the bottom of it see-through (its top stays put).
-const SIZE: Vec2 = Vec2::new(0.24, 0.28);
-const POSITION: Vec3 = Vec3::new(-0.17, -0.16, -0.42);
+/// with fewer than ten entries leaves the bottom of it see-through (its top stays put).
+const SIZE: Vec2 = Vec2::new(0.24, 0.364);
+const POSITION: Vec3 = Vec3::new(-0.17, -0.202, -0.42);
 /// Outside the cockpit views, in front of the head: lower and nearer the middle.
-const AT_HEAD: Vec3 = Vec3::new(-0.10, -0.12, -0.50);
+const AT_HEAD: Vec3 = Vec3::new(-0.10, -0.162, -0.50);
 /// Canvas size (drawing units) and texels per unit.
 const W: usize = 480;
-const H: usize = 560;
+const H: usize = 728;
 const SCALE: usize = 2;
 /// The panel's edge (inset from the canvas, room for its glow) and its cut corners.
 const EDGE: f32 = 4.0;
@@ -422,7 +422,7 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
             c,
             (k0 + k1) / 2.0,
             mid,
-            &(k + 1).to_string(),
+            &crate::radio_menu::key_digit(k).to_string(),
             18.0,
             2.4,
             col,
@@ -463,7 +463,7 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
 mod tests {
     use super::*;
 
-    /// Every entry of the longest page (the radio's seven keys) and the footer under it fit on
+    /// Every entry of the longest page (the radio's ten keys) and the footer under it fit on
     /// the panel, and the spots are where they are drawn.
     #[test]
     fn rows_fit_and_spots_hit() {

@@ -2,7 +2,8 @@
 //! him in a stagger (or join him once he is up) and fly formation on him (a V, or in trail), defends him and itself against the enemy's
 //! aircraft and (with anti-radiation missiles: HARMs, Shrikes, Sidearms) the SAM sites that fire
 //! at them, and takes his radio calls: engage my target, engage SAMs (the site firing at them,
-//! else the best radar ahead), cover me, rejoin, RTB, go trail / spread.
+//! else the best radar ahead), cover me, rejoin, RTB, go trail / spread, and the standing orders
+//! to engage ground, air or a type of target ([`crate::wing_sweep`]).
 //!
 //! It is one of the campaign's AI flights (in a single mission too, hosted by the campaign's
 //! bookkeeping as an escort is, [`Sim::launch_escorts`]), with a [`Wing`] that says whose
@@ -27,6 +28,7 @@ use crate::ai_missions::AiTask;
 use crate::campaign::Role;
 use crate::math::{approx, s16};
 use crate::types::*;
+use crate::wing_sweep::Sweep;
 use crate::{AircraftKind, ENEMY_SLOTS, Sim};
 
 /// Campaign tag of pilot `k`'s wingman in slot `n`: this plus `k` plus `n` × 0x100
@@ -81,7 +83,7 @@ const JOIN_HELI_FT: i32 = 40;
 /// covering him, and the target it was told to engage.
 const DEFEND_BUBBLE: i32 = 0x200;
 const COVER_BUBBLE: i32 = 0x500;
-const ENGAGE_BUBBLE: i32 = 0x900;
+pub(crate) const ENGAGE_BUBBLE: i32 = 0x900;
 /// How far (map units) from its lead an enemy SAM site may be for it to go for it.
 const SAM_REACH: i32 = 0x800;
 /// "Engage SAMs" takes a site this far either side of its lead's heading (BAM, 75°).
@@ -108,6 +110,8 @@ pub enum WingOrder {
     Cover,
     /// Home to land.
     Rtb,
+    /// After the enemy's aircraft within reach of its lead ([`Sweep`]).
+    Air,
 }
 
 /// Where its station is.
@@ -172,6 +176,9 @@ pub struct Wing {
     /// Its place in the flight (0: "Two", 1: "Three", 2: "Four").
     #[serde(default)]
     pub slot: u8,
+    /// Its standing order to attack one target after the other.
+    #[serde(default)]
+    pub sweep: Option<Sweep>,
 }
 
 /// A wingman waiting for its lead (on the ground: it starts beside him; in the air: it joins
@@ -200,10 +207,16 @@ pub enum WingCmd {
     Rtb,
     Trail,
     Spread,
+    /// The enemy's ground targets round the lead, one after the other.
+    Ground,
+    /// The enemy's aircraft round him.
+    Air,
+    /// More of what he has targeted (tanks, air defences, ships, aircraft of a kind).
+    Type,
 }
 
 impl WingCmd {
-    pub const ALL: [WingCmd; 7] = [
+    pub const ALL: [WingCmd; 10] = [
         WingCmd::Engage,
         WingCmd::Sams,
         WingCmd::Cover,
@@ -211,6 +224,9 @@ impl WingCmd {
         WingCmd::Rtb,
         WingCmd::Trail,
         WingCmd::Spread,
+        WingCmd::Ground,
+        WingCmd::Air,
+        WingCmd::Type,
     ];
 }
 
@@ -228,6 +244,8 @@ pub enum WingReply {
     NoSam,
     /// Nothing left to attack the ground with.
     Winchester,
+    /// Nothing left to attack aircraft with.
+    NoMissiles,
     /// No wingman (not up yet, or gone).
     NoWingman,
 }
@@ -242,6 +260,7 @@ impl WingReply {
             WingReply::NoHarm => "wing-reply-no-harm",
             WingReply::NoSam => "wing-reply-no-sam",
             WingReply::Winchester => "wing-reply-winchester",
+            WingReply::NoMissiles => "wing-reply-no-missiles",
             WingReply::NoWingman => "wing-reply-none",
         }
     }
@@ -534,7 +553,7 @@ impl Sim {
         let r = match w.order {
             WingOrder::Formation => DEFEND_BUBBLE,
             WingOrder::Cover => COVER_BUBBLE,
-            WingOrder::Engage => ENGAGE_BUBBLE,
+            WingOrder::Engage | WingOrder::Air => ENGAGE_BUBBLE,
             WingOrder::Sams | WingOrder::Rtb => DEFEND_BUBBLE / 2,
         };
         let air = w.air.map(usize::from).filter(|&j| self.wing_enemy(j));
@@ -542,7 +561,7 @@ impl Sim {
     }
 
     /// Flight unit `j` is the enemy's, alive and in the air.
-    fn wing_enemy(&self, j: usize) -> bool {
+    pub(crate) fn wing_enemy(&self, j: usize) -> bool {
         self.flights.get(j).is_some_and(|u| {
             u.flags & fflags::DESTROYED == 0 && u.flags & fflags::AIRBORNE != 0 && u.alt > 0
         }) && self.ai_side(j) == Some(false)
@@ -559,7 +578,7 @@ impl Sim {
     }
 
     fn wing_goal_of(&self, i: usize, w: &Wing) -> Option<(i32, i32, i32)> {
-        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover) {
+        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover | WingOrder::Air) {
             return None;
         }
         if self.wing_defending(i) {
@@ -575,7 +594,7 @@ impl Sim {
     pub(crate) fn wing_speed(&self, i: usize, u: &FlightUnit) -> Option<f64> {
         let f = self.campaign.as_ref()?.flights.get(i)?.as_ref()?;
         let w = f.wing?;
-        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover)
+        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover | WingOrder::Air)
             || f.target.is_some()
             || self.wing_defending(i)
         {
@@ -679,7 +698,7 @@ impl Sim {
         let Some(w) = f.wing else { return false };
         let u = &self.flights[i];
         w.phase == WingPhase::Air
-            && matches!(w.order, WingOrder::Formation | WingOrder::Cover)
+            && matches!(w.order, WingOrder::Formation | WingOrder::Cover | WingOrder::Air)
             && f.role == Role::Fighter
             && f.target.is_none()
             && u.flags & fflags::TAKEOFF == 0
@@ -777,7 +796,14 @@ impl Sim {
 
     /// The wingman of flight unit `i` goes for object `o` (a SAM site with a HARM, else with
     /// its ground weapons), or the enemy's vehicles at point `at` (map units).
-    fn wing_strike(&mut self, i: usize, o: Option<usize>, at: (i32, i32), order: WingOrder) {
+    pub(crate) fn wing_strike(
+        &mut self,
+        i: usize,
+        o: Option<usize>,
+        at: (i32, i32),
+        order: WingOrder,
+    ) {
+        self.drop_wing_units(i);
         let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) else { return };
         f.role = Role::Strike;
         f.target = None;
@@ -795,6 +821,7 @@ impl Sim {
             }
         }
         f.strike_aaa = false;
+        f.iron = false;
         if let Some(w) = f.wing.as_mut() {
             w.order = order;
             w.air = None;
@@ -802,16 +829,20 @@ impl Sim {
         self.flights[i].flags &= !fflags::RTB;
     }
 
-    /// Back to its lead's side, its strike (if any) called off.
-    fn wing_rejoin(&mut self, i: usize) {
+    /// Back to its lead's side, its strike and standing order (if any) called off.
+    pub(crate) fn wing_rejoin(&mut self, i: usize) {
+        self.drop_wing_units(i);
         let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) else { return };
         f.role = Role::Fighter;
         f.strike = None;
         f.strike_unit = false;
+        f.strike_aaa = false;
+        f.iron = false;
         f.target = None;
         if let Some(w) = f.wing.as_mut() {
             w.order = WingOrder::Formation;
             w.air = None;
+            w.sweep = None;
         }
         self.flights[i].flags &= !fflags::RTB;
     }
@@ -847,9 +878,10 @@ impl Sim {
             w.lead_down = if away || (pilot.on_ground && !with_him) { w.lead_down + 1 } else { 0 };
             if w.lead_down > LEAD_DOWN_SECS * fs && w.order != WingOrder::Rtb {
                 let low = u.alt <= self.ground_z(u.x, u.y) + 20;
-                let down = matches!(w.phase, WingPhase::Takeoff | WingPhase::Parked | WingPhase::Taxi)
-                    || (w.phase == WingPhase::Landing && low)
-                    || (w.phase == WingPhase::Catapult && u.flags & fflags::TAKEOFF != 0);
+                let down =
+                    matches!(w.phase, WingPhase::Takeoff | WingPhase::Parked | WingPhase::Taxi)
+                        || (w.phase == WingPhase::Landing && low)
+                        || (w.phase == WingPhase::Catapult && u.flags & fflags::TAKEOFF != 0);
                 if down {
                     // Never up, or down with him: it stays down.
                     self.wing_landed(i);
@@ -860,6 +892,7 @@ impl Sim {
                     w.phase = WingPhase::Air;
                 }
                 w.order = WingOrder::Rtb;
+                w.sweep = None;
                 self.wing_rejoin(i);
                 self.recall_flight(wing_tag(w.lead, w.slot));
             }
@@ -892,8 +925,10 @@ impl Sim {
                 }
                 WingOrder::Engage | WingOrder::Sams if f.role == Role::Strike => {
                     // Its shot away (or the target gone): it uses up a store and comes back.
-                    let gone = f.strike.is_some_and(|o| {
-                        !f.strike_unit && o > 0 && !self.enemy_target_object(o as usize)
+                    let unit = self.wing_unit(i).and_then(|k| self.units.get(k)).copied();
+                    let gone = f.strike.is_some_and(|o| match unit {
+                        Some(u) => u.destroyed,
+                        None => !f.strike_unit && o > 0 && !self.enemy_target_object(o as usize),
                     });
                     if f.strike.is_none() || gone {
                         if f.strike.is_none() {
@@ -908,6 +943,12 @@ impl Sim {
                         w.air = None;
                     } else {
                         self.flights[i].flags &= !fflags::RTB;
+                        // A vehicle on the move: its run in follows it.
+                        if let Some(u) = unit
+                            && let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i])
+                        {
+                            f.goal = (u.x, u.y);
+                        }
                     }
                 }
                 WingOrder::Engage if w.air.is_some() => {
@@ -925,13 +966,22 @@ impl Sim {
                     if w.order == WingOrder::Engage {
                         w.order = WingOrder::Formation;
                     }
+                    let look = self.frame % fs == 0;
+                    if let Some(sweep) = w.sweep.filter(|s| s.air()) {
+                        w.order = WingOrder::Air;
+                        if look && !self.sweep_air_left(&w, sweep) {
+                            w.sweep = None;
+                            w.order = WingOrder::Formation;
+                        }
+                    }
+                    let free = f.target.is_none() && !self.wing_defending(i);
                     if w.harms > 0
                         && let Some(o) = self.sam_firing_at(w.lead, i)
                     {
                         let at = (self.objects[o].x, self.objects[o].y);
                         self.wing_strike(i, Some(o), at, WingOrder::Sams);
                         w.order = WingOrder::Sams;
-                    } else if f.target.is_none() && !self.wing_defending(i) {
+                    } else if free && !(look && self.sweep_ground(i, &mut w)) {
                         // Attacking or defending, it leaves its station.
                         self.keep_station(i, &w);
                     }
@@ -1033,24 +1083,35 @@ impl Sim {
                 WingReply::Engaging
             }
             WingCmd::Engage => self.wing_engage(lead, i, &w),
+            WingCmd::Ground | WingCmd::Air | WingCmd::Type => self.wing_sweep(lead, i, cmd, &w),
         }
+    }
+
+    /// What pilot `lead` has targeted: the enemy aircraft locked, the world object locked, the
+    /// point he designates (his weapons' or his pod's; map units).
+    pub(crate) fn lead_target(
+        &mut self,
+        lead: u8,
+    ) -> (Option<usize>, Option<usize>, Option<(i32, i32)>) {
+        let back = self.pl.id as usize;
+        self.activate(lead as usize);
+        let air = Some(self.pl.air_lock)
+            .filter(|&j| j >= 0 && self.wing_enemy(j as usize))
+            .map(|j| j as usize);
+        let ground = self.valid_gnd().filter(|&o| o > 0);
+        let point = self.pl.spi.or_else(|| self.pl.last_input.pod.and_then(|p| p.ground));
+        self.activate(back);
+        (air, ground, point)
     }
 
     /// "Engage my target": the lead's air lock, else his ground lock or designated point.
     fn wing_engage(&mut self, lead: u8, i: usize, w: &Wing) -> WingReply {
-        let back = self.pl.id as usize;
-        self.activate(lead as usize);
+        let (air, ground, point) = self.lead_target(lead);
         // A helicopter without air-to-air missiles leaves the air lock to its lead.
         let missiles = self.campaign.as_ref().and_then(|c| c.flights[i]).map(|f| f.loadout);
         let heli = self.aircraft_kind(self.flights[i].spec) == AircraftKind::Helicopter;
         let air_ok = !heli || missiles.is_some_and(|l| l.missiles() > 0);
-        let air = Some(self.pl.air_lock)
-            .filter(|&j| air_ok && j >= 0 && self.wing_enemy(j as usize))
-            .map(|j| j as usize);
-        let ground = self.valid_gnd();
-        let point = self.pl.spi.or_else(|| self.pl.last_input.pod.and_then(|p| p.ground));
-        self.activate(back);
-        if let Some(j) = air {
+        if let Some(j) = air.filter(|_| air_ok) {
             self.wing_rejoin(i);
             if let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) {
                 f.target = Some(j);
@@ -1068,7 +1129,7 @@ impl Sim {
                 WingReply::NoTarget
             };
         }
-        if let Some(o) = ground.filter(|&o| o > 0 && self.enemy_target_object(o)) {
+        if let Some(o) = ground.filter(|&o| self.enemy_target_object(o)) {
             let at = (self.objects[o].x, self.objects[o].y);
             self.wing_strike(i, Some(o), at, WingOrder::Engage);
             return WingReply::Engaging;

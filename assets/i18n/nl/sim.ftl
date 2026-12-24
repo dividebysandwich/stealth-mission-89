@@ -124,6 +124,7 @@ wing-reply-no-target = Negatief, geen doel
 wing-reply-no-harm = Negatief, geen HARM meer
 wing-reply-no-sam = Negatief, geen SAM binnen bereik
 wing-reply-winchester = Winchester, niets meer tegen grondoelen
+wing-reply-no-missiles = Negatief, geen raketten meer
 wing-reply-none = Geen wingman bij je
 
 sim-sigint-on = SIGINT-pod aan.

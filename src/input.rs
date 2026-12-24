@@ -37,7 +37,7 @@ pub struct InputBlock(pub bool);
 pub struct RadioCapture(pub bool);
 
 /// The keys the radio menu's calls are on.
-pub const RADIO_KEYS: [KeyCode; 7] = [
+pub const RADIO_KEYS: [KeyCode; 10] = [
     KeyCode::Digit1,
     KeyCode::Digit2,
     KeyCode::Digit3,
@@ -45,6 +45,9 @@ pub const RADIO_KEYS: [KeyCode; 7] = [
     KeyCode::Digit5,
     KeyCode::Digit6,
     KeyCode::Digit7,
+    KeyCode::Digit8,
+    KeyCode::Digit9,
+    KeyCode::Digit0,
 ];
 
 /// At an air defence console (the input blocked): the stick and the gun and fire triggers still

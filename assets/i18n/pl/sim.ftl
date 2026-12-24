@@ -130,6 +130,7 @@ wing-reply-no-target = Negatyw, brak celu
 wing-reply-no-harm = Negatyw, brak HARM
 wing-reply-no-sam = Negatyw, żaden SAM w zasięgu
 wing-reply-winchester = Winchester, nic więcej na cele naziemne
+wing-reply-no-missiles = Negatyw, brak rakiet
 wing-reply-none = Nie masz skrzydłowego
 
 sim-sigint-on = Zasobnik SIGINT włączony.

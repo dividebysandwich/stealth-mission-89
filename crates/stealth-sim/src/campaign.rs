@@ -2665,8 +2665,10 @@ impl Sim {
                 let in_bubble = |j: usize| {
                     (!cap || approx(xy[j].0 - ax, xy[j].1 - ay) < bubble)
                         && (!escort || approx(xy[j].0 - gx, xy[j].1 - gy) < ESCORT_BUBBLE)
-                        && wing
-                            .is_none_or(|((wx, wy), r, _)| approx(xy[j].0 - wx, xy[j].1 - wy) < r)
+                        && wing.is_none_or(|((wx, wy), r, _)| {
+                            let d = approx(xy[j].0 - wx, xy[j].1 - wy);
+                            d < r && f.wing.is_some_and(|w| self.wing_takes(&w, j, d))
+                        })
                 };
                 f.target = (0..sides.len())
                     .filter(|&j| {
