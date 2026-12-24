@@ -178,3 +178,9 @@ cust-briefing-none = Geen
 cust-briefing-primary = Vernietigen: { $targets }
 cust-briefing-secondary = Secundair: { $targets }
 cust-briefing-defend = Verdedigen: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Er worden vijandelijke aanvalsvliegtuigen verwacht boven { $place }. Houd het luchtruim tot ze zijn afgeslagen: één die doorkomt kan het al uitschakelen.
+scen-intercept = De vroegtijdige waarschuwing meldt { $aircraft } op weg naar { $place }. Schiet ze neer voordat ze er zijn.
+scen-escorted = Jagers begeleiden ze.

@@ -178,3 +178,9 @@ cust-briefing-none = Puudub
 cust-briefing-primary = Hävita: { $targets }
 cust-briefing-secondary = Teisesed: { $targets }
 cust-briefing-defend = Kaitse: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Koha { $place } kohale oodatakse vaenlase ründelennukeid. Hoia õhuruumi, kuni nad on tagasi löödud: ka üksainus läbipääsenu võib selle rivist välja viia.
+scen-intercept = Eelhoiatus teatab: { $aircraft } on teel sihtkohta { $place }. Tulista nad alla enne kohalejõudmist.
+scen-escorted = Neid saadavad hävitajad.

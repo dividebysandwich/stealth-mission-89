@@ -175,3 +175,9 @@ cust-briefing-none = Tidak ada
 cust-briefing-primary = Hancurkan: { $targets }
 cust-briefing-secondary = Sekunder: { $targets }
 cust-briefing-defend = Pertahankan: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Pesawat serang musuh diperkirakan datang ke { $place }. Kuasai udara di atasnya sampai mereka dipukul mundur: satu saja yang lolos dapat melumpuhkannya.
+scen-intercept = Peringatan dini melaporkan { $aircraft } menuju { $place }. Tembak jatuh sebelum mereka tiba.
+scen-escorted = Pesawat tempur mengawal mereka.

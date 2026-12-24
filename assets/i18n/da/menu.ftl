@@ -105,6 +105,14 @@ kind-drone-defense = Droneforsvar
         Kun Ukraine, Den Finske Bugt og Suwałki-korridoren
         Stop en bølge af Geran-angrebsdroner, før den rammer en by eller et atomkraftværk
         Bombér derefter deres affyringsplads
+kind-cap = Kamppatrulje
+    .facts =
+        Forsvar en flyveplads eller et sted i nogle minutter mod angrebsfly
+        Intet jordmål; luft til luft-missiler
+kind-intercept = Afskæring
+    .facts =
+        Skyd angrebsflyene ned på vej ind, før de når deres mål
+        Intet jordmål; luft til luft-missiler
 quick-patriot = Patriot-batteri
     .facts =
         Bemand konsollen i et Patriot-batteri

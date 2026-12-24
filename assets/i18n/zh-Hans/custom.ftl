@@ -175,3 +175,9 @@ cust-briefing-none = 无
 cust-briefing-primary = 摧毁：{ $targets }
 cust-briefing-secondary = 次要：{ $targets }
 cust-briefing-defend = 防守：{ $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = 预计敌方攻击机将空袭{ $place }。守住上空直到击退它们：只要有一架突破，就可能使其失去作用。
+scen-intercept = 预警报告：{ $aircraft }正飞往{ $place }。在它们到达前将其击落。
+scen-escorted = 有战斗机护航。

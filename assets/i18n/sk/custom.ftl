@@ -179,3 +179,9 @@ cust-briefing-none = Žiadne
 cust-briefing-primary = Zničiť: { $targets }
 cust-briefing-secondary = Vedľajšie: { $targets }
 cust-briefing-defend = Brániť: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Nad { $place } sa očakávajú nepriateľské bitevné lietadlá. Udržte tam vzdušný priestor, kým nebudú odrazené: aj jediné, ktoré prenikne, môže cieľ vyradiť.
+scen-intercept = Včasná výstraha hlási: { $aircraft } smeruje na { $place }. Zostreľte ich skôr, než tam dorazia.
+scen-escorted = Sprevádzajú ich stíhačky.

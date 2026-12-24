@@ -178,3 +178,9 @@ cust-briefing-none = Keine
 cust-briefing-primary = Zerstören: { $targets }
 cust-briefing-secondary = Sekundär: { $targets }
 cust-briefing-defend = Verteidigen: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Feindliche Jagdbomber werden über { $place } erwartet. Halten Sie den Luftraum, bis sie abgewehrt sind: Schon ein einziger, der durchkommt, kann das Ziel ausschalten.
+scen-intercept = Die Frühwarnung meldet { $aircraft } im Anflug auf { $place }. Schießen Sie sie ab, bevor sie ankommen.
+scen-escorted = Jäger begleiten sie.

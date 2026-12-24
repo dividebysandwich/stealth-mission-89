@@ -105,6 +105,14 @@ kind-drone-defense = Defesa antidrone
         Somente Ucrânia, Golfo da Finlândia e corredor de Suwałki
         Deter uma onda de drones de ataque Geran antes que atinja uma cidade ou uma usina nuclear
         Depois bombardear o local de lançamento
+kind-cap = Patrulha aérea de combate
+    .facts =
+        Defenda um aeródromo ou local por alguns minutos contra aviões de ataque
+        Sem alvo em terra; mísseis ar-ar
+kind-intercept = Interceptação
+    .facts =
+        Abata os aviões de ataque antes que cheguem ao alvo
+        Sem alvo em terra; mísseis ar-ar
 quick-patriot = Bateria Patriot
     .facts =
         Assuma o console de uma bateria Patriot

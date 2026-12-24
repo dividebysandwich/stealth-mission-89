@@ -105,6 +105,14 @@ kind-drone-defense = Obrona przed dronami
         Tylko Ukraina, Zatoka Fińska i przesmyk suwalski
         Zatrzymać falę dronów uderzeniowych Geran, zanim trafi w miasto lub elektrownię jądrową
         Następnie zbombardować ich miejsce startu
+kind-cap = Bojowy patrol powietrzny
+    .facts =
+        Broń przez kilka minut lotniska lub miejsca przed samolotami uderzeniowymi
+        Bez celu naziemnego; pociski powietrze-powietrze
+kind-intercept = Przechwycenie
+    .facts =
+        Zestrzel samoloty uderzeniowe, zanim dotrą do celu
+        Bez celu naziemnego; pociski powietrze-powietrze
 quick-patriot = Bateria Patriot
     .facts =
         Obsadź konsolę baterii Patriot

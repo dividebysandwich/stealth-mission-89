@@ -105,6 +105,14 @@ kind-drone-defense = Dronetorjunta
         Vain Ukraina, Suomenlahti ja Suwałkin käytävä
         Pysäytä Geran-hyökkäysdronejen aalto ennen kuin se osuu kaupunkiin tai ydinvoimalaan
         Pommita sen jälkeen niiden laukaisupaikka
+kind-cap = Taistelupartio
+    .facts =
+        Puolusta lentokenttää tai paikkaa muutaman minuutin rynnäkkökoneilta
+        Ei maamaalia; ilmataisteluohjukset
+kind-intercept = Torjunta
+    .facts =
+        Ammu rynnäkkökoneet alas ennen kuin ne ehtivät kohteeseensa
+        Ei maamaalia; ilmataisteluohjukset
 quick-patriot = Patriot-patteri
     .facts =
         Miehitä Patriot-patterin konsoli

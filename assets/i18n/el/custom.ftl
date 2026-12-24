@@ -178,3 +178,9 @@ cust-briefing-none = Κανένας
 cust-briefing-primary = Καταστρέψτε: { $targets }
 cust-briefing-secondary = Δευτερεύοντες: { $targets }
 cust-briefing-defend = Υπερασπιστείτε: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Αναμένονται εχθρικά αεροσκάφη κρούσης πάνω από: { $place }. Κρατήστε τον εναέριο χώρο μέχρι να αποκρουστούν: και ένα μόνο αν περάσει, μπορεί να το θέσει εκτός λειτουργίας.
+scen-intercept = Η έγκαιρη προειδοποίηση αναφέρει { $aircraft } με κατεύθυνση: { $place }. Καταρρίψτε τα πριν φτάσουν.
+scen-escorted = Τα συνοδεύουν μαχητικά.

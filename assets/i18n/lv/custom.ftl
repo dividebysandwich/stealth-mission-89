@@ -179,3 +179,9 @@ cust-briefing-none = Nav
 cust-briefing-primary = Iznīcināt: { $targets }
 cust-briefing-secondary = Sekundārie: { $targets }
 cust-briefing-defend = Aizsargāt: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Virs { $place } gaidāmas ienaidnieka triecienlidmašīnas. Turiet gaisa telpu, līdz tās atsistas: pat viena, kas izlaužas, var to izsist no ierindas.
+scen-intercept = Agrā brīdināšana ziņo: { $aircraft } ceļā uz { $place }. Notrieciet tās, pirms tās ierodas.
+scen-escorted = Tās pavada iznīcinātāji.

@@ -175,3 +175,9 @@ cust-briefing-none = 없음
 cust-briefing-primary = 파괴: { $targets }
 cust-briefing-secondary = 보조: { $targets }
 cust-briefing-defend = 방어: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = { $place } 상공에 적 공격기가 올 것으로 보인다. 격퇴할 때까지 상공을 지켜라. 한 대만 통과해도 기능을 잃을 수 있다.
+scen-intercept = 조기 경보: { $aircraft } 이동 중, 목표 { $place }. 도착하기 전에 격추하라.
+scen-escorted = 전투기가 호위한다.

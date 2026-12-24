@@ -180,3 +180,9 @@ cust-briefing-none = Nėra
 cust-briefing-primary = Sunaikinti: { $targets }
 cust-briefing-secondary = Antriniai: { $targets }
 cust-briefing-defend = Ginti: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Virš { $place } laukiama priešo smogiamųjų lėktuvų. Laikykite dangų, kol jie bus atremti: net vienas prasiveržęs gali išvesti taikinį iš rikiuotės.
+scen-intercept = Išankstinis perspėjimas: { $aircraft } skrenda į { $place }. Numuškite juos, kol jie ten nepasiekė.
+scen-escorted = Juos lydi naikintuvai.

@@ -105,6 +105,14 @@ kind-drone-defense = Obrana proti dronom
         Iba Ukrajina, Fínsky záliv a Suwalský koridor
         Zastavte vlnu útočných dronov Geran skôr, než zasiahne mesto alebo jadrovú elektráreň
         Potom zbombardujte ich štartovacie miesto
+kind-cap = Bojová hliadka
+    .facts =
+        Niekoľko minút bráňte letisko alebo miesto pred náletmi bitevných lietadiel
+        Bez pozemného cieľa; strely vzduch-vzduch
+kind-intercept = Prepad
+    .facts =
+        Zostreľte útočiace lietadlá skôr, než dosiahnu cieľ
+        Bez pozemného cieľa; strely vzduch-vzduch
 quick-patriot = Batéria Patriot
     .facts =
         Obsaď konzolu batérie Patriot

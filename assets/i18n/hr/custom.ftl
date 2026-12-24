@@ -179,3 +179,9 @@ cust-briefing-none = Nema
 cust-briefing-primary = Uništi: { $targets }
 cust-briefing-secondary = Sekundarni: { $targets }
 cust-briefing-defend = Brani: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Nad ciljem { $place } očekuju se neprijateljski jurišni zrakoplovi. Drži nebo dok ne budu odbijeni: i samo jedan koji prođe može ga izbaciti iz uporabe.
+scen-intercept = Rano upozorenje javlja: { $aircraft } na putu prema cilju { $place }. Obori ih prije nego što stignu.
+scen-escorted = Prate ih lovci.

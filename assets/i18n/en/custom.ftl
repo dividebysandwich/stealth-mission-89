@@ -178,3 +178,9 @@ cust-briefing-none = None
 cust-briefing-primary = Destroy: { $targets }
 cust-briefing-secondary = Secondary: { $targets }
 cust-briefing-defend = Defend: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Enemy strike aircraft are expected over { $place }. Hold the air over it until they are beaten off: a single one that gets through can put it out of action.
+scen-intercept = Early warning reports { $aircraft } on their way to { $place }. Shoot them down before they get there.
+scen-escorted = Fighters escort them.

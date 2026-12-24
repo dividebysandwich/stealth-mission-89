@@ -105,6 +105,14 @@ kind-drone-defense = Drónvédelem
         Csak Ukrajna, Finn-öböl és Suwałki-folyosó
         Geran csapásmérő drónok hullámának megállítása, mielőtt várost vagy atomerőművet érne
         Majd a kilövőhelyük bombázása
+kind-cap = Harci légi járőr
+    .facts =
+        Védj meg néhány percig egy repteret vagy helyet a csapásmérő gépektől
+        Nincs földi cél; légiharc-rakéták
+kind-intercept = Elfogás
+    .facts =
+        Lődd le a csapásmérő gépeket, mielőtt elérik a céljukat
+        Nincs földi cél; légiharc-rakéták
 quick-patriot = Patriot üteg
     .facts =
         Vedd át egy Patriot üteg konzolját

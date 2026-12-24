@@ -105,6 +105,14 @@ kind-drone-defense = Droneverdediging
         Alleen Oekraïne, Finse Golf en Suwałki-corridor
         Stop een golf Geran-aanvalsdrones voor ze een stad of een kerncentrale treffen
         Bombardeer daarna hun lanceerlocatie
+kind-cap = Luchtpatrouille
+    .facts =
+        Verdedig een vliegveld of plaats enkele minuten tegen aanvalsvliegtuigen
+        Geen gronddoel; lucht-luchtraketten
+kind-intercept = Onderschepping
+    .facts =
+        Schiet aanvalsvliegtuigen neer voordat ze hun doel bereiken
+        Geen gronddoel; lucht-luchtraketten
 quick-patriot = Patriot-batterij
     .facts =
         Bemand de console van een Patriot-batterij

@@ -181,3 +181,9 @@ cust-briefing-none = Dada
 cust-briefing-primary = Scrios: { $targets }
 cust-briefing-secondary = Tánaisteach: { $targets }
 cust-briefing-defend = Cosain: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Táthar ag súil le haerárthaí ionsaithe namhad os cionn { $place }. Coinnigh an spéir go dtí go gcuirfear ar gcúl iad: is leor ceann amháin a thiocfaidh tríd chun í a chur as feidhm.
+scen-intercept = Tuairiscíonn an luathrabhadh { $aircraft } ar an mbealach go { $place }. Leag iad sula sroicheann siad í.
+scen-escorted = Tá trodairí á dtionlacan.

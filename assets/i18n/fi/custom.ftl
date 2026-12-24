@@ -178,3 +178,9 @@ cust-briefing-none = Ei mitään
 cust-briefing-primary = Tuhoa: { $targets }
 cust-briefing-secondary = Toissijaiset: { $targets }
 cust-briefing-defend = Puolusta: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Vihollisen rynnäkkökoneita odotetaan kohteeseen { $place }. Pidä ilmatila, kunnes ne on torjuttu: yksikin läpi päässyt voi lamauttaa kohteen.
+scen-intercept = Ennakkovaroitus: { $aircraft } matkalla kohteeseen { $place }. Ammu ne alas ennen kuin ne ehtivät perille.
+scen-escorted = Hävittäjät saattavat niitä.

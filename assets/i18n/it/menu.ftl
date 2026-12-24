@@ -105,6 +105,14 @@ kind-drone-defense = Difesa anti-drone
         Solo Ucraina, Golfo di Finlandia e corridoio di Suwałki
         Fermare un'ondata di droni d'attacco Geran prima che colpisca una città o una centrale nucleare
         Poi bombardare il loro sito di lancio
+kind-cap = Pattugliamento aereo
+    .facts =
+        Difendi per alcuni minuti un aeroporto o un luogo dagli aerei d'attacco
+        Nessun bersaglio a terra; missili aria-aria
+kind-intercept = Intercettazione
+    .facts =
+        Abbatti gli aerei d'attacco in arrivo prima che raggiungano l'obiettivo
+        Nessun bersaglio a terra; missili aria-aria
 quick-patriot = Batteria Patriot
     .facts =
         Prendi la console di una batteria Patriot

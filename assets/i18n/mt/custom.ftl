@@ -181,3 +181,9 @@ cust-briefing-none = Xejn
 cust-briefing-primary = Eqred: { $targets }
 cust-briefing-secondary = Sekondarji: { $targets }
 cust-briefing-defend = Iddefendi: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Mistennija ajruplani tal-attakk tal-għadu fuq { $place }. Żomm l-ajru sakemm jitreġġgħu lura: wieħed biss li jgħaddi jista' joħroġha mis-servizz.
+scen-intercept = It-twissija bikrija tirrapporta { $aircraft } fi triqthom lejn { $place }. Waqqagħhom qabel ma jaslu.
+scen-escorted = Jeskortawhom ajruplani tal-ġlied.

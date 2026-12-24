@@ -105,6 +105,14 @@ kind-drone-defense = Apărare antidronă
         Doar Ucraina, Golful Finic și coridorul Suwałki
         Opriți un val de drone de atac Geran înainte să lovească un oraș sau o centrală nucleară
         Apoi bombardați baza lor de lansare
+kind-cap = Patrulă aeriană de luptă
+    .facts =
+        Apărați câteva minute un aerodrom sau un loc de avioanele de atac
+        Fără țintă la sol; rachete aer-aer
+kind-intercept = Interceptare
+    .facts =
+        Doborâți avioanele de atac înainte să ajungă la țintă
+        Fără țintă la sol; rachete aer-aer
 quick-patriot = Baterie Patriot
     .facts =
         Preia consola unei baterii Patriot

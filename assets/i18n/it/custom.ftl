@@ -178,3 +178,9 @@ cust-briefing-none = Nessuno
 cust-briefing-primary = Distruggere: { $targets }
 cust-briefing-secondary = Secondari: { $targets }
 cust-briefing-defend = Difendere: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Aerei d'attacco nemici sono attesi su { $place }. Tieni il cielo finché non saranno respinti: anche uno solo che passa può metterlo fuori uso.
+scen-intercept = L'allerta precoce segnala { $aircraft } diretti a { $place }. Abbattili prima che arrivino.
+scen-escorted = Li scortano dei caccia.

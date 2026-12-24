@@ -105,6 +105,14 @@ kind-drone-defense = Drönarförsvar
         Endast Ukraina, Finska viken och Suwałkikorridoren
         Stoppa en våg av Geran-attackdrönare innan den når en stad eller ett kärnkraftverk
         Bomba sedan deras utskjutningsplats
+kind-cap = Stridspatrull
+    .facts =
+        Försvara en flygplats eller plats några minuter mot attackflyg
+        Inget markmål; jaktrobotar
+kind-intercept = Avvärjning
+    .facts =
+        Skjut ner attackflygplan på väg in innan de når sitt mål
+        Inget markmål; jaktrobotar
 quick-patriot = Patriot-batteri
     .facts =
         Bemanna konsolen i ett Patriot-batteri

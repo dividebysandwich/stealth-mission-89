@@ -105,6 +105,14 @@ kind-drone-defense = Aizsardzība pret droniem
         Tikai Ukraina, Somu līcis un Suvalku koridors
         Apturēt Geran triecienu dronu vilni, pirms tas trāpa pilsētai vai atomelektrostacijai
         Pēc tam sabombardēt to palaišanas vietu
+kind-cap = Kaujas gaisa patruļa
+    .facts =
+        Dažas minūtes aizsargājiet lidlauku vai vietu pret triecienlidmašīnām
+        Bez zemes mērķa; raķetes gaiss-gaiss
+kind-intercept = Pārtveršana
+    .facts =
+        Notrieciet triecienlidmašīnas, pirms tās sasniedz mērķi
+        Bez zemes mērķa; raķetes gaiss-gaiss
 quick-patriot = Patriot baterija
     .facts =
         Ieņem Patriot baterijas pulti

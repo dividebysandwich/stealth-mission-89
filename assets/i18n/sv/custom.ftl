@@ -178,3 +178,9 @@ cust-briefing-none = Inga
 cust-briefing-primary = Förstör: { $targets }
 cust-briefing-secondary = Sekundära: { $targets }
 cust-briefing-defend = Försvara: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Fientligt attackflyg väntas över { $place }. Håll luftrummet tills de har slagits tillbaka: ett enda som tar sig igenom kan slå ut målet.
+scen-intercept = Förvarningen rapporterar { $aircraft } på väg mot { $place }. Skjut ner dem innan de kommer fram.
+scen-escorted = Jaktflyg eskorterar dem.

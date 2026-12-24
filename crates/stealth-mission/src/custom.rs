@@ -750,14 +750,14 @@ const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// The text `id` in the player's language, else `english`.
-fn say(id: &str, english: &str, vars: &[(&str, &str)]) -> String {
+pub(crate) fn say(id: &str, english: &str, vars: &[(&str, &str)]) -> String {
     translated(id, vars).unwrap_or_else(|| {
         vars.iter().fold(english.to_string(), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))
     })
 }
 
 /// The name of a world object (a base: "FARP" before a forward point's).
-fn object_name(w: &MissionWorld, i: usize) -> String {
+pub(crate) fn object_name(w: &MissionWorld, i: usize) -> String {
     let Some(o) = w.objects.get(i) else { return String::new() };
     let k = if o.name != 0 { o.name as i32 } else { (o.object_idx & 0x7F) as i32 };
     if o.flags & F::FARP != 0 && o.name != 0 {
@@ -1116,27 +1116,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     b.depart_line = b.depart_line.replace(&old_takeoff, &home).replace(&old_depart, &depart);
     b.land_line = b.land_line.replace(&old_landing, &landing);
     b.roe_text = String::new();
-    let l = &data.briefings.labels;
-    let mut lines = vec![
-        b.header.clone(),
-        b.title.clone(),
-        b.pilot_line.clone(),
-        b.base_date_line.clone(),
-        b.primary_summary.clone(),
-        crate::text::label("bt-label-objective", &l.objective),
-        b.primary_objective.clone(),
-        b.secondary_objective.clone(),
-        crate::text::label("bt-label-flight-plan", &l.flight_plan),
-        b.depart_line.clone(),
-        b.land_line.clone(),
-        crate::text::label("bt-label-armament", &l.armament),
-    ];
-    lines.extend(b.armament.iter().cloned());
-    lines.push(b.fuel_line.clone());
-    lines.push(b.weather_line.clone());
-    lines.push(b.wind_line.clone());
-    lines.retain(|l| !l.is_empty());
-    b.lines = lines;
+    briefing_lines(b, &data.briefings.labels);
     let upper = |destroy: &[String], defend: &[String]| {
         let part = |verb: &str, v: &[String]| {
             (!v.is_empty()).then(|| format!("{verb} {}", v.join(", ").to_uppercase()))
@@ -1209,6 +1189,30 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         route: player.route.iter().take(MAX_WAYPOINTS).map(|p| (p.x, p.y)).collect(),
     });
     Ok(m)
+}
+
+/// The briefing's lines from its parts (no secondary target's heading: there may be none).
+pub(crate) fn briefing_lines(b: &mut crate::Briefing, l: &crate::text::BriefingLabels) {
+    let mut lines = vec![
+        b.header.clone(),
+        b.title.clone(),
+        b.pilot_line.clone(),
+        b.base_date_line.clone(),
+        b.primary_summary.clone(),
+        crate::text::label("bt-label-objective", &l.objective),
+        b.primary_objective.clone(),
+        b.secondary_objective.clone(),
+        crate::text::label("bt-label-flight-plan", &l.flight_plan),
+        b.depart_line.clone(),
+        b.land_line.clone(),
+        crate::text::label("bt-label-armament", &l.armament),
+    ];
+    lines.extend(b.armament.iter().cloned());
+    lines.push(b.fuel_line.clone());
+    lines.push(b.weather_line.clone());
+    lines.push(b.wind_line.clone());
+    lines.retain(|l| !l.is_empty());
+    b.lines = lines;
 }
 
 /// The theater's stock world as the custom mission has it: the bases' sides, every other

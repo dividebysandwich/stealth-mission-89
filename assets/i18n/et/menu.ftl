@@ -105,6 +105,14 @@ kind-drone-defense = Droonitõrje
         Ainult Ukraina, Soome laht ja Suwałki koridor
         Peata Geran rünnakudroonide laine enne, kui see tabab linna või tuumajaama
         Seejärel pommita nende stardikohta
+kind-cap = Lahingupatrull
+    .facts =
+        Kaitse lennuvälja või paika mõni minut ründelennukite eest
+        Maasihtmärki pole; õhk-õhk raketid
+kind-intercept = Pealtkuulamine
+    .facts =
+        Tulista ründelennukid alla enne, kui nad sihtmärgini jõuavad
+        Maasihtmärki pole; õhk-õhk raketid
 quick-patriot = Patriot-patarei
     .facts =
         Võta üle Patriot-patarei pult

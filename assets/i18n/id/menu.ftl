@@ -105,6 +105,14 @@ kind-drone-defense = Pertahanan drone
         Hanya Ukraina, Teluk Finlandia, dan Celah Suwałki
         Hentikan gelombang drone serang Geran sebelum menghantam kota atau pembangkit nuklir
         Lalu bom lokasi peluncurannya
+kind-cap = Patroli udara tempur
+    .facts =
+        Pertahankan lapangan udara atau suatu tempat beberapa menit dari pesawat serang
+        Tanpa target darat; rudal udara ke udara
+kind-intercept = Pencegatan
+    .facts =
+        Tembak jatuh pesawat serang sebelum mencapai targetnya
+        Tanpa target darat; rudal udara ke udara
 quick-patriot = Baterai Patriot
     .facts =
         Awaki konsol baterai Patriot

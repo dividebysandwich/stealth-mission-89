@@ -105,6 +105,14 @@ kind-drone-defense = Dronų gynyba
         Tik Ukraina, Suomijos įlanka ir Suvalkų koridorius
         Sustabdykite Geran atakos dronų bangą, kol ji nepasiekė miesto ar atominės elektrinės
         Paskui subombarduokite jų paleidimo vietą
+kind-cap = Kovinis oro patruliavimas
+    .facts =
+        Kelias minutes ginkite aerodromą ar vietovę nuo smogiamųjų lėktuvų
+        Be antžeminio taikinio; raketos „oras–oras“
+kind-intercept = Perėmimas
+    .facts =
+        Numuškite smogiamuosius lėktuvus, kol jie nepasiekė taikinio
+        Be antžeminio taikinio; raketos „oras–oras“
 quick-patriot = Patriot baterija
     .facts =
         Užimk Patriot baterijos pultą

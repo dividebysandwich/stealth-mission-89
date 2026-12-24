@@ -105,6 +105,14 @@ kind-drone-defense = Drohnenabwehr
         Nur Ukraine, Finnischer Meerbusen und Suwałki-Lücke
         Eine Welle von Geran-Kampfdrohnen aufhalten, bevor sie eine Stadt oder ein Kernkraftwerk trifft
         Danach ihren Startplatz bombardieren
+kind-cap = Luftpatrouille
+    .facts =
+        Einen Flugplatz oder Ort einige Minuten gegen Angriffe von Jagdbombern verteidigen
+        Kein Bodenziel; Luft-Luft-Raketen
+kind-intercept = Abfangen
+    .facts =
+        Anfliegende Jagdbomber abschießen, bevor sie ihr Ziel erreichen
+        Kein Bodenziel; Luft-Luft-Raketen
 quick-patriot = Patriot-Batterie
     .facts =
         Die Konsole einer Patriot-Batterie besetzen

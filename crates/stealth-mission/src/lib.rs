@@ -11,6 +11,7 @@ pub mod hills;
 pub mod insertion;
 pub mod rng;
 pub mod roads;
+pub mod scenario;
 pub mod tables;
 mod text;
 pub mod units;
@@ -67,16 +68,23 @@ pub enum MissionKind {
     /// The remake's drone defense (theaters with drone launch sites): generated as an air
     /// mission, then turned into an intercept of a Geran wave.
     DroneDefense = 4,
+    /// The remake's combat air patrol: a friendly place to defend against raids of strike
+    /// aircraft ([`scenario`]).
+    Cap = 5,
+    /// Strike aircraft to shoot down before they reach a friendly place ([`scenario`]).
+    Intercept = 6,
 }
 
 impl MissionKind {
     /// The classic mission kinds.
     pub const ALL: [MissionKind; 4] =
         [Self::Air, Self::Strike, Self::AirTraining, Self::StrikeTraining];
+    /// The remake's.
+    pub const REMAKE: [MissionKind; 3] = [Self::DroneDefense, Self::Cap, Self::Intercept];
     /// Generator kind (bit 0 strike, bit 1 training).
     pub fn index(self) -> u8 {
         match self {
-            Self::DroneDefense => 0,
+            Self::DroneDefense | Self::Cap | Self::Intercept => 0,
             k => k as u8,
         }
     }
@@ -88,7 +96,11 @@ impl MissionKind {
         self as u8
     }
     pub fn from_id(i: u8) -> Option<Self> {
-        Self::ALL.into_iter().chain([Self::DroneDefense]).find(|k| k.id() == i)
+        Self::ALL.into_iter().chain(Self::REMAKE).find(|k| k.id() == i)
+    }
+    /// Its targets are units of the mission's own ([`scenario`]).
+    pub fn is_scenario(self) -> bool {
+        matches!(self, Self::Cap | Self::Intercept)
     }
     pub fn is_strike(self) -> bool {
         self.index() & 1 != 0
@@ -742,6 +754,8 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
         free_flight::for_free_flight(&mut m, data);
     } else if s.kind == MissionKind::DroneDefense {
         drones::defend(&mut m, data, th)?;
+    } else if s.kind.is_scenario() {
+        scenario::apply(&mut m, data, th)?;
     } else if s.kind == MissionKind::Strike && !th.launch_sites.is_empty() {
         drones::crossing(&mut m, th);
     }

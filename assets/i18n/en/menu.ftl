@@ -105,6 +105,14 @@ kind-drone-defense = Drone defense
         Ukraine, Gulf of Finland and Suwałki Gap only
         Stop a wave of Geran attack drones before it hits a city or a nuclear plant
         Then bomb their launch site
+kind-cap = Combat air patrol
+    .facts =
+        Defend an airfield or a place for some minutes against raids of strike aircraft
+        No ground target; air-to-air missiles
+kind-intercept = Intercept
+    .facts =
+        Shoot down strike aircraft on their way in, before they reach their target
+        No ground target; air-to-air missiles
 quick-patriot = Patriot battery
     .facts =
         Man a Patriot battery's console

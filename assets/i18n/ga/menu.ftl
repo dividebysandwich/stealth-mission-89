@@ -105,6 +105,14 @@ kind-drone-defense = Cosaint in aghaidh drón
         An Úcráin, Murascaill na Fionlainne agus Bearna Suwałki amháin
         Stop tonn de drón ionsaithe Geran sula mbuaileann sé cathair nó stáisiún núicléach
         Ansin buamáil a láithreán lainseála
+kind-cap = Patról comhraic aeir
+    .facts =
+        Cosain aerpháirc nó áit ar feadh cúpla nóiméad ar aerárthaí ionsaithe
+        Gan sprioc talún; diúracáin aer go haer
+kind-intercept = Idircheapadh
+    .facts =
+        Leag na haerárthaí ionsaithe sula sroicheann siad a sprioc
+        Gan sprioc talún; diúracáin aer go haer
 quick-patriot = Bataire Patriot
     .facts =
         Tóg consól bataire Patriot

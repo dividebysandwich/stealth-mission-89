@@ -175,3 +175,9 @@ cust-briefing-none = なし
 cust-briefing-primary = 破壊目標：{ $targets }
 cust-briefing-secondary = 副目標：{ $targets }
 cust-briefing-defend = 防衛目標：{ $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = { $place }に敵攻撃機の来襲が予想される。撃退するまで上空を守れ。1機でも突破されれば機能を失うおそれがある。
+scen-intercept = 早期警戒によると{ $aircraft }が{ $place }へ向かっている。到達前に撃墜せよ。
+scen-escorted = 戦闘機が護衛している。

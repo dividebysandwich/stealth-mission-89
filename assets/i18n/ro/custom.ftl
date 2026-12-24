@@ -179,3 +179,9 @@ cust-briefing-none = Niciuna
 cust-briefing-primary = Distrugeți: { $targets }
 cust-briefing-secondary = Secundare: { $targets }
 cust-briefing-defend = Apărați: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Sunt așteptate avioane de atac inamice deasupra { $place }. Țineți cerul până sunt respinse: chiar și unul singur care trece îl poate scoate din luptă.
+scen-intercept = Avertizarea timpurie raportează { $aircraft } în drum spre { $place }. Doborâți-le înainte să ajungă.
+scen-escorted = Le escortează avioane de vânătoare.

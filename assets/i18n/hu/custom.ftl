@@ -178,3 +178,9 @@ cust-briefing-none = Nincs
 cust-briefing-primary = Megsemmisítendő: { $targets }
 cust-briefing-secondary = Másodlagos: { $targets }
 cust-briefing-defend = Megvédendő: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Ellenséges csapásmérő gépek várhatók itt: { $place }. Tartsd a légteret, amíg vissza nem vertük őket: egyetlen áttörő gép is harcképtelenné teheti.
+scen-intercept = A korai előrejelzés jelenti: { $aircraft } úton ide: { $place }. Lődd le őket, mielőtt odaérnek.
+scen-escorted = Vadászgépek kísérik őket.

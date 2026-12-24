@@ -180,3 +180,9 @@ cust-briefing-none = Немає
 cust-briefing-primary = Знищити: { $targets }
 cust-briefing-secondary = Другорядні цілі: { $targets }
 cust-briefing-defend = Обороняти: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Очікується наліт ударних літаків противника, ціль: { $place }. Утримуйте небо, доки наліт не відбито: навіть один, що прорветься, може вивести її з ладу.
+scen-intercept = Раннє попередження: { $aircraft }, напрямок — { $place }. Збийте їх, доки вони не дійшли.
+scen-escorted = Їх супроводжують винищувачі.

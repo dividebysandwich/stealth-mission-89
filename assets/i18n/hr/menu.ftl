@@ -105,6 +105,14 @@ kind-drone-defense = Obrana od dronova
         Samo Ukrajina, Finski zaljev i koridor Suwałki
         Zaustavite val napadačkih dronova Geran prije nego pogode grad ili nuklearnu elektranu
         Zatim bombardirajte njihovo lansirno mjesto
+kind-cap = Borbena zračna ophodnja
+    .facts =
+        Brani zračnu luku ili mjesto nekoliko minuta od jurišnih zrakoplova
+        Bez zemaljskog cilja; rakete zrak-zrak
+kind-intercept = Presretanje
+    .facts =
+        Obori jurišne zrakoplove prije nego što stignu do cilja
+        Bez zemaljskog cilja; rakete zrak-zrak
 quick-patriot = Baterija Patriot
     .facts =
         Preuzmi konzolu baterije Patriot

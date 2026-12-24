@@ -105,6 +105,14 @@ kind-drone-defense = Défense anti-drones
         Ukraine, golfe de Finlande et trouée de Suwałki uniquement
         Arrêter une vague de drones d'attaque Geran avant qu'elle ne frappe une ville ou une centrale nucléaire
         Puis bombarder leur site de lancement
+kind-cap = Patrouille aérienne
+    .facts =
+        Défendre un aérodrome ou un lieu quelques minutes contre des avions d'attaque
+        Aucune cible au sol ; missiles air-air
+kind-intercept = Interception
+    .facts =
+        Abattre les avions d'attaque en route avant qu'ils n'atteignent leur cible
+        Aucune cible au sol ; missiles air-air
 quick-patriot = Batterie Patriot
     .facts =
         Prenez la console d'une batterie Patriot

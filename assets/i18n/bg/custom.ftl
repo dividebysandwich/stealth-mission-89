@@ -178,3 +178,9 @@ cust-briefing-none = Няма
 cust-briefing-primary = Унищожете: { $targets }
 cust-briefing-secondary = Вторични: { $targets }
 cust-briefing-defend = Защитете: { $targets }
+
+## Combat air patrol, intercept and close air support missions (crates/stealth-mission/src/scenario.rs)
+
+scen-cap = Очакват се вражески ударни самолети над { $place }. Удържте небето над него, докато бъдат отблъснати: и един пробил може да го извади от строя.
+scen-intercept = Ранното предупреждение съобщава: { $aircraft } летят към { $place }. Свалете ги, преди да стигнат.
+scen-escorted = Ескортират ги изтребители.
