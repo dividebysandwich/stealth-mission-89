@@ -90,6 +90,7 @@ action-pod-to-helmet = Pods uz ķiveri
 action-kneeboard = Kneeboard
 action-hide-controls = Paslēpt / rādīt vadības sviru un droseli
 action-chat = Čats
+action-voice-command = Balss komanda
 action-camera-zoom-in = Kameras tuvināšana
 action-camera-zoom-out = Kameras tālināšana
 action-slew-left = Kursors pa kreisi

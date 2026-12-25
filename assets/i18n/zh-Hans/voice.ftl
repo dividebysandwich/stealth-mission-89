@@ -43,3 +43,48 @@ vr-pilot = 飞行员 { $id }
 vr-on-radio = { $name } 在无线电中
 vr-transmitting = 发射中
 vr-microphone = 麦克风：{ $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = 正在听...
+vo-not-an-order = 语音：不是命令
+vo-heard = 语音：“{ $words }”不是命令
+vo-nothing-heard = 语音：什么也没听到
+vo-unavailable = 语音：现在无法呼叫“{ $order }”
+vo-no-model = 语音命令：请在“选项 > 声音”中下载语音模型
+vo-error = 语音命令：{ $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = 塔台
+# OPTIONS > SOUND.
+vo-section = 语音命令
+vo-privacy = 在你的电脑上识别：你的声音不会发送到任何地方
+vo-installed = 语音模型：Whisper tiny
+vo-download = 下载语音模型（{ $size } MB）
+    .facts =
+        OpenAI 的 Whisper tiny，来自 huggingface.co/onnx-community
+        使用前会校验
+vo-downloading = 正在下载语音模型
+vo-failed = 下载失败：{ $error }
+vo-delete =
+    .facts = 删除语音模型的文件（会再次确认）
+vo-mode-off = 关闭
+    .facts = 命令只能在无线电菜单中选择
+vo-mode-key = 按键通话
+    .facts =
+        按住语音命令键（{ $key }，或分配给它的摇杆/VR 按钮），说出命令，然后松开
+        说出无线电菜单中的那一行，可以单独说，也可以先说呼叫对象：“二号机，掩护我”
+vo-mode-auto = 自动
+    .facts =
+        随时说出命令：话一说完即被接受
+        最好使用耳机；无线电通话时不会听取
+        语音命令键同样有效
+vo-english = 英语语音命令
+    .facts = 无论游戏是什么语言，都用英语说出命令
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = 命令列表
+    .facts = 可以说的所有指令，用识别的语言
+vo-list-intro = 可以单独说一条指令，也可以先说呼叫对象的名称。可用的命令取决于飞机和情况。
+vo-list-language = 命令语言：{ $language }
+vo-list-callers = 可以先说：{ $names }
+vo-list-to-pilot = 机组：你的飞行员
+vo-list-to-seat = 机组：另一座位

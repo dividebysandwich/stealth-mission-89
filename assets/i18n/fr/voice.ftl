@@ -43,3 +43,48 @@ vr-pilot = Pilote { $id }
 vr-on-radio = { $name } à la radio
 vr-transmitting = Émission
 vr-microphone = Micro : { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Écoute...
+vo-not-an-order = Voix : pas un ordre
+vo-heard = Voix : "{ $words }" n'est pas un ordre
+vo-nothing-heard = Voix : rien entendu
+vo-unavailable = Voix : "{ $order }" impossible pour l'instant
+vo-no-model = Ordres vocaux : téléchargez le modèle vocal dans Options > Son
+vo-error = Ordres vocaux : { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Tour
+# OPTIONS > SOUND.
+vo-section = Ordres vocaux
+vo-privacy = Reconnaissance sur votre ordinateur : votre voix n'est envoyée nulle part
+vo-installed = Modèle vocal : Whisper tiny
+vo-download = TÉLÉCHARGER LE MODÈLE VOCAL ({ $size } Mo)
+    .facts =
+        Whisper tiny d'OpenAI, depuis huggingface.co/onnx-community
+        Vérifié avant d'être utilisé
+vo-downloading = Téléchargement du modèle vocal
+vo-failed = Échec du téléchargement : { $error }
+vo-delete =
+    .facts = Supprime les fichiers du modèle vocal (redemande confirmation)
+vo-mode-off = Désactivé
+    .facts = Les ordres se choisissent dans le menu radio uniquement
+vo-mode-key = Appuyer pour parler
+    .facts =
+        Maintenez la touche d'ordre vocal ({ $key }, ou un bouton de joystick ou de VR qui lui est associé), dites l'ordre, relâchez
+        Dites la ligne du menu radio, seule ou précédée de celui que vous appelez : "Deux, couvre-moi"
+vo-mode-auto = Automatique
+    .facts =
+        Dites un ordre à tout moment : il est pris en compte dès que vous marquez une pause
+        Un micro-casque est préférable ; rien n'est écouté pendant que la radio parle
+        La touche d'ordre vocal fonctionne aussi
+vo-english = Ordres vocaux en anglais
+    .facts = Dire les ordres en anglais quelle que soit la langue du jeu
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LISTE DES COMMANDES
+    .facts = Toutes les phrases à dire, dans la langue écoutée
+vo-list-intro = Dites une phrase seule, ou précédée du nom de celui que vous appelez. Les ordres proposés dépendent de l'avion et de la situation.
+vo-list-language = Langue des ordres : { $language }
+vo-list-callers = Vous pouvez commencer par : { $names }
+vo-list-to-pilot = Équipage : votre pilote
+vo-list-to-seat = Équipage : l'autre place

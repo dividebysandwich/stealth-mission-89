@@ -351,6 +351,8 @@ options-voices = GLASOVI
         Preuzmi glasove za radijske pozive, obriši ih
         Odaberi glasove kontrolora i svoj te ih poslušaj
 options-voices-web = U pregledniku samo tekst
+options-radio-english = Radijske poruke na engleskom
+    .facts = Radijski izbornik i pozivi na ploči s porukama na engleskom, kako ih izgovaraju glasovi
 options-tracking-mouse = Pogled mišem pri praćenju
     .facts =
         Uklj.: desna tipka miša i dalje okreće i zumira pogled iz kabine

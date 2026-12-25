@@ -351,6 +351,8 @@ options-voices = ÄÄNET
         Lataa äänet radiokutsuja varten, poista ne
         Valitse lennonjohtajien ja omasi, ja kuuntele ne
 options-voices-web = Selaimessa vain teksti
+options-radio-english = Radioviestit englanniksi
+    .facts = Radiovalikko ja radiokutsut viestipaneelissa englanniksi, kuten äänet ne sanovat
 options-tracking-mouse = Hiirellä katselu seurannassa
     .facts =
         Päällä: hiiren oikea painike kääntää ja zoomaa edelleen ohjaamonäkymää

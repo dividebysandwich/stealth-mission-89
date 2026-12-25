@@ -43,3 +43,48 @@ vr-pilot = 조종사 { $id }
 vr-on-radio = { $name } 무선 중
 vr-transmitting = 송신 중
 vr-microphone = 마이크: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = 듣는 중...
+vo-not-an-order = 음성: 명령이 아닙니다
+vo-heard = 음성: "{ $words }"은(는) 명령이 아닙니다
+vo-nothing-heard = 음성: 아무것도 들리지 않았습니다
+vo-unavailable = 음성: "{ $order }"은(는) 지금 호출할 수 없습니다
+vo-no-model = 음성 명령: 옵션 > 사운드에서 음성 인식 모델을 내려받으십시오
+vo-error = 음성 명령: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = 타워
+# OPTIONS > SOUND.
+vo-section = 음성 명령
+vo-privacy = 이 컴퓨터에서 인식합니다: 목소리는 어디에도 전송되지 않습니다
+vo-installed = 음성 인식 모델: Whisper tiny
+vo-download = 음성 인식 모델 내려받기 ({ $size } MB)
+    .facts =
+        OpenAI의 Whisper tiny, huggingface.co/onnx-community에서
+        사용하기 전에 검증됩니다
+vo-downloading = 음성 인식 모델 내려받는 중
+vo-failed = 내려받기 실패: { $error }
+vo-delete =
+    .facts = 음성 인식 모델의 파일을 삭제합니다 (다시 확인합니다)
+vo-mode-off = 끔
+    .facts = 명령은 무선 메뉴에서만 선택합니다
+vo-mode-key = 눌러서 말하기
+    .facts =
+        음성 명령 키 ({ $key } 또는 여기에 할당한 조이스틱/VR 버튼)를 누른 채 명령을 말하고 놓으십시오
+        무선 메뉴의 문구를 그대로, 또는 호출 대상 뒤에 말하십시오: "2번기, 엄호하라"
+vo-mode-auto = 자동
+    .facts =
+        언제든지 명령을 말하십시오: 말을 멈추면 접수됩니다
+        헤드셋을 권장합니다. 무선이 말하는 동안에는 듣지 않습니다
+        음성 명령 키도 작동합니다
+vo-english = 영어 음성 명령
+    .facts = 게임 언어와 관계없이 명령을 영어로 말합니다
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = 명령 목록
+    .facts = 인식하는 언어로 말할 수 있는 모든 명령
+vo-list-intro = 명령만 말하거나 호출 대상의 이름을 먼저 말하세요. 사용할 수 있는 명령은 기체와 상황에 따라 다릅니다.
+vo-list-language = 명령 언어: { $language }
+vo-list-callers = 먼저 말할 수 있는 이름: { $names }
+vo-list-to-pilot = 승무원: 조종사
+vo-list-to-seat = 승무원: 다른 좌석

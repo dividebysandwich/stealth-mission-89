@@ -1,11 +1,14 @@
 //! What the friendly AWACS says when called on the radio menu (`radio_menu.rs`): the picture
 //! (the hostile groups round the pilot), the bogey dope (the nearest group), the nearest
 //! friendly field, and its answer to a call for help (the fighters themselves come from the
-//! simulation, `stealth_sim::awacs`). Radio calls are in English, as the controllers' are.
+//! simulation, `stealth_sim::awacs`). Its words are `radio_text`'s, as the controllers'.
 
 use bevy::math::DVec2;
+use stealth_i18n::{Text, text};
 use stealth_sim::Sim;
 use stealth_sim::awacs::{AwacsContact, ReinforceReply};
+
+use crate::radio_text::{clauses, sentences};
 
 /// Metres in a nautical mile.
 const NM: f64 = 1852.0;
@@ -39,13 +42,13 @@ impl AwacsCall {
         }
     }
 
-    /// What the pilot says, after the station and his callsign.
+    /// What the pilot says, after the station and his callsign (its message id).
     fn spoken(self) -> &'static str {
         match self {
-            AwacsCall::Picture => "request picture",
-            AwacsCall::BogeyDope => "bogey dope",
-            AwacsCall::Reinforce => "request fighter support",
-            AwacsCall::NearestBase => "request nearest friendly field",
+            AwacsCall::Picture => "awacs-request-picture",
+            AwacsCall::BogeyDope => "awacs-request-bogey-dope",
+            AwacsCall::Reinforce => "awacs-request-support",
+            AwacsCall::NearestBase => "awacs-request-base",
         }
     }
 }
@@ -56,8 +59,13 @@ pub fn station(sim: &Sim) -> &'static str {
 }
 
 /// The pilot's call.
-pub fn pilot_call(call: AwacsCall, station: &str, me: &str) -> String {
-    format!("{station}, {me}, {}", call.spoken())
+pub fn pilot_call(call: AwacsCall, station: &str, me: &str) -> Text {
+    clauses([Text::raw(station), Text::raw(me), Text::new(call.spoken())])
+}
+
+/// The AWACS saying `words` to the pilot.
+fn to_pilot(station: &str, me: &str, words: Text) -> Text {
+    clauses([Text::raw(me), Text::raw(station), words])
 }
 
 /// Hostile aircraft flying together.
@@ -138,94 +146,91 @@ fn miles(m: f64) -> i32 {
 }
 
 /// Which way the group flies seen from the pilot: toward him (hot), across (flank, beam) or
-/// away (cold).
+/// away (cold): its message id.
 fn aspect(g: &Group, own: DVec2) -> &'static str {
     let to_me = heading_of(own - g.pos);
     let off = (g.heading - to_me + 540.0).rem_euclid(360.0) - 180.0;
     match off.abs() {
-        a if a <= 30.0 => "hot",
-        a if a <= 70.0 => "flank",
-        a if a <= 110.0 => "beam",
-        _ => "cold",
+        a if a <= 30.0 => "awacs-hot",
+        a if a <= 70.0 => "awacs-flank",
+        a if a <= 110.0 => "awacs-beam",
+        _ => "awacs-cold",
     }
 }
 
 /// "group bearing 045, 32 miles, angels 20, hot, hostile, 2 contacts".
-fn describe(g: &Group, own: DVec2) -> String {
+fn describe(g: &Group, own: DVec2) -> Text {
+    let at = text!(
+        "awacs-group",
+        bearing = bearing_text(heading_of(g.pos - own)),
+        miles = miles(g.pos.distance(own)),
+    );
     let alt = if g.alt_ft < 1000 {
-        "low".to_string()
+        Text::new("awacs-low")
     } else {
-        format!("angels {}", (g.alt_ft + 500) / 1000)
+        text!("awacs-angels", angels = (g.alt_ft + 500) / 1000)
     };
-    let what = if g.helicopters { "hostile helicopters" } else { "hostile" };
-    let count = if g.count > 1 { format!(", {} contacts", g.count) } else { String::new() };
-    format!(
-        "group bearing {}, {} miles, {alt}, {}, {what}{count}",
-        bearing_text(heading_of(g.pos - own)),
-        miles(g.pos.distance(own)),
-        aspect(g, own),
-    )
+    let what = if g.helicopters { "awacs-hostile-helicopters" } else { "awacs-hostile" };
+    let count = (g.count > 1).then(|| text!("awacs-contacts", count = g.count));
+    clauses([at, alt, Text::new(aspect(g, own)), Text::new(what)].into_iter().chain(count))
 }
 
 /// The picture: how many groups, the nearest few.
-pub fn picture(contacts: &[AwacsContact], own: DVec2, station: &str, me: &str) -> String {
+pub fn picture(contacts: &[AwacsContact], own: DVec2, station: &str, me: &str) -> Text {
     let gs = groups(contacts, own);
-    let head = format!("{me}, {station}");
     match gs.len() {
-        0 => format!("{head}, picture clean"),
-        1 => format!("{head}, single {}", describe(&gs[0], own)),
+        0 => to_pilot(station, me, Text::new("awacs-picture-clean")),
+        1 => to_pilot(station, me, text!("awacs-single", group = describe(&gs[0], own))),
         n => {
-            let named: Vec<String> = gs
+            let head = to_pilot(station, me, text!("awacs-groups", count = n));
+            let named = gs
                 .iter()
                 .take(PICTURE_GROUPS)
-                .zip(["nearest", "next", "third"])
-                .map(|(g, which)| format!("{which} {}", describe(g, own)))
-                .collect();
-            format!("{head}, {n} groups. {}", named.join(". "))
+                .zip(["awacs-nearest", "awacs-next", "awacs-third"])
+                .map(|(g, which)| text!(which, group = describe(g, own)));
+            sentences(std::iter::once(head).chain(named))
         }
     }
 }
 
 /// The bogey dope: the nearest group.
-pub fn bogey_dope(contacts: &[AwacsContact], own: DVec2, station: &str, me: &str) -> String {
-    match groups(contacts, own).first() {
-        Some(g) => format!("{me}, {station}, bogey dope, {}", describe(g, own)),
-        None => format!("{me}, {station}, clean"),
-    }
+pub fn bogey_dope(contacts: &[AwacsContact], own: DVec2, station: &str, me: &str) -> Text {
+    let words = match groups(contacts, own).first() {
+        Some(g) => clauses([Text::new("awacs-bogey-dope"), describe(g, own)]),
+        None => Text::new("awacs-clean"),
+    };
+    to_pilot(station, me, words)
 }
 
 /// The nearest friendly field or carrier still open.
-pub fn nearest_base(bases: &[crate::atc::Base], own: DVec2, station: &str, me: &str) -> String {
+pub fn nearest_base(bases: &[crate::atc::Base], own: DVec2, station: &str, me: &str) -> Text {
     let b = bases
         .iter()
         .filter(|b| b.open)
         .min_by(|a, b| a.pos.distance(own).total_cmp(&b.pos.distance(own)));
-    match b {
-        Some(b) => format!(
-            "{me}, {station}, nearest friendly {} {}, bearing {}, {} miles",
-            if b.carrier { "deck" } else { "field" },
-            b.name,
-            bearing_text(heading_of(b.pos - own)),
-            miles(b.pos.distance(own)),
+    let words = match b {
+        Some(b) => text!(
+            if b.carrier { "awacs-deck" } else { "awacs-field" },
+            base = b.name.as_str(),
+            bearing = bearing_text(heading_of(b.pos - own)),
+            miles = miles(b.pos.distance(own)),
         ),
-        None => format!("{me}, {station}, negative, no friendly field open"),
-    }
+        None => Text::new("awacs-no-field"),
+    };
+    to_pilot(station, me, words)
 }
 
 /// The AWACS confirming the mission's primary (or secondary) target destroyed.
-pub fn target_destroyed(station: &str, me: &str, primary: bool) -> String {
-    let which = if primary { "primary" } else { "secondary" };
-    format!("{me}, {station}, good effect, {which} target destroyed")
+pub fn target_destroyed(station: &str, me: &str, primary: bool) -> Text {
+    let id = if primary { "awacs-primary-destroyed" } else { "awacs-secondary-destroyed" };
+    to_pilot(station, me, Text::new(id))
 }
 
 /// The AWACS seeing the player's kill go from its picture (`clean`: no hostile group left in
 /// its reach).
-pub fn splash(station: &str, me: &str, clean: bool) -> String {
-    if clean {
-        format!("{me}, {station}, splash one, picture clean")
-    } else {
-        format!("{me}, {station}, copy splash one")
-    }
+pub fn splash(station: &str, me: &str, clean: bool) -> Text {
+    let id = if clean { "awacs-splash-clean" } else { "awacs-splash" };
+    to_pilot(station, me, Text::new(id))
 }
 
 /// The AWACS's answer to a call for help: `aircraft` the fighters' type name, `base` the
@@ -236,35 +241,31 @@ pub fn reinforce_reply(
     base: Option<(&str, f64)>,
     station: &str,
     me: &str,
-) -> String {
-    let head = format!("{me}, {station}");
-    let fighters = |n: u8| match n {
-        1 => format!("one {aircraft}"),
-        2 => format!("a pair of {aircraft}"),
-        n => format!("{n} {aircraft}"),
-    };
-    match reply {
+) -> Text {
+    let fighters = |n: u8| text!("awacs-fighters", count = n, aircraft = aircraft);
+    let words = match reply {
         ReinforceReply::Scrambling { n, .. } => match base {
-            Some((name, m)) => format!(
-                "{head}, copy, {} scrambling from {name}, {} miles from you",
-                fighters(n),
-                miles(m)
+            Some((name, m)) => text!(
+                "awacs-scrambling-from",
+                fighters = fighters(n),
+                base = name,
+                miles = miles(m),
             ),
-            None => format!("{head}, copy, {} scrambling", fighters(n)),
+            None => text!("awacs-scrambling", fighters = fighters(n)),
         },
-        ReinforceReply::Committing { n, km, .. } => format!(
-            "{head}, copy, {} committing to you, {} miles out",
-            fighters(n),
-            miles(km as f64 * 1000.0)
-        ),
-        ReinforceReply::EnRoute => format!("{head}, help is already on the way"),
-        ReinforceReply::Unable => format!("{head}, negative, no fighters available"),
-    }
+        ReinforceReply::Committing { n, km, .. } => {
+            text!("awacs-committing", fighters = fighters(n), miles = miles(km as f64 * 1000.0),)
+        }
+        ReinforceReply::EnRoute => Text::new("awacs-en-route"),
+        ReinforceReply::Unable => Text::new("awacs-unable"),
+    };
+    to_pilot(station, me, words)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::radio_text::english;
 
     fn c(e: f64, n: f64, alt: i32, heading: f64) -> AwacsContact {
         AwacsContact { east_m: e, north_m: n, alt_ft: alt, heading_deg: heading, helicopter: false }
@@ -294,15 +295,17 @@ mod tests {
         let own = DVec2::ZERO;
         // 32 miles north-east, heading for him.
         let d = 32.0 * NM / 2f64.sqrt();
-        let text = bogey_dope(&[c(d, d, 19_600, 225.0)], own, "Magic", "Viper 1-1");
+        let said =
+            |contacts: &[AwacsContact]| english(&bogey_dope(contacts, own, "Magic", "Viper 1-1"));
+        let text = said(&[c(d, d, 19_600, 225.0)]);
         assert_eq!(
             text,
             "Viper 1-1, Magic, bogey dope, group bearing 045, 32 miles, angels 20, hot, hostile"
         );
         // Flying away from him, low.
-        let text = bogey_dope(&[c(0.0, -20_000.0, 300, 180.0)], own, "Magic", "Viper 1-1");
+        let text = said(&[c(0.0, -20_000.0, 300, 180.0)]);
         assert!(text.ends_with("bearing 180, 11 miles, low, cold, hostile"), "{text}");
-        assert_eq!(bogey_dope(&[], own, "Magic", "Viper 1-1"), "Viper 1-1, Magic, clean");
+        assert_eq!(said(&[]), "Viper 1-1, Magic, clean");
     }
 
     /// The picture counts the groups and names the nearest three.
@@ -311,26 +314,34 @@ mod tests {
         let own = DVec2::ZERO;
         let cs: Vec<AwacsContact> =
             (1..=4).map(|k| c(0.0, k as f64 * 30_000.0, 10_000, 90.0)).collect();
-        let text = picture(&cs, own, "Magic", "Viper 1-1");
+        let said =
+            |contacts: &[AwacsContact]| english(&picture(contacts, own, "Magic", "Viper 1-1"));
+        let text = said(&cs);
         assert!(
             text.starts_with("Viper 1-1, Magic, 4 groups. nearest group bearing 360, 16 miles"),
             "{text}"
         );
         assert!(text.contains("third group bearing 360, 49 miles, angels 10, beam"), "{text}");
         assert!(!text.contains("65 miles"), "{text}");
-        assert_eq!(picture(&[], own, "Magic", "Viper 1-1"), "Viper 1-1, Magic, picture clean");
+        assert_eq!(said(&[]), "Viper 1-1, Magic, picture clean");
     }
 
     #[test]
     fn help_replies() {
         let r = ReinforceReply::Scrambling { n: 2, spec: 21, from: 7 };
         assert_eq!(
-            reinforce_reply(r, "F-15C", Some(("Incirlik", 74_000.0)), "Magic", "Viper 1-1"),
+            english(&reinforce_reply(
+                r,
+                "F-15C",
+                Some(("Incirlik", 74_000.0)),
+                "Magic",
+                "Viper 1-1"
+            )),
             "Viper 1-1, Magic, copy, a pair of F-15C scrambling from Incirlik, 40 miles from you"
         );
         let r = ReinforceReply::Committing { n: 1, spec: 22, km: 50 };
         assert_eq!(
-            reinforce_reply(r, "F-16C", None, "Magic", "Viper 1-1"),
+            english(&reinforce_reply(r, "F-16C", None, "Magic", "Viper 1-1")),
             "Viper 1-1, Magic, copy, one F-16C committing to you, 27 miles out"
         );
     }

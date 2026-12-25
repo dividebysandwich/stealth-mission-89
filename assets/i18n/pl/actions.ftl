@@ -90,6 +90,7 @@ action-pod-to-helmet = Zasobnik do hełmu
 action-kneeboard = Kneeboard
 action-hide-controls = Ukryj / pokaż drążek i przepustnicę
 action-chat = Czat
+action-voice-command = Rozkaz głosowy
 action-camera-zoom-in = Przybliżenie kamery
 action-camera-zoom-out = Oddalenie kamery
 action-slew-left = Kursor w lewo

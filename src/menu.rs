@@ -973,6 +973,8 @@ pub(crate) mod icon {
     pub(crate) const DEBRIEF: char = '\u{e04f}'; // award
     pub(crate) const LOG: char = '\u{e45f}'; // scroll-text
     pub(crate) const CHAT: char = '\u{e117}'; // message-square
+    /// OPTIONS > SOUND's LIST OF COMMANDS.
+    pub(crate) const INFO: char = '\u{e0f9}'; // info
     pub(crate) const LAYERS: char = '\u{e52a}'; // layers-2
     pub(crate) const ZOOM_IN: char = '\u{e13d}'; // plus
     pub(crate) const ZOOM_OUT: char = '\u{e11c}'; // minus
@@ -2583,7 +2585,14 @@ pub(crate) fn menu_ui(
         &mut options,
         &mut preview,
     );
-    crate::options::options_ui(ctx, &mut options, &mut settings, head.source, &mut dialog);
+    crate::options::options_ui(
+        ctx,
+        &mut options,
+        &mut settings,
+        head.source,
+        &mut dialog,
+        &input_config,
+    );
     crate::reference::reference_ui(ctx, &mut reference);
     crate::custom_mission::ui(ctx, &mut custom, &data, &mut planner, &settings);
     // A custom mission to fly (its stores and start chosen: `preflight`).

@@ -21,7 +21,7 @@
 use std::collections::HashSet;
 
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::{Text, text};
 use stealth_sim::{ENEMY_SLOTS, oflags};
 
 use crate::aircraft::AircraftKind;
@@ -263,7 +263,7 @@ fn work(
     state.gun = false;
 
     let name = role.name();
-    let t = |id: &str| tf!(id).to_string();
+    let t = |id: &str| Text::new(id);
     // The F-14's own IFF tells its friends from its foes (the RIO interrogates what the radar
     // holds, `tomcat::crew`).
     let iff = awg9.as_deref().filter(|_| kind == AircraftKind::F14);
@@ -298,12 +298,11 @@ fn work(
                     state.target = Some(Target::Air(r));
                     state.set_up = false;
                     state.called.insert(r);
-                    tf!(
+                    text!(
                         "crew-ack-engage-air",
                         clock = clock(rel(c.east, c.north)),
                         miles = miles(d)
                     )
-                    .to_string()
                 }
                 None => t("crew-unable-no-bandit"),
             },
@@ -312,8 +311,11 @@ fn work(
                     orders.wso = Some(WsoOrder::EngageGround);
                     state.target = Some(target);
                     state.set_up = false;
-                    tf!("crew-ack-engage-ground", clock = clock(rel(at.0, at.1)), miles = miles(d))
-                        .to_string()
+                    text!(
+                        "crew-ack-engage-ground",
+                        clock = clock(rel(at.0, at.1)),
+                        miles = miles(d)
+                    )
                 }
                 None => t("crew-unable-no-threat"),
             },
@@ -485,7 +487,7 @@ fn work(
     if held && !state.set_up {
         state.set_up = true;
         let id = if air { "crew-say-locked" } else { "crew-say-designated" };
-        chatter.crew(&name, tf!(id, clock = clock(off), miles = miles(d)).to_string());
+        chatter.crew(&name, text!(id, clock = clock(off), miles = miles(d)));
     }
     if !role.fires() || orders.hold_fire || !held {
         return;
@@ -577,7 +579,7 @@ fn callouts(
     contacts: &Contacts,
     iff: Option<&crate::awg9::Awg9>,
     emitters: &crate::rwr::Emitters,
-    name: &str,
+    name: &Text,
     (east, north): (f64, f64),
     heading: f32,
 ) {
@@ -592,18 +594,19 @@ fn callouts(
         };
         if !said.contains(&r) && chatter.may(id, BANDIT_EVERY) {
             said.insert(r);
-            let text = tf!(id, clock = clock(rel(c.east, c.north)), miles = miles(d));
-            chatter.crew(name, text.to_string());
+            let said = text!(id, clock = clock(rel(c.east, c.north)), miles = miles(d));
+            chatter.crew(name, said);
         }
     }
     // (The list is sorted most dangerous first.)
     if let Some(e) = emitters.list.iter().find(|e| e.launch) {
-        let text = tf!("crew-say-launch", clock = clock(e.rel_bearing));
-        chatter.crew_once("crew-launch", LAUNCH_EVERY, name, text.to_string());
+        let said = text!("crew-say-launch", clock = clock(e.rel_bearing));
+        chatter.crew_once("crew-launch", LAUNCH_EVERY, name, said);
     } else if let Some(e) = emitters.list.iter().find(|e| e.tracking && !e.air) {
         if chatter.may(&format!("crew-spike-{:?}", e.source), SPIKE_EVERY) {
-            let text = tf!("crew-say-spike", label = e.label.clone(), clock = clock(e.rel_bearing));
-            chatter.crew(name, text.to_string());
+            let said =
+                text!("crew-say-spike", label = e.label.as_str(), clock = clock(e.rel_bearing));
+            chatter.crew(name, said);
         }
     }
 }

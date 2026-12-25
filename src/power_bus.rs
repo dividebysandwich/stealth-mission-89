@@ -122,10 +122,10 @@ fn auto_start(
             continue;
         }
         if list.complete() {
-            msg.show(stealth_i18n::tf!("hud-auto-start-done"));
+            msg.show(stealth_i18n::text!("hud-auto-start-done"));
         } else {
             list.auto = !list.auto;
-            msg.show(stealth_i18n::tf!(if list.auto {
+            msg.show(stealth_i18n::text!(if list.auto {
                 "hud-auto-start-on"
             } else {
                 "hud-auto-start-off"

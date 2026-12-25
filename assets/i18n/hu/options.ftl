@@ -351,6 +351,8 @@ options-voices = HANGOK
         Hangok letöltése a rádióhívásokhoz, törlésük
         Az irányítók és a saját hang kiválasztása, meghallgatása
 options-voices-web = A böngészőben csak szöveg
+options-radio-english = Rádióüzenetek angolul
+    .facts = A rádiómenü és a rádióforgalom az üzenőpanelen angolul, ahogy a hangok mondják
 options-tracking-mouse = Egérrel nézelődés követéskor
     .facts =
         Be: a jobb egérgomb továbbra is forgatja és nagyítja a pilótafülke nézetét

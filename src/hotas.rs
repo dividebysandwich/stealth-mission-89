@@ -613,8 +613,8 @@ pub struct InputConfig {
 /// (Shift + P, Shift + F12). 18: the cursor slew keys, fixed before (the keypad). 19: the radar
 /// antenna elevation keys (Alt + PageUp / PageDown). 20: the wing sweep keys (Alt + G / F / H).
 /// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I). 23: the countermeasures
-/// program key (Shift + 1). 24: the hide controls key (Alt + K).
-const VERSION: u32 = 24;
+/// program key (Shift + 1). 24: the hide controls key (Alt + K). 25: the voice order key (U).
+const VERSION: u32 = 25;
 
 impl Default for InputConfig {
     fn default() -> Self {
@@ -1753,6 +1753,7 @@ pub fn hold_button(
     }
     controls.fire |= now && a == Action::FireWeapon;
     controls.talk |= now && a == Action::Ptt;
+    controls.voice_command |= now && a == Action::VoiceCommand;
     if now && a == Action::ViewZoomIn {
         controls.view_zoom = 1.0;
     } else if now && a == Action::ViewZoomOut {

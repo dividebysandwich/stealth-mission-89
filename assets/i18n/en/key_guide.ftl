@@ -137,6 +137,7 @@ kg-menu = Settings menu, pause
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-ptt = Radio, hold to talk (multiplayer)
+kg-voice-command = Voice order, hold and say your order
 kg-record-gif = Record a GIF: start / stop
 kg-time-accel = Time faster / normal
 kg-volume = Sound volume

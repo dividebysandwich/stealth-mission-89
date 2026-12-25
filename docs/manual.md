@@ -219,7 +219,7 @@ stay as they are.
 |---|---|
 | **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* and their size (multiplayer). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
-| **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. |
+| **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. The spoken ATC's voices, the coop radio's microphone and the *Voice orders* (4.7b). |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
 
 *Scenery distance* sets distant towns from 7 to 30 km and farmland from 24 to 30 km.
@@ -2254,7 +2254,12 @@ Press **\\** for the radio menu (beside the HUD, in the headset too), then the s
 **1** your wingmen (while one flies with you or is on his way), **2** the AWACS, **3** the
 controllers (ATC, while their radio is on), **5** the ground crew (in an aircraft that starts on
 their carts, the F-4E and the F-14B, standing still on the ground: chapters 16.11 and 16.12). Then a number makes the call.
-**\\** again closes the menu.
+**\\** again closes the menu. The calls can also be said (4.7b).
+
+The panel beside the HUD writes what is said on the radio and the intercom (yours, the
+wingmen's, the AWACS's, the controllers', Paddles's and your crew's) in the game's language. The
+voices say the same calls in English, whatever that language. *Radio messages in English* (OPTIONS
+> SOUND, under *Spoken ATC*) writes the menu and the calls in English too.
 
 The wingmen's calls:
 
@@ -2294,6 +2299,49 @@ The controllers:
 |---|---|---|
 | 1 | Request approach | Within about 30 miles of the nearest field the recovery (chapter 7.9) starts at once; farther out approach gives you a heading and the range, and takes you on when you get there |
 | 2 | Request weather | The tower's wind, visibility, ceiling and whether the field is VFR or IFR |
+
+## 4.7b Voice orders
+
+Every call of the radio menu can be said instead of picked: the wingmen's, the AWACS's, the
+controllers', the ground crew's and the orders to the AI in your aircraft's other seat. It works on
+the desktop and on Android, not in the browser. The speech is recognized on your computer by
+OpenAI's Whisper (tiny, multilingual): nothing you say is sent anywhere.
+
+**Setting up.** In OPTIONS > SOUND, under *Voice orders*, download the speech model (65 MB, once;
+kept in the `speech` folder of your files, appendix B, *DELETE* removes it). The microphone and its
+gain are the radio's, on the same tab. Then choose when the game listens:
+
+* **Push-to-talk** (the default): hold the voice order key, **U**, say the call and let go. A
+  joystick or VR controller button can be mapped to *Voice order* in the CONTROLS dialog (none is
+  by default).
+* **Automatic**: say the call at any time, it is taken when you pause. The game does not listen
+  while the radio talks, nor while you talk to the other players (CapsLock). Wear a headset,
+  or the game's sounds and the people in the room get into the microphone.
+* **Off**.
+
+On a touch screen there is no voice order button: use *Automatic* (or map a gamepad button). On
+Android, allow the game the microphone in the system's app settings first.
+
+The radio menu does not have to be open. Say the line as the menu shows it in your language,
+without what is in brackets, alone or after whom you call (*LIST OF COMMANDS*, under *Voice orders*,
+shows every line, in the language listened for).
+
+| Station | Say, for example | You may start with |
+|---|---|---|
+| Wingmen | "Cover me", "Engage ground" | "Two", "Wingman" |
+| AWACS | "Request picture", "Bogey dope" | "AWACS" |
+| Controllers | "Request weather" | "ATC", "Tower" |
+| Ground crew | "Connect ground power" | "Ground crew" |
+| Other seat | "Next waypoint", "Hold fire" | "Crew", or their station: "Pilot", "RIO", "WSO", "Gunner"... |
+
+*Voice orders in English* has you say the English lines whatever the game's language (Irish
+players always do: Whisper does not know Irish).
+
+The panel beside the HUD shows *LISTENING* while the key is held. A call understood is made as if
+picked on the menu: you hear it on the radio and get the answer. Otherwise the panel says why: what
+was heard is not a call, nothing was heard, or the call can't be made now (no wingman, no
+anti-radiation missile for *Engage SAMs*, no ground crew in flight...). In automatic mode what is
+not a call is ignored without a word.
 
 ## 4.8 The kneeboard
 
@@ -3295,7 +3343,8 @@ be switched off under *Air traffic control* in the options and the in-flight men
 **Spoken ATC.** The calls can also be heard, through the radio's loudspeaker. No voice comes
 with the game: open *Options > Sound > Voices* and download one (60-80 MB each, freely
 licensed Piper voices; the dialog shows each one's licence and credit). Choose one for the
-controllers and one for yourself, and press *Preview* to hear them. VCTK (British) and
+controllers and one for yourself, and press *Preview* to hear them. The voices are English and
+say the calls in English; the panel writes them in the game's language. VCTK (British) and
 LibriTTS-R (American) hold many speakers in one download: pick a different speaker for yourself,
 and with *A different controller at each station* the tower, approach and GCA each talk with
 their own. Piper voices (`.onnx` with its `.onnx.json`) put into the voices folder by hand are
@@ -6937,6 +6986,7 @@ keyboard. The complete table, with the classic game's keys, is in [keys.md](keys
 | | Training / resupply / quit | Alt T / Alt R / Alt Q |
 | | Accept the AWACS's divert (campaign, 9.5) | Alt A |
 | | Chat (multiplayer, chapter 11) | Y |
+| | Voice order, held (chapter 4.7b) | U |
 | | Record an animated GIF: start / stop | F12 |
 | | Fullscreen | Alt Enter, F11 |
 
@@ -6951,7 +7001,7 @@ The game keeps everything it writes for you in one folder:
 | Linux, Steam Deck, Steam Frame | `~/.local/share/stealth-mission-89` |
 
 In it: `saves` (single missions saved in flight), `pilots` (career), `campaigns` (dynamic
-campaigns, and `pilots.roster.json`, every pilot's scores over all of them), `config` (your options and key bindings) and `tacview` (Tacview recordings). Copy the
+campaigns, and `pilots.roster.json`, every pilot's scores over all of them), `config` (your options and key bindings), `voices` and `speech` (the downloaded voices and speech model) and `tacview` (Tacview recordings). Copy the
 folder to keep your progress or to take it to another computer. With Steam Cloud, the saves,
 pilots and campaigns follow you from one computer to another, also between Windows, macOS and
 Linux; your options and bindings stay on each computer.

@@ -357,6 +357,8 @@ options-voices = VOIX
         Télécharger des voix pour les appels radio, les supprimer
         Choisir celles des contrôleurs et la vôtre, et les écouter
 options-voices-web = Texte seul dans le navigateur
+options-radio-english = Messages radio en anglais
+    .facts = Le menu radio et les échanges du panneau des messages en anglais, tels que les voix les disent
 options-tracking-mouse = Vue souris pendant le tracking
     .facts =
         Activé : le bouton droit de la souris tourne et zoome toujours la vue du cockpit

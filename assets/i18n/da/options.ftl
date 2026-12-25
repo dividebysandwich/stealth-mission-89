@@ -351,6 +351,8 @@ options-voices = STEMMER
         Hent stemmer til radioopkaldene, slet dem
         Vælg flyvelederes og din egen, og lyt til dem
 options-voices-web = Kun tekst i browseren
+options-radio-english = Radiomeddelelser på engelsk
+    .facts = Radiomenuen og opkaldene i meddelelsespanelet på engelsk, sådan som stemmerne siger dem
 options-tracking-mouse = Museblik ved tracking
     .facts =
         Til: højre museknap drejer og zoomer stadig cockpitvisningen

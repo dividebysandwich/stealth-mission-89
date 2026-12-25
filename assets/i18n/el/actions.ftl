@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod στο κράνος
 action-kneeboard = Kneeboard
 action-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
 action-chat = Chat
+action-voice-command = Φωνητική εντολή
 action-camera-zoom-in = Ζουμ κάμερας μέσα
 action-camera-zoom-out = Ζουμ κάμερας έξω
 action-slew-left = Κέρσορας αριστερά

@@ -349,6 +349,8 @@ options-voices = 语音
         下载无线电呼叫用的语音，删除它们
         选择管制员和你自己的语音，并试听
 options-voices-web = 浏览器中仅文字
+options-radio-english = 无线电消息使用英语
+    .facts = 消息面板中的无线电菜单和通话使用英语显示，与语音一致
 options-tracking-mouse = 追踪时鼠标视角
     .facts =
         开：鼠标右键仍可旋转和缩放座舱视角

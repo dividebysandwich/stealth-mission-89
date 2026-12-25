@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod para o capacete
 action-kneeboard = Prancheta de perna
 action-hide-controls = Ocultar / mostrar o manche e a manete
 action-chat = Chat
+action-voice-command = Ordem de voz
 action-camera-zoom-in = Aproximar a câmera
 action-camera-zoom-out = Afastar a câmera
 action-slew-left = Cursor para a esquerda

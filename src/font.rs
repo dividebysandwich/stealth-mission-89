@@ -343,6 +343,10 @@ const CAPITAL_MARK: f32 = -1.7;
 /// The strokes of `ch` (ASCII upper-cased): its glyph, or an accented letter's base and its
 /// diacritic with the diacritic's vertical offset.
 fn glyph(ch: char) -> Option<(&'static str, Option<(&'static str, f32)>)> {
+    // (No Chinese, Japanese or Korean character has strokes: spare them the tables' search.)
+    if ch >= '\u{2e80}' {
+        return None;
+    }
     let ch = ch.to_ascii_uppercase();
     if let Some((_, g)) = STROKES.iter().find(|(k, _)| *k == ch) {
         return Some((g, None));
@@ -364,10 +368,20 @@ pub fn stroke_has(ch: char) -> bool {
 /// Advance of the stroke font in grid units (4 wide + 2 apart).
 const STROKE_ADVANCE: f32 = 6.0;
 
+/// Whether the stroke font or the outlines' draw `c`.
+fn drawn(c: char) -> bool {
+    c.is_ascii() || stroke_has(c) || stroke_has(capital(c)) || outlined(c)
+}
+
+/// Whether [`stroke_text`] draws all of `s` (accented letters without their accents, if need
+/// be): a Chinese character no game text has is in no font.
+pub fn stroke_draws(s: &str) -> bool {
+    stroke_safe(s).chars().all(drawn)
+}
+
 /// `s` with the characters neither font draws replaced by their letters without accents
 /// ("œ" -> "oe"); the others are left out when drawn.
 fn stroke_safe(s: &str) -> std::borrow::Cow<'_, str> {
-    let drawn = |c: char| c.is_ascii() || stroke_has(c) || stroke_has(capital(c)) || outlined(c);
     if s.chars().all(drawn) {
         return s.into();
     }
@@ -380,6 +394,51 @@ fn stroke_safe(s: &str) -> std::borrow::Cow<'_, str> {
         }
     }
     out.into()
+}
+
+/// Whether a line may break between `a` and `b`: after a space, and next to a Chinese or
+/// Japanese character (they are written without spaces), though not before the marks that stay
+/// with what they follow. Never inside a number or a callsign.
+fn may_break(a: char, b: char) -> bool {
+    let wide = |c| matches!(c, '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ff00}'..='\u{ff60}');
+    let clings = "、。，．：；！？）」』ーっゃゅょァィゥェォッャュョ・".contains(b);
+    b != ' ' && (a == ' ' || (wide(a) || wide(b)) && !clings)
+}
+
+/// `s` broken into lines that `fits`, where `may_break`. (The stroke font's lines are to be
+/// measured, not counted: a Chinese or Japanese character is wider than a letter.)
+pub fn wrap(s: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+    // (The spaces a line ends with take no room.)
+    let fits = |s: &str| fits(s.trim_end());
+    if fits(s) {
+        return vec![s.to_string()];
+    }
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let breaks = s.char_indices().zip(s.chars().skip(1)).filter(|&((_, a), b)| may_break(a, b));
+    let ends = breaks.map(|((i, a), _)| i + a.len_utf8()).chain([s.len()]);
+    let mut start = 0;
+    for end in ends {
+        let piece = &s[start..end];
+        start = end;
+        if !line.is_empty() && !fits(&format!("{line}{piece}")) {
+            lines.push(std::mem::take(&mut line).trim_end().to_string());
+        }
+        line.push_str(piece);
+        // Longer than a line by itself: cut, a character a line at least.
+        while !fits(&line) {
+            let ends = line.char_indices().map(|(i, c)| i + c.len_utf8());
+            let cut = ends
+                .take_while(|&e| fits(&line[..e]))
+                .last()
+                .unwrap_or_else(|| line.chars().next().map_or(line.len(), char::len_utf8));
+            lines.push(line.drain(..cut).collect());
+        }
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// Width in pixels of `s` drawn with [`stroke_text`] at glyph height `h`.

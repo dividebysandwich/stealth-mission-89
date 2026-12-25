@@ -165,7 +165,7 @@ fn keys(
             }
         } else if active {
             iff.interrogate();
-            msgs.show(stealth_i18n::tf!("hud-iff"));
+            msgs.show(stealth_i18n::text!("hud-iff"));
             // The answers go to the side's picture too.
             if let Some(c) = combat.as_mut() {
                 c.interrogate();

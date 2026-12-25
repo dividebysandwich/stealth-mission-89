@@ -10,16 +10,18 @@
 //!   catapult), too low close in, too far off the centre line or the deck's heading close in.
 //!   It is advice: a jet that lands anyway still catches a wire (`flight::arrest`).
 //!
-//! Helicopters and the Harrier land as they like. The calls are in English, as the
-//! controllers' are, and stay on this client (each player has his own Paddles).
+//! Helicopters and the Harrier land as they like. The words are `radio_text`'s, as the
+//! controllers', and stay on this client (each player has his own Paddles).
 
 use std::collections::VecDeque;
 
 use bevy::prelude::*;
+use stealth_i18n::{Text, text};
 use stealth_sim::types::oflags;
 
 use crate::atc::Call;
 use crate::flight::{Aircraft, Player};
+use crate::radio_text::english;
 use crate::settings::AppState;
 use crate::world::{WU, WorldPos, bevy_to_wu};
 
@@ -138,15 +140,16 @@ enum Correction {
 }
 
 impl Correction {
-    fn text(self) -> &'static str {
+    /// Its message id.
+    fn id(self) -> &'static str {
         match self {
-            Correction::Power => "Power.",
-            Correction::Low => "You're low.",
-            Correction::High => "You're high.",
-            Correction::ComeLeft => "Come left.",
-            Correction::RightForLineup => "Right for lineup.",
-            Correction::Fast => "You're fast.",
-            Correction::Slow => "You're slow.",
+            Correction::Power => "lso-power",
+            Correction::Low => "lso-low",
+            Correction::High => "lso-high",
+            Correction::ComeLeft => "lso-come-left",
+            Correction::RightForLineup => "lso-right-lineup",
+            Correction::Fast => "lso-fast",
+            Correction::Slow => "lso-slow",
         }
     }
 }
@@ -180,9 +183,9 @@ impl Lso {
         }
     }
 
-    fn say(&mut self, delay: f32, text: impl Into<String>, own: bool) {
-        let from = if own { self.callsign.clone() } else { PADDLES.to_string() };
-        self.queue.push_back((delay, Call { from, text: text.into(), own }));
+    fn say(&mut self, delay: f32, text: Text, own: bool) {
+        let from = Text::raw(if own { self.callsign.as_str() } else { PADDLES });
+        self.queue.push_back((delay, Call { from, text, own }));
     }
 
     /// One frame: the calls to make now.
@@ -197,10 +200,11 @@ impl Lso {
                     self.rogered = false;
                     self.last = None;
                     let cs = self.callsign.clone();
-                    self.say(0.0, format!("{cs}, Paddles contact, call the ball."), false);
-                    let fuel = (i.fuel / 1000.0).max(0.0);
-                    self.say(1.6, format!("{cs}, ball, {fuel:.1}."), true);
-                    self.say(1.2, "Roger ball.", false);
+                    let call = text!("lso-call-the-ball", callsign = cs.as_str());
+                    self.say(0.0, call, false);
+                    let fuel = format!("{:.1}", (i.fuel / 1000.0).max(0.0));
+                    self.say(1.6, text!("lso-ball", callsign = cs, fuel = fuel), true);
+                    self.say(1.2, Text::new("lso-roger"), false);
                 }
             }
             Phase::Ball => {
@@ -212,12 +216,8 @@ impl Lso {
                 } else if let Some(why) = self.wave_off_reason(i) {
                     self.end_pass();
                     self.waveoff = WAVEOFF_LIGHTS_S;
-                    let text = match why {
-                        "" => "Wave off, wave off.".to_string(),
-                        w => format!("Wave off, wave off. {w}."),
-                    };
                     out.push(LsoCall {
-                        call: Call { from: PADDLES.to_string(), text, own: false },
+                        call: Call { from: Text::raw(PADDLES), text: Text::new(why), own: false },
                         urgent: true,
                     });
                     return out;
@@ -251,20 +251,20 @@ impl Lso {
         self.rogered = false;
     }
 
-    /// Why the jet must go around (None while it may land on): "" for the approach itself.
+    /// The wave-off's message id, saying why (None while the jet may land on).
     fn wave_off_reason(&self, i: &LsoInput) -> Option<&'static str> {
         let (gs, _) = i.errors();
         if !i.gear_down && i.out < 1000.0 {
-            return Some("Gear");
+            return Some("lso-wave-off-gear");
         }
         if i.foul_deck && i.out < 1000.0 {
-            return Some("Foul deck");
+            return Some("lso-wave-off-foul-deck");
         }
         // Below the deck short of the ramp.
         let low = i.out < WAVE_LOW_M && (gs < WAVE_LOW_DEG || (i.height < 3.0 && i.out > 100.0));
         let lineup = i.out < WAVE_LINEUP_M && i.right.abs() > WAVE_LINEUP_OFF_M;
         let heading = i.out < 600.0 && i.track_off.abs() > WAVE_HEADING_DEG;
-        (low || lineup || heading).then_some("")
+        (low || lineup || heading).then_some("lso-wave-off")
     }
 
     /// The most pressing correction, if the jet needs one and the last was long enough ago.
@@ -304,7 +304,7 @@ impl Lso {
         self.last = Some(c);
         self.since = 0.0;
         out.push(LsoCall {
-            call: Call { from: PADDLES.to_string(), text: c.text().to_string(), own: false },
+            call: Call { from: Text::raw(PADDLES), text: Text::new(c.id()), own: false },
             urgent: false,
         });
     }
@@ -406,8 +406,9 @@ fn control(
         state.waveoff = Some((carrier, lso.waveoff));
     }
     for c in calls {
-        info!("LSO {}: {}", c.call.from, c.call.text);
-        notices.chat(&c.call.from, &c.call.text, c.call.own);
+        info!("LSO {}: {}", english(&c.call.from), english(&c.call.text));
+        let lang = settings.radio_language();
+        notices.chat(&c.call.from.tr_in(lang), &c.call.text.tr_in(lang), c.call.own);
         if c.urgent {
             tts.stop();
         }
@@ -459,8 +460,12 @@ mod tests {
         calls
     }
 
-    fn texts(calls: &[LsoCall]) -> Vec<&str> {
-        calls.iter().map(|c| c.call.text.as_str()).collect()
+    fn texts(calls: &[LsoCall]) -> Vec<String> {
+        calls.iter().map(|c| english(&c.call.text)).collect()
+    }
+
+    fn said(calls: &[LsoCall], line: &str) -> bool {
+        texts(calls).iter().any(|t| t == line)
     }
 
     #[test]
@@ -472,24 +477,24 @@ mod tests {
             ["Viper 1-1, Paddles contact, call the ball.", "Viper 1-1, ball, 5.2.", "Roger ball."]
         );
         assert!(calls[1].call.own && !calls[0].call.own);
-        assert_eq!(calls[0].call.from, PADDLES);
+        assert_eq!(english(&calls[0].call.from), PADDLES);
         assert_eq!(lso.waveoff, 0.0);
     }
 
     #[test]
     fn corrects_low_high_lineup_and_speed() {
         let low = fly(&mut Lso::new("A"), |i| i.height *= 0.8);
-        assert!(texts(&low).iter().any(|t| *t == "You're low." || *t == "Power."), "{low:?}");
+        assert!(said(&low, "You're low.") || said(&low, "Power."), "{low:?}");
         let high = fly(&mut Lso::new("A"), |i| i.height *= 1.4);
-        assert!(texts(&high).contains(&"You're high."), "{high:?}");
+        assert!(said(&high, "You're high."), "{high:?}");
         let left = fly(&mut Lso::new("A"), |i| i.right = -0.04 * i.out - 6.0);
-        assert!(texts(&left).contains(&"Right for lineup."), "{left:?}");
+        assert!(said(&left, "Right for lineup."), "{left:?}");
         let right = fly(&mut Lso::new("A"), |i| i.right = 0.04 * i.out + 6.0);
-        assert!(texts(&right).contains(&"Come left."), "{right:?}");
+        assert!(said(&right, "Come left."), "{right:?}");
         let fast = fly(&mut Lso::new("A"), |i| i.aoa = Some(6.0));
-        assert!(texts(&fast).contains(&"You're fast."), "{fast:?}");
+        assert!(said(&fast, "You're fast."), "{fast:?}");
         // Corrections come no faster than one every CORRECTION_GAP (7 m a frame at 0.1 s).
-        let n = texts(&high).iter().filter(|t| **t == "You're high.").count();
+        let n = texts(&high).iter().filter(|t| *t == "You're high.").count();
         assert!((2..=8).contains(&n), "{n}");
     }
 
@@ -504,7 +509,7 @@ mod tests {
             let mut lso = Lso::new("A");
             let calls = fly(&mut lso, edit);
             let last = calls.last().unwrap();
-            assert_eq!(last.call.text, format!("Wave off, wave off. {reason}."));
+            assert_eq!(english(&last.call.text), format!("Wave off, wave off. {reason}."));
             assert!(last.urgent);
         }
         let mut lso = Lso::new("A");
@@ -513,7 +518,7 @@ mod tests {
                 i.height *= 0.4;
             }
         });
-        assert_eq!(calls.last().unwrap().call.text, "Wave off, wave off.");
+        assert_eq!(english(&calls.last().unwrap().call.text), "Wave off, wave off.");
         assert!(lso.waveoff > 0.0);
     }
 
@@ -522,14 +527,14 @@ mod tests {
         let mut lso = Lso::new("A");
         let calls = fly(&mut lso, |i| i.gear_down = i.out > 900.0);
         let n = calls.len();
-        assert!(calls[n - 1].call.text.starts_with("Wave off"));
+        assert!(english(&calls[n - 1].call.text).starts_with("Wave off"));
         // Around the pattern (out past 2.2 km), then a good pass: the ball again.
         let mut i = on_slope(2500.0);
         lso.step(&i);
         i.out = 3000.0;
         lso.step(&i);
         let calls = fly(&mut lso, |_| {});
-        assert_eq!(calls[0].call.text, "A, Paddles contact, call the ball.");
+        assert_eq!(english(&calls[0].call.text), "A, Paddles contact, call the ball.");
     }
 
     #[test]

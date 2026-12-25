@@ -90,6 +90,7 @@ action-pod-to-helmet = 포드를 헬멧으로
 action-kneeboard = 니보드
 action-hide-controls = 조종간과 스로틀 숨기기 / 표시
 action-chat = 채팅
+action-voice-command = 음성 명령
 action-camera-zoom-in = 카메라 확대
 action-camera-zoom-out = 카메라 축소
 action-slew-left = 커서 왼쪽

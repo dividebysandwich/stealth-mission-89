@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod auf Helm
 action-kneeboard = Kniebrett
 action-hide-controls = Knüppel und Schubhebel aus- / einblenden
 action-chat = Chat
+action-voice-command = Sprachbefehl
 action-camera-zoom-in = Kamera heranzoomen
 action-camera-zoom-out = Kamera herauszoomen
 action-slew-left = Cursor nach links

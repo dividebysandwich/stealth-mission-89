@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod naar helm
 action-kneeboard = Kneeboard
 action-hide-controls = Stick en gashendel verbergen / tonen
 action-chat = Chat
+action-voice-command = Spraakbevel
 action-camera-zoom-in = Camera inzoomen
 action-camera-zoom-out = Camera uitzoomen
 action-slew-left = Cursor naar links

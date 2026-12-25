@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } v radiu
 vr-transmitting = Oddaja
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Poslušam...
+vo-not-an-order = Glas: to ni ukaz
+vo-heard = Glas: »{ $words }« ni ukaz
+vo-nothing-heard = Glas: nič ni bilo slišati
+vo-unavailable = Glas: klic »{ $order }« zdaj ni mogoč
+vo-no-model = Glasovni ukazi: prenesite govorni model v Možnosti > Zvok
+vo-error = Glasovni ukazi: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Stolp
+# OPTIONS > SOUND.
+vo-section = Glasovni ukazi
+vo-privacy = Prepoznavanje poteka na vašem računalniku: vaš glas se nikamor ne pošilja
+vo-installed = Govorni model: Whisper tiny
+vo-download = PRENESI GOVORNI MODEL ({ $size } MB)
+    .facts =
+        OpenAI-jev Whisper tiny, z huggingface.co/onnx-community
+        Preverjeno pred uporabo
+vo-downloading = Prenašanje govornega modela
+vo-failed = Prenos ni uspel: { $error }
+vo-delete =
+    .facts = Odstrani datoteke govornega modela (vpraša znova)
+vo-mode-off = Izklopljeno
+    .facts = Ukaze izbirate samo v radijskem meniju
+vo-mode-key = Pritisni in govori
+    .facts =
+        Držite tipko za glasovni ukaz ({ $key } ali gumb joysticka ali VR, ki mu je dodeljen), izgovorite ukaz, spustite
+        Izgovorite vrstico radijskega menija, samo ali za imenom klicanega: "Dvojka, krij me"
+vo-mode-auto = Samodejno
+    .facts =
+        Ukaz izgovorite kadar koli: sprejet je, ko naredite premor
+        Najbolje s slušalkami; medtem ko radio govori, se nič ne sliši
+        Deluje tudi tipka za glasovni ukaz
+vo-english = Glasovni ukazi v angleščini
+    .facts = Ukaze izgovarjajte v angleščini ne glede na jezik igre
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = SEZNAM UKAZOV
+    .facts = Vsi stavki, ki jih lahko izrečete, v prepoznavanem jeziku
+vo-list-intro = Izrecite stavek samostojno ali za imenom tistega, ki ga kličete. Ponujeni ukazi so odvisni od letala in položaja.
+vo-list-language = Jezik ukazov: { $language }
+vo-list-callers = Začnete lahko z: { $names }
+vo-list-to-pilot = Posadka: vaš pilot
+vo-list-to-seat = Posadka: drugi sedež

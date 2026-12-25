@@ -35,8 +35,8 @@ use bevy::prelude::*;
 
 use super::modern::{
     CX, CY, INK, PEN, TEXT, THIN, acm_scan, air_to_ground, aoa_bracket, bomb_readouts, boxed,
-    cross_out, euler, field, gun_sight, horizon_axes, ils_bars, inside, min_sec, pod_cue, project,
-    rocket_sight, small, steerpoint_cue, text,
+    cross_out, euler, field, gun_sight, horizon_axes, ils_bars, inside, message, min_sec, pod_cue,
+    project, rocket_sight, small, steerpoint_cue, text,
 };
 use super::{HudFrame, HudMode};
 use crate::canvas::Canvas;
@@ -565,9 +565,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         ils_bars(c, fpm, h, down, loc, gs);
         text(c, RIGHT - 182.0, 308.0, "AWL", Align::Left);
     }
-    if let Some(m) = &f.message {
-        text(c, CX, 160.0, m, Align::Centre);
-    }
+    let drop = message(c, f, 160.0);
     let accel = super::accel_label(f.accel);
     let status: Vec<&str> = [(accel.as_deref(), true), (Some("TRAINING"), f.training)]
         .iter()
@@ -575,10 +573,10 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         .filter_map(|s| s.0)
         .collect();
     if !status.is_empty() && !clean {
-        text(c, CX, 182.0, &status.join("  "), Align::Centre);
+        text(c, CX, 182.0 + drop, &status.join("  "), Align::Centre);
     }
     if let Some(r) = &f.cues.recon {
-        text(c, CX, 204.0, &r.text("TGP"), Align::Centre);
+        text(c, CX, 204.0 + drop, &r.text("TGP"), Align::Centre);
     }
     let _ = TEXT;
 }

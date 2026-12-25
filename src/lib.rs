@@ -145,6 +145,7 @@ mod prefs;
 mod profile;
 mod radio_menu;
 mod radio_panel;
+mod radio_text;
 mod rafale;
 mod recon;
 mod recorder;
@@ -194,6 +195,7 @@ mod vapour_cone;
 mod viewer;
 mod viper;
 mod voice;
+mod voice_command;
 #[cfg(not(target_arch = "wasm32"))]
 mod voice_dialog;
 #[cfg(feature = "xr")]
@@ -532,6 +534,8 @@ pub fn run() {
         .add_plugins(detail_benchmark::DetailBenchmarkPlugin);
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(voice_dialog::VoiceDialogPlugin);
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugins(voice_command::VoiceCommandPlugin);
     if touch::enabled(&settings) {
         app.add_plugins(touch::TouchPlugin);
     }

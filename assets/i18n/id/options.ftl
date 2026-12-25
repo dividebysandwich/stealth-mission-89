@@ -351,6 +351,8 @@ options-voices = SUARA
         Unduh suara untuk panggilan radio, hapus
         Pilih suara pengendali dan suara Anda sendiri, lalu dengarkan
 options-voices-web = Hanya teks di peramban
+options-radio-english = Pesan radio dalam bahasa Inggris
+    .facts = Menu radio dan panggilan di panel pesan dalam bahasa Inggris, seperti yang diucapkan suara
 options-tracking-mouse = Melihat dengan mouse saat tracking
     .facts =
         Nyala: tombol kanan mouse tetap memutar dan memperbesar tampilan kokpit

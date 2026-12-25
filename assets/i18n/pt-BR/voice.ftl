@@ -43,3 +43,48 @@ vr-pilot = Piloto { $id }
 vr-on-radio = { $name } no rádio
 vr-transmitting = Transmitindo
 vr-microphone = Microfone: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Ouvindo...
+vo-not-an-order = Voz: não é uma ordem
+vo-heard = Voz: "{ $words }" não é uma ordem
+vo-nothing-heard = Voz: nada foi ouvido
+vo-unavailable = Voz: "{ $order }" não é possível agora
+vo-no-model = Ordens de voz: baixe o modelo de fala em Opções > Som
+vo-error = Ordens de voz: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Torre
+# OPTIONS > SOUND.
+vo-section = Ordens de voz
+vo-privacy = Reconhecimento no seu computador: sua voz não é enviada a lugar nenhum
+vo-installed = Modelo de fala: Whisper tiny
+vo-download = BAIXAR O MODELO DE FALA ({ $size } MB)
+    .facts =
+        Whisper tiny da OpenAI, de huggingface.co/onnx-community
+        Verificado antes de ser usado
+vo-downloading = Baixando o modelo de fala
+vo-failed = Falha no download: { $error }
+vo-delete =
+    .facts = Remove os arquivos do modelo de fala (pergunta de novo)
+vo-mode-off = Desligado
+    .facts = As ordens são escolhidas somente no menu de rádio
+vo-mode-key = Aperte para falar
+    .facts =
+        Segure a tecla de ordem de voz ({ $key }, ou um botão de joystick ou VR atribuído a ela), diga a ordem, solte
+        Diga a linha do menu de rádio, sozinha ou depois de quem você chama: "Dois, me cubra"
+vo-mode-auto = Automático
+    .facts =
+        Diga uma ordem a qualquer momento: ela é aceita quando você faz uma pausa
+        O ideal é usar um headset; nada é ouvido enquanto o rádio fala
+        A tecla de ordem de voz também funciona
+vo-english = Ordens de voz em inglês
+    .facts = Dizer as ordens em inglês, seja qual for o idioma do jogo
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = LISTA DE COMANDOS
+    .facts = Todas as frases que você pode dizer, no idioma reconhecido
+vo-list-intro = Diga uma frase sozinha ou depois do nome de quem você chama. As ordens disponíveis dependem da aeronave e da situação.
+vo-list-language = Idioma das ordens: { $language }
+vo-list-callers = Você pode começar com: { $names }
+vo-list-to-pilot = Tripulação: seu piloto
+vo-list-to-seat = Tripulação: o outro assento

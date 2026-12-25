@@ -6,7 +6,8 @@
 //!   columns).
 //! - GRAPHICS: shaders, anti-aliasing, shadows, point lights, time of day.
 //! - SOUND: the master, engine, effects, warning, radar warning, radio and ATC voice volumes, which radar
-//!   warning tones sound, the engine low-pass inside the aircraft, the coop radio's microphone.
+//!   warning tones sound, the engine low-pass inside the aircraft, the coop radio's microphone, the
+//!   voice orders (their speech model's download, when to listen).
 //! - CONTROLS: the key and joystick bindings (the CONTROLS dialog, `input_dialog.rs`) and head
 //!   tracking.
 //!
@@ -18,12 +19,14 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 use stealth_i18n::{Language, list_name, t, t_lines};
 
+use crate::hotas::InputConfig;
 use crate::layout::{Flow, Span, Split, screen_window};
 use crate::menu::{
     AMBER, DIM, GREEN, Panel, big_button, facts, footer_rule, icon, section, slide_switch,
 };
 use crate::settings::{
     MIC_GAIN_RANGE, PLAYER_LABEL_SIZE_RANGE, SEAT_HEIGHT_RANGE, Settings, VR_COCKPIT_SCALE_RANGE,
+    VoiceOrders,
 };
 
 #[derive(Resource, Default)]
@@ -31,6 +34,7 @@ pub struct OptionsWindow {
     pub open: bool,
     /// The VOICES dialog is open over it (`voice_dialog.rs`).
     pub voices: bool,
+    speech: SpeechModel,
     tab: Tab,
     /// RESET TAB was clicked: asking first.
     confirm_reset: bool,
@@ -51,6 +55,20 @@ impl OptionsWindow {
         let tab = Tab::ALL.iter().find(|(_, n, _)| *n == name).map_or(Tab::Game, |t| t.0);
         Self { open: true, tab, ..default() }
     }
+}
+
+/// The speech recognition's model on the SOUND tab (`voice_command`): its download under way,
+/// DELETE pressed once, the last failure; LIST OF COMMANDS open over the window.
+#[derive(Default)]
+struct SpeechModel {
+    #[cfg(not(target_arch = "wasm32"))]
+    list: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    download: Option<crate::tts::download::Transfer>,
+    #[cfg(not(target_arch = "wasm32"))]
+    confirm: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    error: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -82,6 +100,11 @@ type SettingsMut<'a> = ResMut<'a, Settings>;
 /// The window's size, frame included. It is as high as the single mission screen, so the borders
 /// show wherever that screen's do; on a smaller screen the tabs scroll.
 const SIZE: egui::Vec2 = egui::vec2(572.0, 700.0);
+/// LIST OF COMMANDS' window, and each of its two columns.
+#[cfg(not(target_arch = "wasm32"))]
+const LIST_SIZE: egui::Vec2 = egui::vec2(760.0, 700.0);
+#[cfg(not(target_arch = "wasm32"))]
+const LIST_CARD_WIDTH: f32 = 340.0;
 /// The GAME tab's left column (the switches and the flying options).
 const GAME_LEFT_WIDTH: f32 = 220.0;
 /// The least width of its right column (the sliders and the recording's size).
@@ -94,8 +117,14 @@ pub fn options_ui(
     settings: &mut SettingsMut,
     head: Option<crate::headtrack::Source>,
     dialog: &mut crate::input_dialog::InputDialog,
+    bindings: &InputConfig,
 ) {
     if !w.open || dialog.open || w.voices {
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if w.speech.list {
+        w.speech.list = command_list(ctx, settings.voice_orders_english);
         return;
     }
     // RESET TAB asks first (Esc answers it, not BACK).
@@ -125,7 +154,9 @@ pub fn options_ui(
         });
         ui.separator();
         let split = Split::new(ui, "options");
-        split.body(ui, |ui| tab_options(ui, w.tab, settings, head, dialog, &mut w.voices));
+        split.body(ui, |ui| {
+            tab_options(ui, w.tab, settings, head, dialog, &mut w.voices, &mut w.speech, bindings)
+        });
         split.footer(ui, |ui| {
             ui.add_space(4.0);
             footer_rule(ui);
@@ -213,6 +244,9 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.engine_low_pass = d.engine_low_pass;
             s.voice = d.voice;
             s.mic_gain = d.mic_gain;
+            s.voice_orders = d.voice_orders;
+            s.voice_orders_english = d.voice_orders_english;
+            s.radio_in_english = d.radio_in_english;
         }
         Tab::Controls => {
             s.head_tracking = d.head_tracking;
@@ -226,6 +260,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn tab_options(
     ui: &mut egui::Ui,
     tab: Tab,
@@ -233,11 +268,13 @@ fn tab_options(
     head: Option<crate::headtrack::Source>,
     dialog: &mut crate::input_dialog::InputDialog,
     voices: &mut bool,
+    speech: &mut SpeechModel,
+    bindings: &InputConfig,
 ) {
     match tab {
         Tab::Game => game_options(ui, settings),
         Tab::Graphics => graphics_options(ui, settings),
-        Tab::Sound => sound_options(ui, settings, voices),
+        Tab::Sound => sound_options(ui, settings, voices, speech, bindings),
         Tab::Controls => control_options(ui, settings, head, dialog),
     }
 }
@@ -704,7 +741,13 @@ fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     }
 }
 
-fn sound_options(ui: &mut egui::Ui, settings: &mut SettingsMut, voices: &mut bool) {
+fn sound_options(
+    ui: &mut egui::Ui,
+    settings: &mut SettingsMut,
+    voices: &mut bool,
+    speech: &mut SpeechModel,
+    bindings: &InputConfig,
+) {
     section(ui, t!("options-section-volume"));
     let s = settings.bypass_change_detection();
     let mut changed = false;
@@ -757,13 +800,20 @@ fn sound_options(ui: &mut egui::Ui, settings: &mut SettingsMut, voices: &mut boo
     .changed();
     section(ui, t!("options-section-atc"));
     atc_voices(ui, s, voices);
+    changed |= facts(
+        ui.checkbox(&mut s.radio_in_english, t!("options-radio-english")),
+        t_lines!("options-radio-english.facts"),
+    )
+    .changed();
     section(ui, t!("options-section-radio"));
     changed |= facts(
         ui.checkbox(&mut s.voice, t!("options-push-to-talk")),
         t_lines!("options-push-to-talk.facts"),
     )
     .changed();
-    ui.add_enabled_ui(s.voice, |ui| {
+    // The voice orders use the same microphone.
+    let mic = s.voice || (cfg!(not(target_arch = "wasm32")) && s.voice_orders != VoiceOrders::Off);
+    ui.add_enabled_ui(mic, |ui| {
         let mut percent = (s.mic_gain * 100.0).round();
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = 220.0;
@@ -800,9 +850,159 @@ fn sound_options(ui: &mut egui::Ui, settings: &mut SettingsMut, voices: &mut boo
             changed |= s.mic_device != before;
         }
     });
+    changed |= voice_orders(ui, s, speech, bindings);
     if changed {
         settings.set_changed();
     }
+}
+
+/// The radio calls said instead of picked: the model to download, when to listen.
+#[cfg(not(target_arch = "wasm32"))]
+fn voice_orders(
+    ui: &mut egui::Ui,
+    s: &mut Settings,
+    speech: &mut SpeechModel,
+    bindings: &InputConfig,
+) -> bool {
+    use crate::hotas::ButtonTarget;
+    use crate::input::Action;
+    use crate::menu::icon_text;
+    use crate::tts::download::State;
+    use crate::voice_command::model;
+    section(ui, t!("vo-section"));
+    ui.label(egui::RichText::new(t!("vo-privacy")).color(DIM));
+    if let Some(d) = &speech.download {
+        let state = d.state();
+        if state != State::Running {
+            speech.error = match state {
+                State::Failed(e) => Some(t!("vo-failed", error = e.as_str())),
+                _ => None,
+            };
+            speech.download = None;
+        }
+    }
+    if let Some(d) = &speech.download {
+        let part = d.done() as f32 / d.total.max(1) as f32;
+        ui.label(t!("vo-downloading"));
+        ui.add(egui::ProgressBar::new(part).desired_width(300.0).show_percentage());
+        if ui.button(icon_text(ui, icon::CANCEL, t!("cancel"))).clicked() {
+            d.cancel();
+        }
+        ui.ctx().request_repaint();
+    } else if model::installed() {
+        ui.horizontal(|ui| {
+            ui.label(t!("vo-installed"));
+            if !speech.confirm {
+                let delete = ui.button(icon_text(ui, icon::DELETE, t!("delete")));
+                speech.confirm = facts(delete, t_lines!("vo-delete.facts")).clicked();
+                return;
+            }
+            if ui.button(icon_text(ui, icon::CANCEL, t!("vd-keep"))).clicked() {
+                speech.confirm = false;
+            }
+            let sure = egui::Button::new(icon_text(ui, icon::DELETE, t!("delete")))
+                .fill(egui::Color32::from_rgb(110, 20, 20));
+            if ui.add(sure).clicked() {
+                speech.confirm = false;
+                speech.error = model::delete().err().map(|e| e.to_string());
+            }
+        });
+    } else {
+        let size = format!("{:.0}", model::size() as f64 / 1e6);
+        let button = big_button(&t!("vo-download", size = size.as_str()))
+            .icon(icon::DOWNLOAD)
+            .min_size(egui::vec2(300.0, 44.0));
+        if facts(ui.add(button), t_lines!("vo-download.facts")).clicked() {
+            speech.error = None;
+            speech.download = model::download();
+        }
+    }
+    if let Some(error) = &speech.error {
+        ui.label(egui::RichText::new(error).color(DIM));
+    }
+    let before = (s.voice_orders, s.voice_orders_english);
+    ui.horizontal(|ui| {
+        let modes = [
+            (VoiceOrders::Off, "vo-mode-off"),
+            (VoiceOrders::Key, "vo-mode-key"),
+            (VoiceOrders::Auto, "vo-mode-auto"),
+        ];
+        // The push-to-talk's facts name the keys bound to it now.
+        let keys: Vec<String> = bindings
+            .keys_for(ButtonTarget::Action(Action::VoiceCommand))
+            .map(|m| crate::input::key_label(m.mods, m.key))
+            .collect();
+        let key = if keys.is_empty() { t!("kg-unbound").to_string() } else { keys.join(", ") };
+        for (mode, id) in modes {
+            let about = t!(&format!("{id}.facts"), key = key.as_str());
+            facts(
+                ui.selectable_value(&mut s.voice_orders, mode, t!(id)),
+                &about.lines().collect::<Vec<_>>(),
+            );
+        }
+    });
+    ui.add_enabled_ui(s.voice_orders != VoiceOrders::Off, |ui| {
+        facts(
+            ui.checkbox(&mut s.voice_orders_english, t!("vo-english")),
+            t_lines!("vo-english.facts"),
+        );
+    });
+    let list = ui.button(icon_text(ui, icon::INFO, t!("vo-list")));
+    if facts(list, t_lines!("vo-list.facts")).clicked() {
+        speech.list = true;
+    }
+    before != (s.voice_orders, s.voice_orders_english)
+}
+
+/// LIST OF COMMANDS: every line that can be said, in the language listened for. False once
+/// closed.
+#[cfg(not(target_arch = "wasm32"))]
+fn command_list(ctx: &egui::Context, english: bool) -> bool {
+    use crate::voice_command::{listed, spoken_language};
+    let lang = spoken_language(stealth_i18n::language(), english);
+    let mut open = !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let window = screen_window(ctx, "Voice commands", LIST_SIZE);
+    Panel::new(t!("vo-list")).window(window, ctx, |ui| {
+        let split = Split::new(ui, "voice commands");
+        split.body(ui, |ui| {
+            ui.label(t!("vo-list-intro"));
+            let language = t!("vo-list-language", language = lang.native_name());
+            ui.label(egui::RichText::new(language).color(DIM));
+            let mut flow = Flow::new(ui);
+            for group in listed(lang) {
+                flow.card(ui, Span::Fixed(LIST_CARD_WIDTH), |ui| {
+                    section(ui, t!(group.title));
+                    let names = group.callers.join(" / ");
+                    let callers = t!("vo-list-callers", names = names.as_str());
+                    ui.label(egui::RichText::new(callers).color(DIM));
+                    for line in &group.lines {
+                        ui.label(line);
+                    }
+                });
+            }
+            flow.finish(ui);
+        });
+        split.footer(ui, |ui| {
+            ui.add_space(6.0);
+            if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
+                .clicked()
+            {
+                open = false;
+            }
+        });
+    });
+    open
+}
+
+/// The browser build recognizes no speech.
+#[cfg(target_arch = "wasm32")]
+fn voice_orders(
+    _ui: &mut egui::Ui,
+    _s: &mut Settings,
+    _speech: &mut SpeechModel,
+    _bindings: &InputConfig,
+) -> bool {
+    false
 }
 
 /// The spoken ATC's voices, and the button to the VOICES dialog.

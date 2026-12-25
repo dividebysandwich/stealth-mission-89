@@ -88,6 +88,41 @@ pub(super) fn small(c: &mut Canvas, x: f32, y: f32, s: &str, align: Align) {
     stroke_text_at(c, x, y, s, SMALL, THIN, INK, align);
 }
 
+/// The message's width at most: the field's middle, clear of the scales at its sides.
+const MESSAGE_WIDTH: f32 = 560.0;
+
+/// The message's lines at text height `h`.
+fn message_lines(message: &str, h: f32) -> Vec<String> {
+    crate::font::wrap(message, |line| stroke_width(line, h) <= MESSAGE_WIDTH)
+}
+
+/// The message's text height: larger for Chinese, Japanese and Korean, whose strokes would
+/// merge at the other texts' size.
+fn message_height(message: &str) -> f32 {
+    if message.chars().any(|c| c >= '\u{2e80}') { TEXT * 1.4 } else { TEXT }
+}
+
+/// How much lower than under one line what follows the message goes.
+fn message_drop(c: &Canvas, f: &HudFrame) -> f32 {
+    f.message.as_deref().map_or(0.0, |m| {
+        let h = message_height(m) * c.text_scale;
+        (message_lines(m, h).len() - 1) as f32 * 1.5 * h
+    })
+}
+
+/// The message centred from row `y` down, broken into lines; returns its `message_drop`.
+pub(super) fn message(c: &mut Canvas, f: &HudFrame, y: f32) -> f32 {
+    let Some(m) = &f.message else { return 0.0 };
+    let height = message_height(m);
+    let h = height * c.text_scale;
+    let lines = message_lines(m, h);
+    for (k, line) in lines.iter().enumerate() {
+        let y = y + k as f32 * 1.5 * h;
+        stroke_text_at(c, CX, y, line, height, PEN * 0.85, INK, Align::Centre);
+    }
+    (lines.len() - 1) as f32 * 1.5 * h
+}
+
 /// Text in a box (readouts; also the helmet's, `hmd.rs`).
 pub(crate) fn boxed(c: &mut Canvas, x: f32, y: f32, s: &str, min_chars: usize, align: Align) {
     let w = stroke_width(s, TEXT).max(stroke_width(&"0".repeat(min_chars), TEXT));
@@ -154,7 +189,8 @@ pub(super) fn kill_mark(c: &mut Canvas, f: &HudFrame, k: &super::KillCue) {
     if off {
         // (Under the message and status lines: at the field's edge it would sit on the flight
         // path marker.)
-        text(c, CX, 183.0, k.word(), Align::Centre);
+        let y = 183.0 + message_drop(c, f);
+        text(c, CX, y, k.word(), Align::Centre);
         return;
     }
     let x = R * 0.75;
@@ -392,9 +428,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     }
 
     // Messages and status words.
-    if let Some(m) = &f.message {
-        text(c, CX, 105.0, m, Align::Centre);
-    }
+    let drop = message(c, f, 105.0);
     let accel = super::accel_label(f.accel);
     let status: Vec<&str> = [(accel.as_deref(), true), (Some("TRAINING"), f.training)]
         .iter()
@@ -402,10 +436,10 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         .filter_map(|s| s.0)
         .collect();
     if !status.is_empty() {
-        text(c, CX, 131.0, &status.join("  "), Align::Centre);
+        text(c, CX, 131.0 + drop, &status.join("  "), Align::Centre);
     }
     if let Some(r) = &f.cues.recon {
-        text(c, CX, 157.0, &r.text("TGP"), Align::Centre);
+        text(c, CX, 157.0 + drop, &r.text("TGP"), Align::Centre);
     }
 }
 
@@ -1353,6 +1387,16 @@ pub(super) fn air_to_ground(c: &mut Canvas, f: &HudFrame, fpm: Vec2, down: Vec2)
 mod tests {
     use super::*;
     use crate::hud::HudState;
+
+    #[test]
+    fn a_long_message_is_broken_into_lines_the_field_holds() {
+        let long = "掩护我".repeat(30);
+        let lines = message_lines(&long, TEXT);
+        assert!(lines.len() > 1, "{lines:?}");
+        assert!(lines.iter().all(|l| stroke_width(l, TEXT) <= MESSAGE_WIDTH), "{lines:?}");
+        assert_eq!(lines.concat(), long);
+        assert_eq!(message_lines("CARGO HOOKED", TEXT), ["CARGO HOOKED"]);
+    }
 
     fn frame(mode: HudMode) -> HudFrame {
         HudFrame {

@@ -9,7 +9,7 @@ use stealth_mission::{MissionKind, Sky};
 use crate::menu::MenuState;
 use crate::settings::{
     DEFAULT_PLAYER_LABEL_SIZE, DEFAULT_VR_COCKPIT_SCALE, MIC_GAIN_RANGE, PLAYER_LABEL_SIZE_RANGE,
-    SEAT_HEIGHT_RANGE, Settings, VR_COCKPIT_SCALE_RANGE,
+    SEAT_HEIGHT_RANGE, Settings, VR_COCKPIT_SCALE_RANGE, VoiceOrders,
 };
 
 /// `config/<name>` in the player's folder (`stealth_host::store`); None in the browser.
@@ -134,6 +134,9 @@ pub struct Prefs {
     pub atc_volume: f32,
     pub mic_gain: f32,
     pub mic_device: String,
+    pub voice_orders: VoiceOrders,
+    pub voice_orders_english: bool,
+    pub radio_in_english: bool,
     pub atc_voice: String,
     pub atc_speaker: u32,
     pub pilot_voice: String,
@@ -249,6 +252,9 @@ impl Default for Prefs {
             atc_volume: 1.0,
             mic_gain: 1.0,
             mic_device: String::new(),
+            voice_orders: VoiceOrders::default(),
+            voice_orders_english: false,
+            radio_in_english: false,
             atc_voice: String::new(),
             atc_speaker: 0,
             pilot_voice: String::new(),
@@ -400,6 +406,9 @@ impl Prefs {
             atc_volume: s.atc_volume,
             mic_gain: s.mic_gain,
             mic_device: s.mic_device.clone(),
+            voice_orders: s.voice_orders,
+            voice_orders_english: s.voice_orders_english,
+            radio_in_english: s.radio_in_english,
             atc_voice: s.atc_voice.clone(),
             atc_speaker: s.atc_speaker,
             pilot_voice: s.pilot_voice.clone(),
@@ -503,6 +512,9 @@ impl Prefs {
         s.atc_volume = self.atc_volume.clamp(0.0, 1.0);
         s.mic_gain = self.mic_gain.clamp(MIC_GAIN_RANGE.0, MIC_GAIN_RANGE.1);
         s.mic_device = self.mic_device.clone();
+        s.voice_orders = self.voice_orders;
+        s.voice_orders_english = self.voice_orders_english;
+        s.radio_in_english = self.radio_in_english;
         s.atc_voice = self.atc_voice.clone();
         s.atc_speaker = self.atc_speaker;
         s.pilot_voice = self.pilot_voice.clone();
@@ -593,6 +605,9 @@ impl Prefs {
         self.atc_volume = s.atc_volume;
         self.mic_gain = s.mic_gain;
         self.mic_device = s.mic_device.clone();
+        self.voice_orders = s.voice_orders;
+        self.voice_orders_english = s.voice_orders_english;
+        self.radio_in_english = s.radio_in_english;
         self.atc_voice = s.atc_voice.clone();
         self.atc_speaker = s.atc_speaker;
         self.pilot_voice = s.pilot_voice.clone();

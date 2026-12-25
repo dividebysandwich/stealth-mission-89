@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod na helmu
 action-kneeboard = Kneeboard
 action-hide-controls = Skrýt / zobrazit páku a plyn
 action-chat = Chat
+action-voice-command = Hlasový rozkaz
 action-camera-zoom-in = Přiblížit kameru
 action-camera-zoom-out = Oddálit kameru
 action-slew-left = Kurzor vlevo

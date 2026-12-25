@@ -383,7 +383,7 @@ pub(crate) fn fly(
 ) {
     let pilot = crate::crew_orders::Role::Pilot.name();
     let say = |chatter: &mut crate::crew_chatter::Chatter, id: &str| {
-        chatter.crew(&pilot, stealth_i18n::tf!(id).to_string());
+        chatter.crew(&pilot, stealth_i18n::Text::new(id));
     };
     let dt = time.delta_secs();
     let Ok((mut a, pos)) = player.single_mut() else { return };

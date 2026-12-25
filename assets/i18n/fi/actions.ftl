@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod kypärään
 action-kneeboard = Kneeboard
 action-hide-controls = Piilota / näytä sauva ja kaasuvipu
 action-chat = Chat
+action-voice-command = Äänikäsky
 action-camera-zoom-in = Kameran lähennys
 action-camera-zoom-out = Kameran loitonnus
 action-slew-left = Kursori vasemmalle

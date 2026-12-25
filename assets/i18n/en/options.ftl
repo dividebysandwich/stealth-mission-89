@@ -186,6 +186,8 @@ options-voices = VOICES
         Download voices for the radio calls, delete them
         Choose the controllers' and your own, and hear them
 options-voices-web = Text only in the browser
+options-radio-english = Radio messages in English
+    .facts = The radio menu and calls on the message panel in English, as the voices say them
 rwr-tones-all = ALL
     .facts = A radar painting you, every sweep that detects you, missile launches
 rwr-tones-detect = DETECT ONLY

@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use bevy::input::gamepad::{GamepadRumbleIntensity, GamepadRumbleRequest};
 use bevy::prelude::*;
+use stealth_i18n::ts;
 
 use crate::combat::Victim;
 use crate::kill_calls::OwnKill;
@@ -79,7 +80,8 @@ impl Jolt {
 /// A panel line for a kill: SPLASH or KILL, what it was, and from the second on how many of
 /// its kind (aircraft, ground) so far (short: the panel is narrow).
 fn line(air: bool, name: &str, tally: KillFeedback) -> String {
-    let (word, n) = if air { ("SPLASH", tally.air) } else { ("KILL", tally.ground) };
+    let (word, n) =
+        if air { (ts!("notice-splash"), tally.air) } else { (ts!("notice-kill"), tally.ground) };
     let what = if name.is_empty() { String::new() } else { format!(" {}", name.to_uppercase()) };
     let count = if n > 1 { format!("  #{n}") } else { String::new() };
     format!("{word}{what}{count}")

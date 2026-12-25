@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod spre cască
 action-kneeboard = Planșetă
 action-hide-controls = Ascunde / arată manșa și maneta de gaze
 action-chat = Chat
+action-voice-command = Comandă vocală
 action-camera-zoom-in = Cameră mărire
 action-camera-zoom-out = Cameră micșorare
 action-slew-left = Cursor la stânga

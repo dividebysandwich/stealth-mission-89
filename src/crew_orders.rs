@@ -18,7 +18,7 @@
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::{Text, text};
 
 use crate::aircraft::AircraftKind;
 use crate::crew_chatter::Chatter;
@@ -76,8 +76,8 @@ impl Role {
         }
     }
 
-    pub fn name(self) -> String {
-        tf!(self.name_id()).to_string()
+    pub fn name(self) -> Text {
+        Text::new(self.name_id())
     }
 
     /// A gunner fires his own weapons at what he is told to engage (a back-seater in a jet
@@ -122,7 +122,7 @@ pub fn ai_crewman(
 }
 
 /// The player's own name on the intercom (the seat he is in).
-pub fn own_name(kind: AircraftKind, crewman: Role) -> String {
+pub fn own_name(kind: AircraftKind, crewman: Role) -> Text {
     if crewman == Role::Pilot { back_seat(kind).name() } else { Role::Pilot.name() }
 }
 
@@ -463,7 +463,7 @@ fn pilot(
     }
     let Ok((mut a, pos)) = player.single_mut() else { return };
     let name = Role::Pilot.name();
-    let t = |id: &str| tf!(id).to_string();
+    let t = |id: &str| Text::new(id);
     let heli = k.heli.is_some();
     let n = waypoints.points.len();
     let anchor = |w: &crate::hud::Waypoints, i: usize| w.anchors.get(i).copied().unwrap_or(i);
@@ -474,7 +474,7 @@ fn pilot(
                 waypoints.current = (waypoints.current + step) % n;
                 orders.pilot.route = None;
                 orders.pilot.rerouted = true;
-                tf!("crew-ack-waypoint", waypoint = waypoints.current + 1).to_string()
+                text!("crew-ack-waypoint", waypoint = waypoints.current + 1)
             }
             CrewCall::DirectPrimary | CrewCall::DirectSecondary | CrewCall::Home => {
                 let i = match call {
@@ -572,7 +572,7 @@ fn pilot(
         && waypoints.passed.get(i).copied().unwrap_or(false)
     {
         orders.pilot.route = None;
-        chatter.crew(&name, tf!("crew-say-reached", waypoint = i + 1).to_string());
+        chatter.crew(&name, text!("crew-say-reached", waypoint = i + 1));
     }
 }
 

@@ -235,6 +235,8 @@ pub enum Action {
     /// Multiplayer: the radio's push-to-talk (held, not a discrete action).
     #[serde(alias = "Talk")]
     Ptt,
+    /// Says a radio call instead of picking it (held, `voice_command`).
+    VoiceCommand,
     /// Tracking camera / targeting pod zoom.
     CameraZoomIn,
     CameraZoomOut,
@@ -463,6 +465,8 @@ pub struct FlightControls {
     pub mark: bool,
     /// The radio's push-to-talk held (coop, `voice`).
     pub talk: bool,
+    /// The voice order key held (`voice_command`).
+    pub voice_command: bool,
     /// The view zoom keys held and the view zoom axis, -1 (out) .. 1 (in).
     pub view_zoom: f32,
     /// The view pan keys and look axes, -1..1 (x right, y up): how fast the head turns in the
@@ -637,6 +641,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Alt, K::KeyK, HideControls),
         (None, K::KeyY, Chat),
         (None, K::CapsLock, Ptt),
+        (None, K::KeyU, VoiceCommand),
         (None, K::F12, RecordGif),
     ]
 };
@@ -783,6 +788,7 @@ fn read_keyboard(
     controls.click = key_held(Action::ClickControl);
     if block.0 && !console.0 {
         // The menu reads the arrow keys.
+        controls.voice_command = false;
         controls.roll = 0.0;
         controls.pitch = 0.0;
         controls.gun = false;
@@ -845,6 +851,7 @@ fn read_keyboard(
             && (m.mods == Mods::None || m.mods == mods)
     });
     controls.fire = key_held(Action::FireWeapon) && !crate::fullscreen::alt_enter(&keys);
+    controls.voice_command = key_held(Action::VoiceCommand);
     controls.mark = key_held(Action::LockCursor);
     controls.view_zoom =
         key_held(Action::ViewZoomIn) as i8 as f32 - key_held(Action::ViewZoomOut) as i8 as f32;

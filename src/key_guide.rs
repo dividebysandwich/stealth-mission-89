@@ -169,6 +169,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[Kneeboard]), "kg-kneeboard"),
                 (Actions(&[Chat]), "kg-chat"),
                 (Actions(&[Ptt]), "kg-ptt"),
+                (Actions(&[VoiceCommand]), "kg-voice-command"),
                 (Actions(&[RecordGif]), "kg-record-gif"),
                 (Actions(&[TimeAccel, TimeNormal]), "kg-time-accel"),
                 (Actions(&[Volume]), "kg-volume"),

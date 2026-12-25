@@ -351,6 +351,8 @@ options-voices = STEMMEN
         Stemmen voor de radio-oproepen downloaden, verwijderen
         Die van de verkeersleiders en uw eigen kiezen, en beluisteren
 options-voices-web = Alleen tekst in de browser
+options-radio-english = Radioberichten in het Engels
+    .facts = Het radiomenu en de oproepen in het berichtenpaneel in het Engels, zoals de stemmen ze uitspreken
 options-tracking-mouse = Muisblik bij tracking
     .facts =
         Aan: de rechtermuisknop draait en zoomt de cockpitweergave nog steeds

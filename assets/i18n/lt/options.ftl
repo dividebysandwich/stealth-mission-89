@@ -351,6 +351,8 @@ options-voices = BALSAI
         Atsisiųsti balsus radijo iškvietimams, juos ištrinti
         Pasirinkti skrydžių vadovų balsus ir savo, ir juos paklausyti
 options-voices-web = Naršyklėje tik tekstas
+options-radio-english = Radijo pranešimai anglų kalba
+    .facts = Radijo meniu ir kvietimai pranešimų skydelyje anglų kalba, taip, kaip juos taria balsai
 options-tracking-mouse = Žvalgymasis pele sekant
     .facts =
         Įjungta: dešinysis pelės mygtukas ir toliau sukioja bei artina kabinos vaizdą

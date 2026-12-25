@@ -18,7 +18,7 @@
 
 use bevy::math::DVec2;
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::{Language, Text, t_in};
 use stealth_sim::awacs::ReinforceReply;
 use stealth_sim::wingman::{Wing, WingCmd, WingReply};
 
@@ -27,7 +27,9 @@ use crate::awacs::AwacsCall;
 use crate::combat::Combat;
 use crate::crew_orders::{CrewCall, Group, Item, Role};
 use crate::input::{Action, ActionEvent, InputBlock, InputSystemsSet, RADIO_KEYS, RadioCapture};
+use crate::radio_text::english;
 use crate::settings::AppState;
+use crate::voice_command::{Order, spoken as spoken_line};
 
 /// Seconds the menu stays open without a call.
 const OPEN_SECS: f64 = 12.0;
@@ -90,7 +92,7 @@ impl Station {
     }
 
     /// Its calls on the menu (the crew's are on its pages, `crew_orders::page`).
-    fn calls(self) -> usize {
+    pub(crate) fn calls(self) -> usize {
         match self {
             Station::Wingman => WingCmd::ALL.len(),
             Station::Awacs => AwacsCall::ALL.len(),
@@ -100,7 +102,7 @@ impl Station {
         }
     }
 
-    fn call_id(self, k: usize) -> &'static str {
+    pub(crate) fn call_id(self, k: usize) -> &'static str {
         match self {
             Station::Wingman => call_id(WingCmd::ALL[k]),
             Station::Awacs => AwacsCall::ALL[k].id(),
@@ -124,6 +126,10 @@ pub struct RadioMenu {
     /// A script's call (`radio=n`: the wingman's call on key n; `radio=an` the AWACS's,
     /// `radio=tn` the ATC's: 10 + n, 20 + n), the menu open or not.
     pub script_pick: Option<u8>,
+    /// A spoken order (`voice_command`): what it may be, the menu open or not.
+    pub voice_pick: Option<Vec<Order>>,
+    /// The crewman there is to order (the voice orders call him by name).
+    pub crew: Option<Role>,
     /// The page open now (None: the menu is closed), for the VR panel (`radio_panel.rs`).
     pub shown: Option<Page>,
     /// What the VR panel chose this frame.
@@ -184,6 +190,14 @@ impl Reach {
         }
     }
 
+    /// Whether this order can be given now.
+    fn can(&self, order: Order) -> bool {
+        match order {
+            Order::Call(st, k) => self.offers(st) && self.offers_call(st, k),
+            Order::Crew(c) => self.crew.is_some_and(|r| c.for_role(r)),
+        }
+    }
+
     /// Whether the menu offers call `k` of `station`: SAMs only with anti-radiation missiles
     /// aboard.
     fn offers_call(&self, station: Station, k: usize) -> bool {
@@ -209,10 +223,10 @@ pub struct Page {
 }
 
 impl Page {
-    /// The title in a language (`tr`: `tf!` for the HUD font, `ts!` for the stroke font).
-    pub fn title_text(&self, tr: impl Fn(&str) -> String) -> String {
-        let t = tr(self.title);
-        if self.caps { title(&t) } else { t }
+    /// The title in `lang` (`Settings::radio_language`).
+    pub fn title_text(&self, lang: Language) -> String {
+        let t = t_in!(lang, self.title);
+        if self.caps { title(t) } else { t.to_string() }
     }
 }
 
@@ -263,10 +277,16 @@ fn page(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Option
 }
 
 /// The menu's lines on the message panel: its title, then each entry on its key.
-fn lines(station: Option<Station>, group: Option<Group>, reach: &Reach) -> Vec<String> {
+fn lines(
+    lang: Language,
+    station: Option<Station>,
+    group: Option<Group>,
+    reach: &Reach,
+) -> Vec<String> {
     let Some(p) = page(station, group, reach) else { return Vec::new() };
-    let mut out = vec![p.title_text(|id| tf!(id).to_string())];
-    out.extend(p.entries.iter().map(|&(k, id)| format!("{}  {}", key_digit(k), tf!(id))));
+    let mut out = vec![p.title_text(lang)];
+    let entry = |&(k, id): &(usize, &str)| format!("{}  {}", key_digit(k), t_in!(lang, id));
+    out.extend(p.entries.iter().map(entry));
     out
 }
 
@@ -305,7 +325,6 @@ fn radio_menu(
     mut combat: ResMut<Combat>,
     mut campaign: Option<ResMut<crate::campaign::ActiveCampaign>>,
     mut atc: Option<ResMut<crate::atc::AtcState>>,
-    mut msgs: ResMut<crate::hud::HudMessages>,
     settings: Res<crate::settings::Settings>,
     places: (Option<Res<crate::mission::ActiveMission>>, Option<Res<crate::scenery::PapiSites>>),
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
@@ -349,11 +368,12 @@ fn radio_menu(
     let reach = Reach {
         wing: combat.sim.wing(me),
         wingman: combat.sim.wingman_of(me).is_some() || combat.sim.wingman_pending(me),
-        atc: atc.as_ref().is_some_and(|a| a.callsign().is_some()),
+        atc: atc.as_ref().is_some_and(|a| a.is_on_air()),
         crew: crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), &combat.sim),
         ground: crate::cold::needs_carts(settings.aircraft)
             && player.single().is_ok_and(|a| a.on_ground && a.ground_knots() < 1.0),
     };
+    menu.crew = reach.crew;
     let key = menu.open.and_then(|_| {
         RADIO_KEYS.iter().position(|&k| keys.just_pressed(k)).or(match panel {
             Some(PanelPick::Key(k)) => Some(k),
@@ -367,6 +387,21 @@ fn radio_menu(
         Some((*st, (n as usize + 9) % 10))
     });
     let mut crew_call = menu.crew_pick.take();
+    // A spoken order: the first of those it may be that can be given.
+    let mut spoken = None;
+    if let Some(orders) = menu.voice_pick.take() {
+        match orders.iter().copied().find(|&o| reach.can(o)) {
+            Some(Order::Crew(c)) => crew_call = Some(c),
+            Some(Order::Call(st, k)) => spoken = Some((st, k)),
+            None => {
+                if let Some(o) = orders.first() {
+                    let lang = settings.radio_language();
+                    let order = spoken_line(t_in!(lang, o.id()));
+                    notices.voice_said(t_in!(lang, "vo-unavailable", order = order));
+                }
+            }
+        }
+    }
     let picked = match (menu.station, key) {
         (None, Some(k)) => {
             if let Some(&st) = Station::ALL.get(k).filter(|&&st| reach.offers(st)) {
@@ -399,15 +434,16 @@ fn radio_menu(
     {
         menu.open = None;
         menu.station = None;
-        chatter
-            .own(&crate::crew_orders::own_name(settings.aircraft, role), tf!(c.id()).to_string());
+        chatter.own(&crate::crew_orders::own_name(settings.aircraft, role), Text::new(c.id()));
         orders.pending.push(c);
     }
     if reach.crew.is_none() {
         orders.pending.clear();
     }
-    let picked =
-        picked.or(scripted).filter(|&(st, k)| reach.offers(st) && reach.offers_call(st, k));
+    let picked = picked
+        .or(scripted)
+        .or(spoken)
+        .filter(|&(st, k)| reach.offers(st) && reach.offers_call(st, k));
     if let Some((st, k)) = picked {
         menu.open = None;
         menu.station = None;
@@ -416,7 +452,7 @@ fn radio_menu(
             Station::Wingman => {
                 let cmd = WingCmd::ALL[k];
                 // The pilot's call over the radio, then the wingman's answer (`answers`).
-                chatter.own(&me_cs, tf!(call_id(cmd)).to_string());
+                chatter.own(&Text::raw(&me_cs), Text::new(call_id(cmd)));
                 match campaign.as_deref_mut() {
                     Some(c) => c.actions.push(crate::campaign::Action::Wing(cmd)),
                     // Its answer comes with the simulation's next step (`answers`).
@@ -463,18 +499,18 @@ fn radio_menu(
                         None
                     }
                 };
-                info!("AWACS {said} / {answer:?}");
+                info!("AWACS {} / {:?}", english(&said), answer.as_ref().map(english));
+                // The call first, then the answer; with no radio to say them on (air traffic
+                // control off), both written on the message panel.
                 let spoken = atc.as_mut().is_some_and(|a| {
-                    a.radio("", String::new(), Some(said.clone()));
-                    if let Some(text) = &answer {
-                        a.radio(station, text.clone(), None);
-                    }
-                    true
+                    a.pilot(said.clone())
+                        && answer.clone().is_none_or(|text| a.radio(station, text))
                 });
                 if !spoken {
-                    msgs.show(said);
+                    let lang = settings.radio_language();
+                    notices.chat(&me_cs, &said.tr_in(lang), true);
                     if let Some(text) = answer {
-                        msgs.show(text);
+                        notices.chat(station, &text.tr_in(lang), false);
                     }
                 }
             }
@@ -486,7 +522,7 @@ fn radio_menu(
             Station::Crew => {}
             Station::Ground => {
                 let call = crate::cold::GroundCall::ALL[k];
-                chatter.own(&me_cs, tf!(call.id()).to_string());
+                chatter.own(&Text::raw(&me_cs), Text::new(call.id()));
                 ground.call(call);
             }
         }
@@ -504,19 +540,23 @@ fn radio_menu(
         menu.shown = shown;
     }
     // In VR the panel shows it (`radio_panel.rs`), the message panel not.
-    let want =
-        if open && !settings.vr { lines(menu.station, menu.group, &reach) } else { Vec::new() };
+    let want = if open && !settings.vr {
+        lines(settings.radio_language(), menu.station, menu.group, &reach)
+    } else {
+        Vec::new()
+    };
     if notices.menu != want {
         notices.menu = want;
     }
 }
 
-/// The wingman's and the AWACS's answers: spoken over the radio and shown on the HUD.
+/// The wingman's and the AWACS's answers: spoken over the radio and written on the message
+/// panel.
 #[allow(clippy::too_many_arguments)]
 fn answers(
     mut combat: ResMut<Combat>,
     mut atc: Option<ResMut<crate::atc::AtcState>>,
-    mut msgs: ResMut<crate::hud::HudMessages>,
+    mut notices: ResMut<crate::player_notices::PlayerNotices>,
     settings: Res<crate::settings::Settings>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
     mission: Option<Res<crate::mission::ActiveMission>>,
@@ -525,7 +565,7 @@ fn answers(
     // The wingman's, in the pilot's voice (`crew_chatter`).
     let replies: Vec<WingReply> = std::mem::take(&mut combat.wing_replies);
     for reply in replies {
-        chatter.wing(&tf!("radio-wing-callsign"), tf!(reply.id()).to_string());
+        chatter.wing(&Text::new("radio-wing-callsign"), Text::new(reply.id()));
     }
     let replies: Vec<ReinforceReply> = std::mem::take(&mut combat.awacs_replies);
     for reply in replies {
@@ -555,9 +595,9 @@ fn answers(
             station,
             &me_cs,
         );
-        info!("AWACS {text}");
-        if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone(), None)) {
-            msgs.show(text);
+        info!("AWACS {}", english(&text));
+        if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
+            notices.chat(station, &text.tr_in(settings.radio_language()), false);
         }
     }
 }
@@ -573,6 +613,7 @@ fn close(
     menu.shown = None;
     menu.panel_pick = None;
     menu.panel_busy = false;
+    menu.voice_pick = None;
     capture.0 = false;
     notices.menu.clear();
 }
@@ -597,9 +638,22 @@ mod tests {
         assert!(!Reach { wing: None, ..none }.offers_call(Station::Wingman, sams));
         assert!(!none.offers_call(Station::Wingman, sams));
         assert!(armed.offers_call(Station::Wingman, sams));
-        let shown = lines(Some(Station::Wingman), None, &none);
+        let shown = lines(Language::En, Some(Station::Wingman), None, &none);
         assert_eq!(shown.len(), WingCmd::ALL.len());
         assert!(shown[2].starts_with("3 "), "{shown:?}");
+    }
+
+    /// The menu is written in the language asked for, whatever the game's (`radio_in_english`).
+    #[test]
+    fn menu_written_in_the_radio_language() {
+        let all = Reach { wing: None, wingman: true, atc: true, crew: None, ground: true };
+        let english = lines(Language::En, Some(Station::Ground), None, &all);
+        let french = lines(Language::Fr, Some(Station::Ground), None, &all);
+        assert_eq!(english.len(), french.len());
+        assert!(english.iter().zip(&french).all(|(e, f)| e != f), "{english:?} {french:?}");
+        let mut settings = crate::settings::Settings::from_args();
+        settings.radio_in_english = true;
+        assert_eq!(settings.radio_language(), Language::En);
     }
 
     /// The first page lists the stations there are to call, each on its own key.
@@ -607,18 +661,21 @@ mod tests {
     fn stations_page_lists_who_answers() {
         let all =
             Reach { wing: None, wingman: true, atc: true, crew: Some(Role::Rio), ground: false };
-        assert_eq!(lines(None, None, &all).len(), 5);
+        assert_eq!(lines(Language::En, None, None, &all).len(), 5);
         let alone = Reach { wing: None, wingman: false, atc: false, crew: None, ground: false };
-        let shown = lines(None, None, &alone);
+        let shown = lines(Language::En, None, None, &alone);
         assert_eq!(shown.len(), 2, "{shown:?}");
         assert!(shown[1].starts_with("2 "), "{shown:?}");
-        assert_eq!(lines(Some(Station::Awacs), None, &alone).len(), AwacsCall::ALL.len() + 1);
+        assert_eq!(
+            lines(Language::En, Some(Station::Awacs), None, &alone).len(),
+            AwacsCall::ALL.len() + 1
+        );
         // The ground crew on key 5, with its carts' calls.
         let carts = Reach { ground: true, ..alone };
-        let shown = lines(None, None, &carts);
+        let shown = lines(Language::En, None, None, &carts);
         assert!(shown.last().is_some_and(|l| l.starts_with("5 ")), "{shown:?}");
         let calls = crate::cold::GroundCall::ALL.len();
-        assert_eq!(lines(Some(Station::Ground), None, &carts).len(), calls + 1);
+        assert_eq!(lines(Language::En, Some(Station::Ground), None, &carts).len(), calls + 1);
     }
 
     /// The crew station is on key 4, its pages the crewman's: a jet's back-seater holds no
@@ -627,15 +684,20 @@ mod tests {
     fn crew_pages() {
         let wso =
             Reach { wing: None, wingman: false, atc: false, crew: Some(Role::Wso), ground: false };
-        let shown = lines(None, None, &wso);
+        let shown = lines(Language::En, None, None, &wso);
         assert_eq!(shown.len(), 3, "{shown:?}");
         assert!(shown[2].starts_with("4 "), "{shown:?}");
-        let page = lines(Some(Station::Crew), None, &wso);
+        let page = lines(Language::En, Some(Station::Crew), None, &wso);
         assert_eq!(page.len(), 6, "{page:?}");
         assert!(page[5].starts_with("6 "), "{page:?}");
         let pilot = Reach { crew: Some(Role::Pilot), ..wso };
-        assert_eq!(lines(Some(Station::Crew), None, &pilot).len(), 6);
-        assert_eq!(lines(Some(Station::Crew), Some(Group::Altitude), &pilot).len(), 5);
-        assert!(lines(Some(Station::Crew), None, &Reach { crew: None, ..wso }).is_empty());
+        assert_eq!(lines(Language::En, Some(Station::Crew), None, &pilot).len(), 6);
+        assert_eq!(
+            lines(Language::En, Some(Station::Crew), Some(Group::Altitude), &pilot).len(),
+            5
+        );
+        assert!(
+            lines(Language::En, Some(Station::Crew), None, &Reach { crew: None, ..wso }).is_empty()
+        );
     }
 }

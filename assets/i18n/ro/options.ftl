@@ -351,6 +351,8 @@ options-voices = VOCI
         Descărcați voci pentru apelurile radio, ștergeți-le
         Alegeți vocile controlorilor și pe a dvs. și ascultați-le
 options-voices-web = În browser doar text
+options-radio-english = Mesaje radio în engleză
+    .facts = Meniul radio și apelurile din panoul de mesaje în engleză, așa cum le rostesc vocile
 options-tracking-mouse = Privire cu mouse-ul la tracking
     .facts =
         Activat: butonul drept al mouse-ului tot rotește și mărește vederea din cabină

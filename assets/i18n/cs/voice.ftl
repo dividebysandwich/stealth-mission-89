@@ -43,3 +43,48 @@ vr-pilot = Pilot { $id }
 vr-on-radio = { $name } v rádiu
 vr-transmitting = Vysílá
 vr-microphone = Mikrofon: { $error }
+
+# Voice orders (src/voice_command): the radio menu's calls said instead of picked.
+# The cockpit's notices panel.
+vo-listening = Poslouchám...
+vo-not-an-order = Hlas: to není rozkaz
+vo-heard = Hlas: „{ $words }“ není rozkaz
+vo-nothing-heard = Hlas: nic nebylo slyšet
+vo-unavailable = Hlas: „{ $order }“ teď nelze zavolat
+vo-no-model = Hlasové rozkazy: stáhněte model řeči v NASTAVENÍ > ZVUK
+vo-error = Hlasové rozkazy: { $error }
+# Said before a call to the controllers ("Tower, request approach").
+voice-call-tower = Věž
+# OPTIONS > SOUND.
+vo-section = Hlasové rozkazy
+vo-privacy = Rozpoznává se na vašem počítači: váš hlas se nikam neposílá
+vo-installed = Model řeči: Whisper tiny
+vo-download = STÁHNOUT MODEL ŘEČI ({ $size } MB)
+    .facts =
+        Whisper tiny od OpenAI, z huggingface.co/onnx-community
+        Před použitím zkontrolováno
+vo-downloading = Stahuje se model řeči
+vo-failed = Stahování selhalo: { $error }
+vo-delete =
+    .facts = Odstraní soubory modelu řeči (zeptá se znovu)
+vo-mode-off = Vypnuto
+    .facts = Rozkazy se vybírají jen v rádiovém menu
+vo-mode-key = Stiskni a mluv
+    .facts =
+        Podržte klávesu hlasových rozkazů ({ $key }, nebo k ní přiřazené tlačítko joysticku či VR), řekněte rozkaz a pusťte
+        Řekněte řádek z rádiového menu, samotný nebo po oslovení toho, koho voláte: „Dvojka, kryj mě“
+vo-mode-auto = Automaticky
+    .facts =
+        Rozkaz řekněte kdykoli: přijme se, jakmile se odmlčíte
+        Nejlepší je headset; dokud mluví rádio, neposlouchá se
+        Klávesa hlasových rozkazů funguje také
+vo-english = Hlasové rozkazy anglicky
+    .facts = Rozkazy říkejte anglicky bez ohledu na jazyk hry
+# LIST OF COMMANDS (OPTIONS > SOUND): the button, then its window.
+vo-list = SEZNAM POVELŮ
+    .facts = Všechny věty, které můžete říct, v rozpoznávaném jazyce
+vo-list-intro = Řekněte větu samotnou, nebo po jménu toho, koho voláte. Nabízené rozkazy závisejí na letadle a situaci.
+vo-list-language = Jazyk rozkazů: { $language }
+vo-list-callers = Můžete začít slovem: { $names }
+vo-list-to-pilot = Posádka: váš pilot
+vo-list-to-seat = Posádka: druhé sedadlo

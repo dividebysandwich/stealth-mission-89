@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod to helmet
 action-kneeboard = Kneeboard
 action-hide-controls = Hide / show the stick and throttle
 action-chat = Chat
+action-voice-command = Voice order
 action-camera-zoom-in = Camera zoom in
 action-camera-zoom-out = Camera zoom out
 action-slew-left = Cursor slew left

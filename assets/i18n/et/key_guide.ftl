@@ -146,4 +146,5 @@ kg-pan = Ringi vaatamine (hoitud), nagu hiirega
 kg-mouse-look = Vaata hiirega ringi (hoitud; väljas: kaamera tiirutab), ratas suumib
 kg-click-control = Vajuta kokpiti lülitit või nuppu, või põlvelaua sakki, hiirekursori all
 kg-ptt = Raadio, hoia all rääkimiseks (mitmikmäng)
+kg-voice-command = Häälkäsklus, hoia all ja ütle oma käsklus
 kg-radio-menu = Raadiomenüü: tiivamees, AWACS, ATC, meeskond (1-4, siis 1-7)

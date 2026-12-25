@@ -146,4 +146,5 @@ kg-pan = Féach timpeall (coinnithe), cosúil leis an luch
 kg-mouse-look = Féach thart leis an luch (coinnithe; amuigh: fithis an cheamara), súmálann an roth
 kg-click-control = Brúigh lasc nó cnaipe an chockpit, nó cluaisín an chláir ghlúine, faoi phointeoir na luiche
 kg-ptt = Raidió, coinnigh síos le labhairt (il-imreoir)
+kg-voice-command = Ordú gutha, coinnigh síos agus abair d'ordú
 kg-radio-menu = Roghchlár raidió: sciathánaí, AWACS, ATC, criú (1-4, ansin 1-7)

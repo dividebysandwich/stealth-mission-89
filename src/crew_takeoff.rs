@@ -176,8 +176,8 @@ pub(crate) fn take_off(
             if heli { "lift" } else { "roll" },
             heading.to_degrees()
         );
-        chatter
-            .crew(&stealth_i18n::tf!("crew-name-pilot"), stealth_i18n::tf!("crew-say-taking-off"));
+        let pilot = crate::crew_orders::Role::Pilot.name();
+        chatter.crew(&pilot, stealth_i18n::Text::new("crew-say-taking-off"));
         *takeoff = CrewTakeoff {
             phase: Some(if heli { Phase::Lift } else { Phase::Roll }),
             heading,

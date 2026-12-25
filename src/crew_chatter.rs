@@ -12,7 +12,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use bevy::prelude::*;
+use stealth_i18n::Text;
 
+use crate::radio_text::english;
 use crate::settings::AppState;
 
 pub struct CrewChatterPlugin;
@@ -47,8 +49,8 @@ const MAX_QUEUE: usize = 8;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Line {
-    pub from: String,
-    pub text: String,
+    pub from: Text,
+    pub text: Text,
     pub kind: Kind,
     /// Seconds still to wait before it goes out.
     delay: f32,
@@ -65,29 +67,23 @@ pub struct Chatter {
 
 impl Chatter {
     /// The player's call (to his crew or his wingmen).
-    pub fn own(&mut self, from: &str, text: impl Into<String>) {
-        self.push(from, text.into(), Kind::Own, OWN_DELAY);
+    pub fn own(&mut self, from: &Text, text: Text) {
+        self.push(from, text, Kind::Own, OWN_DELAY);
     }
 
     /// A crewman's call on the intercom.
-    pub fn crew(&mut self, from: &str, text: impl Into<String>) {
-        self.push(from, text.into(), Kind::Crew, CREW_DELAY);
+    pub fn crew(&mut self, from: &Text, text: Text) {
+        self.push(from, text, Kind::Crew, CREW_DELAY);
     }
 
     /// A wingman's call on the radio.
-    pub fn wing(&mut self, from: &str, text: impl Into<String>) {
-        self.push(from, text.into(), Kind::Wing, WING_DELAY);
+    pub fn wing(&mut self, from: &Text, text: Text) {
+        self.push(from, text, Kind::Wing, WING_DELAY);
     }
 
     /// A crewman's call about `topic`, unless one went less than `secs` ago: whether it is
     /// made.
-    pub fn crew_once(
-        &mut self,
-        topic: &str,
-        secs: f64,
-        from: &str,
-        text: impl Into<String>,
-    ) -> bool {
+    pub fn crew_once(&mut self, topic: &str, secs: f64, from: &Text, text: Text) -> bool {
         if !self.may(topic, secs) {
             return false;
         }
@@ -110,11 +106,8 @@ impl Chatter {
         self.queue.iter()
     }
 
-    fn push(&mut self, from: &str, text: String, kind: Kind, delay: f32) {
-        if text.is_empty() {
-            return;
-        }
-        self.queue.push_back(Line { from: from.to_string(), text, kind, delay });
+    fn push(&mut self, from: &Text, text: Text, kind: Kind, delay: f32) {
+        self.queue.push_back(Line { from: from.clone(), text, kind, delay });
         while self.queue.len() > MAX_QUEUE {
             match self.queue.iter().position(|l| l.kind == Kind::Crew) {
                 Some(i) => {
@@ -154,18 +147,18 @@ fn release(
 ) {
     let hold = tts.as_ref().is_some_and(|t| t.busy());
     let Some(line) = chatter.next(time.delta_secs(), hold) else { return };
-    info!("CREW {}: {}", line.from, line.text);
+    let (from, text) = (english(&line.from), english(&line.text));
+    info!("CREW {from}: {text}");
     let own = line.kind == Kind::Own;
-    notices.chat(&line.from, &line.text, own);
+    let lang = settings.radio_language();
+    notices.chat(&line.from.tr_in(lang), &line.text.tr_in(lang), own);
     let spoken = tts.as_deref_mut().is_some_and(|tts| match line.kind {
         Kind::Own => {
             let call =
                 crate::atc::Call { from: line.from.clone(), text: line.text.clone(), own: true };
             crate::atc::speak(tts, &settings, &call)
         }
-        Kind::Crew | Kind::Wing => {
-            crate::atc::speak_aircrew(tts, &settings, &line.from, &line.text)
-        }
+        Kind::Crew | Kind::Wing => crate::atc::speak_aircrew(tts, &settings, &from, &text),
     });
     // Unspoken, the radio's loudspeaker clicks (the intercom does not).
     if !spoken && line.kind != Kind::Crew {
@@ -183,33 +176,34 @@ mod tests {
     #[test]
     fn lines_wait_their_turn_and_for_the_radio() {
         let mut c = Chatter::default();
-        c.own("Pilot", "Go low");
-        c.crew("WSO", "Copy");
+        c.own(&Text::raw("Pilot"), Text::raw("Go low"));
+        c.crew(&Text::raw("WSO"), Text::raw("Copy"));
         assert!(c.next(0.1, false).is_none());
         assert_eq!(c.next(0.3, false).map(|l| l.kind), Some(Kind::Own));
         // The radio speaks: the answer waits however long.
         assert!(c.next(5.0, true).is_none());
         assert!(c.next(0.5, false).is_none());
-        assert_eq!(c.next(0.5, false).map(|l| l.text), Some("Copy".to_string()));
+        assert_eq!(c.next(0.5, false).map(|l| l.text), Some(Text::raw("Copy")));
         assert!(c.next(1.0, false).is_none());
     }
 
     #[test]
     fn a_call_made_once_in_a_while() {
         let mut c = Chatter::default();
-        assert!(c.crew_once("bandit", 30.0, "RIO", "Bandit"));
-        assert!(!c.crew_once("bandit", 30.0, "RIO", "Bandit"));
-        assert!(c.crew_once("spike", 30.0, "RIO", "Spike"));
+        let (rio, bandit) = (Text::raw("RIO"), Text::raw("Bandit"));
+        assert!(c.crew_once("bandit", 30.0, &rio, bandit.clone()));
+        assert!(!c.crew_once("bandit", 30.0, &rio, bandit.clone()));
+        assert!(c.crew_once("spike", 30.0, &rio, Text::raw("Spike")));
         c.next(31.0, true);
-        assert!(c.crew_once("bandit", 30.0, "RIO", "Bandit"));
+        assert!(c.crew_once("bandit", 30.0, &rio, bandit));
     }
 
     #[test]
     fn too_many_lines_drop_the_crews_oldest() {
         let mut c = Chatter::default();
-        c.crew("RIO", "old news");
+        c.crew(&Text::raw("RIO"), Text::raw("old news"));
         for k in 0..MAX_QUEUE {
-            c.wing("Two", format!("{k}"));
+            c.wing(&Text::raw("Two"), Text::raw(format!("{k}")));
         }
         assert_eq!(c.waiting().count(), MAX_QUEUE);
         assert!(c.waiting().all(|l| l.kind == Kind::Wing));

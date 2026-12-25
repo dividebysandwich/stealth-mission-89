@@ -144,4 +144,5 @@ kg-pan = Guardarsi intorno (tenuto), come il mouse
 kg-mouse-look = Guardarsi intorno col mouse (tenuto; fuori: orbita della telecamera), la rotella fa zoom
 kg-click-control = Premere l'interruttore o il pulsante dell'abitacolo, o la scheda della kneeboard, sotto il puntatore
 kg-ptt = Radio, tenere premuto per parlare (multigiocatore)
+kg-voice-command = Ordine vocale, tenere premuto e dire il proprio ordine
 kg-radio-menu = Menu radio: gregario, AWACS, ATC, equipaggio (1-4, poi 1-7)
