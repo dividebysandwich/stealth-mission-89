@@ -305,7 +305,7 @@ fn ground_crew(
     if moving {
         if crew.power || crew.air || crew.working.is_some() {
             *crew = GroundCrew::default();
-            msg.show(stealth_i18n::tf!("hud-ground-disconnected"));
+            msg.show(stealth_i18n::text!("hud-ground-disconnected"));
         }
         return;
     }
@@ -321,7 +321,7 @@ fn ground_crew(
         GroundCall::Air => crew.air = true,
         GroundCall::Disconnect => (crew.power, crew.air) = (false, false),
     }
-    msg.show(stealth_i18n::tf!(match call {
+    msg.show(stealth_i18n::text!(match call {
         GroundCall::Power => "hud-ground-power",
         GroundCall::Air => "hud-ground-air",
         GroundCall::Disconnect => "hud-ground-disconnected",

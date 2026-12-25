@@ -110,7 +110,10 @@ pub const HUD_COLOURS: (u8, u8) = (15, 7);
 /// [`HudMessages::show`].
 #[derive(Resource, Debug, Clone, Default)]
 pub struct HudMessages {
-    pub text: String,
+    /// Translated where it is drawn: in the player's language on the modern HUD (its stroke
+    /// font draws any script), for the classic HUD's flight font in English where that
+    /// language is not Latin. Raw for the cockpit's own words.
+    pub text: stealth_i18n::Text,
     /// Seconds the message stays up.
     pub timer: f32,
     /// "ACCEL" (time acceleration active), "ACCEL x2" and up from the second step; 0: normal time.
@@ -138,7 +141,7 @@ pub fn accel_label(level: u8) -> Option<String> {
 pub struct DamageFlash(pub u8);
 
 impl HudMessages {
-    pub fn show(&mut self, text: impl Into<String>) {
+    pub fn show(&mut self, text: impl Into<stealth_i18n::Text>) {
         self.text = text.into();
         self.timer = 3.0;
     }
@@ -742,7 +745,7 @@ fn advance_waypoints(
         }
         if !wps.passed[reached] {
             wps.passed[reached] = true;
-            msg.show(stealth_i18n::tf!("hud-waypoint-reached", waypoint = reached + 1));
+            msg.show(stealth_i18n::text!("hud-waypoint-reached", waypoint = reached + 1));
             if reached + 1 < point_count && !wps.manual {
                 wps.current = reached + 1;
                 wps.mission_current = wps.current;
@@ -1020,7 +1023,10 @@ impl HudParams<'_, '_> {
             gun_rounds: self.stores.gun_rounds,
             gun_selected: self.stores.gun_selected,
             gun_slave: self.stores.gun_slave,
-            message: (self.messages.timer > 0.0).then(|| self.messages.text.clone()),
+            message: (self.messages.timer > 0.0).then(|| {
+                let text = &self.messages.text;
+                if self.settings.classic_hud { text.tr_flight() } else { text.tr() }
+            }),
             throttle: self
                 .messages
                 .throttle

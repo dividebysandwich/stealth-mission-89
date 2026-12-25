@@ -528,9 +528,8 @@ fn send(
             Some(c) => c.actions.push(crate::campaign::Action::Asw(cmd)),
             None => {
                 if let Err(t) = combat.sim.asw_command(me, cmd) {
-                    let s = t.tr_flight();
-                    msgs.show(s.clone());
-                    ui.note(s.to_ascii_uppercase());
+                    ui.note(t.tr_flight().to_ascii_uppercase());
+                    msgs.show(t);
                 }
             }
         }

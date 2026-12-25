@@ -36,13 +36,14 @@ writes each call in the player's language. A call is one `stealth_i18n::Text` fo
   Noto Sans CJK for the Chinese, Japanese and Korean texts and the players' names
   (`assets/fonts`, `tools/i18n_fonts.py`; run it when a CJK text gains a character, the
   test `cjk_fonts_cover_the_texts` tells).
-- The HUD and displays: a 3x5 pixel font, ASCII capitals only: messages there are shown in
-  capitals without accents (`stealth_i18n::ascii_upper`).
+- The classic HUD and the displays: a 3x5 pixel font, ASCII capitals only: texts there are
+  shown in capitals without accents (`stealth_i18n::ascii_upper`).
 - The in-flight menu, the kneeboard, the key guide, the radio menu, the message panel: a
   stroke font with the accents of the Latin languages; the other scripts (Greek, Cyrillic,
   Han, kana, hangul) are drawn from the outlines of Hack and the CJK subsets (`src/font.rs`).
-  These texts are in the player's language in every script (the `ts!` macro). The HUD's
-  messages are the only ones that stay in English where the script is not Latin
+  These texts are in the player's language in every script (the `ts!` macro), as are the
+  modern HUD's messages (a `stealth_i18n::Text` given to `HudMessages::show`). The other
+  texts of the HUDs and displays stay in English where the script is not Latin
   (`stealth_i18n::flight_language`, the `tf!` macro).
 
 ## Fluent in short

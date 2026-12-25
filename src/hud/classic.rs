@@ -177,16 +177,30 @@ fn overlay(c: &mut Canvas, atlas: &Canvas, fonts: &Fonts, f: &HudFrame, col: u8,
     if let Some(z) = f.cues.launch_zone.filter(|_| st.mode != HudMode::Nav) {
         launch_zone(c, fonts, &z, f.blink, col);
     }
-    // Recon target locked: how close the camera has to get, under the message line.
+    // Recon target locked: how close the camera has to get, under the message lines.
     if let Some(r) = &f.cues.recon {
         let s = r.text("CAMERA");
-        fonts.text(c, 160 - 2 * (s.len() as i32 & !1), 28, s.as_bytes(), col);
+        let y = 28 + message_drop(f);
+        fonts.text(c, 160 - 2 * (s.len() as i32 & !1), y, s.as_bytes(), col);
     }
-    // HUD message at y=20, centred.
-    if let Some(m) = &f.message {
-        let s = upper(m);
-        fonts.text(c, 160 - 2 * (s.len() as i32 & !1), 20, &s, col);
+    // HUD message from y=20 down, centred.
+    for (k, line) in message_lines(f).iter().enumerate() {
+        let s = upper(line);
+        fonts.text(c, 160 - 2 * (s.len() as i32 & !1), 20 + 8 * k as i32, &s, col);
     }
+}
+
+/// The message's characters a line (4 pixels each), clear of the scales at the HUD's sides.
+const MESSAGE_CHARS: usize = 36;
+
+fn message_lines(f: &HudFrame) -> Vec<String> {
+    let fits = |line: &str| line.chars().count() <= MESSAGE_CHARS;
+    f.message.as_deref().map_or_else(Vec::new, |m| crate::font::wrap(m, fits))
+}
+
+/// How much lower than under one line what follows the message goes.
+fn message_drop(f: &HudFrame) -> i32 {
+    8 * message_lines(f).len().saturating_sub(1) as i32
 }
 
 /// Dynamic launch zone left of the altitude tape, as the modern HUD's: a line from the
@@ -251,7 +265,7 @@ fn kill_mark(c: &mut Canvas, fonts: &Fonts, f: &HudFrame, k: &super::KillCue, co
     let word = k.word().as_bytes();
     let Some((x, y)) = project(f, k.dir) else {
         // Off the HUD: only the word, under the message line (and the recon line).
-        let y = if f.cues.recon.is_some() { 36 } else { 28 };
+        let y = if f.cues.recon.is_some() { 36 } else { 28 } + message_drop(f);
         fonts.text(c, 160 - 2 * word.len() as i32, y, word, col);
         return;
     };

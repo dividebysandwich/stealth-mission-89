@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 
-use stealth_i18n::tf;
+use stealth_i18n::{text, tf};
 
 use bevy::ecs::system::SystemParam;
 use bevy::math::DVec3;
@@ -799,7 +799,7 @@ fn collect_commands(
                         .get(k)
                         .and_then(|&(g, _)| stores.bays.get(g?))
                         .map_or(String::new(), |b| b.name.clone());
-                    msgs.show(tf!("hud-jett-station", station = k as u32 + 1, store = store));
+                    msgs.show(text!("hud-jett-station", station = k as u32 + 1, store = store));
                 }
             }
             Action::SelectWeapon => c.next_bay = true,
@@ -809,9 +809,9 @@ fn collect_commands(
                     m.av.sms_ord = false;
                     m.av.jett_station = None;
                     msgs.show(if m.av.sms_jett {
-                        tf!("hud-jett-select")
+                        text!("hud-jett-select")
                     } else {
-                        tf!("hud-jett-off")
+                        text!("hud-jett-off")
                     });
                 }
             }
@@ -827,7 +827,7 @@ fn collect_commands(
                 let chosen = mfd.as_mut().and_then(|m| m.av.jett_station.take());
                 match chosen {
                     Some(k) if k < 32 => c.jettison |= 1 << k,
-                    _ => msgs.show(tf!("hud-jett-select")),
+                    _ => msgs.show(text!("hud-jett-select")),
                 }
             }
             Action::FireWeapon if !release => {}
@@ -849,7 +849,7 @@ fn collect_commands(
             Action::CamRight => c.camera_dir = Some(0x4000),
             Action::CamRear => c.camera_dir = Some(0x8000),
             Action::CamLeft => c.camera_dir = Some(0xC000),
-            Action::Eject if no_seat => msgs.show(tf!("hud-no-ejection-seat")),
+            Action::Eject if no_seat => msgs.show(text!("hud-no-ejection-seat")),
             Action::Eject => c.eject = true,
             Action::Training => c.toggle_training ^= true,
             Action::Resupply => c.resupply = true,
@@ -3022,7 +3022,7 @@ fn end_overlay(
             a.refuel(constants.fuel);
             a.damage = FlightDamage::default();
             a.fly_on();
-            msgs.show(tf!("hud-rearmed"));
+            msgs.show(text!("hud-rearmed"));
         }
         OverChoice::Continue | OverChoice::Rearm if intact => {
             c.sim.carry_on(false);
@@ -3031,7 +3031,7 @@ fn end_overlay(
         OverChoice::Continue | OverChoice::Rearm => {
             c.sim.carry_on(true);
             c.observing = true;
-            msgs.show(tf!("hud-observing"));
+            msgs.show(text!("hud-observing"));
         }
     }
     info!("mission over: {choice:?} (aircraft intact: {intact})");
@@ -3257,7 +3257,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
     }
     combat.record.event(&combat.sim, &e);
     match e {
-        SimEvent::Message(s) => fx.msgs.show(s.tr_flight()),
+        SimEvent::Message(s) => fx.msgs.show(s.clone()),
         SimEvent::CancelTimeAccel => {
             if !fx.keep_accel {
                 fx.accel.level = 0;
@@ -3277,7 +3277,7 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         }
         SimEvent::Resupplied => a.refuel(5000.0),
         SimEvent::Jettisoned { station, .. } => {
-            fx.msgs.show(tf!("hud-jettisoned", station = station as u32 + 1));
+            fx.msgs.show(text!("hud-jettisoned", station = station as u32 + 1));
         }
         SimEvent::CollisionBounce => {
             a.altitude += 500.0;

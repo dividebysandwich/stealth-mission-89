@@ -220,49 +220,10 @@ struct Line {
     ink: u8,
 }
 
-/// Whether a line may break between `a` and `b`: after a space, and next to a Chinese or
-/// Japanese character (they are written without spaces), though not before the marks that stay
-/// with what they follow. Never inside a number or a callsign.
-fn may_break(a: char, b: char) -> bool {
-    let wide = |c| matches!(c, '\u{3000}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ff00}'..='\u{ff60}');
-    let clings = "、。，．：；！？）」』ーっゃゅょァィゥェォッャュョ・".contains(b);
-    b != ' ' && (a == ' ' || (wide(a) || wide(b)) && !clings)
-}
-
-/// `s` broken into lines `width` pixels wide at most, where `may_break`. Measured, not
-/// counted: a Chinese or Japanese character is wider than a letter.
+/// `s` broken into lines `width` pixels wide at most (the stroke font's, which the panel is
+/// drawn with).
 fn wrap(s: &str, width: f32) -> Vec<String> {
-    // (The spaces a line ends with take no room.)
-    let fits = |s: &str| stroke_width(s.trim_end(), GLYPH) <= width;
-    if fits(s) {
-        return vec![s.to_string()];
-    }
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    let breaks = s.char_indices().zip(s.chars().skip(1)).filter(|&((_, a), b)| may_break(a, b));
-    let ends = breaks.map(|((i, a), _)| i + a.len_utf8()).chain([s.len()]);
-    let mut start = 0;
-    for end in ends {
-        let piece = &s[start..end];
-        start = end;
-        if !line.is_empty() && !fits(&format!("{line}{piece}")) {
-            lines.push(std::mem::take(&mut line).trim_end().to_string());
-        }
-        line.push_str(piece);
-        // Longer than a line by itself: cut, a character a line at least.
-        while !fits(&line) {
-            let ends = line.char_indices().map(|(i, c)| i + c.len_utf8());
-            let cut = ends
-                .take_while(|&e| fits(&line[..e]))
-                .last()
-                .unwrap_or_else(|| line.chars().next().map_or(line.len(), char::len_utf8));
-            lines.push(line.drain(..cut).collect());
-        }
-    }
-    if !line.is_empty() || lines.is_empty() {
-        lines.push(line);
-    }
-    lines
+    crate::font::wrap(s, |line| stroke_width(line, GLYPH) <= width)
 }
 
 /// The messages' lines, the newest at the bottom (at most `MAX_LINES`).

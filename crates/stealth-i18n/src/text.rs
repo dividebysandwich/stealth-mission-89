@@ -103,6 +103,19 @@ impl std::fmt::Display for Text {
     }
 }
 
+/// A text shown as it is.
+impl From<&str> for Text {
+    fn from(s: &str) -> Self {
+        Text::raw(s)
+    }
+}
+
+impl From<String> for Text {
+    fn from(s: String) -> Self {
+        Text::Raw(s)
+    }
+}
+
 impl From<&str> for Arg {
     fn from(s: &str) -> Self {
         Arg::Str(s.to_string())

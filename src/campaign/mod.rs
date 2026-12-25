@@ -49,7 +49,7 @@ use stealth_campaign::{
     PlayerId, Side, Sortie,
 };
 use stealth_host::{Debrief, Host, HostEvent, Rules, Stores, save};
-use stealth_i18n::{tf, ts};
+use stealth_i18n::{text, ts};
 use stealth_mission::Mission;
 use stealth_net::protocol::{PlayerInfo, PlayerStatus, ToServer};
 use stealth_sim::crew::{CrewCmd, Seat};
@@ -1319,7 +1319,7 @@ fn sortie_over(c: &mut ActiveCampaign, s: &mut Session, choice: crate::flight_me
     } else {
         c.observing = true;
         s.menu.over = None;
-        s.msgs.show(tf!("hud-observing"));
+        s.msgs.show(text!("hud-observing"));
     }
 }
 
@@ -1448,7 +1448,7 @@ fn crew_sortie(c: &mut ActiveCampaign, s: &mut Session, owner: u8) {
     s.commands.insert_resource(route);
     s.commands.insert_resource(ActiveMission(m));
     s.kneeboard.new_mission();
-    s.msgs.show(sortie.offer.title.tr_flight());
+    s.msgs.show(sortie.offer.title.clone());
 }
 
 /// The stores the briefing would give a mission of the board.
@@ -1553,7 +1553,7 @@ fn host_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEvent
             Action::Rearm { loadout } => {
                 let stores = Stores { stations: loadout.stations(), select: 0, ..default() };
                 host.rearm(sim, me, &stores).map(|_| {
-                    s.msgs.show(tf!("hud-rearmed"));
+                    s.msgs.show(text!("hud-rearmed"));
                     c.landed = None;
                     Vec::new()
                 })
@@ -1650,7 +1650,7 @@ fn client_frame(c: &mut ActiveCampaign, s: &mut Session, dt: f32) -> Vec<HostEve
             Action::EndSortie { outcome } => ToServer::EndSortie { outcome },
             Action::Retask { offer } => ToServer::Retask { offer },
             Action::Rearm { loadout } => {
-                s.msgs.show(tf!("hud-rearmed"));
+                s.msgs.show(text!("hud-rearmed"));
                 c.landed = None;
                 let fuel = s.constants.fuel;
                 if let Ok((mut a, _)) = s.player.single_mut() {
@@ -1807,12 +1807,12 @@ fn handle(c: &mut ActiveCampaign, s: &mut Session, events: Vec<HostEvent>) {
             HostEvent::SortieFinished { debrief, crew, .. }
                 if crew.contains(&me) && matches!(c.phase, Phase::Crew { .. }) =>
             {
-                s.msgs.show(debrief.title.tr_flight());
+                s.msgs.show(debrief.title.clone());
                 c.debrief = Some(debrief);
                 c.crew_debrief = true;
             }
             HostEvent::SortieFinished { player, debrief, .. } if player == me => {
-                s.msgs.show(debrief.title.tr_flight());
+                s.msgs.show(debrief.title.clone());
                 // Down under the parachute: the debrief at once (the pilotless aircraft is
                 // nothing to watch); else the end stays in view a few seconds.
                 use stealth_campaign::SortieEnd;
@@ -1826,16 +1826,16 @@ fn handle(c: &mut ActiveCampaign, s: &mut Session, events: Vec<HostEvent>) {
             }
             HostEvent::Landed { player, base } if player == me && c.phase == Phase::Sortie => {
                 c.landed = Some(base);
-                s.msgs.show(tf!("hud-landed-rearm"));
+                s.msgs.show(text!("hud-landed-rearm"));
             }
             HostEvent::Campaign(CampaignEvent::Message(text)) => {
                 info!("campaign: {}", text.tr_in(stealth_i18n::Language::En));
-                s.msgs.show(text.tr_flight());
+                s.msgs.show(text.clone());
             }
             HostEvent::Campaign(CampaignEvent::ObjectiveAchieved { player, .. })
                 if player == me =>
             {
-                s.msgs.show(tf!("hud-objective-achieved"));
+                s.msgs.show(text!("hud-objective-achieved"));
                 s.orders.done[0] = true;
             }
             // A client's copy has the plans at once (the host's state has them already).
@@ -1886,7 +1886,7 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
             if !spoken {
                 s.players.chat(station, &call.tr(), false);
             }
-            s.msgs.show(tf!("hud-divert-accept", title = title.tr_flight(), key = key));
+            s.msgs.show(text!("hud-divert-accept", title = title.clone(), key = key));
         }
     }
     if accept && let Some(offer) = c.divert {
@@ -1925,7 +1925,7 @@ fn retask_sortie(c: &ActiveCampaign, s: &mut Session, sortie: &Sortie) {
     s.commands.insert_resource(ActiveMission(m));
     s.kneeboard.new_mission();
     // The divert stays the one called (a client's copy has the old sortie a moment longer).
-    s.msgs.show(sortie.offer.title.tr_flight());
+    s.msgs.show(sortie.offer.title.clone());
 }
 
 fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start: &PlayerState) {
@@ -1974,7 +1974,7 @@ fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start:
     c.ending = false;
     s.menu.over = None;
     c.crash_timer = 0.0;
-    s.msgs.show(sortie.offer.title.tr_flight());
+    s.msgs.show(sortie.offer.title.clone());
 }
 
 /// Leaving the flight session: the campaign is saved and closed (a client leaves the server,

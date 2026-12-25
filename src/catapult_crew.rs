@@ -9,7 +9,7 @@
 //! tells him what the catapult waits for.
 
 use bevy::prelude::*;
-use stealth_i18n::tf;
+use stealth_i18n::text;
 use stealth_sim::catapult::{AiLaunch, CATAPULTS, OCCUPIED_WU, Phase, TAXI_WU_S, from_report};
 use stealth_sim::{fflags, oflags};
 
@@ -301,8 +301,8 @@ fn hud_hint(mut msgs: ResMut<HudMessages>, player: Query<&Aircraft, With<Player>
     let Ok(a) = player.single() else { return };
     let Some(c) = a.catapult else { return };
     let text = match c.phase {
-        CatPhase::Wait => tf!("hud-catapult-wait"),
-        CatPhase::Tension => tf!("hud-catapult-power"),
+        CatPhase::Wait => text!("hud-catapult-wait"),
+        CatPhase::Tension => text!("hud-catapult-power"),
         _ => return,
     };
     // Kept up (not over another message).

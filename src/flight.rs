@@ -1128,9 +1128,9 @@ fn handle_actions(
             Action::Hover if a.auto_hover() => a.autopilot_alt = 0.0,
             Action::Hover if heli && !a.damage.autopilot_failed && !a.on_ground => {
                 if heli::engage_hover(&mut a) {
-                    msg.show(stealth_i18n::tf!("hud-auto-hover"));
+                    msg.show(stealth_i18n::text!("hud-auto-hover"));
                 } else {
-                    msg.show(stealth_i18n::tf!(
+                    msg.show(stealth_i18n::text!(
                         "hud-hover-too-fast",
                         knots = format!("{:.0}", heli::HOVER_KNOTS)
                     ));
