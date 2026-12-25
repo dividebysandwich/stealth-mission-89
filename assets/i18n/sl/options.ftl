@@ -351,6 +351,8 @@ options-voices = GLASOVI
         Prenesi glasove za radijske klice, jih izbriši
         Izberi glasove kontrolorjev in svojega ter jih poslušaj
 options-voices-web = V brskalniku samo besedilo
+options-radio-english = Radijska sporočila v angleščini
+    .facts = Radijski meni in klici na plošči s sporočili v angleščini, tako kot jih izgovarjajo glasovi
 options-tracking-mouse = Pogled z miško pri sledenju
     .facts =
         Vkl.: desna tipka miške še vedno vrti in približuje pogled iz kabine

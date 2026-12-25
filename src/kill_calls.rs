@@ -121,7 +121,7 @@ fn objective_calls(
             let text = crate::awacs::target_destroyed(station, &me_cs, primary);
             info!("AWACS {}", english(&text));
             if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
-                notices.chat(station, &text.tr(), false);
+                notices.chat(station, &text.tr_in(settings.radio_language()), false);
             }
         }
         None => {}
@@ -209,7 +209,7 @@ fn own_kill_calls(
     let text = crate::awacs::splash(station, &me_cs, clean);
     info!("AWACS {}", english(&text));
     if !atc.as_mut().is_some_and(|a| a.radio(station, text.clone())) {
-        notices.chat(station, &text.tr(), false);
+        notices.chat(station, &text.tr_in(settings.radio_language()), false);
     }
 }
 

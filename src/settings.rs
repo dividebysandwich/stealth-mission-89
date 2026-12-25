@@ -187,6 +187,9 @@ pub struct Settings {
     /// game's language.
     pub voice_orders: VoiceOrders,
     pub voice_orders_english: bool,
+    /// The radio menu and calls on the message panel in English, as the voices say them,
+    /// whatever the game's language (`radio_language`).
+    pub radio_in_english: bool,
     /// The spoken ATC (`tts`): the controllers' voice and the pilot's (empty: text only) and
     /// the speaker of a multi-speaker voice; each station its own speaker of the controllers'.
     pub atc_voice: String,
@@ -407,6 +410,11 @@ struct DeskView {
 }
 
 impl Settings {
+    /// The language the radio's menu and calls are written in.
+    pub fn radio_language(&self) -> stealth_i18n::Language {
+        if self.radio_in_english { stealth_i18n::Language::En } else { stealth_i18n::language() }
+    }
+
     /// The cockpit flown: the aircraft's, or the gunner's seat.
     pub fn cockpit(&self) -> (crate::cockpit3d::layout::PanelStyle, &'static str) {
         match self.gunner_seat() {
@@ -625,6 +633,7 @@ impl Settings {
             mic_device: String::new(),
             voice_orders: VoiceOrders::default(),
             voice_orders_english: false,
+            radio_in_english: false,
             // `--atc-voice`/`--pilot-voice <name>[:speaker]` (test runs, which skip the prefs).
             atc_voice: voice_arg(&a, "--atc-voice").0,
             atc_speaker: voice_arg(&a, "--atc-voice").1,

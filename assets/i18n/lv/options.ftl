@@ -351,6 +351,8 @@ options-voices = BALSIS
         Lejupielādēt balsis radio izsaukumiem, dzēst tās
         Izvēlēties dispečeru balsis un savējo un noklausīties tās
 options-voices-web = Pārlūkā tikai teksts
+options-radio-english = Radio ziņojumi angļu valodā
+    .facts = Radio izvēlne un izsaukumi ziņojumu panelī angļu valodā, kā tos saka balsis
 options-tracking-mouse = Skatīšanās ar peli sekošanas laikā
     .facts =
         Ieslēgts: peles labā poga joprojām griež un tuvina kabīnes skatu

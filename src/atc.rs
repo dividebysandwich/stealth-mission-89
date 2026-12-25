@@ -1320,7 +1320,8 @@ fn control(
     }
     for c in calls {
         info!("ATC {}: {}", english(&c.from), english(&c.text));
-        notices.chat(&c.from.tr(), &c.text.tr(), c.own);
+        let lang = settings.radio_language();
+        notices.chat(&c.from.tr_in(lang), &c.text.tr_in(lang), c.own);
         // Spoken, the radio's loudspeaker clicks by itself.
         if !speak(&mut tts, &settings, &c) {
             sounds

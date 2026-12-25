@@ -351,6 +351,8 @@ options-voices = ŻEWĠIEN
         Niżżel vuċijiet għat-telefonati tar-radju, ħassarhom
         Agħżel dawk tal-kontrolluri u tiegħek, u isimhom
 options-voices-web = Fil-browser test biss
+options-radio-english = Messaġġi tar-radju bl-Ingliż
+    .facts = Il-menu tar-radju u s-sejħiet fuq il-pannell tal-messaġġi bl-Ingliż, kif jgħiduhom l-ilħna
 options-tracking-mouse = Ħarsa bil-fejra fit-tracking
     .facts =
         Mixgħul: il-buttuna tal-lemin tal-ġurdien xorta ddur u tagħmel zoom tal-veduta tal-kokpit

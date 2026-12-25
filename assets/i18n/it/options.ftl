@@ -351,6 +351,8 @@ options-voices = VOCI
         Scarica le voci per le chiamate radio, eliminale
         Scegli quelle dei controllori e la tua, e ascoltale
 options-voices-web = Solo testo nel browser
+options-radio-english = Messaggi radio in inglese
+    .facts = Il menu radio e le chiamate nel pannello dei messaggi in inglese, come li dicono le voci
 options-tracking-mouse = Vista con mouse durante il tracking
     .facts =
         Attivo: il tasto destro del mouse continua a ruotare e ingrandire la vista della cabina

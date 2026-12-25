@@ -351,6 +351,8 @@ options-voices = GLOTHA
         Íoslódáil glotha do na glaonna raidió, scrios iad
         Roghnaigh glotha na rialaitheoirí agus do ghuth féin, agus éist leo
 options-voices-web = Téacs amháin sa bhrabhsálaí
+options-radio-english = Teachtaireachtaí raidió i mBéarla
+    .facts = An roghchlár raidió agus na glaonna ar phainéal na dteachtaireachtaí i mBéarla, mar a deir na guthanna iad
 options-tracking-mouse = Breathnú leis an luchóg i rianú
     .facts =
         Air: casann agus súmálann cnaipe deas na luchóige radharc na cábáin fós

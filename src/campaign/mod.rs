@@ -1884,7 +1884,7 @@ fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
             );
             let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone()));
             if !spoken {
-                s.players.chat(station, &call.tr(), false);
+                s.players.chat(station, &call.tr_in(s.settings.radio_language()), false);
             }
             s.msgs.show(text!("hud-divert-accept", title = title.clone(), key = key));
         }

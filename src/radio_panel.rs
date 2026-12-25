@@ -18,7 +18,7 @@
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use stealth_i18n::ts;
+use stealth_i18n::{Language, t_in};
 
 use crate::camera::{View, ViewState};
 use crate::canvas::{Canvas, CanvasTexture, TRANSPARENT};
@@ -117,7 +117,7 @@ struct RadioPanel {
     /// The thumbsticks work the panel (their `Hand::scrolling` set, cleared when it closes).
     steering: bool,
     /// What was drawn last (page, highlight): redrawn only on a change.
-    drawn: Option<(Page, Option<Spot>)>,
+    drawn: Option<(Page, Option<Spot>, Language)>,
 }
 
 /// The row of entry `i` (x0, y0, x1, y1).
@@ -353,6 +353,7 @@ fn draw(
     menu: Res<RadioMenu>,
     mut panel: ResMut<RadioPanel>,
     flight_menu: Res<crate::flight_menu::FlightMenu>,
+    settings: Res<Settings>,
     mut q: Query<(&mut CanvasTexture, &mut Visibility), With<PanelScreen>>,
 ) {
     let Ok((mut tex, mut vis)) = q.single_mut() else { return };
@@ -366,12 +367,13 @@ fn draw(
     let lit = panel.hover.iter().flatten().next().copied().or_else(|| {
         (!page.entries.is_empty()).then_some(Spot::Row(panel.cursor.min(page.entries.len() - 1)))
     });
-    let now = (page.clone(), lit);
+    let lang = settings.radio_language();
+    let now = (page.clone(), lit, lang);
     if panel.drawn.as_ref() == Some(&now) {
         return;
     }
     panel.drawn = Some(now);
-    draw_page(&mut tex.canvas, page, lit);
+    draw_page(&mut tex.canvas, page, lit, lang);
     tex.dirty = true;
 }
 
@@ -383,7 +385,7 @@ fn outline(bottom: f32) -> [Vec2; 8] {
         .map(|(x, y)| Vec2::new(x, y))
 }
 
-fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
+fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>, lang: Language) {
     c.clear(TRANSPARENT);
     let n = page.entries.len();
     let panel = outline(foot(n) + FOOT_END);
@@ -402,7 +404,7 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
     for i in 0..2 {
         slash(c, Vec2::new(20.0 + 14.0 * i as f32, 44.0), 8.0, 24.0, 10.0, ink::TEXT);
     }
-    let title = page.title_text();
+    let title = page.title_text(lang);
     let x0 = 62.0;
     let size = fit(&title, 24.0, W as f32 - x0 - 24.0);
     let mid = (EDGE + HEADER_Y) / 2.0 + 1.0;
@@ -428,7 +430,7 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
             col,
             Align::Centre,
         );
-        let label = ts!(id).to_string();
+        let label = t_in!(lang, id).to_string();
         let size = fit(&label, 19.0, x1 - k1 - 24.0);
         stroke_text_at(c, k1 + 14.0, mid, &label, size, 2.4, col, Align::Left);
     }
@@ -445,11 +447,11 @@ fn draw_page(c: &mut Canvas, page: &Page, lit: Option<Spot>) {
         let [x0, y0, x1, y1] = r;
         let mid = (y0 + y1) / 2.0;
         stroke_text_at(c, x0 + 22.0, mid, arrow, 16.0, 2.2, col, Align::Centre);
-        let text = ts!(id);
+        let text = t_in!(lang, id);
         let size = fit(text, 17.0, x1 - x0 - 56.0);
         stroke_text_at(c, (x0 + x1) / 2.0 + 12.0, mid, text, size, 2.3, col, Align::Centre);
     }
-    let hint = ts!("radio-panel-hint");
+    let hint = t_in!(lang, "radio-panel-hint");
     let size = fit(hint, 11.0, W as f32 - 48.0);
     stroke_text_at(c, W as f32 / 2.0, y + HINT, hint, size, 1.6, ink::NOTE, Align::Centre);
 

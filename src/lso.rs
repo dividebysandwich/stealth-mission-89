@@ -407,7 +407,8 @@ fn control(
     }
     for c in calls {
         info!("LSO {}: {}", english(&c.call.from), english(&c.call.text));
-        notices.chat(&c.call.from.tr(), &c.call.text.tr(), c.call.own);
+        let lang = settings.radio_language();
+        notices.chat(&c.call.from.tr_in(lang), &c.call.text.tr_in(lang), c.call.own);
         if c.urgent {
             tts.stop();
         }

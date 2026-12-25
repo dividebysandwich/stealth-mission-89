@@ -136,6 +136,7 @@ pub struct Prefs {
     pub mic_device: String,
     pub voice_orders: VoiceOrders,
     pub voice_orders_english: bool,
+    pub radio_in_english: bool,
     pub atc_voice: String,
     pub atc_speaker: u32,
     pub pilot_voice: String,
@@ -253,6 +254,7 @@ impl Default for Prefs {
             mic_device: String::new(),
             voice_orders: VoiceOrders::default(),
             voice_orders_english: false,
+            radio_in_english: false,
             atc_voice: String::new(),
             atc_speaker: 0,
             pilot_voice: String::new(),
@@ -406,6 +408,7 @@ impl Prefs {
             mic_device: s.mic_device.clone(),
             voice_orders: s.voice_orders,
             voice_orders_english: s.voice_orders_english,
+            radio_in_english: s.radio_in_english,
             atc_voice: s.atc_voice.clone(),
             atc_speaker: s.atc_speaker,
             pilot_voice: s.pilot_voice.clone(),
@@ -511,6 +514,7 @@ impl Prefs {
         s.mic_device = self.mic_device.clone();
         s.voice_orders = self.voice_orders;
         s.voice_orders_english = self.voice_orders_english;
+        s.radio_in_english = self.radio_in_english;
         s.atc_voice = self.atc_voice.clone();
         s.atc_speaker = self.atc_speaker;
         s.pilot_voice = self.pilot_voice.clone();
@@ -603,6 +607,7 @@ impl Prefs {
         self.mic_device = s.mic_device.clone();
         self.voice_orders = s.voice_orders;
         self.voice_orders_english = s.voice_orders_english;
+        self.radio_in_english = s.radio_in_english;
         self.atc_voice = s.atc_voice.clone();
         self.atc_speaker = s.atc_speaker;
         self.pilot_voice = s.pilot_voice.clone();

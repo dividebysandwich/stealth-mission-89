@@ -351,6 +351,8 @@ options-voices = HLASY
         Stiahnuť hlasy pre rádiové výzvy, vymazať ich
         Vybrať hlasy dispečerov a vlastný a vypočuť si ich
 options-voices-web = V prehliadači iba text
+options-radio-english = Rádiové správy po anglicky
+    .facts = Menu rádia a hlásenia na paneli správ po anglicky, tak ako ich hovoria hlasy
 options-tracking-mouse = Pohľad myšou pri trackingu
     .facts =
         Zap.: pravé tlačidlo myši stále otáča a približuje pohľad z kabíny

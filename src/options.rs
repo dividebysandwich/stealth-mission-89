@@ -246,6 +246,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.mic_gain = d.mic_gain;
             s.voice_orders = d.voice_orders;
             s.voice_orders_english = d.voice_orders_english;
+            s.radio_in_english = d.radio_in_english;
         }
         Tab::Controls => {
             s.head_tracking = d.head_tracking;
@@ -799,6 +800,11 @@ fn sound_options(
     .changed();
     section(ui, t!("options-section-atc"));
     atc_voices(ui, s, voices);
+    changed |= facts(
+        ui.checkbox(&mut s.radio_in_english, t!("options-radio-english")),
+        t_lines!("options-radio-english.facts"),
+    )
+    .changed();
     section(ui, t!("options-section-radio"));
     changed |= facts(
         ui.checkbox(&mut s.voice, t!("options-push-to-talk")),

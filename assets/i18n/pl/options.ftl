@@ -351,6 +351,8 @@ options-voices = GŁOSY
         Pobierz głosy do komunikatów radiowych, usuń je
         Wybierz głosy kontrolerów i własny, i posłuchaj ich
 options-voices-web = Tylko tekst w przeglądarce
+options-radio-english = Komunikaty radiowe po angielsku
+    .facts = Menu radia i rozmowy w panelu komunikatów po angielsku, tak jak mówią je głosy
 options-tracking-mouse = Rozglądanie myszą przy trackingu
     .facts =
         Włączone: prawy przycisk myszy nadal obraca i przybliża widok kokpitu

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::mpsc;
 
 use bevy::prelude::*;
-use stealth_i18n::ts;
+use stealth_i18n::t_in;
 
 use super::listen::{self, Resampler, Segmenter};
 use super::model;
@@ -191,6 +191,7 @@ fn listen(
     mut ear: ResMut<Ear>,
     mut notices: ResMut<PlayerNotices>,
 ) {
+    let lang = settings.radio_language();
     let key = controls.voice_command && !block.0;
     let was = std::mem::replace(&mut ear.key, key);
     let pressed = key && !was;
@@ -204,7 +205,7 @@ fn listen(
     ear.ready |= pressed && model::installed();
     if !ear.ready {
         if pressed {
-            notices.voice_said(ts!("vo-no-model").to_string());
+            notices.voice_said(t_in!(lang, "vo-no-model").to_string());
         }
         return;
     }
@@ -216,7 +217,7 @@ fn listen(
     if let Some(e) = ear.mic.as_ref().and_then(Mic::error) {
         if key || !ear.told {
             ear.told = true;
-            notices.voice_said(ts!("vo-error", error = e.as_str()));
+            notices.voice_said(t_in!(lang, "vo-error", error = e.as_str()));
         }
         ear.held = None;
         return;
@@ -242,7 +243,7 @@ fn listen(
             said.extend(&sound);
         }
         ear.segmenter.reset();
-        notices.voice_said(ts!("vo-listening").to_string());
+        notices.voice_said(t_in!(lang, "vo-listening").to_string());
         return;
     }
     ear.before.extend(&sound);
@@ -255,10 +256,10 @@ fn listen(
             ear.held = Some((said, released));
         } else if listen::audible(&said) && said.len() > RATE * 3 / 10 {
             if !ear.recognize(said, true, &settings, &menu) {
-                notices.voice_said(ts!("vo-error", error = STOPPED));
+                notices.voice_said(t_in!(lang, "vo-error", error = STOPPED));
             }
         } else {
-            notices.voice_said(ts!("vo-nothing-heard").to_string());
+            notices.voice_said(t_in!(lang, "vo-nothing-heard").to_string());
         }
     } else if mode == VoiceOrders::Auto {
         if ear.hush > 0.0 || block.0 {
@@ -266,7 +267,7 @@ fn listen(
         } else {
             for said in ear.segmenter.push(&sound) {
                 if !ear.recognize(said, false, &settings, &menu) {
-                    notices.voice_said(ts!("vo-error", error = STOPPED));
+                    notices.voice_said(t_in!(lang, "vo-error", error = STOPPED));
                 }
             }
         }
@@ -277,9 +278,11 @@ fn listen(
 fn answer(
     mut ear: ResMut<Ear>,
     block: Res<InputBlock>,
+    settings: Res<Settings>,
     mut menu: ResMut<RadioMenu>,
     mut notices: ResMut<PlayerNotices>,
 ) {
+    let lang = settings.radio_language();
     // One at a time: the menu takes one a frame.
     if menu.voice_pick.is_some() {
         return;
@@ -292,7 +295,7 @@ fn answer(
         // The thread died.
         _ => {
             ear.worker = None;
-            notices.voice_said(ts!("vo-error", error = STOPPED));
+            notices.voice_said(t_in!(lang, "vo-error", error = STOPPED));
             return;
         }
     };
@@ -304,7 +307,7 @@ fn answer(
         Ok(h) => h,
         Err(e) => {
             warn!("speech recognition: {e}");
-            notices.voice_said(ts!("vo-error", error = e.as_str()));
+            notices.voice_said(t_in!(lang, "vo-error", error = e.as_str()));
             return;
         }
     };
@@ -320,11 +323,11 @@ fn answer(
         // The words are shown where the panel's font has their letters.
         let words = heard.text.trim_end_matches(['.', ' ']);
         notices.voice_said(if !orders::is_speech(words) {
-            ts!("vo-nothing-heard").to_string()
+            t_in!(lang, "vo-nothing-heard").to_string()
         } else if crate::font::stroke_draws(words) {
-            ts!("vo-heard", words = words)
+            t_in!(lang, "vo-heard", words = words)
         } else {
-            ts!("vo-not-an-order").to_string()
+            t_in!(lang, "vo-not-an-order").to_string()
         });
     }
 }

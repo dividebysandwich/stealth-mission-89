@@ -351,6 +351,8 @@ options-voices = RÖSTER
         Ladda ner röster till radioanropen, radera dem
         Välj flygledarnas och din egen och lyssna på dem
 options-voices-web = Endast text i webbläsaren
+options-radio-english = Radiomeddelanden på engelska
+    .facts = Radiomenyn och anropen i meddelandepanelen på engelska, så som rösterna säger dem
 options-tracking-mouse = Musblick vid tracking
     .facts =
         På: höger musknapp vrider och zoomar fortfarande cockpitvyn

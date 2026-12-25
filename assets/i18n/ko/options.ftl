@@ -351,6 +351,8 @@ options-voices = 음성
         무선 호출용 음성을 내려받고 삭제합니다
         관제사와 내 음성을 고르고 들어 봅니다
 options-voices-web = 브라우저에서는 텍스트만
+options-radio-english = 무선 메시지를 영어로 표시
+    .facts = 메시지 패널의 무선 메뉴와 교신을 음성이 말하는 대로 영어로 표시합니다
 options-tracking-mouse = 트래킹 중 마우스 시점
     .facts =
         켜짐: 마우스 오른쪽 버튼이 계속 조종석 시점을 돌리고 확대합니다

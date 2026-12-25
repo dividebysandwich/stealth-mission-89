@@ -351,6 +351,8 @@ options-voices = HÄÄLED
         Laadi alla hääled raadiokutsete jaoks, kustuta need
         Vali juhtide ja enda hääl ning kuula neid
 options-voices-web = Brauseris ainult tekst
+options-radio-english = Raadioteated inglise keeles
+    .facts = Raadiomenüü ja raadiokõned teadete paneelil inglise keeles, nagu hääled neid ütlevad
 options-tracking-mouse = Hiirega vaatamine jälgimisel
     .facts =
         Sees: parem hiirenupp pöörab ja suumib endiselt kabiinivaadet

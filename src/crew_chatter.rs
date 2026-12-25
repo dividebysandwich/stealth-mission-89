@@ -150,7 +150,8 @@ fn release(
     let (from, text) = (english(&line.from), english(&line.text));
     info!("CREW {from}: {text}");
     let own = line.kind == Kind::Own;
-    notices.chat(&line.from.tr(), &line.text.tr(), own);
+    let lang = settings.radio_language();
+    notices.chat(&line.from.tr_in(lang), &line.text.tr_in(lang), own);
     let spoken = tts.as_deref_mut().is_some_and(|tts| match line.kind {
         Kind::Own => {
             let call =

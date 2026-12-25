@@ -27,8 +27,10 @@ In tooltips the title stays the cockpit's label when there is one (FLIR, MASTER 
 description is translated.
 
 The radio and the intercom are spoken in English too (the voices are English); the message panel
-writes each call in the player's language. A call is one `stealth_i18n::Text` for both
-(`src/radio_text.rs`; `radio.ftl`, `crew.ftl`): what the English file says is what is heard.
+writes each call in the player's language, or in English with the *Radio messages in English*
+option (`Settings::radio_language`, which the radio menu follows too). A call is one
+`stealth_i18n::Text` for both (`src/radio_text.rs`; `radio.ftl`, `crew.ftl`): what the English
+file says is what is heard.
 
 ## Fonts
 

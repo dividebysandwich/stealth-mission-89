@@ -351,6 +351,8 @@ options-voices = STIMMEN
         Stimmen für die Funkrufe herunterladen, löschen
         Die der Lotsen und die eigene wählen und anhören
 options-voices-web = Im Browser nur Text
+options-radio-english = Funkmeldungen auf Englisch
+    .facts = Funkmenü und Funksprüche im Meldungsfeld auf Englisch, so wie die Stimmen sie sprechen
 options-tracking-mouse = Mausblick beim Tracking
     .facts =
         Ein: die rechte Maustaste dreht und zoomt die Cockpitansicht weiterhin

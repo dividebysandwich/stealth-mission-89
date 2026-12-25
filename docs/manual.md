@@ -2258,7 +2258,8 @@ their carts, the F-4E and the F-14B, standing still on the ground: chapters 16.1
 
 The panel beside the HUD writes what is said on the radio and the intercom (yours, the
 wingmen's, the AWACS's, the controllers', Paddles's and your crew's) in the game's language. The
-voices say the same calls in English, whatever that language.
+voices say the same calls in English, whatever that language. *Radio messages in English* (OPTIONS
+> SOUND, under *Spoken ATC*) writes the menu and the calls in English too.
 
 The wingmen's calls:
 
