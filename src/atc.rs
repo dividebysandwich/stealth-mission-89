@@ -1181,6 +1181,11 @@ pub struct AtcState {
 }
 
 impl AtcState {
+    /// Whether there is a controller to talk to: a sortie, and air traffic control on.
+    pub fn is_on_air(&self) -> bool {
+        self.atc.is_some() && !self.off
+    }
+
     /// The controller whose radio is on: None with no sortie, or air traffic control off.
     fn on_air(&mut self) -> Option<&mut Atc> {
         self.atc.as_mut().filter(|_| !self.off)
@@ -1207,9 +1212,9 @@ impl AtcState {
         self.atc.as_ref().map(|a| a.callsign.as_str())
     }
 
-    /// A call to the controllers from the radio menu: false with no sortie to answer it.
+    /// A call to the controllers from the radio menu: false with nobody to answer it.
     pub fn request(&mut self, r: AtcRequest) -> bool {
-        let Some(atc) = self.atc.as_mut() else { return false };
+        let Some(atc) = self.on_air() else { return false };
         atc.request = Some(r);
         true
     }
@@ -1236,6 +1241,13 @@ fn control(
 ) {
     let (Some(combat), Ok((a, pos))) = (combat, player.single()) else { return };
     state.off = !settings.atc;
+    // Switched off: what was still to be said or answered is dropped, not kept for later.
+    if state.off
+        && let Some(atc) = state.atc.as_mut()
+    {
+        atc.queue.clear();
+        atc.request = None;
+    }
     if state.off || a.ended.is_some() || time.delta_secs() <= 0.0 {
         return;
     }
@@ -1871,6 +1883,10 @@ mod tests {
         s.off = true;
         assert!(!s.pilot(Text::raw("request picture")));
         assert!(!s.radio("Magic", Text::raw("picture clean")));
+        assert!(!s.request(AtcRequest::Weather) && !s.is_on_air());
         assert_eq!(queued(&s), [true, false]);
+        // (And the menu has no tower to call.)
+        s.off = false;
+        assert!(s.is_on_air() && s.request(AtcRequest::Weather));
     }
 }

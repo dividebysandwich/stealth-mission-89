@@ -362,7 +362,7 @@ fn radio_menu(
     let reach = Reach {
         wing: combat.sim.wing(me),
         wingman: combat.sim.wingman_of(me).is_some() || combat.sim.wingman_pending(me),
-        atc: atc.as_ref().is_some_and(|a| a.callsign().is_some()),
+        atc: atc.as_ref().is_some_and(|a| a.is_on_air()),
         crew: crate::crew_orders::ai_crewman(settings.aircraft, manning.as_deref(), &combat.sim),
         ground: crate::cold::needs_carts(settings.aircraft)
             && player.single().is_ok_and(|a| a.on_ground && a.ground_knots() < 1.0),
