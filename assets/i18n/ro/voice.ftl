@@ -68,11 +68,12 @@ vo-failed = Descărcare eșuată: { $error }
 vo-delete =
     .facts = Elimină fișierele modelului vocal (întreabă din nou)
 vo-mode-off = Oprit
-    .facts = Comenzile se aleg doar din meniul radio
+    .facts = Fără voce: doar meniul radio și tastele
 vo-mode-key = Apasă și vorbește
     .facts =
         Țineți apăsată tasta de comandă vocală ({ $key } sau un buton de joystick ori VR atribuit ei), spuneți comanda, eliberați
         Spuneți rândul din meniul radio, singur sau după numele celui apelat: "Doi, acoperă-mă"
+        Se pot rosti și comenzile din cabină: "Trenul de aterizare"
 vo-mode-auto = Automat
     .facts =
         Spuneți o comandă oricând: este preluată când faceți o pauză

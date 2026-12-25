@@ -68,11 +68,12 @@ vo-failed = Stahování selhalo: { $error }
 vo-delete =
     .facts = Odstraní soubory modelu řeči (zeptá se znovu)
 vo-mode-off = Vypnuto
-    .facts = Rozkazy se vybírají jen v rádiovém menu
+    .facts = Bez hlasu: jen rádiové menu a klávesy
 vo-mode-key = Stiskni a mluv
     .facts =
         Podržte klávesu hlasových rozkazů ({ $key }, nebo k ní přiřazené tlačítko joysticku či VR), řekněte rozkaz a pusťte
         Řekněte řádek z rádiového menu, samotný nebo po oslovení toho, koho voláte: „Dvojka, kryj mě“
+        Říkat lze i příkazy v kokpitu: "Podvozek"
 vo-mode-auto = Automaticky
     .facts =
         Rozkaz řekněte kdykoli: přijme se, jakmile se odmlčíte

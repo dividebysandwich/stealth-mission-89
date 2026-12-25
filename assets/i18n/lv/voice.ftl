@@ -68,11 +68,12 @@ vo-failed = Lejupielāde neizdevās: { $error }
 vo-delete =
     .facts = Noņem runas modeļa failus (jautās vēlreiz)
 vo-mode-off = Izslēgts
-    .facts = Komandas izvēlas tikai radio izvēlnē
+    .facts = Bez balss: tikai radio izvēlne un taustiņi
 vo-mode-key = Nospied un runā
     .facts =
         Turiet nospiestu balss komandas taustiņu ({ $key } vai tam piešķirtu joysticka vai VR pogu), pasakiet komandu, atlaidiet
         Pasakiet radio izvēlnes rindu, vienu pašu vai pēc uzrunas izsauktajam: "Otrais, sedz mani"
+        Var teikt arī kabīnes komandas: "Šasija"
 vo-mode-auto = Automātiski
     .facts =
         Pasakiet komandu jebkurā brīdī: tā tiek pieņemta, kad ieturat pauzi

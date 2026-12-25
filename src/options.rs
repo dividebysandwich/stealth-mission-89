@@ -972,9 +972,12 @@ fn command_list(ctx: &egui::Context, english: bool) -> bool {
             for group in listed(lang) {
                 flow.card(ui, Span::Fixed(LIST_CARD_WIDTH), |ui| {
                     section(ui, t!(group.title));
-                    let names = group.callers.join(" / ");
-                    let callers = t!("vo-list-callers", names = names.as_str());
-                    ui.label(egui::RichText::new(callers).color(DIM));
+                    // (A cockpit command is said alone.)
+                    if !group.callers.is_empty() {
+                        let names = group.callers.join(" / ");
+                        let callers = t!("vo-list-callers", names = names.as_str());
+                        ui.label(egui::RichText::new(callers).color(DIM));
+                    }
                     for line in &group.lines {
                         ui.label(line);
                     }

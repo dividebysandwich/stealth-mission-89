@@ -68,11 +68,12 @@ vo-failed = Scaricamento non riuscito: { $error }
 vo-delete =
     .facts = Rimuove i file del modello vocale (chiede di nuovo)
 vo-mode-off = Disattivato
-    .facts = Gli ordini si scelgono solo nel menu radio
+    .facts = Senza voce: solo il menu radio e i tasti
 vo-mode-key = Premi per parlare
     .facts =
         Tieni premuto il tasto dell'ordine vocale ({ $key }, o un pulsante di joystick o VR assegnato a esso), di' l'ordine, rilascia
         Di' la riga del menu radio, da sola o dopo chi chiami: "Due, coprimi"
+        Si dicono anche i comandi dell'abitacolo: "Carrello"
 vo-mode-auto = Automatico
     .facts =
         Di' un ordine in qualsiasi momento: viene preso quando fai una pausa

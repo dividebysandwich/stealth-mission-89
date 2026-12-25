@@ -68,11 +68,12 @@ vo-failed = Nedladdningen misslyckades: { $error }
 vo-delete =
     .facts = Tar bort talmodellens filer (frågar igen)
 vo-mode-off = Av
-    .facts = Order väljs bara i radiomenyn
+    .facts = Ingen röst: bara radiomenyn och tangenterna
 vo-mode-key = Tryck och prata
     .facts =
         Håll nere röstordertangenten ({ $key }, eller en joystick- eller VR-knapp kopplad till den), säg ordern, släpp
         Säg raden i radiomenyn, ensam eller efter den du anropar: "Två, skydda mig"
+        Cockpitens kommandon kan också sägas: "Landningsställ"
 vo-mode-auto = Automatiskt
     .facts =
         Säg en order när som helst: den tas emot när du gör en paus

@@ -68,11 +68,12 @@ vo-failed = Pobieranie nie powiodło się: { $error }
 vo-delete =
     .facts = Usuwa pliki modelu mowy (zapyta ponownie)
 vo-mode-off = Wył.
-    .facts = Rozkazy wybiera się tylko w menu radiowym
+    .facts = Bez głosu: tylko menu radiowe i klawisze
 vo-mode-key = Naciśnij i mów
     .facts =
         Przytrzymaj klawisz rozkazu głosowego ({ $key } lub przypisany do niego przycisk joysticka albo VR), wypowiedz rozkaz, puść
         Wypowiedz pozycję z menu radiowego, samą lub po tym, kogo wywołujesz: "Dwójka, osłaniaj mnie"
+        Można też mówić komendy kokpitu: "Podwozie"
 vo-mode-auto = Automatycznie
     .facts =
         Wypowiedz rozkaz w dowolnej chwili: zostanie przyjęty, gdy zrobisz pauzę

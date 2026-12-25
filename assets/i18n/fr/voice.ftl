@@ -68,11 +68,12 @@ vo-failed = Échec du téléchargement : { $error }
 vo-delete =
     .facts = Supprime les fichiers du modèle vocal (redemande confirmation)
 vo-mode-off = Désactivé
-    .facts = Les ordres se choisissent dans le menu radio uniquement
+    .facts = Sans la voix : le menu radio et les touches uniquement
 vo-mode-key = Appuyer pour parler
     .facts =
         Maintenez la touche d'ordre vocal ({ $key }, ou un bouton de joystick ou de VR qui lui est associé), dites l'ordre, relâchez
         Dites la ligne du menu radio, seule ou précédée de celui que vous appelez : "Deux, couvre-moi"
+        Les commandes du cockpit se disent aussi : "Train"
 vo-mode-auto = Automatique
     .facts =
         Dites un ordre à tout moment : il est pris en compte dès que vous marquez une pause

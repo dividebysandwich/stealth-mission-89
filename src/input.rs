@@ -23,7 +23,8 @@ impl Plugin for InputPlugin {
                     .chain()
                     .in_set(InputSystemsSet)
                     .after(bevy::input::InputSystems),
-            );
+            )
+            .add_systems(Update, cycle_sensitivity);
     }
 }
 
@@ -708,6 +709,13 @@ pub fn key_slew(
     slew.clamp(Vec2::splat(-1.0), Vec2::ONE)
 }
 
+/// The next stick sensitivity, asked by a key, a button or a spoken order.
+fn cycle_sensitivity(mut actions: MessageReader<ActionEvent>, mut stick: ResMut<VirtualStick>) {
+    for _ in actions.read().filter(|a| a.0 == Action::StickSensitivity) {
+        stick.sensitivity = (stick.sensitivity + 1) % 3;
+    }
+}
+
 /// How long a throttle key is held before the throttle moves on its own (seconds).
 const THROTTLE_HOLD_S: f64 = 0.3;
 
@@ -766,9 +774,6 @@ fn read_keyboard(
             continue;
         }
         if m.mods == mods && keys.just_pressed(m.key) {
-            if action == Action::StickSensitivity {
-                stick.sensitivity = (stick.sensitivity + 1) % 3;
-            }
             actions.write(ActionEvent(action));
         }
     }

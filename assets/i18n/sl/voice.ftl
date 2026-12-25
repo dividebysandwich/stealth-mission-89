@@ -68,11 +68,12 @@ vo-failed = Prenos ni uspel: { $error }
 vo-delete =
     .facts = Odstrani datoteke govornega modela (vpraša znova)
 vo-mode-off = Izklopljeno
-    .facts = Ukaze izbirate samo v radijskem meniju
+    .facts = Brez glasu: samo radijski meni in tipke
 vo-mode-key = Pritisni in govori
     .facts =
         Držite tipko za glasovni ukaz ({ $key } ali gumb joysticka ali VR, ki mu je dodeljen), izgovorite ukaz, spustite
         Izgovorite vrstico radijskega menija, samo ali za imenom klicanega: "Dvojka, krij me"
+        Izgovoriti je mogoče tudi ukaze v kabini: "Podvozje"
 vo-mode-auto = Samodejno
     .facts =
         Ukaz izgovorite kadar koli: sprejet je, ko naredite premor

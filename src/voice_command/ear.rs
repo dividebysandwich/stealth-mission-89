@@ -317,7 +317,9 @@ fn answer(
     debug!("speech: {:?}, phrase {phrase:?}, gap {:.1}", heard.text, heard.gap);
     if let Some((k, p)) = order {
         info!("voice order: {p}");
-        menu.voice_pick = answer.phrases.orders.get(k).cloned();
+        let mut orders = answer.phrases.orders.get(k).cloned().unwrap_or_default();
+        orders.retain(|o| answer.by_key || !o.key_only());
+        menu.voice_pick = (!orders.is_empty()).then_some(orders);
         notices.voice = None;
     } else if answer.by_key {
         // The words are shown where the panel's font has their letters.

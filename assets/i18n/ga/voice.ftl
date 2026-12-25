@@ -68,11 +68,12 @@ vo-failed = Theip ar an íoslódáil: { $error }
 vo-delete =
     .facts = Baineann sé comhaid na samhla urlabhra (iarrann sé arís)
 vo-mode-off = As
-    .facts = Ní roghnaítear na horduithe ach ón roghchlár raidió
+    .facts = Gan ghuth: an roghchlár raidió agus na heochracha amháin
 vo-mode-key = Brúigh agus labhair
     .facts =
         Coinnigh síos eochair an ordaithe ghutha ({ $key }, nó cnaipe joystick nó VR sannta di), abair an t-ordú i mBéarla, scaoil
         Abair leagan Béarla líne an roghchláir raidió, léi féin nó i ndiaidh an té a bhfuil tú ag glaoch air: "Two, cover me"
+        Is féidir orduithe an chábáin a rá freisin: "Fearas tuirlingthe"
 vo-mode-auto = Uathoibríoch
     .facts =
         Abair ordú i mBéarla am ar bith: glactar leis nuair a stadann tú

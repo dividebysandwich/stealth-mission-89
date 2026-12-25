@@ -68,11 +68,12 @@ vo-failed = Preuzimanje nije uspjelo: { $error }
 vo-delete =
     .facts = Uklanja datoteke govornog modela (pita ponovno)
 vo-mode-off = Isključeno
-    .facts = Naredbe se biraju samo u radijskom izborniku
+    .facts = Bez glasa: samo radijski izbornik i tipke
 vo-mode-key = Pritisni i govori
     .facts =
         Držite tipku za glasovne naredbe ({ $key } ili tipka joysticka ili VR-a dodijeljena njoj), izgovorite naredbu i pustite
         Izgovorite redak radijskog izbornika, sam ili nakon onoga koga zovete: „Dvojka, pokrij me“
+        Mogu se izgovoriti i naredbe kokpita: "Stajni trap"
 vo-mode-auto = Automatski
     .facts =
         Izgovorite naredbu bilo kada: prihvaća se kad zastanete

@@ -68,11 +68,12 @@ vo-failed = Lataus epäonnistui: { $error }
 vo-delete =
     .facts = Poistaa puhemallin tiedostot (kysyy uudelleen)
 vo-mode-off = Pois
-    .facts = Käskyt valitaan vain radiovalikosta
+    .facts = Ei ääntä: vain radiovalikko ja näppäimet
 vo-mode-key = Paina ja puhu
     .facts =
         Pidä äänikäskynäppäintä painettuna ({ $key } tai siihen liitetty joystick- tai VR-painike), sano käsky ja päästä irti
         Sano radiovalikon rivi sellaisenaan tai kutsuttavan jälkeen: ”Kakkonen, suojaa minua”
+        Myös ohjaamon komennot voi sanoa: "Laskutelineet"
 vo-mode-auto = Automaattinen
     .facts =
         Sano käsky milloin tahansa: se otetaan vastaan, kun pidät tauon
