@@ -30,6 +30,7 @@ pub(crate) mod projection;
 mod skin;
 pub use skin::FlatGround;
 mod style;
+mod traffic;
 mod variety;
 
 use std::collections::HashMap;
@@ -57,7 +58,7 @@ pub struct SceneryPlugin;
 
 impl Plugin for SceneryPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(budget::BudgetPlugin)
+        app.add_plugins((budget::BudgetPlugin, traffic::TrafficPlugin))
             .init_resource::<Blocks>()
             .init_resource::<SceneryBacklog>()
             .init_resource::<Airfields>()
