@@ -105,7 +105,7 @@ cust-help-pick = Das Ziel auf der Karte anklicken.
 cust-help-select = Eine Einheit, einen Flugplatz, eine SAM-Stellung oder einen Ort auf der Karte anklicken. Einheiten und Wegpunkte ziehen, um sie zu verschieben.
 cust-nothing-selected = Nichts ausgewählt
 cust-primary = PRIMÄR
-cust-secondary = SEKUNDÄR
+cust-secondary-optional = SEKUNDÄR (OPTIONAL)
 cust-defend = VERTEIDIGEN
     .facts =
         Es soll überleben statt zerstört werden

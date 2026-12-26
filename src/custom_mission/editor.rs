@@ -812,9 +812,10 @@ fn aground(ui: &mut egui::Ui, e: &Editor, data: &GameData, id: u32) {
 
 /// The primary and secondary targets, listed.
 fn targets_summary(ui: &mut egui::Ui, e: &Editor, world: &MissionWorld, tables: &Tables) {
-    for (title, list) in
-        [(t!("cust-primary"), &e.mission.primary), (t!("cust-secondary"), &e.mission.secondary)]
-    {
+    for (title, list) in [
+        (t!("cust-primary"), &e.mission.primary),
+        (t!("cust-secondary-optional"), &e.mission.secondary),
+    ] {
         section(ui, title);
         if list.is_empty() {
             dim(ui, t!("cust-briefing-none"));
@@ -844,7 +845,7 @@ fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, world: &MissionWorl
     let friendly = friendly(m, world, t);
     let was = m.primary.contains(&t) || m.secondary.contains(&t);
     section(ui, t!("cust-target"));
-    for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary"))] {
+    for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary-optional"))] {
         let list = if primary { &mut m.primary } else { &mut m.secondary };
         let mut on = list.contains(&t);
         if shell::switch(ui, &mut on, label).clicked() {

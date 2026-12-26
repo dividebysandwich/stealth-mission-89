@@ -105,7 +105,7 @@ cust-help-pick = Klõpsa kaardil sihtmärgil.
 cust-help-select = Klõpsa kaardil üksusel, lennuväljal, SAM-kohal või asulal. Lohista üksusi ja marsruudipunkte, et neid liigutada.
 cust-nothing-selected = Midagi pole valitud
 cust-primary = PÕHISIHTMÄRK
-cust-secondary = TEISENE
+cust-secondary-optional = TEISENE (VALIKULINE)
 cust-defend = KAITSE
     .facts =
         See peab ellu jääma, mitte hävima

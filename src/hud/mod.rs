@@ -238,7 +238,7 @@ pub struct Waypoints {
     /// tracked separately in `passed`.
     pub mission_current: usize,
     /// Index of the mission's waypoints 0..3 (midpoint, primary, secondary, landing base) in
-    /// a planned route; empty: the points are the mission's own 4.
+    /// a planned route (`NO_POINT`: it has none); empty: the points are the mission's own 4.
     pub anchors: Vec<usize>,
     /// The route's points as planned: Shift-F8 puts the waypoints back to them.
     pub initial: Vec<Waypoint>,
@@ -265,6 +265,9 @@ pub struct Waypoints {
     /// The F-16's INS does not navigate (unaligned, off, ATT): no point to fly to.
     pub nav_lost: bool,
 }
+
+/// The anchor of a target the mission does not have (no secondary): no point's index.
+pub const NO_POINT: usize = usize::MAX;
 
 /// Map units within which a tactical waypoint is reached (1 km).
 const TACTICAL_REACH: f64 = 64.0;
@@ -305,6 +308,7 @@ impl Waypoints {
         let i = match w {
             1 => a(1),
             2 => a(1) + 1,
+            3 if a(2) == NO_POINT => a(1) + 1,
             3 => a(1).max(a(2)) + 1,
             _ => 0,
         };
@@ -1101,6 +1105,10 @@ mod route_tests {
         // N1 P N2 S N3 L: after the primary the planned N2, after both targets N3.
         let w = wps(6, vec![0, 1, 3, 5]);
         assert_eq!([1, 2, 3].map(|k| w.for_mission_waypoint(k)), [1, 2, 4]);
+        // N1 P N2 L, no secondary: on to N2 after the primary, and no point of the secondary's.
+        let w = wps(4, vec![0, 1, NO_POINT, 3]);
+        assert_eq!([1, 2, 3].map(|k| w.for_mission_waypoint(k)), [1, 2, 2]);
+        assert!(w.points.get(w.anchors[2]).is_none());
     }
 
     #[test]

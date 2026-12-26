@@ -97,8 +97,14 @@ impl PlannedRoute {
     /// Route index of the mission's waypoint k (0 midpoint/first point, 1 primary, 2 secondary,
     /// 3 landing base).
     pub fn anchors(&self) -> Vec<usize> {
-        let find = |kind| self.points.iter().position(|p| p.kind == kind).unwrap_or(0);
-        vec![0, find(RouteKind::Primary), find(RouteKind::Secondary), find(RouteKind::Land)]
+        let find = |kind| self.points.iter().position(|p| p.kind == kind);
+        vec![
+            0,
+            find(RouteKind::Primary).unwrap_or(0),
+            // (A mission may have no secondary target.)
+            find(RouteKind::Secondary).unwrap_or(crate::hud::NO_POINT),
+            find(RouteKind::Land).unwrap_or(0),
+        ]
     }
 
     /// Route length in map units.

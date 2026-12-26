@@ -105,7 +105,7 @@ cust-help-pick = Klik op het doel op de kaart.
 cust-help-select = Klik op een eenheid, een vliegveld, een SAM-site of een plaats op de kaart. Sleep eenheden en waypoints om ze te verplaatsen.
 cust-nothing-selected = Niets geselecteerd
 cust-primary = PRIMAIR
-cust-secondary = SECUNDAIR
+cust-secondary-optional = SECUNDAIR (OPTIONEEL)
 cust-defend = VERDEDIGEN
     .facts =
         Het moet overleven in plaats van vernietigd worden

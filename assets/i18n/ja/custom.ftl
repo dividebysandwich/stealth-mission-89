@@ -102,7 +102,7 @@ cust-help-pick = マップ上の目標をクリックします。
 cust-help-select = マップ上のユニット、飛行場、SAMサイト、拠点をクリックします。ユニットとウェイポイントはドラッグで移動できます。
 cust-nothing-selected = 何も選択されていません
 cust-primary = 主目標
-cust-secondary = 副目標
+cust-secondary-optional = 副目標 (任意)
 cust-defend = 防衛
     .facts =
         破壊ではなく、守り抜く目標

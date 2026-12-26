@@ -107,7 +107,7 @@ cust-help-pick = Spustelėkite tikslą žemėlapyje.
 cust-help-select = Spustelėkite vienetą, aerodromą, SAM vietą ar vietovę žemėlapyje. Vilkite vienetus ir maršruto taškus, kad juos perkeltumėte.
 cust-nothing-selected = Nieko nepasirinkta
 cust-primary = PAGRINDINIS
-cust-secondary = ANTRINIS
+cust-secondary-optional = ANTRINIS (NEPRIVALOMA)
 cust-defend = GINTI
     .facts =
         Turi išlikti, o ne būti sunaikintas

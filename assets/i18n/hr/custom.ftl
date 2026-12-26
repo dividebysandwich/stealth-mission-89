@@ -106,7 +106,7 @@ cust-help-pick = Kliknite cilj na karti.
 cust-help-select = Kliknite postrojbu, zračnu luku, mjesto SAM ili naselje na karti. Povlačenjem pomičete postrojbe i waypointe.
 cust-nothing-selected = Ništa nije odabrano
 cust-primary = GLAVNI
-cust-secondary = SEKUNDARNI
+cust-secondary-optional = SEKUNDARNI (NEOBAVEZNO)
 cust-defend = BRANI
     .facts =
         Mora preživjeti, a ne biti uništen

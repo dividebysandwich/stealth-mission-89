@@ -279,7 +279,10 @@ fn work(
         let said = match call {
             CrewCall::AttackPrimary | CrewCall::AttackSecondary => {
                 let k = (call == CrewCall::AttackSecondary) as usize;
-                if done[k] || waypoints.points.get(anchor(k + 1)).is_none() {
+                if waypoints.points.get(anchor(k + 1)).is_none() {
+                    // (A mission may have no secondary target.)
+                    t("crew-unable-no-point")
+                } else if done[k] {
                     t(if k == 0 {
                         "crew-unable-primary-done"
                     } else {

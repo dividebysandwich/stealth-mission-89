@@ -107,7 +107,7 @@ cust-help-pick = Kliknite cilj na zemljevidu.
 cust-help-select = Kliknite enoto, letališče, mesto SAM ali kraj na zemljevidu. Enote in waypointe premikate z vlečenjem.
 cust-nothing-selected = Nič ni izbrano
 cust-primary = GLAVNI
-cust-secondary = SEKUNDARNI
+cust-secondary-optional = SEKUNDARNI (NEOBVEZNO)
 cust-defend = BRANI
     .facts =
         Preživeti mora, ne biti uničen

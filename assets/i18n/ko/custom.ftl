@@ -102,7 +102,7 @@ cust-help-pick = 지도에서 목표를 클릭하십시오.
 cust-help-select = 지도에서 유닛, 비행장, SAM 기지 또는 지점을 클릭하십시오. 유닛과 웨이포인트는 끌어서 옮깁니다.
 cust-nothing-selected = 선택된 것 없음
 cust-primary = 주 목표
-cust-secondary = 보조 목표
+cust-secondary-optional = 보조 목표 (선택)
 cust-defend = 방어
     .facts =
         파괴하지 않고 지켜야 하는 목표

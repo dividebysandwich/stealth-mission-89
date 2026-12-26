@@ -106,7 +106,7 @@ cust-help-pick = Klikněte na cíl na mapě.
 cust-help-select = Klikněte na jednotku, letiště, stanoviště SAM nebo místo na mapě. Jednotky a waypointy přesunete tažením.
 cust-nothing-selected = Nic není vybráno
 cust-primary = HLAVNÍ
-cust-secondary = VEDLEJŠÍ
+cust-secondary-optional = VEDLEJŠÍ (VOLITELNÉ)
 cust-defend = BRÁNIT
     .facts =
         Má přežít, ne být zničen

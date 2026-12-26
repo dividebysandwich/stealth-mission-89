@@ -105,7 +105,7 @@ cust-help-pick = Kattints a célpontra a térképen.
 cust-help-select = Kattints egy egységre, repülőtérre, SAM-állásra vagy helyszínre a térképen. Az egységeket és a waypointokat húzással mozgathatod.
 cust-nothing-selected = Nincs kijelölés
 cust-primary = ELSŐDLEGES
-cust-secondary = MÁSODLAGOS
+cust-secondary-optional = MÁSODLAGOS (NEM KÖTELEZŐ)
 cust-defend = VÉDENI
     .facts =
         Túl kell élnie, nem megsemmisülnie

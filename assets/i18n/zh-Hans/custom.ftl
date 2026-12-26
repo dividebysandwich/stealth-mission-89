@@ -102,7 +102,7 @@ cust-help-pick = 点击地图上的目标。
 cust-help-select = 点击地图上的单位、机场、SAM 阵地或地点。拖动单位和航路点可移动它们。
 cust-nothing-selected = 未选中任何对象
 cust-primary = 主要目标
-cust-secondary = 次要目标
+cust-secondary-optional = 次要目标 (可选)
 cust-defend = 防守
     .facts =
         要让它存活，而不是摧毁它

@@ -635,14 +635,18 @@ fn route_sync(
     let own: Vec<usize> =
         if anchors.is_empty() { (0..base.len()).collect() } else { anchors.clone() };
     let last = mission.len().saturating_sub(1);
-    let mut anchors: Vec<usize> =
-        own.iter().map(|&k| index.get(k).copied().unwrap_or(k).min(last)).collect();
+    let there = |k: usize| match k {
+        // (A target the mission does not have.)
+        crate::hud::NO_POINT => k,
+        k => index.get(k).copied().unwrap_or(k).min(last),
+    };
+    let mut anchors: Vec<usize> = own.iter().map(|&k| there(k)).collect();
     if mission != start
         && let Some(land) = anchors.get_mut(3)
     {
         *land = last;
     }
-    let anchors: Vec<usize> = anchors.into_iter().map(|k| k + n).collect();
+    let anchors: Vec<usize> = anchors.into_iter().map(|k| k.saturating_add(n)).collect();
     let current = if n > 0 { 0 } else { (n + seen.mission_at).min(points.len().saturating_sub(1)) };
     let editing = wps.editing;
     *wps = crate::hud::Waypoints::planned(points, anchors);

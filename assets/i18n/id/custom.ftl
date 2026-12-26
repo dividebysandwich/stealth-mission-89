@@ -102,7 +102,7 @@ cust-help-pick = Klik sasaran di peta.
 cust-help-select = Klik unit, lapangan terbang, situs SAM, atau tempat di peta. Seret unit dan waypoint untuk memindahkannya.
 cust-nothing-selected = Tidak ada yang dipilih
 cust-primary = UTAMA
-cust-secondary = SEKUNDER
+cust-secondary-optional = SEKUNDER (OPSIONAL)
 cust-defend = PERTAHANKAN
     .facts =
         Harus selamat, bukan dihancurkan

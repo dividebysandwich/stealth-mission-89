@@ -31,7 +31,8 @@ impl Sim {
             self.pl.waypoint = 1;
         } else {
             self.msg(text!("sim-primary-target"));
-            self.pl.waypoint = 2;
+            // Home next, without a secondary target.
+            self.pl.waypoint = if self.has_secondary() { 2 } else { 3 };
         }
         self.pl.pflags |= bit;
         if self.pl.pflags & (pflags::PRIMARY_DONE | pflags::SECONDARY_DONE)

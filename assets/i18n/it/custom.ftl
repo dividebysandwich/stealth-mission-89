@@ -105,7 +105,7 @@ cust-help-pick = Cliccare sull'obiettivo sulla mappa.
 cust-help-select = Cliccare su un'unità, un aeroporto, un sito SAM o una località della mappa. Trascinare unità e waypoint per spostarli.
 cust-nothing-selected = Nessuna selezione
 cust-primary = PRIMARIO
-cust-secondary = SECONDARIO
+cust-secondary-optional = SECONDARIO (FACOLTATIVO)
 cust-defend = DIFENDERE
     .facts =
         Deve sopravvivere invece di essere distrutto

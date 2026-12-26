@@ -105,7 +105,7 @@ cust-help-pick = Klicka på målet på kartan.
 cust-help-select = Klicka på en enhet, ett flygfält, en SAM-plats eller en plats på kartan. Dra enheter och waypoints för att flytta dem.
 cust-nothing-selected = Inget valt
 cust-primary = PRIMÄRT
-cust-secondary = SEKUNDÄRT
+cust-secondary-optional = SEKUNDÄRT (VALFRITT)
 cust-defend = FÖRSVARA
     .facts =
         Det ska överleva i stället för att förstöras

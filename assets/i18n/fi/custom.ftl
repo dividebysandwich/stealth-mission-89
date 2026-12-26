@@ -105,7 +105,7 @@ cust-help-pick = Napsauta kohdetta kartalla.
 cust-help-select = Napsauta kartalla yksikköä, lentokenttää, SAM-paikkaa tai paikkakuntaa. Siirrä yksiköitä ja reittipisteitä vetämällä.
 cust-nothing-selected = Mitään ei ole valittu
 cust-primary = PÄÄKOHDE
-cust-secondary = TOISSIJAINEN
+cust-secondary-optional = TOISSIJAINEN (VALINNAINEN)
 cust-defend = PUOLUSTA
     .facts =
         Sen on selvittävä, ei tuhouduttava

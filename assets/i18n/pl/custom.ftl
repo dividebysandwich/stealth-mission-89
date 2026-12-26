@@ -107,7 +107,7 @@ cust-help-pick = Kliknij cel na mapie.
 cust-help-select = Kliknij jednostkę, lotnisko, stanowisko SAM lub miejsce na mapie. Przeciągaj jednostki i waypointy, aby je przesunąć.
 cust-nothing-selected = Nic nie wybrano
 cust-primary = GŁÓWNY
-cust-secondary = DODATKOWY
+cust-secondary-optional = DODATKOWY (OPCJONALNIE)
 cust-defend = BROŃ
     .facts =
         Ma przetrwać, a nie zostać zniszczony

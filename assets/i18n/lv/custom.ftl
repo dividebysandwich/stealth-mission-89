@@ -106,7 +106,7 @@ cust-help-pick = Noklikšķiniet uz mērķa kartē.
 cust-help-select = Noklikšķiniet kartē uz vienības, lidlauka, SAM vietas vai apdzīvotas vietas. Velciet vienības un maršruta punktus, lai tos pārvietotu.
 cust-nothing-selected = Nekas nav atlasīts
 cust-primary = GALVENAIS
-cust-secondary = SEKUNDĀRAIS
+cust-secondary-optional = SEKUNDĀRAIS (NEOBLIGĀTI)
 cust-defend = AIZSARGĀT
     .facts =
         Tam jāizdzīvo, nevis jātiek iznīcinātam

@@ -106,7 +106,7 @@ cust-help-pick = Faceți clic pe țintă pe hartă.
 cust-help-select = Faceți clic pe o unitate, un aerodrom, un amplasament SAM sau o localitate de pe hartă. Trageți unitățile și waypointurile pentru a le muta.
 cust-nothing-selected = Nimic selectat
 cust-primary = PRINCIPALĂ
-cust-secondary = SECUNDARĂ
+cust-secondary-optional = SECUNDARĂ (OPȚIONAL)
 cust-defend = APĂRĂ
     .facts =
         Trebuie să supraviețuiască, nu să fie distrusă

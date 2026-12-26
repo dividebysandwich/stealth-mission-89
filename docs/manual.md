@@ -3568,7 +3568,8 @@ waypoint to move it, drag elsewhere to pan, and the wheel or the + and - buttons
 card sets its side (blue, red, neutral): a friendly or neutral airfield is where a mission can end
 with a landing. Every unit, airfield, SAM site or place can be made the **primary** or the
 **secondary target** on its card: the target is done when everything of it is destroyed (all the
-aircraft of a flight, all the vehicles of a column).
+aircraft of a flight, all the vehicles of a column). The secondary target is optional: without one
+the INS leads home once the primary is done.
 
 **DEFEND**, under the target switches of what is on your side (or neutral), turns the target round:
 it is to survive instead of being destroyed. It is on at once when you make a friendly airfield,

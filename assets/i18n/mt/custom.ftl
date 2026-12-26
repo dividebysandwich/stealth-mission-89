@@ -108,7 +108,7 @@ cust-help-pick = Ikklikkja l-mira fuq il-mappa.
 cust-help-select = Ikklikkja unità, ajrudrom, sit SAM jew post fuq il-mappa. Kaxkar l-unitajiet u l-punti tar-rotta biex iċċaqlaqhom.
 cust-nothing-selected = Xejn magħżul
 cust-primary = PRIMARJA
-cust-secondary = SEKONDARJA
+cust-secondary-optional = SEKONDARJA (MHUX OBBLIGATORJU)
 cust-defend = IDDEFENDI
     .facts =
         Trid tibqa' ħajja, mhux tinqered

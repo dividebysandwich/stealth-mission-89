@@ -108,7 +108,7 @@ cust-help-pick = Cliceáil an sprioc ar an léarscáil.
 cust-help-select = Cliceáil aonad, aerpháirc, suíomh SAM nó áit ar an léarscáil. Tarraing aonaid agus pointí bealaigh chun iad a bhogadh.
 cust-nothing-selected = Níl aon rud roghnaithe
 cust-primary = PRÍOMHSPRIOC
-cust-secondary = TÁNAISTEACH
+cust-secondary-optional = TÁNAISTEACH (ROGHNACH)
 cust-defend = COSAIN
     .facts =
         Caithfidh sé maireachtáil, gan a bheith scriosta

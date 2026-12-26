@@ -105,7 +105,7 @@ cust-help-pick = Щракнете върху целта на картата.
 cust-help-select = Щракнете върху единица, летище, позиция SAM или място на картата. Влачете единиците и waypoint-ите, за да ги местите.
 cust-nothing-selected = Нищо не е избрано
 cust-primary = ОСНОВНА
-cust-secondary = ВТОРИЧНА
+cust-secondary-optional = ВТОРИЧНА (ПО ИЗБОР)
 cust-defend = ЗАЩИТА
     .facts =
         Трябва да оцелее, а не да бъде унищожена

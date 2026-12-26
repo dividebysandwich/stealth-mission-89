@@ -105,7 +105,7 @@ cust-help-pick = Hacer clic en el objetivo en el mapa.
 cust-help-select = Hacer clic en una unidad, un aeródromo, un sitio SAM o un lugar del mapa. Arrastrar unidades y waypoints para moverlos.
 cust-nothing-selected = Nada seleccionado
 cust-primary = PRINCIPAL
-cust-secondary = SECUNDARIO
+cust-secondary-optional = SECUNDARIO (OPCIONAL)
 cust-defend = DEFENDER
     .facts =
         Debe sobrevivir en vez de ser destruido
