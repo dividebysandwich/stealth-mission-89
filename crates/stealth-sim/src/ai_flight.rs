@@ -78,6 +78,21 @@ const SLOW_DIVE_ABOVE: f64 = 600.0;
 /// Integration steps per sim frame.
 const SUBSTEPS: usize = 2;
 
+/// Formation flying (a jet wingman on its station): it closes on it at this rate (1/s), slowing
+/// so that this deceleration (wu/s²) stops it there, at most this fast (part of its lead's
+/// speed); it takes up the speed wanted at this rate (1/s), gaining or losing at most
+/// `FORM_ACCEL` (wu/s²), at this share of its g, and never flies slower than this part of its
+/// lead's speed.
+const FORM_GAIN: f64 = 0.3;
+const FORM_BRAKE: f64 = 6.0 / WU_METRES;
+const FORM_CLOSE: f64 = 0.3;
+const FORM_TAKE_UP: f64 = 1.2;
+const FORM_ACCEL: f64 = 10.0 / WU_METRES;
+const FORM_G: f64 = 0.8;
+const FORM_SLOWEST: f64 = 0.6;
+/// It never sinks below this over the ground (altitude units, 10 m).
+const FORM_FLOOR: i32 = 20;
+
 /// Missile defence: time to go (s) and range (wu, about 2.5 km) under which it defends instead
 /// of cranking, the time to go it goes back to cranking at, the crank angle off the missile's
 /// bearing (rad, 55°), seconds between turning to the other side (and the random extra), the
@@ -427,6 +442,45 @@ impl AiFlight {
         arc + self.v * (-self.gamma).sin() * roll
     }
 
+    /// One frame (`dt` s) of formation flying onto the station `f` and with it: banking and
+    /// pulling for the speed that takes it there, as an aircraft flies (thrust to spare: it
+    /// keeps up with its lead).
+    pub(crate) fn step_formation(&mut self, ae: &Aero, f: &crate::wingman::Formation, dt: f64) {
+        let lead = (f.vel[0].powi(2) + f.vel[1].powi(2) + f.vel[2].powi(2)).sqrt().max(1.0);
+        let to = [f.at[0] - self.pos[0], f.at[1] - self.pos[1], f.at[2] - self.pos[2]];
+        let d = (to[0].powi(2) + to[1].powi(2) + to[2].powi(2)).sqrt();
+        let close = (d * FORM_GAIN).min((2.0 * FORM_BRAKE * d).sqrt()).min(FORM_CLOSE * lead);
+        let k = close / d.max(1e-6);
+        let v = self.v.max(1.0);
+        let (sp, cp) = self.psi.sin_cos();
+        let (sg, cg) = self.gamma.sin_cos();
+        // Its axes: along its path, to its right, and up from it.
+        let (fwd, right, up) = ([cg * sp, -cg * cp, sg], [cp, sp, 0.0], [-sg * sp, sg * cp, cg]);
+        let dot = |a: [f64; 3]| {
+            (0..3).map(|j| (f.vel[j] + to[j] * k - fwd[j] * v) * a[j]).sum::<f64>() * FORM_TAKE_UP
+        };
+        let along = dot(fwd).clamp(-FORM_ACCEL, FORM_ACCEL);
+        let (a_lat, a_up) = (dot(right), (dot(up) + G * cg).max(0.2 * G));
+        let n = (a_lat.hypot(a_up) / G).min(ae.n_max * FORM_G);
+        // Roll to where the lift is wanted, gently for a small change.
+        let err = wrap(a_lat.atan2(a_up) - self.mu);
+        let most = 0.5 * ae.roll_rate * dt;
+        let roll = (err * (4.0 * dt).min(1.0)).clamp(-most, most);
+        self.mu = wrap(self.mu + roll);
+        let err = err - roll;
+        self.n += (n * err.cos().max(0.0) - self.n) * (dt * 5.0).min(1.0);
+        self.thr = 0.8;
+        self.hold = 0.0;
+        self.v = (v + along * dt).max(FORM_SLOWEST * lead);
+        self.gamma += G / v * (self.n * self.mu.cos() - self.gamma.cos()) * dt;
+        self.gamma = self.gamma.clamp(-1.2, 1.2);
+        self.psi = wrap(self.psi + G / v * self.n * self.mu.sin() / self.gamma.cos() * dt);
+        let hv = self.v * self.gamma.cos();
+        self.pos[0] += hv * self.psi.sin() * dt;
+        self.pos[1] -= hv * self.psi.cos() * dt;
+        self.pos[2] += self.v * self.gamma.sin() * dt;
+    }
+
     /// One frame (`dt` s) of flight under the pilot's command.
     pub(crate) fn step(&mut self, ae: &Aero, cmd: &Cmd, dt: f64) {
         let sigma = crate::guidance::density(self.pos[2]);
@@ -667,6 +721,20 @@ impl Sim {
             cmd.ab = ae.ab;
         }
         let evading = self.evade_cmd(i, &mut a, &ae);
+        if evading.is_none()
+            && let Some(f) = self.wing_formation(i, u)
+        {
+            a.step_formation(&ae, &f, dt);
+            a.store(u);
+            let floor = self.ground_z(u.x, u.y) + FORM_FLOOR;
+            if u.alt < floor {
+                a.pos[2] = floor as f64;
+                a.gamma = a.gamma.max(0.0);
+                a.store(u);
+            }
+            self.ai_flight[i] = a;
+            return;
+        }
         let noe = st.noe.then(|| {
             // The track ahead curves with the turn, as far as the heading still to go.
             let turn = G * a.n * a.mu.sin() / a.v.max(1.0);

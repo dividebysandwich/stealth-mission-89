@@ -27,6 +27,7 @@ use crate::era::Job;
 use crate::math::{approx, s16};
 use crate::rng::Rng;
 use crate::types::*;
+use crate::wingman::Shot;
 use crate::{AircraftKind, ENEMY_SLOTS, Sim};
 
 pub(crate) const M_PER_WU: f64 = M_PER_MAP / 32.0;
@@ -159,6 +160,10 @@ const ROCKET_RELEASE: i32 = 0x140;
 /// A strike aircraft out of guided weapons drops free-fall bombs, flying over its target
 /// (map units, ~1 km), with less chance of a hit (per mille).
 const BOMBS: i32 = 30;
+/// A wingman's laser-guided bomb: dropped as the free-fall ones, it hits as the missiles do.
+const GUIDED_BOMB: i32 = 28;
+/// A jet wingman fires its missile with its target this close to its nose (BAM, 15°).
+const WING_AIMED: i32 = 0xAAA;
 const BOMB_RELEASE: i32 = 0x40;
 const BOMB_PK: i32 = 550;
 /// CAS: rocket passes a flight's aircraft fly, seconds between two (flying out to the side of
@@ -2128,6 +2133,9 @@ impl Sim {
             .into_iter()
             .map(|spec| (spec, (self.missile(spec).lock_range as i32) << 6))
             .collect();
+        let helis: Vec<bool> = (0..self.flights.len())
+            .map(|i| self.aircraft_kind(self.flights[i].spec) == AircraftKind::Helicopter)
+            .collect();
         let c = self.campaign.as_mut().expect("campaign");
         let (mut shots, mut cas) = (Vec::new(), Vec::new());
         for (i, slot) in c.flights.iter_mut().enumerate() {
@@ -2162,15 +2170,23 @@ impl Sim {
             } else {
                 weapons.get(target as usize).copied().unwrap_or((ROCKETS, ROCKET_RELEASE))
             };
-            let (spec, release) = match f.wing.map(|w| w.arm) {
-                Some(arm) if spec == HARM => {
+            let (spec, release) = match f.wing.map(|w| (w.shot, w.arm)) {
+                Some((Shot::Missile, _)) => (ROCKETS, ROCKET_RELEASE),
+                Some((Shot::Guided, _)) => (GUIDED_BOMB, BOMB_RELEASE),
+                Some((Shot::Bomb, _)) => (BOMBS, BOMB_RELEASE),
+                Some((Shot::Arm, arm)) if spec == HARM => {
                     arms.iter().copied().find(|a| a.0 == arm).unwrap_or((spec, release))
                 }
                 _ => (spec, release),
             };
-            if approx(u.x - f.goal.0, u.y - f.goal.1) < release {
+            // A jet wingman points at what it fires a missile at.
+            let brg = crate::math::bearing(f.goal.0 - u.x, s16(u.y - f.goal.1));
+            let aimed = f.wing.is_none_or(|w| w.shot != Shot::Missile)
+                || helis[i]
+                || crate::math::abs16(s16(brg - u.heading)) < WING_AIMED;
+            if aimed && approx(u.x - f.goal.0, u.y - f.goal.1) < release {
                 if f.strike_unit {
-                    cas.push(i);
+                    cas.push((i, spec));
                     continue;
                 }
                 f.strike = None;
@@ -2183,7 +2199,7 @@ impl Sim {
         // passes left, it flies out and comes round again, else (or nothing left there) home.
         let fs = self.fs.max(1);
         let mut taken = Vec::new();
-        for i in cas {
+        for (i, spec) in cas {
             let Some(f) = self.campaign_flight(i) else { continue };
             let target = self.cas_target_for(f.tag, f.goal.0, f.goal.1, f.blue, &taken);
             taken.extend(target);
@@ -2198,7 +2214,7 @@ impl Sim {
                 self.flights[i].wp = f.home;
             }
             if let Some(k) = target {
-                shots.push((i, if f.iron { BOMBS } else { ROCKETS }, k, true, f.blue));
+                shots.push((i, spec, k, true, f.blue));
             }
         }
         for (i, spec, target, aaa, blue) in shots {

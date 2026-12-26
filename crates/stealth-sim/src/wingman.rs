@@ -16,6 +16,10 @@
 //! as the AI flies anywhere. Attacking, or defending against a missile it has seen, it leaves
 //! its station and flies as the AI does.
 //!
+//! On the ground it attacks as its lead would, with what he carries ([`Shot`]): one weapon a
+//! run at one target, a missile from a few km, a bomb over it; then it flies out of the fight and
+//! comes round for the next.
+//!
 //! Each wingman has its place in the flight ([`Wing::slot`]: 0 is "Two"): its station in the V
 //! (Two on the right, Three on the left, Four right and further out), its place in the stagger
 //! on the runway and its turn on the catapults. Radio calls go to the whole flight.
@@ -93,8 +97,25 @@ const AHEAD: i32 = 0x3555;
 const SAM_NEAR: i32 = 0x180;
 /// Its lead down this long (s): it goes home.
 const LEAD_DOWN_SECS: i32 = 20;
-/// Ground attacks it makes with each store of a weapon (at most).
+/// Attacks it makes with each station of rockets or unguided bombs (at most): several a run.
 const SHOTS_PER_STATION: u8 = 2;
+/// Seconds from one attack on the ground to the next at least: a jet flies out of the fight
+/// and turns back in, a helicopter goes back to its lead's side.
+const REATTACK_S: i32 = 25;
+const REATTACK_HELI_S: i32 = 8;
+/// Where a jet flies to between two attacks: this far from its target (map units, 8 km), this
+/// far round it from where it fired (rad): off to the side, after a bomb on past the target.
+const EGRESS: f64 = 512.0;
+const EGRESS_TURN: f64 = 1.2;
+const EGRESS_TURN_BOMB: f64 = 2.4;
+/// The heights (viewZ) a jet attacks the ground from: its lead's, between these.
+const ATTACK_ALT: (i32, i32) = (crate::campaign::STRIKE_ALT, 5000);
+/// A jet under the realistic flight model within this of its lead's heading (rad) flies onto
+/// its station and keeps it ([`Formation`]).
+const FORM_HEADING: f64 = 1.0;
+/// The ground ahead a jet in formation looks at (m) and stays this high over (altitude units).
+const FORM_LOOK: [f64; 4] = [0.0, 300.0, 800.0, 1500.0];
+const FORM_MIN_AGL: i32 = 80;
 
 /// What the wingman was told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -112,6 +133,28 @@ pub enum WingOrder {
     Rtb,
     /// After the enemy's aircraft within reach of its lead ([`Sweep`]).
     Air,
+    /// Between two attacks of its standing order on the ground: flying out, to turn in again.
+    Egress,
+}
+
+/// What a wingman attacks the ground with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Shot {
+    /// An anti-radiation missile ([`Wing::arm`]).
+    #[default]
+    Arm,
+    /// A missile (or rockets) from a few km.
+    Missile,
+    /// A laser-guided bomb, an unguided one: dropped over the target.
+    Guided,
+    Bomb,
+}
+
+/// Where a jet's station is and how it moves (wu, wu/s: east, south, up).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Formation {
+    pub at: [f64; 3],
+    pub vel: [f64; 3],
 }
 
 /// Where its station is.
@@ -163,6 +206,17 @@ pub struct Wing {
     /// Anti-radiation missiles and ground attacks left.
     pub harms: u8,
     pub ground: u8,
+    /// Of the ground attacks, those with laser-guided and with unguided bombs (the others are
+    /// missiles).
+    #[serde(default)]
+    pub guided: u8,
+    #[serde(default)]
+    pub bombs: u8,
+    /// What its attack is made with, and the frames until it makes the next.
+    #[serde(default)]
+    pub shot: Shot,
+    #[serde(default)]
+    pub wait: i32,
     /// The missile (type) of its anti-radiation shots: its lead's HARMs, Shrikes or Sidearms (0:
     /// a HARM, as before there were others).
     #[serde(default)]
@@ -179,6 +233,36 @@ pub struct Wing {
     /// Its standing order to attack one target after the other.
     #[serde(default)]
     pub sweep: Option<Sweep>,
+}
+
+impl Wing {
+    /// What it attacks a target on the ground with: a building with a bomb, anything else with
+    /// a missile, as long as it has them.
+    pub(crate) fn ground_shot(&self, building: bool) -> Shot {
+        let missile = self.ground > self.guided + self.bombs;
+        match (missile, self.guided > 0, self.bombs > 0) {
+            (true, false, false) => Shot::Missile,
+            (true, ..) if !building => Shot::Missile,
+            (_, true, _) => Shot::Guided,
+            (_, _, true) => Shot::Bomb,
+            _ => Shot::Missile,
+        }
+    }
+
+    /// Its attack made: the weapon is gone.
+    fn used(&mut self) {
+        match self.shot {
+            Shot::Arm => self.harms = self.harms.saturating_sub(1),
+            shot => {
+                self.ground = self.ground.saturating_sub(1);
+                match shot {
+                    Shot::Guided => self.guided = self.guided.saturating_sub(1),
+                    Shot::Bomb => self.bombs = self.bombs.saturating_sub(1),
+                    _ => {}
+                }
+            }
+        }
+    }
 }
 
 /// A wingman waiting for its lead (on the ground: it starts beside him; in the air: it joins
@@ -298,12 +382,13 @@ fn station_off(form: Form, heli: bool, slot: u8) -> (f64, f64) {
     }
 }
 
-/// The air-to-air missiles, anti-radiation missiles (and their missile type: the farthest
-/// reaching of them) and ground attacks a wingman carries for its lead's stores (weapon type,
-/// rounds per station).
-fn wing_stores(sim: &Sim, bays: &[(i32, i32)]) -> (AiLoadout, u8, i32, u8) {
-    let (mut radar, mut ir, mut stingers, mut harms, mut ground) = (0, 0, 0, 0u8, 0u8);
-    let mut arm = 0;
+/// What a wingman carries for its lead's stores (weapon type, rounds per station): its
+/// air-to-air missiles, and in a [`Wing`] its anti-radiation missiles (their missile type the
+/// farthest reaching of them) and its attacks on the ground: one with each missile or guided
+/// bomb, [`SHOTS_PER_STATION`] with rockets and unguided bombs.
+fn wing_stores(sim: &Sim, bays: &[(i32, i32)]) -> (AiLoadout, Wing) {
+    let (mut radar, mut ir, mut stingers) = (0, 0, 0);
+    let (mut harms, mut ground, mut guided, mut bombs, mut arm) = (0u8, 0u8, 0u8, 0u8, 0);
     for &(w, n) in bays.iter().filter(|b| b.0 >= 0 && b.1 > 0) {
         match w {
             // The Rafale's MICAs, the Typhoon's Meteors and ASRAAMs: flown as the AMRAAM and the
@@ -320,19 +405,35 @@ fn wing_stores(sim: &Sim, bays: &[(i32, i32)]) -> (AiLoadout, u8, i32, u8) {
             }
             // The camera, tanks, cargo, paratroopers, decoys and jammers attack nothing.
             16 | 17 | 18 | 27 | 28 | 29 => {}
-            _ if sim.weapon_types.get(w as usize).is_some_and(|t| t.spec != 0)
-                || crate::rockets::rocket_weapon(w) =>
-            {
-                ground = ground.saturating_add(SHOTS_PER_STATION.min(n as u8));
+            _ => {
+                let spec = sim.weapon_types.get(w as usize).map_or(0, |t| t.spec as i32);
+                let few = SHOTS_PER_STATION.min(n as u8);
+                let shots = if crate::rockets::rocket_weapon(w) {
+                    few
+                } else if spec == 0 {
+                    0
+                } else {
+                    match sim.missile(spec).class {
+                        4..=6 => n as u8,
+                        28 => {
+                            guided = guided.saturating_add(n as u8);
+                            n as u8
+                        }
+                        _ => {
+                            bombs = bombs.saturating_add(few);
+                            few
+                        }
+                    }
+                };
+                ground = ground.saturating_add(shots);
             }
-            _ => {}
         }
     }
     let mut l = AiLoadout::default();
     l.stores[0] = Store { missile: AIM120, count: radar, seeker: Seeker::Radar };
     l.stores[1] = Store { missile: AIM9, count: ir, seeker: Seeker::Ir };
     l.stores[2] = Store { missile: STINGER_SPEC, count: stingers, seeker: Seeker::Ir };
-    (l, harms, arm, ground)
+    (l, Wing { harms, ground, guided, bombs, arm, ..Default::default() })
 }
 
 impl Sim {
@@ -497,13 +598,13 @@ impl Sim {
         } else {
             p.stores.clone()
         };
-        let (loadout, harms, arm, ground) = wing_stores(self, &bays);
+        let (loadout, wing) = wing_stores(self, &bays);
         let tag = wing_tag(p.lead, p.slot);
         let mut f =
             self.mission_flight(p.spec, AiTask::Patrol(u.x, u.y), tag, true, p.home as usize);
         f.loadout = loadout;
         let slot = p.slot;
-        f.wing = Some(Wing { lead: p.lead, harms, ground, arm, slot, ..Default::default() });
+        f.wing = Some(Wing { lead: p.lead, slot, ..wing });
         u.missile = f.classic_missile();
         self.flights[i] = u;
         if self.ai_flight.len() > i {
@@ -551,7 +652,7 @@ impl Sim {
     pub(crate) fn wing_bubble(&self, w: &Wing) -> ((i32, i32), i32, Option<usize>) {
         let p = &self.pilot_ref(w.lead as usize).p;
         let r = match w.order {
-            WingOrder::Formation => DEFEND_BUBBLE,
+            WingOrder::Formation | WingOrder::Egress => DEFEND_BUBBLE,
             WingOrder::Cover => COVER_BUBBLE,
             WingOrder::Engage | WingOrder::Air => ENGAGE_BUBBLE,
             WingOrder::Sams | WingOrder::Rtb => DEFEND_BUBBLE / 2,
@@ -609,16 +710,80 @@ impl Sim {
         Some((v + behind * 0.2).clamp(v * 0.7, v * 1.6))
     }
 
-    /// A wingman in formation close to its station keeps it: it moves with its lead onto the
+    /// The station a jet wingman under the realistic flight model flies onto and keeps by
+    /// itself: in formation, close to it and on about its lead's heading (else it flies there
+    /// as the AI does).
+    pub(crate) fn wing_formation(&self, i: usize, u: &FlightUnit) -> Option<Formation> {
+        let f = self.campaign.as_ref()?.flights.get(i)?.as_ref()?;
+        let w = f.wing?;
+        if !matches!(w.order, WingOrder::Formation | WingOrder::Cover | WingOrder::Air)
+            || w.phase != WingPhase::Air
+            || f.role != Role::Fighter
+            || f.target.is_some()
+            || u.flags & fflags::RTB != 0
+            || self.aircraft_kind(u.spec) == AircraftKind::Helicopter
+        {
+            return None;
+        }
+        let l = self.lead(w.lead);
+        let (x, y, z) = self.station(&l, w.form, u.spec, w.slot, 0.0);
+        let snap = (SNAP_JET * WU_PER_M).max((x - l.wx).hypot(y - l.wy));
+        let off = crate::ai_flight::rad(s16(l.heading - u.heading)).abs();
+        if (x - u.wx as f64).hypot(y - u.wy as f64) > snap || off > FORM_HEADING {
+            return None;
+        }
+        // Its lead's height, clear of the ground ahead.
+        let hu = crate::ai_flight::rad(u.heading);
+        let ground = FORM_LOOK.iter().map(|m| {
+            let d = m / crate::aaa::M_PER_MAP;
+            self.ground_z(u.x + (hu.sin() * d) as i32, u.y - (hu.cos() * d) as i32)
+        });
+        let floor = ground.max().unwrap_or(0) + FORM_MIN_AGL;
+        // (Its height is a compressed one high up, `math::view_z`, and so its climb.)
+        let squeeze = match l.alt {
+            ..0x2000 => 1.0,
+            0x2000..0x3000 => 0.5,
+            _ => 0.25,
+        };
+        let climb = self.pilot_ref(w.lead as usize).p.climb as f64;
+        let climb = climb.clamp(-l.speed, l.speed);
+        let flat = (l.speed * l.speed - climb * climb).max(0.0).sqrt();
+        let h = crate::ai_flight::rad(l.heading);
+        let up = if z < floor { 0.0 } else { climb * squeeze };
+        Some(Formation {
+            at: [x, y, z.max(floor) as f64],
+            vel: [flat * h.sin(), -flat * h.cos(), up],
+        })
+    }
+
+    /// The height (viewZ) a jet wingman attacks the ground from (and turns back in at): about
+    /// its lead's. None: it attacks nothing there.
+    pub(crate) fn wing_attack_alt(&self, i: usize, u: &FlightUnit) -> Option<i32> {
+        let f = self.campaign_flight(i)?;
+        let w = f.wing?;
+        let attacks = f.role == Role::Strike && f.strike.is_some() || w.order == WingOrder::Egress;
+        if !attacks || self.aircraft_kind(u.spec) == AircraftKind::Helicopter {
+            return None;
+        }
+        let z = self.lead(w.lead).alt.clamp(ATTACK_ALT.0, ATTACK_ALT.1);
+        Some(z.max(self.ground_ahead(u) + ATTACK_ALT.0))
+    }
+
+    /// A wingman in formation close to its station keeps it (the classic AI's jets and the
+    /// helicopters; the others fly it, [`Sim::wing_formation`]): it moves with its lead onto the
     /// station point, on his heading and attitude.
     fn keep_station(&mut self, i: usize, w: &Wing) {
         let mut u = self.flights[i];
         if u.flags & fflags::TAKEOFF != 0 {
             return;
         }
+        let heli = self.aircraft_kind(u.spec) == AircraftKind::Helicopter;
+        if !heli && self.ai_physics(i, &u) {
+            self.flights[i].flags &= !fflags::RTB;
+            return;
+        }
         let l = self.lead(w.lead);
         let (x, y, z) = self.station(&l, w.form, u.spec, w.slot, 0.0);
-        let heli = self.aircraft_kind(u.spec) == AircraftKind::Helicopter;
         // Out to its station's distance from its lead (far back in trail, it slides along
         // the column to its place).
         let snap =
@@ -794,8 +959,9 @@ impl Sim {
             .map(|(o, _, _)| o)
     }
 
-    /// The wingman of flight unit `i` goes for object `o` (a SAM site with a HARM, else with
-    /// its ground weapons), or the enemy's vehicles at point `at` (map units).
+    /// The wingman of flight unit `i` goes for object `o` (a SAM site with a HARM on
+    /// [`WingOrder::Sams`], else with its ground weapons), or the enemy's vehicles at point
+    /// `at` (map units).
     pub(crate) fn wing_strike(
         &mut self,
         i: usize,
@@ -804,6 +970,9 @@ impl Sim {
         order: WingOrder,
     ) {
         self.drop_wing_units(i);
+        let building = o.and_then(|o| self.objects.get(o)).is_some_and(|ob| {
+            ob.unit_type == 0 && ob.flags & (oflags::SHIP | oflags::CARRIER) == 0
+        });
         let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) else { return };
         f.role = Role::Strike;
         f.target = None;
@@ -825,6 +994,7 @@ impl Sim {
         if let Some(w) = f.wing.as_mut() {
             w.order = order;
             w.air = None;
+            w.shot = if order == WingOrder::Sams { Shot::Arm } else { w.ground_shot(building) };
         }
         self.flights[i].flags &= !fflags::RTB;
     }
@@ -919,6 +1089,7 @@ impl Sim {
                 }
             }
             let f = self.campaign.as_ref().and_then(|c| c.flights[i]).expect("wingman");
+            w.wait = (w.wait - 1).max(0);
             match w.order {
                 WingOrder::Rtb => {
                     self.flights[i].flags |= fflags::RTB;
@@ -931,16 +1102,13 @@ impl Sim {
                         None => !f.strike_unit && o > 0 && !self.enemy_target_object(o as usize),
                     });
                     if f.strike.is_none() || gone {
-                        if f.strike.is_none() {
-                            if w.order == WingOrder::Sams {
-                                w.harms = w.harms.saturating_sub(1);
-                            } else {
-                                w.ground = w.ground.saturating_sub(1);
-                            }
-                        }
                         self.wing_rejoin(i);
                         w.order = WingOrder::Formation;
                         w.air = None;
+                        if f.strike.is_none() {
+                            w.used();
+                            self.wing_egress(i, &mut w, f.goal);
+                        }
                     } else {
                         self.flights[i].flags &= !fflags::RTB;
                         // A vehicle on the move: its run in follows it.
@@ -949,6 +1117,14 @@ impl Sim {
                         {
                             f.goal = (u.x, u.y);
                         }
+                    }
+                }
+                WingOrder::Egress => {
+                    // Out of the fight long enough: in on the next target, else back.
+                    let defending = f.target.is_some() || self.wing_defending(i);
+                    if w.sweep.is_none() || w.wait == 0 && !defending {
+                        w.order = WingOrder::Formation;
+                        self.sweep_ground(i, &mut w);
                     }
                 }
                 WingOrder::Engage if w.air.is_some() => {
@@ -981,7 +1157,7 @@ impl Sim {
                         let at = (self.objects[o].x, self.objects[o].y);
                         self.wing_strike(i, Some(o), at, WingOrder::Sams);
                         w.order = WingOrder::Sams;
-                    } else if free && !(look && self.sweep_ground(i, &mut w)) {
+                    } else if free && !(look && w.wait == 0 && self.sweep_ground(i, &mut w)) {
                         // Attacking or defending, it leaves its station.
                         self.keep_station(i, &w);
                     }
@@ -993,8 +1169,38 @@ impl Sim {
                 if let Some(g) = goal.filter(|_| f.target.is_none() && f.role == Role::Fighter) {
                     f.goal = (g.0, g.1);
                 }
-                f.wing = Some(w);
+                // (What it attacks with was picked as it set off: `wing_strike`.)
+                let shot = f.wing.map_or(w.shot, |now| now.shot);
+                f.wing = Some(Wing { shot, ..w });
             }
+        }
+    }
+
+    /// Wingman `w` (flight unit `i`) has just attacked at `at` (map units): with more to attack
+    /// on its standing order it waits a while, a jet flying out of the fight to turn in again.
+    fn wing_egress(&mut self, i: usize, w: &mut Wing, at: (i32, i32)) {
+        if w.sweep.is_none_or(|s| s.air()) {
+            return;
+        }
+        let fs = self.fs.max(1);
+        let u = self.flights[i];
+        if self.aircraft_kind(u.spec) == AircraftKind::Helicopter {
+            w.wait = REATTACK_HELI_S * fs;
+            return;
+        }
+        w.wait = REATTACK_S * fs;
+        w.order = WingOrder::Egress;
+        let turn = match w.shot {
+            Shot::Guided | Shot::Bomb => EGRESS_TURN_BOMB,
+            _ => EGRESS_TURN,
+        };
+        let (dx, dy) = ((u.x - at.0) as f64, (u.y - at.1) as f64);
+        let d = dx.hypot(dy).max(1.0);
+        // (Two and Three part to opposite sides.)
+        let (s, c) = (if w.slot % 2 == 0 { turn } else { -turn }).sin_cos();
+        let out = ((dx * c - dy * s) / d * EGRESS, (dx * s + dy * c) / d * EGRESS);
+        if let Some(Some(f)) = self.campaign.as_mut().map(|c| &mut c.flights[i]) {
+            f.goal = (at.0 + out.0 as i32, at.1 + out.1 as i32);
         }
     }
 

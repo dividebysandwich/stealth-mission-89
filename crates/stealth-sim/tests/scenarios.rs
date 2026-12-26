@@ -6303,7 +6303,7 @@ fn a_helicopter_wingman_engages_the_designated_vehicle() {
     for _ in 0..15 * 60 {
         wing_step(&mut sim, &mut p);
     }
-    assert_eq!(sim.wing(me).map(|w| w.ground), Some(4));
+    assert_eq!(sim.wing(me).map(|w| w.ground), Some(8));
     p.pod = Some(PodAim { heading: 0, pitch: 0, ground: Some((mx, my - 320)) });
     wing_step(&mut sim, &mut p);
     assert_eq!(sim.wing_command(me, WingCmd::Engage), WingReply::Engaging);
@@ -6312,7 +6312,7 @@ fn a_helicopter_wingman_engages_the_designated_vehicle() {
     }
     assert!(sim.units()[0].destroyed);
     let w = sim.wing(me).unwrap();
-    assert_eq!((w.order, w.ground), (WingOrder::Formation, 3));
+    assert_eq!((w.order, w.ground), (WingOrder::Formation, 7));
     let (along, right) = wing_offset(&sim, &p);
     assert!(along.hypot(right - 120.0) < 100.0, "{along:.0} {right:.0}");
 }
@@ -6361,7 +6361,7 @@ fn a_wingman_engages_ground_until_winchester() {
     use aaa::GroundKind::{ArmyTruck, Bmp2, T72};
     use stealth_sim::wingman::{WingCmd, WingReply};
     let field: Vec<_> =
-        (0..8).map(|k| ([T72, ArmyTruck, Bmp2][k % 3], k as i32 * 30, -320)).collect();
+        (0..12).map(|k| ([T72, ArmyTruck, Bmp2][k % 3], k as i32 * 20, -320)).collect();
     let (mut sim, mut p, _, me) = wing_range(&field);
     let rounds = sim.wing(me).unwrap().ground;
     assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Engaging);
@@ -6382,10 +6382,121 @@ fn a_wingman_engages_ground_until_winchester() {
         wing_step(&mut sim, &mut p);
     }
     let down = sim.units().iter().filter(|u| u.destroyed).count();
-    assert!(down >= rounds as usize - 2 && down < 8, "{down} of {rounds}: {:?}", sim.wing(me));
+    assert!(down >= rounds as usize - 2 && down < 12, "{down} of {rounds}: {:?}", sim.wing(me));
     assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Winchester);
     // No enemy aircraft anywhere near.
     assert_eq!(sim.wing_command(me, WingCmd::Air), WingReply::NoTarget);
+}
+
+/// A jet's wingman told to engage ground with his lead's four Mavericks and two Paveways: one
+/// weapon a run at one target, half a minute apart, the missiles from a few km and the bombs
+/// from over the target, and the target his lead designates left to him.
+#[test]
+fn a_jet_wingman_attacks_one_target_a_run() {
+    use stealth_sim::wingman::{WingCmd, WingReply};
+    let d = data();
+    let opts = SimOptions { realistic_ai_flight: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let unit = |k: i32| aaa::GroundUnit {
+        kind: aaa::GroundKind::ArmyTruck,
+        x: mx + 500 + (k % 4) * 25,
+        y: my + (k / 4) * 25,
+        destroyed: false,
+        tracking: false,
+        aim_az: 0.0,
+        aim_el: 0.0,
+        burst: 0,
+        cooldown: 0,
+        rounds: 0,
+        fine: None,
+        gone: false,
+        cut: 0,
+    };
+    *sim.units_mut() = (0..12).map(unit).collect();
+    sim.set_loadout(&[(5, 2), (6, 1), (0, 4), (6, 1), (5, 2)]);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 4000, 0x4000, 300);
+    // He designates the first, circling well short of it.
+    p.pod = Some(PodAim { heading: 0, pitch: 0, ground: Some((mx + 500, my)) });
+    for _ in 0..15 * 5 {
+        wing_step(&mut sim, &mut p);
+    }
+    let w = sim.wing(me).unwrap();
+    assert_eq!((w.ground, w.guided, w.bombs), (6, 2, 0));
+    assert_eq!(sim.wing_command(me, WingCmd::Ground), WingReply::Engaging);
+    let i = sim.wingman_of(me).unwrap();
+    let mut shots: Vec<(f64, i32, f64)> = Vec::new();
+    for t in 0..15 * 900 {
+        p.heading = p.heading.wrapping_add(120);
+        let before = sim.wing(me).unwrap().ground;
+        wing_step(&mut sim, &mut p);
+        if sim.wing(me).unwrap().ground < before {
+            let m = sim.ai_missiles().iter().rev().find(|m| m.ground.is_some()).expect("a shot");
+            let u = sim.units()[m.ground.unwrap()];
+            let f = sim.flights()[i];
+            let km = ((u.x - f.x) as f64).hypot((u.y - f.y) as f64) * aaa::M_PER_MAP / 1000.0;
+            shots.push((t as f64 / 15.0, m.spec, km));
+        }
+        if sim.wing(me).unwrap().ground == 0 {
+            break;
+        }
+    }
+    println!("{shots:?}");
+    assert_eq!(shots.iter().filter(|s| s.1 == 27).count(), 4, "{shots:?}");
+    assert_eq!(shots.iter().filter(|s| s.1 == 28).count(), 2, "{shots:?}");
+    assert!(shots.windows(2).all(|w| w[1].0 - w[0].0 > 25.0), "{shots:?}");
+    assert!(shots.iter().all(|s| if s.1 == 27 { s.2 > 2.5 } else { s.2 < 1.3 }), "{shots:?}");
+    assert!(!sim.units()[0].destroyed, "his lead's target");
+}
+
+/// Under the realistic flight model a wingman flies to its station and out of it as an aircraft
+/// does: along its nose, never jumping in heading or bank, and is back on it soon.
+#[test]
+fn a_jet_wingman_flies_onto_its_station() {
+    use stealth_sim::wingman::WingCmd;
+    let d = data();
+    let opts = SimOptions { realistic_ai_flight: true, ..Default::default() };
+    let (m, mut sim) = aaa_mission_with(d, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    let me = sim.active_pilot();
+    sim.request_wingman(me, stealth_sim::ai_missions::F16);
+    let mut p = player_at(mx, my, 5000, 0x4000, 400);
+    wing_step(&mut sim, &mut p);
+    let i = sim.wingman_of(me).unwrap();
+    let ang = |a: i32| (a as i16) as f64 * 180.0 / 32768.0;
+    let (mut turn, mut roll, mut slip) = (0.0f64, 0.0f64, 0.0f64);
+    let mut last = sim.flights()[i];
+    let mut fly = |sim: &mut Sim, p: &mut PlayerState, secs: i32, turning: i32| {
+        for _ in 0..15 * secs {
+            p.heading = p.heading.wrapping_add(turning as u16);
+            p.roll = if turning == 0 { 0 } else { 0x2000 };
+            wing_step(sim, p);
+            let u = sim.flights()[i];
+            turn = turn.max(ang(u.heading - last.heading).abs());
+            roll = roll.max(ang(u.bank - last.bank).abs());
+            let track = ((u.wx - last.wx) as f64).atan2((last.wy - u.wy) as f64).to_degrees();
+            slip = slip.max(ang(((track - ang(u.heading)) * 32768.0 / 180.0) as i32).abs());
+            last = u;
+        }
+    };
+    fly(&mut sim, &mut p, 40, 0);
+    let on = unit_offset(&sim, &p, i);
+    assert!((on.0 + 250.0).hypot(on.1 - 400.0) < 60.0, "spread {on:?}");
+    // A turn through 90 degrees (6 degrees a second), then straight.
+    fly(&mut sim, &mut p, 15, 73);
+    let far = unit_offset(&sim, &p, i);
+    assert!(far.0.hypot(far.1) < 1500.0, "lost in the turn: {far:?}");
+    fly(&mut sim, &mut p, 40, 0);
+    let on = unit_offset(&sim, &p, i);
+    assert!((on.0 + 250.0).hypot(on.1 - 400.0) < 60.0, "after the turn {on:?}");
+    sim.wing_command(me, WingCmd::Trail);
+    fly(&mut sim, &mut p, 60, 0);
+    let on = unit_offset(&sim, &p, i);
+    assert!((on.0 + 1200.0).hypot(on.1) < 120.0, "trail {on:?}");
+    println!("turn {turn:.1} roll {roll:.1} slip {slip:.1} degrees a frame");
+    assert!(turn < 2.5 && roll < 13.0 && slip < 4.0, "{turn:.1} {roll:.1} {slip:.1}");
 }
 
 /// "Engage air": enemy fighters far outside the bubble a wingman defends are attacked, and he

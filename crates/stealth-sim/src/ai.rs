@@ -254,7 +254,9 @@ impl Sim {
             } else if let Some((gx, gy)) = self.campaign_goal(i, &u) {
                 x = gx;
                 y = gy;
-                z = if self.campaign_striking(i) {
+                z = if let Some(z) = self.wing_attack_alt(i, &u) {
+                    z
+                } else if self.campaign_striking(i) {
                     crate::campaign::STRIKE_ALT
                 } else {
                     // Well over the mountains ahead (a heavy aircraft climbs slowly).

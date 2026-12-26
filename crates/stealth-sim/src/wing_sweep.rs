@@ -2,7 +2,7 @@
 //! stands or drives round their lead), "engage air" (his aircraft) and "engage target type" (more
 //! of what their lead has targeted, near it: tanks, air defences, trucks, ships, buildings,
 //! aircraft of that kind). A wingman told so goes for one target after the other, the nearest
-//! first and not the ones his mates are after, until there is nothing left in reach or nothing
+//! first and not the ones his mates (or, on "engage ground", their lead) are after, until there is nothing left in reach or nothing
 //! left to attack it with; then he comes back to his station.
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,8 @@ const GROUND_REACH: i32 = 0x500;
 const KIND_REACH: i32 = 0x280;
 /// The lead's designated point is on a target this close to it (1 km).
 const MARKED: i32 = 0x40;
+/// "Engage ground" leaves the lead what is this close to the point he designates (150 m).
+const LEADS_OWN: i32 = 0xA;
 /// Told to engage one kind of aircraft it still fights off any other this close to its lead.
 const SELF_DEFENCE: i32 = 0x100;
 
@@ -78,6 +80,9 @@ enum Prey {
     Unit(usize),
     Object(usize),
 }
+
+/// What a lead has targeted ([`Sim::lead_target`]).
+type LeadAim = (Option<usize>, Option<usize>, Option<(i32, i32)>);
 
 struct Candidate {
     prey: Prey,
@@ -184,8 +189,17 @@ impl Sim {
         })
     }
 
-    /// The next ground target of flight unit `i`, wingman `w`.
-    fn sweep_next(&self, i: usize, w: &Wing, sweep: Sweep) -> Next {
+    /// `prey` is what the lead has locked or designated himself (`lead_target`): his to attack.
+    fn prey_of_lead(&self, prey: &Candidate, lead: LeadAim) -> bool {
+        let (_, object, point) = lead;
+        match prey.prey {
+            Prey::Object(o) if object == Some(o) => true,
+            _ => point.is_some_and(|p| approx(prey.at.0 - p.0, prey.at.1 - p.1) < LEADS_OWN),
+        }
+    }
+
+    /// The next ground target of flight unit `i`, wingman `w`, whose lead aims at `lead`.
+    fn sweep_next(&self, i: usize, w: &Wing, sweep: Sweep, lead: LeadAim) -> Next {
         let found = self.sweep_finds(w, sweep);
         if found.is_empty() {
             return Next::Clear;
@@ -198,6 +212,7 @@ impl Sim {
             .filter(|c| harm(c) || w.ground > 0)
             .inspect(|_| able = true)
             .filter(|c| !self.prey_taken(w, c.prey))
+            .filter(|c| sweep != Sweep::Ground || !self.prey_of_lead(c, lead))
             .min_by_key(|c| approx(c.at.0 - u.x, c.at.1 - u.y));
         match best {
             Some(c) => {
@@ -213,7 +228,8 @@ impl Sim {
     /// the next (true), or, with nothing left to do, drops the order.
     pub(crate) fn sweep_ground(&mut self, i: usize, w: &mut Wing) -> bool {
         let Some(sweep) = w.sweep.filter(|s| !s.air()) else { return false };
-        match self.sweep_next(i, w, sweep) {
+        let lead = self.lead_target(w.lead);
+        match self.sweep_next(i, w, sweep, lead) {
             Next::Attack(c, harm) => {
                 w.order = if harm { WingOrder::Sams } else { WingOrder::Engage };
                 self.attack_prey(i, &c, harm, w.order);
@@ -235,15 +251,16 @@ impl Sim {
         let Some(cs) = self.campaign.as_mut() else { return };
         let Some(Some(f)) = cs.flights.get_mut(i) else { return };
         match c.prey {
-            // Bombs on a radar site without an anti-radiation missile.
-            Prey::Object(_) => f.iron = c.radar && !harm,
+            Prey::Object(_) => {}
             Prey::Unit(k)
                 if harm || TargetKind::of(self.units[k].kind) == TargetKind::Structure =>
             {
                 f.strike = Some(k as i32);
                 f.strike_aaa = true;
                 f.strike_unit = false;
-                f.iron = !harm;
+                if let Some(w) = f.wing.as_mut().filter(|_| !harm) {
+                    w.shot = w.ground_shot(true);
+                }
             }
             Prey::Unit(k) => cs.cas_units.push((f.tag, vec![k as u16])),
         }
@@ -323,7 +340,8 @@ impl Sim {
                 return WingReply::NoTarget;
             }
         } else {
-            match self.sweep_next(i, w, sweep) {
+            let aim = self.lead_target(lead);
+            match self.sweep_next(i, w, sweep, aim) {
                 Next::Clear => return WingReply::NoTarget,
                 Next::Winchester => return WingReply::Winchester,
                 Next::Attack(..) | Next::Wait => {}
