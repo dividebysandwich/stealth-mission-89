@@ -56,12 +56,13 @@ WELD_M = 0.0005
 # The imported model (Blender's frame: nose towards +y, right towards +x, z up). Its parts by
 # the groups (empties) they hang from: the gear (the groups the gear animation moves: the nose
 # leg, the main legs, the doors), the stores (an AMRAAM on each outer pylon, three Brimstones on
-# each middle one), the engines' turbine discs (cylinders whose aft caps sit at the nozzles'
-# throats).
+# each middle one).
 GEAR_GROUPS = {"group13", "group16", "group18", "cuboid_selection", "cuboid_selection2", "cuboid_selection3",
                "cuboid_selection4", "cuboid_selection5"}
 STORE_GROUPS = {"group9", "group11"}
-TURBINE_GROUP = "group12"
+# The engines' turbine discs: the flat black faces up inside the nozzles (their axes' x and z, and
+# how far the discs lie behind the nose tip: m), facing aft.
+TURBINE = (0.484, 0.027, 15.331)
 # Materials: the canopy's glass; the decals (alpha-masked crosses and stencils over the skin,
 # left out).
 GLASS_MATERIAL = "Material_5"
@@ -134,7 +135,7 @@ def inside(lo, hi, box):
 
 def exterior(path):
     """The model in the game frame: the airframe (bmesh, roles), the gear's faces [(points,
-    role)] and the turbine faces' count."""
+    role)]."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=path)
     obs = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -193,13 +194,6 @@ def exterior(path):
                   and min(abs(lo.x), abs(hi.x)) > PYLON_OUT):
                 drop.update(isl)
                 counts["pylons"] += 1
-        # The turbine discs: the cylinders' aft caps.
-        if TURBINE_GROUP in groups:
-            back = min(v.co.y for v in part.verts)
-            for f in part.faces:
-                if all(abs(v.co.y - back) < 0.01 for v in f.verts):
-                    rl[f] = FLAME
-                    counts["turbine"] += 1
         verts = {v: bm.verts.new(frame(v.co)) for v in part.verts}
         for f in part.faces:
             if f in drop:
@@ -220,6 +214,14 @@ def exterior(path):
     for f in bm.faces:
         roles.setdefault(f, BODY)
     bm.normal_update()
+    x, z, s = TURBINE
+    for f in bm.faces:
+        if (f.normal.y < -0.9 and all(abs(v.co.y + s) < 0.02 for v in f.verts)
+                and all(math.hypot(abs(v.co.x) - x, v.co.z - z) < 0.25 for v in f.verts)):
+            roles[f] = FLAME
+            counts["turbine"] += 1
+    print("turbine disc faces:", counts["turbine"])
+    assert counts["turbine"], "no turbine discs inside the nozzles"
     return bm, roles, gear
 
 
@@ -478,7 +480,7 @@ HUD_SOURCE = "HUD"
 PAINTS = (("typhoon_light", (0.34, 0.35, 0.36)), ("typhoon_grey", (0.21, 0.22, 0.23)),
           ("typhoon_dark", (0.10, 0.105, 0.11)), ("yellow", (0.80, 0.60, 0.05)))
 # The median luminance (sRGB) a face's picture is light (over the first) or mid grey (the second).
-LIGHT, MID = 0.55, 0.33
+PANEL_LIGHT, PANEL_MID = 0.55, 0.33
 # Rounds of evening the paints out with the faces round (the picture is mottled with dirt).
 SMOOTHING = 2
 
@@ -515,7 +517,7 @@ def face_paints(me, path):
             paint.append(3)
         else:
             m = np.median(lum)
-            paint.append(0 if m > LIGHT else 1 if m > MID else 2)
+            paint.append(0 if m > PANEL_LIGHT else 1 if m > PANEL_MID else 2)
     bpy.data.images.remove(img)
     bm = bmesh.new()
     bm.from_mesh(me)

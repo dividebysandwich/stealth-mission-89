@@ -3537,6 +3537,8 @@ TYPHOON_PAINTS = {232: TYPHOON_GREY, 226: TYPHOON_MID, 235: DARK, 239: BLACK, 14
 TYPHOON_LIFT = 2.3018
 # The afterburner plume's length behind each nozzle (m).
 TYPHOON_PLUME = 3.8
+# The nozzles' inner radius at their exits (m; src/aircraft.rs `TYPHOON.nozzle_radius`).
+TYPHOON_NOZZLE = 0.25
 
 
 def typhoon():
@@ -3544,16 +3546,15 @@ def typhoon():
         return modelled(TYPHOON_BLEND, name, TYPHOON_PAINTS)
     g = load("typhoon_body")
     gear = load("typhoon_gear")
-    # The engines' glowing turbine discs at the nozzles' throats (the source paints them FLAME):
-    # a plume from each out of its nozzle (the tail's aftmost point) and on behind it.
+    # The engines' glowing turbine discs up inside the nozzles (the source paints them FLAME): on
+    # each one's axis a plume out of the nozzle's exit (the tail's aftmost point), as `flame`'s.
     fl = Geo()
     tail = min(p.y for pts, _ in g.faces for p in pts)
     for sx in (-1, 1):
         face_pts = [p for pts, paint in g.faces if paint == FLAME for p in pts if p.x * sx > 0]
         c = sum(face_pts, Vector()) / len(face_pts)
-        r = max((Vector((p.x, 0, p.z)) - Vector((c.x, 0, c.z))).length for p in face_pts)
-        fl.add(frustum(tuple(c + Vector((0, 0.1, 0))), (c.x, tail - TYPHOON_PLUME, c.z), r * 0.9, 0.06,
-                       FLAME, n=8, r0b=r * 0.4, r1b=0.04))
+        fl.add(frustum((c.x, tail + 0.3, c.z), (c.x, tail - TYPHOON_PLUME, c.z), TYPHOON_NOZZLE * 0.85, 0.06,
+                       FLAME, n=8, r0b=TYPHOON_NOZZLE * 0.85, r1b=0.04))
     # The nav lights on the wingtip pods' fronts.
     span = max(p.x for pts, _ in g.faces for p in pts)
     tips = [p for pts, _ in g.faces for p in pts if p.x > span - 0.03]

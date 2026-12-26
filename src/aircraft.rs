@@ -1390,10 +1390,10 @@ static TYPHOON: AircraftSpec = AircraftSpec {
     muzzle: Some(typhoon_point(0.97, 5.9, -0.35)),
     sight: None,
     // The nozzles' exits: the rings at the tail's end of typhoon.blend's airframe (x 0.194..0.774,
-    // z -0.263..0.316 each side), the plume a little inside their outer lip.
+    // z -0.263..0.316 each side), the plume inside their inner lip.
     exhaust: typhoon_point(0.0, 15.96, 0.027),
     nozzles: &[typhoon_point(0.484, 15.96, 0.027), typhoon_point(-0.484, 15.96, 0.027)],
-    nozzle_radius: 0.27,
+    nozzle_radius: 0.25,
     nozzle_rect: None,
     swing_wing: false,
     vtol: false,
