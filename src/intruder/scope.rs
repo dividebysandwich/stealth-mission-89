@@ -248,7 +248,7 @@ fn ground_map(c: &mut Canvas, s: &Scene, range: f32, amti: bool) {
     // only what moves.
     for ret in &radar.returns {
         let p = match ret.target {
-            RadarTarget::Unit(_) => polar(ret.east, ret.north),
+            RadarTarget::Unit(_) if !amti || radar.moves(ret.target) => polar(ret.east, ret.north),
             RadarTarget::Object(_) if !amti => polar(ret.east, ret.north),
             _ => None,
         };

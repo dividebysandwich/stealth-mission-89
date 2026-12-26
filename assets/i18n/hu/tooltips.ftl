@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS gömb: oldalról, felülről vagy elölről
 tip-cmd-rcs-filter = RCS gömb: minden radar, amely besugározza, vagy csak a követők
 tip-cmd-gm-standby = Radar készenlétben / sugároz
 tip-cmd-gm-sar = SAR: részletes radarkép a talajról a kurzornál (újra: nagyítás, majd vissza a földtérképre)
+tip-cmd-gm-moving = GMT: csak a mozgó járművek és hajók (újra: vissza a földtérképre)
 tip-cmd-fcr = Levegő-levegő radar (FCR)
 tip-cmd-fcr-range-up = FCR hatótáv nagyobb
 tip-cmd-fcr-range-down = FCR hatótáv kisebb

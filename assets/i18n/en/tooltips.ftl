@@ -190,6 +190,7 @@ tip-cmd-rcs-view = RCS globe: seen from the side, above or ahead
 tip-cmd-rcs-filter = RCS globe: all radars painting the aircraft, or only those tracking it
 tip-cmd-gm-standby = Radar standby / transmit
 tip-cmd-gm-sar = SAR: detailed radar picture of the ground at the cursor (again: zoom in, then back to the ground map)
+tip-cmd-gm-moving = GMT: only moving vehicles and ships (again: back to the ground map)
 tip-cmd-fcr = Air-to-air radar (FCR)
 tip-cmd-fcr-range-up = FCR range up
 tip-cmd-fcr-range-down = FCR range down

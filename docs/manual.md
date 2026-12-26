@@ -2512,7 +2512,7 @@ every mode. With the classic avionics every weapon can be selected and fired in 
 | SMS | WPN, ORD, SEL, CCIP / CCRP | Stores (WPN): the inventory by station, mirrored pairs on one row, the selected store highlighted, the bombsight mode and the **release program** down the sides: RP+ / RP- set how many bombs one release drops (1-4, a *ripple*), SPC+ / SPC- the spacing between their impacts (25-500 ft, 100 by default). ORD: the mission orders. |
 | HSI | WP-, WP+ | Horizontal situation indicator (chapter 4.11). |
 | FCR | CRM / STBY, RWS, SOI; range, scan width, bars down the left, elevation down the right | The A-A radar's B-scope (chapter 5.5). |
-| GM | GM / STBY, RNG-, range, RNG+, SOI | The ground map radar (chapter 5.5). |
+| GM | GM / STBY, RNG-, range, RNG+, SOI; SAR and GMT down the left | The ground map radar (chapter 5.5). |
 
 **Sensor of interest (SOI).** The HSD, HARM display or TGP with the white frame is the SOI (its
 SOI button, or Alt S to move it). Its cursor moves with the **sensor/cursor slew** controls:
@@ -2813,6 +2813,14 @@ Lock a return with the cursor to make it your target: the pod (TGP) looks at it,
 use it as they would any other lock. The GM is the way to find targets at night, in
 cloud or beyond the pod's reach. Map the area from a distance, lock what you find, then put the
 radar in standby for the run-in.
+
+### Moving targets (GMT)
+
+**GMT** (left side of the GM page, along the bottom on the F-15E) switches the ground map to **ground
+moving target** mode, and back again. The radar then drops everything that stands still, the ground
+included: the scope is black but for a green mark on each vehicle under way and each ship under way.
+A column that halts disappears after a few seconds. The marks are locked like any other return. Hills
+still hide what is behind them. GMT and SAR exclude each other: switching one on ends the other.
 
 ---
 

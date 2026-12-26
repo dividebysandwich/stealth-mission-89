@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS-Globus: von der Seite, von oben oder von vorn
 tip-cmd-rcs-filter = RCS-Globus: alle Radare, die das Flugzeug erfassen, oder nur die verfolgenden
 tip-cmd-gm-standby = Radar Bereitschaft / Senden
 tip-cmd-gm-sar = SAR: detailliertes Radarbild des Bodens am Cursor (erneut: vergrößern, dann zurück zur Bodenkarte)
+tip-cmd-gm-moving = GMT: nur fahrende Fahrzeuge und Schiffe (erneut: zurück zur Bodenkarte)
 tip-cmd-fcr = Luft-Luft-Radar (FCR)
 tip-cmd-fcr-range-up = FCR-Reichweite größer
 tip-cmd-fcr-range-down = FCR-Reichweite kleiner

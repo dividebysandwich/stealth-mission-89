@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS gaublys: iš šono, iš viršaus arba iš priekio
 tip-cmd-rcs-filter = RCS gaublys: visi jį švitinantys radarai arba tik sekantys
 tip-cmd-gm-standby = Radaras budėjimo režimu / spinduliuoja
 tip-cmd-gm-sar = SAR: detalus žemės radaro vaizdas ties žymekliu (dar kartą: priartinti, tada atgal į žemės žemėlapį)
+tip-cmd-gm-moving = GMT: tik judančios transporto priemonės ir laivai (dar kartą: atgal į žemės žemėlapį)
 tip-cmd-fcr = Oras–oras radaras (FCR)
 tip-cmd-fcr-range-up = FCR nuotolis didesnis
 tip-cmd-fcr-range-down = FCR nuotolis mažesnis

@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS-bol: van opzij, van boven of van voren
 tip-cmd-rcs-filter = RCS-bol: alle radars die het toestel aanstralen, of alleen die het volgen
 tip-cmd-gm-standby = Radar stand-by / zenden
 tip-cmd-gm-sar = SAR: gedetailleerd radarbeeld van de grond bij de cursor (nogmaals: inzoomen, daarna terug naar de grondkaart)
+tip-cmd-gm-moving = GMT: alleen rijdende voertuigen en varende schepen (nogmaals: terug naar de grondkaart)
 tip-cmd-fcr = Lucht-luchtradar (FCR)
 tip-cmd-fcr-range-up = FCR-bereik groter
 tip-cmd-fcr-range-down = FCR-bereik kleiner

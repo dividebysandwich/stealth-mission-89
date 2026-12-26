@@ -512,7 +512,11 @@ fn aa_radar(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, s
 fn ag_radar(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>, soi: bool) {
     avionics::draw_gm(p, c, ac, soi);
     let av = &p.state.av;
-    let mode = if av.sar.is_some() { "HRM" } else { "RBM" };
+    let mode = match (av.sar.is_some(), av.gmt) {
+        (true, _) => "HRM",
+        (false, true) => "GMT",
+        (false, false) => "RBM",
+    };
     let beam = p.radar.as_deref().filter(|r| r.on).map(|r| r.beam.to_degrees().round() as i32);
     let az = beam.map_or("AZ ---".to_string(), |b| {
         format!("AZ {:03}{}", b.abs(), if b < 0 { "L" } else { "R" })

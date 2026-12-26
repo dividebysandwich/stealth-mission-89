@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Globo RCS: visto de lado, de cima ou de frente
 tip-cmd-rcs-filter = Globo RCS: todos os radares que o iluminam ou só os que o rastreiam
 tip-cmd-gm-standby = Radar em espera / transmitindo
 tip-cmd-gm-sar = SAR: imagem de radar detalhada do solo no cursor (de novo: ampliar, depois voltar ao mapa do solo)
+tip-cmd-gm-moving = GMT: só veículos e navios em movimento (de novo: voltar ao mapa do solo)
 tip-cmd-fcr = Radar ar-ar (FCR)
 tip-cmd-fcr-range-up = Alcance do FCR maior
 tip-cmd-fcr-range-down = Alcance do FCR menor

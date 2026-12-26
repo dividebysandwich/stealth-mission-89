@@ -172,6 +172,7 @@ tip-cmd-rcs-view = Glóbus RCS: pohled z boku, shora nebo zepředu
 tip-cmd-rcs-filter = Glóbus RCS: všechny radary, které letadlo ozařují, nebo jen sledující
 tip-cmd-gm-standby = Radar v pohotovosti / vysílá
 tip-cmd-gm-sar = SAR: podrobný radarový snímek terénu u kurzoru (znovu: přiblížit, pak zpět na mapu terénu)
+tip-cmd-gm-moving = GMT: jen pohybující se vozidla a lodě (znovu: zpět na mapu terénu)
 tip-cmd-fcr = Radar vzduch-vzduch (FCR)
 tip-cmd-fcr-range-up = Dosah FCR větší
 tip-cmd-fcr-range-down = Dosah FCR menší

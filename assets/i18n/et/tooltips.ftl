@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS gloobus: küljelt, ülalt või eest
 tip-cmd-rcs-filter = RCS gloobus: kõik lennukit kiiritavad radarid või ainult jälgivad
 tip-cmd-gm-standby = Radar ooterežiimil / kiirgab
 tip-cmd-gm-sar = SAR: üksikasjalik radaripilt maapinnast kursori kohal (uuesti: suurenda, seejärel tagasi maakaardile)
+tip-cmd-gm-moving = GMT: ainult liikuvad sõidukid ja laevad (uuesti: tagasi maakaardile)
 tip-cmd-fcr = Õhk-õhk-radar (FCR)
 tip-cmd-fcr-range-up = FCR-i ulatus suuremaks
 tip-cmd-fcr-range-down = FCR-i ulatus väiksemaks

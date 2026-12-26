@@ -170,6 +170,7 @@ tip-cmd-rcs-view = RCS 球：侧视、俯视或前视
 tip-cmd-rcs-filter = RCS 球：所有照射雷达或仅跟踪雷达
 tip-cmd-gm-standby = 雷达待机 / 发射
 tip-cmd-gm-sar = SAR：光标处地面的精细雷达图像（再按：放大，之后返回地面地图）
+tip-cmd-gm-moving = GMT：仅显示移动中的车辆和舰船（再按：返回地面地图）
 tip-cmd-fcr = 空对空雷达 (FCR)
 tip-cmd-fcr-range-up = FCR 距离增大
 tip-cmd-fcr-range-down = FCR 距离减小

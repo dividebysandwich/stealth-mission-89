@@ -172,6 +172,7 @@ tip-cmd-rcs-view = Globu RCS: mill-ġenb, minn fuq jew minn quddiem
 tip-cmd-rcs-filter = Globu RCS: ir-radars kollha li jarawh, jew dawk li qed isegwuh biss
 tip-cmd-gm-standby = Radar fuq standby / jittrasmetti
 tip-cmd-gm-sar = SAR: stampa tar-radar dettaljata tal-art fil-cursor (darba oħra: żum, imbagħad lura għall-mappa tal-art)
+tip-cmd-gm-moving = GMT: vetturi u vapuri li jiċċaqilqu biss (darba oħra: lura għall-mappa tal-art)
 tip-cmd-fcr = Radar arja-arja (FCR)
 tip-cmd-fcr-range-up = Medda tal-FCR akbar
 tip-cmd-fcr-range-down = Medda tal-FCR iżgħar

@@ -172,6 +172,7 @@ tip-cmd-rcs-view = Bola RCS: dari samping, atas, atau depan
 tip-cmd-rcs-filter = Bola RCS: semua radar yang menyorot, atau hanya yang melacak
 tip-cmd-gm-standby = Radar siaga / memancar
 tip-cmd-gm-sar = SAR: gambar radar terperinci dari daratan di kursor (lagi: perbesar, lalu kembali ke peta darat)
+tip-cmd-gm-moving = GMT: hanya kendaraan dan kapal yang bergerak (lagi: kembali ke peta darat)
 tip-cmd-fcr = Radar udara ke udara (FCR)
 tip-cmd-fcr-range-up = Jangkauan FCR naik
 tip-cmd-fcr-range-down = Jangkauan FCR turun

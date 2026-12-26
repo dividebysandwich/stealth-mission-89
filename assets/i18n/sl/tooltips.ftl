@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Krogla RCS: od strani, od zgoraj ali od spredaj
 tip-cmd-rcs-filter = Krogla RCS: vsi radarji, ki ga osvetljujejo, ali le tisti, ki ga sledijo
 tip-cmd-gm-standby = Radar v pripravljenosti / oddaja
 tip-cmd-gm-sar = SAR: podrobna radarska slika tal pri kazalcu (znova: povečaj, nato nazaj na zemljevid tal)
+tip-cmd-gm-moving = GMT: samo premikajoča se vozila in ladje (znova: nazaj na zemljevid tal)
 tip-cmd-fcr = Radar zrak-zrak (FCR)
 tip-cmd-fcr-range-up = Doseg FCR večji
 tip-cmd-fcr-range-down = Doseg FCR manjši

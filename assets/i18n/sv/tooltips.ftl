@@ -171,6 +171,7 @@ tip-cmd-rcs-view = RCS-glob: från sidan, ovanifrån eller framifrån
 tip-cmd-rcs-filter = RCS-glob: alla radarer som belyser flygplanet, eller bara de som följer det
 tip-cmd-gm-standby = Radar i beredskap / sänder
 tip-cmd-gm-sar = SAR: detaljerad radarbild av marken vid markören (igen: zooma in, sedan tillbaka till markkartan)
+tip-cmd-gm-moving = GMT: endast fordon och fartyg i rörelse (igen: tillbaka till markkartan)
 tip-cmd-fcr = Luft-till-luft-radar (FCR)
 tip-cmd-fcr-range-up = FCR-räckvidd upp
 tip-cmd-fcr-range-down = FCR-räckvidd ned

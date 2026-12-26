@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Cruinneog RCS: ón taobh, ón mbarr nó ón tosach
 tip-cmd-rcs-filter = Cruinneog RCS: gach radar á soilsiú nó iad siúd atá á rianú amháin
 tip-cmd-gm-standby = Radar ar fuireachas / ag tarchur
 tip-cmd-gm-sar = SAR: pictiúr radair mionsonraithe den talamh ag an gcúrsóir (arís: zúmáil isteach, ansin ar ais chuig an léarscáil talún)
+tip-cmd-gm-moving = GMT: feithiclí agus longa atá ag gluaiseacht amháin (arís: ar ais chuig an léarscáil talún)
 tip-cmd-fcr = Radar aer go haer (FCR)
 tip-cmd-fcr-range-up = Raon FCR suas
 tip-cmd-fcr-range-down = Raon FCR síos

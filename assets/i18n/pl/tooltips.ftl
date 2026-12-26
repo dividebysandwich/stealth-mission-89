@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Globus RCS: z boku, z góry lub z przodu
 tip-cmd-rcs-filter = Globus RCS: wszystkie radary oświetlające samolot lub tylko śledzące
 tip-cmd-gm-standby = Radar w gotowości / nadaje
 tip-cmd-gm-sar = SAR: szczegółowy obraz radarowy terenu pod kursorem (ponownie: przybliż, potem powrót do mapy terenu)
+tip-cmd-gm-moving = GMT: tylko poruszające się pojazdy i okręty (ponownie: powrót do mapy terenu)
 tip-cmd-fcr = Radar powietrze-powietrze (FCR)
 tip-cmd-fcr-range-up = Zasięg FCR większy
 tip-cmd-fcr-range-down = Zasięg FCR mniejszy

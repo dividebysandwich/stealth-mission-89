@@ -417,6 +417,7 @@ fn cmd_text(c: MfdCmd) -> String {
         MfdCmd::GmRange(..=0) => "tip-cmd-gm-range-down",
         MfdCmd::RadarStandby => "tip-cmd-gm-standby",
         MfdCmd::GmSar => "tip-cmd-gm-sar",
+        MfdCmd::GmMoving => "tip-cmd-gm-moving",
         MfdCmd::FcrRange(1..) => "tip-cmd-fcr-range-up",
         MfdCmd::FcrRange(..=0) => "tip-cmd-fcr-range-down",
         MfdCmd::RcsRange(1..) => "tip-cmd-rcs-range-up",

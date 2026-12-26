@@ -412,6 +412,8 @@ pub enum MfdCmd {
     RadarStandby,
     /// The ground map's SAR mode: on at the cursor, its next zoom level, off after the third.
     GmSar,
+    /// The ground map's moving target mode (GMT) on or off.
+    GmMoving,
     /// The A-A radar's range a step out (+) or in (-).
     FcrRange(i8),
     /// The RCS page's range a step out (+) or in (-), from AUTO.
@@ -671,6 +673,7 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
         | MfdCmd::HarmFilter
         | MfdCmd::RadarStandby
         | MfdCmd::GmSar
+        | MfdCmd::GmMoving
         | MfdCmd::FcrAz
         | MfdCmd::FcrBars
         | MfdCmd::FcrElevation(_) => Action::Maps,

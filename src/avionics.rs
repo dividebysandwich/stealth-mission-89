@@ -496,6 +496,8 @@ pub struct AvionicsState {
     pub radar_standby: bool,
     /// The ground map's SAR mode (None: the ordinary ground map).
     pub sar: Option<Sar>,
+    /// The ground map's moving target mode (GMT): only what moves shows.
+    pub gmt: bool,
     /// The ground map's cursor (display pixels) and the view it was last placed in (it stays
     /// on its ground point).
     pub gm_cursor: Vec2,
@@ -864,6 +866,7 @@ impl Default for AvionicsState {
             gm_range: 2,
             radar_standby: false,
             sar: None,
+            gmt: false,
             gm_cursor: centre - Vec2::Y * 20.0,
             gm_view: None,
             gm_page: None,
@@ -1680,6 +1683,13 @@ pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
                 Some(s) if s.level < 3 => Some(Sar { level: s.level + 1, ..s }),
                 Some(_) => None,
             };
+            av.gmt = false;
+            av.gm_view = None;
+        }
+        // The moving target mode is of the wide map, not of the SAR's patch.
+        MfdCmd::GmMoving => {
+            av.gmt = !av.gmt;
+            av.sar = None;
             av.gm_view = None;
         }
         MfdCmd::FcrRange(d) => {
@@ -1888,10 +1898,15 @@ pub(crate) fn page_osb(
             false,
         ),
         (Format::Gm, 0) => (
-            if av.radar_standby { "STBY" } else { "GM" },
+            match (av.radar_standby, av.gmt) {
+                (true, _) => "STBY",
+                (false, true) => "GMT",
+                (false, false) => "GM",
+            },
             Cmd(MfdCmd::RadarStandby),
             av.radar_standby,
         ),
+        (Format::Gm, 11) => ("GMT", Cmd(MfdCmd::GmMoving), av.gmt),
         (Format::Gm, 10) => (
             match av.sar.map(|s| s.level) {
                 None => "SAR",
@@ -3149,6 +3164,16 @@ fn gm_symbols(p: &MfdParams, c: &mut Canvas, view: HsdView) {
     let av = &p.state.av;
     let (o, r) = (view.origin, view.radius);
     let half = crate::ground_radar::SCAN_HALF;
+    // The moving targets the beam painted, over their faint returns.
+    if let Some(radar) = p.radar.as_deref().filter(|r| r.on && av.gmt && av.sar_view().is_none()) {
+        for ret in &radar.returns {
+            let q = view.to_screen(ret.east / WU, ret.north / WU);
+            let d = q - o;
+            if av.f35() || d.length() <= r && d.y < 0.0 && d.x.abs() <= -d.y * half.tan() {
+                c.fill_rect(q.x.round() as i32 - 1, q.y.round() as i32 - 1, 3, 3, GREEN);
+            }
+        }
+    }
     // The steerpoints (the current one ringed).
     // (The SAR picture's square, else the scope's wedge.)
     let sar = av.sar_view().is_some();

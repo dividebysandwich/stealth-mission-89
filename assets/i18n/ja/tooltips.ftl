@@ -172,6 +172,7 @@ tip-cmd-rcs-view = RCS 球：側方・上方・前方から表示
 tip-cmd-rcs-filter = RCS 球：照射中の全レーダーか追尾中のみ
 tip-cmd-gm-standby = レーダー スタンバイ / 送信
 tip-cmd-gm-sar = SAR：カーソル位置の地表の詳細レーダー画像（再度押す：拡大、その後地上マップに戻る）
+tip-cmd-gm-moving = GMT：移動中の車両と艦船のみ（再度押す：地上マップに戻る）
 tip-cmd-fcr = 空対空レーダー (FCR)
 tip-cmd-fcr-range-up = FCRレンジを上げる
 tip-cmd-fcr-range-down = FCRレンジを下げる

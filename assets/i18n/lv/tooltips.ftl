@@ -171,6 +171,7 @@ tip-cmd-rcs-view = RCS globuss: no sāniem, no augšas vai no priekšas
 tip-cmd-rcs-filter = RCS globuss: visi radari, kas to apstaro, vai tikai sekojošie
 tip-cmd-gm-standby = Radars gaidīšanas režīmā / raida
 tip-cmd-gm-sar = SAR: detalizēts zemes radara attēls pie kursora (vēlreiz: tuvināt, pēc tam atpakaļ uz zemes karti)
+tip-cmd-gm-moving = GMT: tikai kustībā esoši transportlīdzekļi un kuģi (vēlreiz: atpakaļ uz zemes karti)
 tip-cmd-fcr = Gaiss–gaiss radars (FCR)
 tip-cmd-fcr-range-up = FCR darbības attālums lielāks
 tip-cmd-fcr-range-down = FCR darbības attālums mazāks

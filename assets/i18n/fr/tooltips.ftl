@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Globe RCS : vu de côté, de dessus ou de face
 tip-cmd-rcs-filter = Globe RCS : tous les radars qui l'illuminent ou seulement ceux qui le poursuivent
 tip-cmd-gm-standby = Radar en veille / en émission
 tip-cmd-gm-sar = SAR : image radar détaillée du sol au curseur (encore : zoom, puis retour à la carte sol)
+tip-cmd-gm-moving = GMT : seulement les véhicules et navires en mouvement (encore : retour à la carte sol)
 tip-cmd-fcr = Radar air-air (FCR)
 tip-cmd-fcr-range-up = Portée FCR plus grande
 tip-cmd-fcr-range-down = Portée FCR plus petite

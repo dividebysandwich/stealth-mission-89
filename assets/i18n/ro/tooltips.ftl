@@ -171,6 +171,7 @@ tip-cmd-rcs-view = Glob RCS: din lateral, de sus sau din față
 tip-cmd-rcs-filter = Glob RCS: toate radarele care îl iluminează sau doar cele care îl urmăresc
 tip-cmd-gm-standby = Radar în așteptare / emite
 tip-cmd-gm-sar = SAR: imagine radar detaliată a solului la cursor (din nou: mărește, apoi înapoi la harta solului)
+tip-cmd-gm-moving = GMT: doar vehicule și nave în mișcare (din nou: înapoi la harta solului)
 tip-cmd-fcr = Radar aer-aer (FCR)
 tip-cmd-fcr-range-up = Rază FCR mai mare
 tip-cmd-fcr-range-down = Rază FCR mai mică

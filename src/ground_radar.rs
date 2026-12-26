@@ -106,7 +106,7 @@ impl Return {
 }
 
 /// What a return is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RadarTarget {
     /// A world object (site, ship, base or landmark): `Sim::objects` index.
     Object(usize),
@@ -179,7 +179,24 @@ pub struct GroundRadar {
     held: Option<Held>,
     /// The resolution factor (`fine_for`): 1 the older radars' picture.
     fine: usize,
+    /// Ground moving target mode: only what moves is painted, the ground's return is dropped.
+    gmt: bool,
+    /// What the radar's processor last measured of the vehicles and ships.
+    motion: std::collections::HashMap<RadarTarget, Motion>,
 }
+
+/// A target's last measured place, and the seconds since it last moved (None: it has not).
+#[derive(Clone, Copy)]
+struct Motion {
+    at: DVec2,
+    still: Option<f32>,
+}
+
+/// A target that has not moved for this long (s) stands still. (A ship's place is known to a
+/// map unit, 15.6 m: two seconds of its way.)
+const STILL_S: f32 = 4.0;
+/// Further than this (m) from one frame to the next is another target in the same slot.
+const JUMP_M: f64 = 250.0;
 
 /// The picture as the last whole pass left it: `grid` round `anchor` in cells `cell` across.
 struct Held {
@@ -508,6 +525,8 @@ impl Default for GroundRadar {
             whole: false,
             held: None,
             fine: 1,
+            gmt: false,
+            motion: default(),
         }
     }
 }
@@ -538,6 +557,39 @@ impl GroundRadar {
             self.clear();
             self.grid = vec![0; self.side() * self.side()];
         }
+    }
+
+    /// Switches the ground moving target mode on or off: the other one's picture goes.
+    pub fn set_gmt(&mut self, gmt: bool) {
+        if gmt != self.gmt {
+            self.gmt = gmt;
+            self.clear();
+        }
+    }
+
+    /// Measures the candidates' motion over the last `dt` seconds.
+    pub fn track(&mut self, dt: f32, candidates: &[Candidate]) {
+        for m in self.motion.values_mut() {
+            m.still = m.still.map(|s| s + dt);
+        }
+        for c in candidates {
+            if matches!(c.target, RadarTarget::Tile(..)) {
+                continue;
+            }
+            let at = DVec2::new(c.east, c.north);
+            let m = self.motion.entry(c.target).or_insert(Motion { at, still: None });
+            let d = m.at.distance(at);
+            // (A vehicle creeping counts once it has gone a metre.)
+            if d > 1.0 {
+                m.at = at;
+                m.still = (d < JUMP_M).then_some(0.0);
+            }
+        }
+    }
+
+    /// The target is on the move.
+    pub fn moves(&self, target: RadarTarget) -> bool {
+        self.motion.get(&target).is_some_and(|m| m.still.is_some_and(|s| s < STILL_S))
     }
 
     /// Picture cells along a side.
@@ -733,7 +785,8 @@ impl GroundRadar {
             before[b] = sight;
             let shadow = angle < sight;
             sight = sight.max(angle);
-            if shadow {
+            // (What stands still has no Doppler: the moving target mode drops it.)
+            if shadow || self.gmt {
                 continue;
             }
             // The local surface's normal against the way to the radar.
@@ -770,6 +823,9 @@ impl GroundRadar {
         let step = self.ray_step();
         let mut seen = Vec::new();
         for c in candidates {
+            if self.gmt && !self.moves(c.target) {
+                continue;
+            }
             let v = DVec2::new(c.east, c.north) - own;
             let d = v.length();
             if d >= range || d < bin {
@@ -1284,6 +1340,9 @@ fn sweep(
     let heading = a.euler().0;
     radar.whole = state.av.f35();
     radar.set_fine(fine_for(settings.aircraft));
+    // (The A-6 has its own AMTI switch, the F-4E none.)
+    radar.set_gmt(state.av.gmt && !state.av.bare && intruder.is_none());
+    radar.track(time.delta_secs(), &found);
     radar.scan(time.delta_secs(), own, pos.0.y as f32, heading, range, &ground, &found);
     // The SAR mode: a patch just switched on is placed under the cursor, its picture painted;
     // then it follows the ground lock and the aircraft.
@@ -1371,6 +1430,41 @@ mod tests {
         }
         // Right, left, right, left over 6.7 s at 60 degrees a second across 120.
         assert!(dirs.len() >= 3, "{dirs:?}");
+    }
+
+    /// The moving target mode paints a driving vehicle and nothing of the ground, a parked one
+    /// or a town; one that halts drops off the picture.
+    #[test]
+    fn gmt_shows_only_what_moves() {
+        let mut radar = GroundRadar::default();
+        radar.set_gmt(true);
+        let ground = TestGround { ridge: None, water: None };
+        let at = |east: f64, north: f64, target| Candidate {
+            east,
+            north,
+            height: 3.0,
+            rcs: 14.0,
+            target,
+        };
+        let mut north = 8000.0;
+        let mut run = |radar: &mut GroundRadar, speed: f64| {
+            for _ in 0..600 {
+                north += speed / 60.0;
+                let all = [
+                    at(0.0, north, RadarTarget::Unit(1)),
+                    at(1500.0, 8000.0, RadarTarget::Unit(2)),
+                    at(-1500.0, 8000.0, RadarTarget::Tile(3, 4)),
+                ];
+                radar.track(1.0 / 60.0, &all);
+                radar.scan(1.0 / 60.0, DVec2::ZERO, 1000.0, 0.0, RANGE, &ground, &all);
+            }
+        };
+        run(&mut radar, 10.0);
+        let seen: Vec<_> = radar.returns.iter().map(|r| r.target).collect();
+        assert_eq!(seen, [RadarTarget::Unit(1)]);
+        assert!(mean(&radar, 3000.0, 6000.0) < 0.1);
+        run(&mut radar, 0.0);
+        assert!(radar.returns.is_empty());
     }
 
     #[test]
