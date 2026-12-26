@@ -222,6 +222,11 @@ stay as they are.
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. The spoken ATC's voices, the coop radio's microphone and the *Voice orders* (4.7b). |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
 
+The towns and the country look like their theater: steeples in Europe, onion domes in Ukraine, mosques
+in the deserts, pagodas in Vietnam and Korea; car parks, filling stations, supermarkets and sports
+grounds in and round the towns, grain elevators, greenhouses, haystacks and oil wells outside. The
+buildings among them are solid.
+
 *Scenery distance* sets distant towns from 7 to 30 km and farmland from 24 to 30 km.
 *City-light distance* independently sets street lamps, windows and building beacons from 7 to
 30 km. Both default to 7 km and change in 1 km steps. Detailed buildings and tree distances

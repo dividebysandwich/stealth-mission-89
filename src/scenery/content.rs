@@ -20,6 +20,7 @@ use super::network::{
 };
 use super::projection;
 use super::style::{Style, Tree};
+use super::variety::{self, Look};
 use crate::dots::{GlowKind, GlowTint, glow_word};
 
 /// Block size (metres).
@@ -142,6 +143,7 @@ pub fn build(sc: &Scenery, bx: i32, by: i32, tier: Tier, houses: f64, trees_shar
     let crossed = DISTANT_TREES * trees_share.clamp(0.05, 1.0);
     let f = Frame::new(bx, by, tier.block_size());
     let mut g = Geom::default();
+    let look = sc.style.as_ref().map(|s| s.country.look);
     match tier {
         Tier::Main | Tier::Town => {
             let low = tier == Tier::Town;
@@ -157,9 +159,9 @@ pub fn build(sc: &Scenery, bx: i32, by: i32, tier: Tier, houses: f64, trees_shar
                     if small(b) && (hash(b.seed, 0, 0, 7) % 1000) as f64 >= houses * 1000.0 {
                         continue;
                     }
-                    low_building(b, &f, &mut g);
+                    low_building(b, look, &f, &mut g);
                 } else {
-                    building_mesh(b, &f, &mut g);
+                    building_mesh(b, look, &f, &mut g);
                 }
             }
             power(&sc.net, &f, &mut g, low);
@@ -456,6 +458,26 @@ fn building_glow(net: &Network, b: &Building, f: &Frame, g: &mut Geom, share: f6
                 glow(g, LAMP, GLOW_FLOOD - 3, GlowKind::Flood, GlowTint::Sodium, p);
             }
         }
+        // Lamps over the car parks and shop fronts, the bright canopy of a filling station.
+        Kind::Parking => {
+            if rng.chance((0.45 + 0.4 * density) * share) {
+                let n = (b.l / 20.0).round().max(1.0) as i32;
+                flood_grid(c, along, across, n, 1, 20.0, g);
+            }
+        }
+        Kind::GasStation => {
+            for x in [-0.27, 0.03] {
+                let p = c + along * (b.l * x) + Vec3::Y * 4.4;
+                glow(g, LAMP, GLOW_FLOOD, GlowKind::Flood, GlowTint::Led, p);
+            }
+        }
+        Kind::Shop => {
+            for x in [-0.25, 0.25] {
+                let p = c + along * (b.l * x) + across * (b.w * 0.5 + 1.4) + Vec3::Y * 3.0;
+                glow(g, LAMP, GLOW_SIGN + 2, GlowKind::Lamp, GlowTint::Led, p);
+            }
+        }
+        Kind::Elevator => beacon(g, c + along * (b.l * 0.4) + Vec3::Y * (b.h * 1.35 + 0.5)),
         Kind::Chimney => beacon(g, c + Vec3::Y * (b.h + 0.5)),
         Kind::Mast => {
             beacon(g, c + Vec3::Y * (b.h + 0.5));
@@ -1139,7 +1161,7 @@ pub(super) fn strip(
 }
 
 pub(super) fn building(b: &Building, f: &Frame, g: &mut Geom) {
-    building_mesh(b, f, g);
+    building_mesh(b, None, f, g);
     building_lights(b, f, g);
 }
 
@@ -1215,7 +1237,8 @@ fn tower_mesh(b: &Building, c: Vec3, d: Vec2, g: &mut Geom) {
     }
 }
 
-fn building_mesh(b: &Building, f: &Frame, g: &mut Geom) {
+/// (`look`: how the theater's houses and churches look.)
+fn building_mesh(b: &Building, look: Option<Look>, f: &Frame, g: &mut Geom) {
     let c = f.at(b.p, 0.0);
     let d = dir2(b.dir);
     if b.kind == Kind::Tower {
@@ -1226,6 +1249,10 @@ fn building_mesh(b: &Building, f: &Frame, g: &mut Geom) {
     let mut rng = Rng::new(b.seed);
     let foot = rect(c, d, b.l, b.w);
     match b.kind {
+        Kind::Church if look.is_some_and(|l| variety::church(b, l, c, d, g)) => {}
+        Kind::House if look.is_some_and(|l| variety::house_roof(b, l, c, d, g)) => {
+            walls(b, b.wall, &foot, 0.0, b.h, g);
+        }
         Kind::House | Kind::Apartment | Kind::Shed | Kind::Barn | Kind::Church | Kind::Tower => {
             walls(b, wall_colour(b), &foot, 0.0, b.h, g);
             let rise = match b.kind {
@@ -1237,6 +1264,9 @@ fn building_mesh(b: &Building, f: &Frame, g: &mut Geom) {
                 Roof::Flat => g.cap(b.roof_colour, &foot, b.h),
                 Roof::Gable => g.gable(b.wall, b.roof_colour, &foot, b.h, rise),
                 Roof::Hip => g.hip(b.roof_colour, &foot, b.h, rise * 0.85),
+            }
+            if let (Kind::House, Some(look)) = (b.kind, look) {
+                variety::house(b, look, c, d, g);
             }
             if b.kind == Kind::Church {
                 let t = c - along * (b.l * 0.5 + 3.2);
@@ -1335,6 +1365,7 @@ fn building_mesh(b: &Building, f: &Frame, g: &mut Geom) {
                 -Vec3::Y,
             );
         }
+        _ => variety::mesh(b, c, d, false, g),
     }
 }
 
@@ -1363,7 +1394,7 @@ fn small(b: &Building) -> bool {
 
 /// A building of the town tier: its outline as a box (a gabled roof for the pitched ones),
 /// towers and tanks as prisms, masts as lines; small sheds, windsocks and signs left out.
-fn low_building(b: &Building, f: &Frame, g: &mut Geom) {
+fn low_building(b: &Building, look: Option<Look>, f: &Frame, g: &mut Geom) {
     let c = f.at(b.p, 0.0);
     let d = dir2(b.dir);
     if b.kind == Kind::Tower {
@@ -1372,6 +1403,8 @@ fn low_building(b: &Building, f: &Frame, g: &mut Geom) {
     }
     let foot = rect(c, d, b.l, b.w);
     match b.kind {
+        // (Landmarks: as near.)
+        Kind::Church if look.is_some_and(|l| variety::church(b, l, c, d, g)) => {}
         Kind::House | Kind::Apartment | Kind::Shed | Kind::Barn | Kind::Church | Kind::Tower => {
             if b.l * b.w < 30.0 {
                 return;
@@ -1420,6 +1453,7 @@ fn low_building(b: &Building, f: &Frame, g: &mut Geom) {
             g.spire(b.roof_colour, &ring(c, 5.0, 6, 0.0), b.h - 9.0, c + Vec3::Y * b.h);
         }
         Kind::Windsock | Kind::Sign => {}
+        _ => variety::mesh(b, c, d, true, g),
     }
 }
 
@@ -1507,6 +1541,7 @@ fn building_lights(b: &Building, f: &Frame, g: &mut Geom) {
             }
             windows(b, c, dir2(b.dir), &mut Rng::new(b.seed), g);
         }
+        Kind::GasStation => g.lamp(LAMP, c + Vec3::Y * 5.6),
         Kind::Chimney => g.lamp(BEACON, c + Vec3::Y * (b.h + 0.5)),
         Kind::Mast => {
             g.lamp(BEACON, c + Vec3::Y * (b.h + 0.5));

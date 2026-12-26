@@ -30,6 +30,7 @@ pub(crate) mod projection;
 mod skin;
 pub use skin::FlatGround;
 mod style;
+mod variety;
 
 use std::collections::HashMap;
 use std::sync::Arc;

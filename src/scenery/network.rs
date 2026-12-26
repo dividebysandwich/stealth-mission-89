@@ -230,6 +230,20 @@ pub enum Kind {
     Windsock,
     /// Airfield guidance sign.
     Sign,
+    // The things between the houses and in the country (`variety`).
+    /// A car park, flat, with its cars.
+    Parking,
+    /// A sports ground, flat (`wall`: its surface).
+    Pitch,
+    GasStation,
+    /// A supermarket.
+    Shop,
+    /// A row of grain silos with its head house.
+    Elevator,
+    Greenhouse,
+    Haystack,
+    /// An oil well's pump.
+    PumpJack,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -350,6 +364,7 @@ impl Network {
         }
         n.farms(ground, style);
         n.power_lines(ground, style);
+        super::variety::extras(&mut n, ground, style);
         n
     }
 
@@ -529,7 +544,7 @@ impl Network {
     }
 
     /// A building, unless the hillside there is too steep for it.
-    fn add_building(&mut self, b: Building) {
+    pub(super) fn add_building(&mut self, b: Building) {
         if self.hills.slope_within(b.p.x, b.p.y, b.radius()) > stealth_sim::hills::SITE_SLOPE {
             return;
         }

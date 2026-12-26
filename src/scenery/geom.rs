@@ -74,7 +74,7 @@ pub struct PapiLight {
 
 /// A colour byte darkened up to three steps along its 16-colour ramp for faces turned away
 /// from the sun (ramps from 0xA0 get darker towards their end).
-fn shaded(c: u8, n: Vec3) -> u8 {
+pub(super) fn shaded(c: u8, n: Vec3) -> u8 {
     if c < 0xA0 {
         return c;
     }

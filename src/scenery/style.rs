@@ -10,6 +10,7 @@ use bevy::math::DVec2;
 
 use super::fields::{self, Farmland};
 use super::network::{Building, Kind, Rng, Roof, TownKind};
+use super::variety::Country;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tree {
@@ -45,6 +46,8 @@ pub struct Style {
     /// Weights of flat, gable and hip roofs on houses.
     pub roof_kinds: [f64; 3],
     pub barn: &'static [u8],
+    /// How its houses and churches look and what stands between them and in the country.
+    pub country: Country,
 }
 
 impl Style {
@@ -67,6 +70,7 @@ impl Style {
             roofs: &[],
             roof_kinds: [0.1, 0.6, 0.3],
             barn: &[],
+            country: Country::of(id),
         };
         let s = match id {
             // North Cape: pine forest, red and yellow wooden houses.

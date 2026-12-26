@@ -73,8 +73,14 @@ fn building_hit(b: &Building, p: DVec2, h: f64, r: f64) -> bool {
         Kind::WaterTower => round(4.5, bh + 2.0),
         Kind::Mast => round(1.2, bh),
         Kind::Radar => round(5.6, bh),
-        // Too small to matter.
-        Kind::Windsock | Kind::Sign => false,
+        Kind::GasStation
+        | Kind::Shop
+        | Kind::Elevator
+        | Kind::Greenhouse
+        | Kind::Haystack
+        | Kind::PumpJack => super::variety::top(b).is_some_and(boxed),
+        // Too small to matter, or flat.
+        Kind::Windsock | Kind::Sign | Kind::Parking | Kind::Pitch => false,
     }
 }
 
@@ -109,7 +115,13 @@ fn building_top(b: &Building, p: DVec2, r: f64) -> Option<f64> {
         Kind::WaterTower => round(4.5, bh + 2.0),
         Kind::Mast => round(1.2, bh),
         Kind::Radar => round(5.6, bh),
-        Kind::Windsock | Kind::Sign => None,
+        Kind::GasStation
+        | Kind::Shop
+        | Kind::Elevator
+        | Kind::Greenhouse
+        | Kind::Haystack
+        | Kind::PumpJack => super::variety::top(b).and_then(boxed),
+        Kind::Windsock | Kind::Sign | Kind::Parking | Kind::Pitch => None,
     }
 }
 
