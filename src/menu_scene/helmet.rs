@@ -180,6 +180,7 @@ fn helmet(
         SPEED * 1.944,
         3000.0 * 3.281,
         blink,
+        true,
     );
     tex.dirty = true;
 }

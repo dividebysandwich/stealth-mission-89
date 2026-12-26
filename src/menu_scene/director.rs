@@ -125,10 +125,16 @@ pub enum Shot {
     Sar,
     /// The Tornado's back seat low over the land, the terrain page on the middle display.
     Wso,
+    /// The F-35C's cockpit in a fight: the panoramic display, then the helmet on an enemy
+    /// fighter and a missile at it.
+    Lightning,
+    /// The Rafale's cockpit in a fight, the pilot's head moving from side to side: the middle
+    /// display's picture stays far beyond its lens.
+    Rafale,
 }
 
 /// Every scene, the apron first.
-pub const SHOTS: [Shot; 34] = [
+pub const SHOTS: [Shot; 36] = [
     Shot::Apron,
     Shot::Carrier,
     Shot::SamSite,
@@ -163,6 +169,8 @@ pub const SHOTS: [Shot; 34] = [
     Shot::RioLantirn,
     Shot::Sar,
     Shot::Wso,
+    Shot::Lightning,
+    Shot::Rafale,
 ];
 
 /// Where a scene has to be: on Tabor's apron, at sea by the carrier, anywhere.
@@ -210,6 +218,8 @@ impl Shot {
             Shot::RioLantirn => "lantirn",
             Shot::Sar => "sar",
             Shot::Wso => "wso",
+            Shot::Lightning => "f35",
+            Shot::Rafale => "rafale",
         }
     }
 
@@ -225,6 +235,7 @@ impl Shot {
             Shot::RioLantirn => 8.5,
             Shot::Sar => 9.0,
             Shot::Wso => 7.0,
+            Shot::Lightning | Shot::Rafale => 7.5,
             _ => SHOT_SECONDS,
         }
     }

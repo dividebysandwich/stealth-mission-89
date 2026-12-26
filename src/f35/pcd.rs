@@ -324,6 +324,66 @@ pub fn draw(
     }
 }
 
+/// A menu scene's display (`menu_scene::duel`): the pages by `page` (the portal's place, its
+/// canvas) in the portals of `s`, their frames, and the bar's buttons with the flight's heading
+/// (rad), speed (knots) and the missiles left.
+pub fn draw_scene(
+    c: &mut Canvas,
+    s: &PcdState,
+    (heading, knots, missiles, secs): (f32, f32, u32, u32),
+    mut page: impl FnMut(usize, &mut Canvas),
+) {
+    let mut map = TouchMap::default();
+    c.reset_clip();
+    c.clear(BLACK);
+    for portal in s.portals() {
+        let mut pc = page_canvas(&portal, false);
+        page(portal.pos, &mut pc);
+        put_texels(c, &pc, Vec2::new(portal.page[0], portal.page[1]));
+        chrome(c, s, &portal, &mut map, None);
+    }
+    let h = BAR as f32;
+    c.stroke(Vec2::new(0.0, h - 0.5), Vec2::new(UNITS.0 as f32, h - 0.5), 1.0, CYAN);
+    let rows = [
+        [("TOT", "12.8".to_string()), ("MRM", missiles.to_string())],
+        [("INT", "12.8".to_string()), ("SRM", "2".to_string())],
+        [("EXT", "0.0".to_string()), ("A-G", "0".to_string())],
+    ];
+    for (row, [(a, v), (b, n)]) in rows.into_iter().enumerate() {
+        let y = 6.0 + 9.0 * row as f32;
+        text(c, 4.0, y, a, 6.0, GREEN, Align::Left);
+        text(c, 46.0, y, &v, 6.0, WHITE, Align::Right);
+        text(c, 62.0, y, &n, 6.0, WHITE, Align::Right);
+        text(c, 65.0, y, b, 6.0, GREEN, Align::Left);
+    }
+    text(c, 251.0, 11.0, "ICAWS", 9.0, GREEN, Align::Centre);
+    text(c, 251.0, 22.0, "0", 7.0, GREEN, Align::Centre);
+    for (x, w, label) in [
+        (300.0, 30.0, "AP"),
+        (338.0, 52.0, "SWAP"),
+        (622.0, 48.0, "MENU"),
+        (836.0, 48.0, "A/A"),
+    ] {
+        button(c, &mut map, [x, 5.0, w, 22.0], label, Touch::Menu, false, None, 7.0);
+    }
+    for (k, (name, freq)) in [("1", "251.00"), ("2", "305.55")].into_iter().enumerate() {
+        let x = 420.0 + 56.0 * k as f32;
+        c.circle(x, 13.0, 8.0, CYAN);
+        text(c, x, 13.0, name, 6.0, WHITE, Align::Centre);
+        text(c, x, 27.0, freq, 5.5, GREEN, Align::Centre);
+    }
+    text(c, 500.0, 8.0, "NAV", 6.0, GREEN, Align::Left);
+    text(c, 500.0, 20.0, "TCN 73X", 6.0, WHITE, Align::Left);
+    text(c, 582.0, 8.0, "RECORD", 6.0, AMBER, Align::Centre);
+    let clock = format!("0:{:02}:{:02}", secs / 60 % 60, secs % 60);
+    text(c, 582.0, 20.0, &clock, 6.0, WHITE, Align::Centre);
+    let hdg = heading.to_degrees().rem_euclid(360.0);
+    text(c, 690.0, 8.0, &format!("HDG {hdg:03.0}"), 6.0, WHITE, Align::Left);
+    text(c, 690.0, 20.0, &format!("SPD {knots:.0}"), 6.0, WHITE, Align::Left);
+    text(c, 756.0, 8.0, "MAN", 6.0, GREEN, Align::Left);
+    text(c, 756.0, 20.0, "GCAS AUTO", 6.0, GREEN, Align::Left);
+}
+
 /// The formats drawn on a portal's whole page (the own ones, the situation display, the
 /// stores' and the ground map, `AvionicsState::gm_page`); the A-A radar's and the pod's keep
 /// the MFD page's shape in the portal's middle.

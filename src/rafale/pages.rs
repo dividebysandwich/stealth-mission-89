@@ -535,7 +535,6 @@ fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
     let (e, n, _) = crate::world::bevy_to_wu(pos.0);
     let heading = a.euler().0 as f64;
     let view = tac_view(bevy::math::DVec2::new(e, n), heading);
-    let (w, h) = (HLD_UNITS.x, c.h as f32);
     let o = ROSE_O;
     // The moving map, dark (`MfdState::rafale_tac_shown` keeps its raster).
     if !p.state.av.declutter {
@@ -558,12 +557,7 @@ fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
                     None => WHITE,
                 };
                 let hd = (k.heading as f32 / 65536.0) * std::f32::consts::TAU - heading as f32;
-                let dir = Vec2::new(hd.sin(), -hd.cos());
-                let side = Vec2::new(-dir.y, dir.x);
-                // A track: its half circle, open aft, and its heading stroke.
-                c.arc(q, 4.0, hd - std::f32::consts::PI, hd, 1.2, col);
-                c.stroke(q - side * 4.0, q + side * 4.0, 1.2, col);
-                c.stroke(q, q + dir * 9.0, 1.2, col);
+                track(c, q, hd, col);
             }
             _ => {}
         }
@@ -583,7 +577,75 @@ fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
     if let Some(&q) = wps.get(p.waypoints.current) {
         c.stroke(o, q, 1.2, CYAN);
     }
-    // The rose: its ring, ticks every 5 degrees (longer every 10), numbers every 30.
+    rose(c, heading);
+    // The steering top left: the waypoint's bearing and range.
+    let wp = p.waypoints.points.get(p.waypoints.current);
+    let (brg, nm) = wp.map_or((0, 0.0), |w| {
+        let (de, dn) = (w.east - e, w.north - n);
+        let b = (de.atan2(dn).to_degrees().rem_euclid(360.0).round() as i32) % 360;
+        (b, (de.hypot(dn) * crate::world::WU / 1000.0) as f32 * NM_KM)
+    });
+    // Top right: the safety height, the speed.
+    let safety = ((a.ground_altitude + 1000.0) / 100.0).round() * 100.0;
+    readouts(c, (brg, nm, p.waypoints.current + 1), safety, a.knots());
+}
+
+/// A track of a menu scene's tactical situation (`tac_scene`): where it is from the aircraft
+/// (km right, ahead), its heading off the nose (rad), friendly or not.
+pub struct SceneTrack {
+    pub at: Vec2,
+    pub heading: f32,
+    pub friendly: bool,
+}
+
+/// The tactical situation of a menu scene (`menu_scene::duel`): the tracks, a threat's ring
+/// (km right, ahead; its radius), the missile on its way (km), the waypoint (bearing rad off
+/// the nose, km).
+pub fn tac_scene(
+    c: &mut Canvas,
+    heading: f64,
+    knots: f32,
+    tracks: &[SceneTrack],
+    threat: (Vec2, f32),
+    missile: Option<Vec2>,
+    waypoint: (f32, f32),
+) {
+    c.reset_clip();
+    c.clear(BLACK);
+    let on = |km: Vec2| ROSE_O + Vec2::new(km.x, -km.y) * TAC_PER_KM;
+    let q = on(threat.0);
+    c.ring(q, threat.1 * TAC_PER_KM, 1.2, RED);
+    text(c, q.x, q.y, "S", 6.0, RED, Align::Centre);
+    let w = on(Vec2::new(waypoint.0.sin(), waypoint.0.cos()) * waypoint.1);
+    c.stroke(ROSE_O, w, 1.2, CYAN);
+    c.ring(w, 2.5, 1.2, CYAN);
+    text(c, w.x + 6.0, w.y, "WP2", 6.0, CYAN, Align::Left);
+    for t in tracks {
+        track(c, on(t.at), t.heading, if t.friendly { GREEN } else { YELLOW });
+    }
+    if let Some(m) = missile {
+        let m = on(m);
+        c.stroke(ROSE_O, m, 1.0, RED);
+        c.circle(m.x, m.y, 1.8, RED);
+    }
+    rose(c, heading);
+    let brg = (heading + waypoint.0 as f64).to_degrees().rem_euclid(360.0).round() as i32 % 360;
+    readouts(c, (brg, waypoint.1 * NM_KM, 2), 1200.0, knots);
+}
+
+/// An air track: its half circle, open aft, and its heading stroke (`hd`: rad off up).
+fn track(c: &mut Canvas, q: Vec2, hd: f32, col: u8) {
+    let dir = Vec2::new(hd.sin(), -hd.cos());
+    let side = Vec2::new(-dir.y, dir.x);
+    c.arc(q, 4.0, hd - std::f32::consts::PI, hd, 1.2, col);
+    c.stroke(q - side * 4.0, q + side * 4.0, 1.2, col);
+    c.stroke(q, q + dir * 9.0, 1.2, col);
+}
+
+/// The situation's compass rose round the aircraft, `heading` (rad) up and boxed over it.
+fn rose(c: &mut Canvas, heading: f64) {
+    let o = ROSE_O;
+    // Its ring, ticks every 5 degrees (longer every 10), numbers every 30.
     let hdg = heading.to_degrees();
     c.ring(o, ROSE_R, 1.4, WHITE);
     for k in 0..72 {
@@ -616,21 +678,19 @@ fn tac(p: &MfdParams, c: &mut Canvas, ac: Option<(&Aircraft, &WorldPos)>) {
     c.frame(Vec2::new(o.x - 16.0, 20.0), Vec2::new(o.x + 16.0, 36.0), 1.2, WHITE);
     text(c, o.x, 28.0, &format!("{hv:03}"), 9.0, WHITE, Align::Centre);
     c.stroke(Vec2::new(o.x, 36.0), Vec2::new(o.x, o.y - ROSE_R - 2.0), 1.2, WHITE);
-    // The steering top left: the waypoint's bearing and range.
-    let wp = p.waypoints.points.get(p.waypoints.current);
-    let (brg, nm) = wp.map_or((0, 0.0), |w| {
-        let (de, dn) = (w.east - e, w.north - n);
-        let b = (de.atan2(dn).to_degrees().rem_euclid(360.0).round() as i32) % 360;
-        (b, (de.hypot(dn) * crate::world::WU / 1000.0) as f32 * NM_KM)
-    });
+}
+
+/// The situation's readouts: the waypoint's bearing (degrees), range (nautical miles) and
+/// number, the safety height (feet), the speed (knots); the mode buttons.
+fn readouts(c: &mut Canvas, (brg, nm, number): (i32, f32, usize), safety: f32, knots: f32) {
+    let (w, h) = (HLD_UNITS.x, c.h as f32);
     text(c, 16.0, 28.0, &format!("{brg:03}° / {nm:03.0}"), 7.0, CYAN, Align::Left);
     // Top right: the safety height, the speed, the waypoint's number, bearing and range.
-    let safety = ((a.ground_altitude + 1000.0) / 100.0).round() * 100.0;
     let x = w - 14.0;
     text(c, x, 22.0, &format!("SFTY {safety:.0}"), 6.5, YELLOW, Align::Right);
     text(c, x, 33.0, &format!("- {TAC_KM:.0} +"), 6.5, YELLOW, Align::Right);
-    text(c, x, 44.0, &format!("{:03.0} KT", a.knots()), 6.5, YELLOW, Align::Right);
-    text(c, 16.0, 40.0, &format!("N{:03}", p.waypoints.current + 1), 6.0, CYAN, Align::Left);
+    text(c, x, 44.0, &format!("{knots:03.0} KT"), 6.5, YELLOW, Align::Right);
+    text(c, 16.0, 40.0, &format!("N{number:03}"), 6.0, CYAN, Align::Left);
     text(c, 16.0, 50.0, &format!("B{brg:03}"), 6.0, CYAN, Align::Left);
     text(c, 16.0, 60.0, &format!("R{:.0}", nm.min(999.0)), 6.0, CYAN, Align::Left);
     // The mode buttons along the bottom (inside the lens's narrower foot).

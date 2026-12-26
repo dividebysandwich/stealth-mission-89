@@ -22,6 +22,7 @@ mod comanche;
 mod consoles;
 pub mod director;
 mod drones;
+mod duel;
 mod flyers;
 mod fx;
 mod gunship;
@@ -99,6 +100,7 @@ impl Plugin for MenuScenePlugin {
         comanche::build(app);
         consoles::build(app);
         drones::build(app);
+        duel::build(app);
         fx::build(app);
         gunship::build(app);
         helmet::build(app);

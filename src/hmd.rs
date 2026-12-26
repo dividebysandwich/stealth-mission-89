@@ -321,6 +321,7 @@ pub(crate) fn draw_scene(
     knots: f32,
     alt: f32,
     blink: bool,
+    readouts: bool,
 ) {
     let frame = Frame {
         to_head: head.inverse(),
@@ -338,7 +339,7 @@ pub(crate) fn draw_scene(
         waypoints: Vec::new(),
         gun_line: line,
         blink,
-        readouts: true,
+        readouts,
         knots,
         alt,
     };
@@ -567,19 +568,25 @@ fn draw(
         readouts: virtual_hud.is_none() || !nose_in_view,
     };
     draw_visor(&mut tex.canvas, &frame);
-    if let Some(mut f) = virtual_hud {
-        f.field_bottom = None;
-        f.field_top = None;
-        // Drawn at a large combiner's scale (the aircraft's own is for a HUD glass it doesn't
-        // have): the text and tapes as large on the visor as on such a HUD. The visor reads
-        // the canvas back at the scale it was drawn at, or the pitch ladder, the horizon and
-        // the flight path marker would swing that many times too far.
-        f.scale = crate::hud::modern::SCALE;
-        let mut h = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
-        crate::hud::modern::draw(&mut h, &f);
-        draw_virtual_hud(&mut tex.canvas, &h, f.scale, head.inverse() * a.orientation);
+    if let Some(f) = virtual_hud {
+        draw_nose_hud(&mut tex.canvas, f, head.inverse() * a.orientation);
     }
     tex.dirty = true;
+}
+
+/// The F-35's virtual HUD: the HUD's frame `f` drawn on the visor where the nose is
+/// (`to_head`: the aircraft's frame to the head's).
+pub(crate) fn draw_nose_hud(c: &mut Canvas, mut f: crate::hud::HudFrame, to_head: Quat) {
+    f.field_bottom = None;
+    f.field_top = None;
+    // Drawn at a large combiner's scale (the aircraft's own is for a HUD glass it doesn't
+    // have): the text and tapes as large on the visor as on such a HUD. The visor reads
+    // the canvas back at the scale it was drawn at, or the pitch ladder, the horizon and
+    // the flight path marker would swing that many times too far.
+    f.scale = crate::hud::modern::SCALE;
+    let mut h = Canvas::new(crate::hud::modern::WIDTH, crate::hud::modern::HEIGHT);
+    crate::hud::modern::draw(&mut h, &f);
+    draw_virtual_hud(c, &h, f.scale, to_head);
 }
 
 /// What the visor shows this frame.
