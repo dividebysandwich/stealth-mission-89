@@ -1327,59 +1327,36 @@ fn dm(v: f64, pos: char, neg: char) -> String {
     format!("{h} {d:.0}:{m:05.2}")
 }
 
+/// The heights (drawing units) of the LANTIRN's lines of text on a picture `h` high: the font's
+/// pixel, the five lines from the top, the three in the middle (the polarity, the field of
+/// view, the track), the four along the foot; none on another.
+fn lantirn_rows(h: f32) -> (i32, [f32; 5], [f32; 3], [f32; 4]) {
+    // The pod's own low-resolution characters: the flight font's pixels this many units big.
+    let px = ((h * 0.036 / 5.0).round() as i32).max(1);
+    // (Five pixels high: two between the lines.)
+    let line = (7 * px) as f32;
+    let top = std::array::from_fn(|k| 0.08 * h + k as f32 * line);
+    let foot: [f32; 4] = std::array::from_fn(|k| 0.915 * h - (3 - k) as f32 * line);
+    // The middle ones spread over the room between.
+    let (last, step) = (0.08 * h + 4.0 * line, (foot[0] - 0.08 * h) / line - 4.0);
+    let mid = std::array::from_fn(|k| last + (k + 1) as f32 * step / 4.0 * line);
+    (px, top, mid, foot)
+}
+
 /// The LANTIRN's symbology (the pod's picture shows through index 0 under it): the coordinates
-/// and own data top left, the heading top middle, the polarity and the field of view left, the
-/// crosshair and its corner marks, the slant range, the pod's angles, the clock and the laser
-/// along the foot.
+/// and own data top left, the heading top middle, the polarity, the field of view and the track
+/// left, the crosshair and its corner marks, the slant range, the pod's angles, the clock and
+/// the laser along the foot. The lines and marks stop short of the text.
 pub fn draw_lantirn(c: &mut Canvas, fonts: &Fonts, d: &Lantirn, t: f32) {
     c.clear(0);
     let (w, h) = (c.w as f32, c.h as f32);
-    // The pod's own low-resolution characters: the flight font's pixels this many units big.
-    let px = ((h * 0.036 / 5.0).round() as i32).max(1);
-    let th = (5 * px) as f32;
-    let line = (8 * px) as f32;
-    let label = |c: &mut Canvas, p: Vec2, s: &str, scale: i32, align: Align| {
-        let s = crate::font::upper(s);
-        let width = fonts.width(&s) * scale;
-        let x = match align {
-            Align::Left => p.x as i32,
-            Align::Centre => p.x as i32 - width / 2,
-            Align::Right => p.x as i32 - width,
-        };
-        fonts.text_scaled(c, x, p.y as i32 - fonts.height() * scale / 2, &s, ink(BRIGHT), scale);
-    };
-    let x = 0.08 * w;
-    let lines = [
-        dm(d.lat, 'N', 'S'),
-        dm(d.lon, 'E', 'W'),
-        format!("ALT {:5.0}", d.alt_ft.max(0.0)),
-        format!("KGS {:04.0}", d.ground_kt.max(0.0)),
-        format!("DIVE {:+.0}", d.dive),
-    ];
-    for (k, s) in lines.iter().enumerate() {
-        label(c, Vec2::new(x, 0.08 * h + k as f32 * line), s, px, Align::Left);
-    }
-    label(
-        c,
-        Vec2::new(0.62 * w, 0.08 * h),
-        &format!("{:03.0}", d.heading.rem_euclid(360.0)),
-        px,
-        Align::Centre,
-    );
-    let sensor = match (d.flir, d.white_hot) {
-        (false, _) => "TV",
-        (true, true) => "WHOT",
-        (true, false) => "BHOT",
-    };
-    label(c, Vec2::new(x, 0.40 * h), sensor, px, Align::Left);
-    label(
-        c,
-        Vec2::new(x, 0.40 * h + line),
-        if d.wide { "PIC W" } else { "PIC N" },
-        px,
-        Align::Left,
-    );
-    label(c, Vec2::new(x, 0.52 * h), &d.track, px, Align::Left);
+    let (px, top, middle, foot) = lantirn_rows(h);
+    // The gimbals' reach, not between the rows of the column of text at the left.
+    field_of_regard(c, d.az, d.el);
+    let (x, line) = (0.08 * w, (fonts.height() * px) as f32);
+    let column = fonts.width(b"N 00:00.00") * px;
+    let (y0, y1) = (top[0] - line, foot[3] + line);
+    c.fill_rect(x as i32 - px, y0 as i32, column + px, (y1 - y0) as i32, 0);
     // The crosshair and the corner marks of the track gate.
     let mid = Vec2::new(w / 2.0, h / 2.0);
     let a = 0.11 * h;
@@ -1389,31 +1366,59 @@ pub fn draw_lantirn(c: &mut Canvas, fonts: &Fonts, d: &Lantirn, t: f32) {
     }
     let g = 0.2 * h;
     for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-        let corner = mid + Vec2::new(sx * g * 1.2, sy * g * 0.8);
+        let corner = mid + Vec2::new(sx * g * 0.7, sy * g * 0.8);
         c.stroke(corner, corner - Vec2::new(sx * 0.03 * h, 0.0), 2.0, ink(BRIGHT));
         c.stroke(corner, corner - Vec2::new(0.0, sy * 0.03 * h), 2.0, ink(BRIGHT));
     }
-    let foot = h - 4.5 * line - th;
-    let range =
-        if d.range_nm > 0.0 { format!("SRA {:4.1}", d.range_nm) } else { "SRA XX.X".to_string() };
-    label(c, Vec2::new(x, foot), &range, px, Align::Left);
-    let az = format!("AZ {:03.0} {}", d.az.abs(), if d.az >= 0.0 { 'R' } else { 'L' });
-    label(c, Vec2::new(x, foot + line), &az, px, Align::Left);
-    label(c, Vec2::new(x, foot + 2.0 * line), &format!("EL {:03.0}", d.el), px, Align::Left);
+    let label = |c: &mut Canvas, p: Vec2, s: &str, scale: i32, align: Align| {
+        let s = crate::font::upper(s);
+        let width = fonts.width(&s) * scale;
+        let x = match align {
+            Align::Left => p.x as i32,
+            Align::Centre => p.x as i32 - width / 2,
+            Align::Right => p.x as i32 - width,
+        };
+        let (y, height) = (p.y as i32 - fonts.height() * scale / 2, fonts.height() * scale);
+        // Clear of what is drawn under it.
+        c.fill_rect(x - scale, y - scale, width + scale, height + 2 * scale, 0);
+        fonts.text_scaled(c, x, y, &s, ink(BRIGHT), scale);
+    };
+    let lines = [
+        dm(d.lat, 'N', 'S'),
+        dm(d.lon, 'E', 'W'),
+        format!("ALT {:5.0}", d.alt_ft.max(0.0)),
+        format!("KGS {:04.0}", d.ground_kt.max(0.0)),
+        format!("DIVE {:+.0}", d.dive),
+    ];
+    for (s, y) in lines.iter().zip(top) {
+        label(c, Vec2::new(x, y), s, px, Align::Left);
+    }
+    let heading = format!("{:03.0}", d.heading.round().rem_euclid(360.0));
+    label(c, Vec2::new(0.62 * w, top[0]), &heading, px, Align::Centre);
+    let sensor = match (d.flir, d.white_hot) {
+        (false, _) => "TV",
+        (true, true) => "WHOT",
+        (true, false) => "BHOT",
+    };
+    let view = if d.wide { "PIC W" } else { "PIC N" };
+    for (s, y) in [sensor, view, d.track.as_str()].into_iter().zip(middle) {
+        label(c, Vec2::new(x, y), s, px, Align::Left);
+    }
     let secs = d.clock.max(0.0) as u32;
-    let clock = format!("{:02}:{:02}:{:02}", secs / 3600 % 24, secs / 60 % 60, secs % 60);
-    label(c, Vec2::new(x, foot + 3.0 * line), &clock, px, Align::Left);
-    label(
-        c,
-        Vec2::new(w * 0.5, foot + 3.0 * line),
-        if d.air { "A/A" } else { "A/G" },
-        px,
-        Align::Centre,
-    );
+    let lines = [
+        if d.range_nm > 0.0 { format!("SRA {:4.1}", d.range_nm) } else { "SRA XX.X".to_string() },
+        format!("AZ {:03.0} {}", d.az.abs(), if d.az >= 0.0 { 'R' } else { 'L' }),
+        format!("EL {:03.0}", d.el),
+        format!("{:02}:{:02}:{:02}", secs / 3600 % 24, secs / 60 % 60, secs % 60),
+    ];
+    for (s, y) in lines.iter().zip(foot) {
+        label(c, Vec2::new(x, y), s, px, Align::Left);
+    }
+    let mode = if d.air { "A/A" } else { "A/G" };
+    label(c, Vec2::new(w * 0.5, foot[3]), mode, px, Align::Centre);
     let laser =
         format!("{}{}", if d.lasing && (t * 2.0).fract() < 0.5 { "L" } else { "M" }, d.laser_code);
-    label(c, Vec2::new(w * 0.92, foot + 3.0 * line), &laser, px, Align::Right);
-    field_of_regard(c, d.az, d.el);
+    label(c, Vec2::new(w * 0.92, foot[3]), &laser, px, Align::Right);
     // The pod looks into the airframe, or past its gimbals.
     if occluded(d.az, d.el) && (t * 2.0).fract() < 0.6 {
         label(c, Vec2::new(w / 2.0, 0.32 * h), "MASK", px + 1, Align::Centre);
@@ -1446,6 +1451,19 @@ mod tests {
         let m = InFlight { target: ContactRef::Unit(1), to_go: 12.0, tti: 12.0 };
         assert!(m.active());
         assert!(!InFlight { to_go: -3.0, ..m }.active());
+    }
+
+    /// No line of the LANTIRN's text is on another, on any display's canvas.
+    #[test]
+    fn lantirn_text_stays_apart() {
+        for h in [160.0, 200.0, 210.0, 240.0, 270.0, 300.0, 320.0, 360.0, 400.0, 480.0] {
+            let (px, top, mid, foot) = lantirn_rows(h);
+            let rows: Vec<f32> = top.into_iter().chain(mid).chain(foot).collect();
+            for r in rows.windows(2) {
+                assert!(r[1] - r[0] >= 6.0 * px as f32, "{h}: {rows:?} ({px})");
+            }
+            assert!(rows[11] + 2.5 * (px as f32) < h);
+        }
     }
 
     /// Every display draws on its canvas without panicking, standby or idle too.
