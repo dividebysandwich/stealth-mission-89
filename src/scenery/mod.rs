@@ -43,6 +43,8 @@ use bevy::mesh::{MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 
+use stealth_formats::Era;
+
 use crate::dots::{Glow, dot_batch, dot_batch_coloured, dot_batch_words};
 use crate::models::{ModelAssets, ModelLibrary};
 use crate::palette::{DetailLevel, Palette, REMAP_DETAIL_HIGH};
@@ -1040,14 +1042,18 @@ fn stream_blocks(
     mut backlog: ResMut<SceneryBacklog>,
     mut built_now: ResMut<budget::BlocksBuilt>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut glowing: Local<Option<bool>>,
+    (theater, mission): (Option<Res<Theater>>, Option<Res<crate::mission::ActiveMission>>),
+    mut glowing: Local<Option<(bool, bool)>>,
 ) {
     built_now.0 = 0;
     let Ok(anchor) = anchor.single() else { return };
     let ranges = budget.scenery_ranges(&settings);
-    // The lights tier as glowing lamps (`Effects::city_lights`): switching rebuilds it.
+    // The lights tier as glowing lamps (`Effects::city_lights`), the towers' LED accents among
+    // them only in the modern era: switching either rebuilds it.
     let glow = crate::palette_material::city_lights(&settings);
-    if glowing.replace(glow).is_some_and(|was| was != glow) {
+    let era = mission.map_or(Era::Native, |m| m.0.settings.era);
+    let accents = theater.is_some_and(|t| era.in_theater(&t.id) == Era::Modern);
+    if glowing.replace((glow, accents)).is_some_and(|was| was != (glow, accents)) {
         blocks.0.retain(|&(tier, _, _), e| {
             if tier == Tier::Lights {
                 commands.entity(*e).try_despawn();
@@ -1185,7 +1191,7 @@ fn stream_blocks(
         }
         n += 1;
         let geom = if tier == Tier::Lights && glow {
-            content::build_lights(&scenery, bx, by, ranges.glow * glow_share())
+            content::build_lights(&scenery, bx, by, ranges.glow * glow_share(), accents)
         } else {
             content::build(&scenery, bx, by, tier, ranges.houses, ranges.trees)
         };

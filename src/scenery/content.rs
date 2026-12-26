@@ -191,11 +191,12 @@ pub fn build(sc: &Scenery, bx: i32, by: i32, tier: Tier, houses: f64, trees_shar
 
 /// Block (`bx`, `by`) of the lights tier as glowing lamps (`Effects::city_lights`): denser and
 /// brighter towards the towns' centres, `share` of the optional ones (the automatic scenery
-/// detail and the low-power builds thin them).
-pub fn build_lights(sc: &Scenery, bx: i32, by: i32, share: f64) -> Geom {
+/// detail and the low-power builds thin them), the towers' LED accents only with `accents`
+/// (today's cities).
+pub fn build_lights(sc: &Scenery, bx: i32, by: i32, share: f64, accents: bool) -> Geom {
     let f = Frame::new(bx, by, Tier::Lights.block_size());
     let mut g = Geom::default();
-    city_glow(sc, &f, &mut g, share.clamp(0.0, 1.0));
+    city_glow(sc, &f, &mut g, share.clamp(0.0, 1.0), accents);
     black_out(sc, &f, &mut g);
     if !g.glow.is_empty() {
         drape(&sc.hills, &f, &mut g);
@@ -285,7 +286,7 @@ fn town_density(net: &Network, p: DVec2) -> f64 {
     net.town_at(p, 1.0).map_or(0.0, |t| t.density(p))
 }
 
-fn city_glow(sc: &Scenery, f: &Frame, g: &mut Geom, share: f64) {
+fn city_glow(sc: &Scenery, f: &Frame, g: &mut Geom, share: f64, accents: bool) {
     for y in 0..2 {
         for x in 0..2 {
             let roads_frame =
@@ -300,7 +301,7 @@ fn city_glow(sc: &Scenery, f: &Frame, g: &mut Geom, share: f64) {
         }
         let b = &sc.net.buildings[i as usize];
         if f.contains(b.p) && !sc.cleared(b.p) {
-            building_glow(&sc.net, b, f, g, share);
+            building_glow(&sc.net, b, f, g, share, accents);
         }
     }
 }
@@ -372,7 +373,7 @@ fn road_glow(net: &Network, f: &Frame, g: &mut Geom, share: f64) {
 
 /// A building's lights: lit windows (for the towns beyond the walls' range), porch and
 /// entrance lamps, floodlit yards and car parks, warning beacons.
-fn building_glow(net: &Network, b: &Building, f: &Frame, g: &mut Geom, share: f64) {
+fn building_glow(net: &Network, b: &Building, f: &Frame, g: &mut Geom, share: f64, accents: bool) {
     let c = f.at(b.p, 0.0);
     let d = dir2(b.dir);
     let along = Vec3::new(d.x, 0.0, d.y);
@@ -423,7 +424,8 @@ fn building_glow(net: &Network, b: &Building, f: &Frame, g: &mut Geom, share: f6
                 if b.h > 60.0 {
                     beacon(g, shape.needle.unwrap_or(c + Vec3::Y * b.h) + Vec3::Y * 1.0);
                 }
-                if density > TOWER_ACCENT_CORE
+                if accents
+                    && density > TOWER_ACCENT_CORE
                     && kept(hash(b.seed, 0, 0, 29), TOWER_ACCENT_SHARE * share)
                 {
                     tower_accents(b, &shape, c, g);
@@ -499,7 +501,7 @@ const ACCENT_CORNER_STEP: f32 = 2.0;
 const ACCENT_REACH: f32 = 0.45;
 const GLOW_ACCENT: u8 = 8;
 
-/// A tower's light accents (a city skyline at night): one colour each (blue the most, white,
+/// A tower's light accents (a modern city's skyline at night): one colour each (blue the most, white,
 /// violet, the odd green), a line of LEDs round its crown, and on some strips up its top
 /// tier's corners, a band round a lower setback, or a floodlit needle.
 fn tower_accents(b: &Building, shape: &TowerShape, c: Vec3, g: &mut Geom) {
@@ -711,14 +713,14 @@ mod light_tests {
     }
 
     /// The city's glowing lamps (packed words, ground positions in metres east, north).
-    fn city_glow(sc: &Scenery, c: DVec2, share: f64) -> Vec<(u32, DVec2)> {
+    fn city_glow(sc: &Scenery, c: DVec2, share: f64, accents: bool) -> Vec<(u32, DVec2)> {
         let size = Tier::Lights.block_size();
         let (lo, hi) = (((c - 2500.0) / size).floor(), ((c + 2500.0) / size).floor());
         let mut out = Vec::new();
         for by in lo.y as i32..=hi.y as i32 {
             for bx in lo.x as i32..=hi.x as i32 {
                 let o = Frame::new(bx, by, size).o;
-                let g = build_lights(sc, bx, by, share);
+                let g = build_lights(sc, bx, by, share, accents);
                 out.extend(
                     g.glow.iter().map(|(w, p)| (*w, o + DVec2::new(p.x as f64, -p.z as f64))),
                 );
@@ -730,7 +732,7 @@ mod light_tests {
     #[test]
     fn glowing_lamps_crowd_the_centre_and_thin_with_the_share() {
         let (sc, c) = city();
-        let full = city_glow(&sc, c, 1.0);
+        let full = city_glow(&sc, c, 1.0, true);
         let town = &sc.net.towns[0];
         let per_km2 = |lo: f64, hi: f64| {
             let n = full
@@ -743,8 +745,8 @@ mod light_tests {
         let (centre, edge) = (per_km2(0.0, 0.4), per_km2(0.7, 1.0));
         assert!(centre > 1.5 * edge, "centre {centre:.0}, edge {edge:.0}");
         // Deterministic, and thinned by the share (the street lamps less than the rest).
-        assert_eq!(full, city_glow(&sc, c, 1.0));
-        let some = city_glow(&sc, c, 0.35).len() as f64 / full.len() as f64;
+        assert_eq!(full, city_glow(&sc, c, 1.0, true));
+        let some = city_glow(&sc, c, 0.35, true).len() as f64 / full.len() as f64;
         assert!((0.3..0.75).contains(&some), "share 0.35 kept {some:.2}");
         // Every kind and tint packed in its bits.
         let kind = |k: GlowKind| full.iter().filter(|(w, _)| (w >> 12) & 3 == k as u32).count();
@@ -753,6 +755,21 @@ mod light_tests {
         }
         assert!(full.iter().all(|(w, _)| (w >> 14) & 15 <= GlowTint::Violet as u32));
         assert!(full.iter().any(|(w, _)| (w >> 14) & 15 == GlowTint::Sodium as u32));
+    }
+
+    /// Without the accents (before the modern era) the towers' LEDs are gone, every other lamp
+    /// stays as it was.
+    #[test]
+    fn only_modern_towers_have_accents() {
+        let (sc, c) = city();
+        let (modern, before) = (city_glow(&sc, c, 1.0, true), city_glow(&sc, c, 1.0, false));
+        let violet = |g: &[(u32, DVec2)]| {
+            g.iter().filter(|(w, _)| (w >> 14) & 15 == GlowTint::Violet as u32).count()
+        };
+        assert!(violet(&modern) > 0);
+        assert_eq!(violet(&before), 0);
+        let mut rest = modern.iter();
+        assert!(before.iter().all(|l| rest.any(|m| m == l)));
     }
 
     #[test]
@@ -774,13 +791,13 @@ mod light_tests {
         let lit = build(&sc, bx, by, Tier::Main, 1.0, 1.0);
         let walls = |g: &Geom| g.solid.values().map(Vec::len).sum::<usize>();
         let (lx, ly) = (bx.div_euclid(2), by.div_euclid(2));
-        assert!(!build_lights(&sc, lx, ly, 1.0).glow.is_empty());
+        assert!(!build_lights(&sc, lx, ly, 1.0, true).glow.is_empty());
         sc.blackouts = vec![(c, 20_000.0)];
         let dark = build(&sc, bx, by, Tier::Main, 1.0, 1.0);
         assert!(!dark.solid.keys().any(|k| *k as u16 & geom::WINDOWS != 0));
         assert_eq!(walls(&dark), walls(&lit));
         assert!(dark.lamps.is_empty());
-        assert!(build_lights(&sc, lx, ly, 1.0).glow.is_empty());
+        assert!(build_lights(&sc, lx, ly, 1.0, true).glow.is_empty());
         assert!(build(&sc, lx, ly, Tier::Lights, 1.0, 1.0).lamps.is_empty());
     }
 }
