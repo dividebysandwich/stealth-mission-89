@@ -2308,7 +2308,8 @@ The controllers:
 ## 4.7b Voice orders
 
 Every call of the radio menu can be said instead of picked: the wingmen's, the AWACS's, the
-controllers', the ground crew's and the orders to the AI in your aircraft's other seat. It works on
+controllers', the ground crew's and the orders to the AI in your aircraft's other seat. Most of
+the cockpit's keys can be said too (*Cockpit commands* below). It works on
 the desktop and on Android, not in the browser. The speech is recognized on your computer by
 OpenAI's Whisper (tiny, multilingual): nothing you say is sent anywhere.
 
@@ -2347,6 +2348,21 @@ picked on the menu: you hear it on the radio and get the answer. Otherwise the p
 was heard is not a call, nothing was heard, or the call can't be made now (no wingman, no
 anti-radiation missile for *Engage SAMs*, no ground crew in flight...). In automatic mode what is
 not a call is ignored without a word.
+
+**Cockpit commands.** The gear, the flaps, the weapons and countermeasures, the targets, the
+waypoints, the HUD, map and MFD pages, the cameras, the time acceleration... Say the command alone:
+"Gear", "Flaps", "Fire weapon", "Tactical view". Some have two ways to be said ("Landing gear").
+It does what its key does: a switch flips, a throttle step steps once, and nothing happens where
+the aircraft has no use for it (in a helicopter the collective is held, so *Throttle up* and
+*Throttle down* do nothing). The panel shows *Voice: Gear* once done. *LIST OF COMMANDS* shows all
+97, by group, in the language listened for.
+
+* A phrase that is also a radio call is the call when somebody there can take it: "Next waypoint"
+  asks the other seat of a two-seater, and presses the key in a single-seater.
+* *Fire weapon* and *Menu* are only taken under the voice order key, so that nothing overheard
+  launches a weapon or pauses the flight. *Fire weapon* must also be heard clearly.
+* Left to the keys: what is held (stick, rudder, trim, cursor, view pan), ejection, emergency
+  jettison, the engine cut-offs and quitting.
 
 ## 4.8 The kneeboard
 

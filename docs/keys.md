@@ -69,7 +69,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | kneeboard (remake): show, next page, hide | K |
 | | chat (remake, multiplayer): type a message, Enter sends, Esc cancels | Y |
 | | radio (remake, multiplayer): hold to talk to every player | CapsLock |
-| | voice order (remake, not in the browser): held, say a radio call instead of picking it on the radio menu; set up in OPTIONS > SOUND | U |
+| | voice order (remake, not in the browser): held, say a radio call or a cockpit command instead of picking it or pressing its key; set up in OPTIONS > SOUND | U |
 | | record an animated GIF (remake, also in the menus): start / stop; size and frame rate in OPTIONS > GAME, saved in your Pictures folder | F12 |
 | Training | go to training / resupply / day-night | Alt T / Alt R / Alt N |
 | | accept the AWACS's divert (remake, campaign) | Alt A |

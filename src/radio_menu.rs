@@ -195,6 +195,8 @@ impl Reach {
         match order {
             Order::Call(st, k) => self.offers(st) && self.offers_call(st, k),
             Order::Crew(c) => self.crew.is_some_and(|r| c.for_role(r)),
+            // (The game ignores a key the aircraft has no use for.)
+            Order::Command(..) => true,
         }
     }
 
@@ -312,7 +314,8 @@ pub(crate) fn own_callsign(
     crate::atc::callsign(settings.aircraft, numbers)
 }
 
-/// Opens and closes the menu, and makes the call picked on it.
+/// Opens and closes the menu, makes the call picked on it, and presses a spoken command's
+/// key.
 #[allow(clippy::too_many_arguments)]
 fn radio_menu(
     mut actions: MessageReader<ActionEvent>,
@@ -328,6 +331,8 @@ fn radio_menu(
     settings: Res<crate::settings::Settings>,
     places: (Option<Res<crate::mission::ActiveMission>>, Option<Res<crate::scenery::PapiSites>>),
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
+    // (A writer of `ActionEvent` can't stand beside its reader above.)
+    mut commands: Commands,
     (mut orders, manning, mut ground, player): (
         ResMut<crate::crew_orders::CrewOrders>,
         Option<Res<crate::station::Manning>>,
@@ -393,6 +398,12 @@ fn radio_menu(
         match orders.iter().copied().find(|&o| reach.can(o)) {
             Some(Order::Crew(c)) => crew_call = Some(c),
             Some(Order::Call(st, k)) => spoken = Some((st, k)),
+            Some(order @ Order::Command(action, _)) => {
+                commands.write_message(ActionEvent(action));
+                let lang = settings.radio_language();
+                let said = order.lines(lang).next().unwrap_or_default();
+                notices.voice_said(t_in!(lang, "vo-done", order = said.as_str()));
+            }
             None => {
                 if let Some(o) = orders.first() {
                     let lang = settings.radio_language();

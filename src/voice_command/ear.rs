@@ -312,12 +312,16 @@ fn answer(
         }
     };
     let phrase = heard.phrase.and_then(|k| Some((k, answer.phrases.text.get(k)?)));
-    let order = phrase.filter(|(_, p)| orders::accept(&heard.text, p, heard.gap, heard.no_speech));
+    let order = phrase.and_then(|(k, p)| {
+        let orders =
+            answer.phrases.taken(k, &heard.text, heard.gap, heard.no_speech, answer.by_key);
+        (!orders.is_empty()).then_some((orders, p))
+    });
     // What was said besides orders stays out of the log.
     debug!("speech: {:?}, phrase {phrase:?}, gap {:.1}", heard.text, heard.gap);
-    if let Some((k, p)) = order {
+    if let Some((orders, p)) = order {
         info!("voice order: {p}");
-        menu.voice_pick = answer.phrases.orders.get(k).cloned();
+        menu.voice_pick = Some(orders);
         notices.voice = None;
     } else if answer.by_key {
         // The words are shown where the panel's font has their letters.

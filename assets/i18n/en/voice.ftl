@@ -70,11 +70,12 @@ vo-failed = Download failed: { $error }
 vo-delete =
     .facts = Removes the speech model's files (asks again)
 vo-mode-off = Off
-    .facts = The orders are picked on the radio menu only
+    .facts = No voice: the radio menu and the keys only
 vo-mode-key = Push-to-talk
     .facts =
         Hold the voice order key ({ $key }, or a joystick or VR button mapped to it), say the order, let go
         Say the radio menu's line, alone or after who you call: "Two, cover me"
+        The cockpit's commands can be said too: "Gear"
 vo-mode-auto = Automatic
     .facts =
         Give an order at any time: it is taken when you pause

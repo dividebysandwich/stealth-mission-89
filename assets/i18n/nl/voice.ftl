@@ -68,11 +68,12 @@ vo-failed = Download mislukt: { $error }
 vo-delete =
     .facts = Verwijdert de bestanden van het spraakmodel (vraagt nogmaals)
 vo-mode-off = Uit
-    .facts = De bevelen worden alleen in het radiomenu gekozen
+    .facts = Geen stem: alleen het radiomenu en de toetsen
 vo-mode-key = Push-to-talk
     .facts =
         Houd de spraakbeveltoets ingedrukt ({ $key }, of een joystick- of VR-knop die eraan is gekoppeld), zeg het bevel, laat los
         Zeg de regel uit het radiomenu, alleen of na wie u oproept: "Twee, dek me"
+        Cockpitcommando's kun je ook zeggen: "Landingsgestel"
 vo-mode-auto = Automatisch
     .facts =
         Zeg op elk moment een bevel: dat wordt aangenomen zodra u pauzeert

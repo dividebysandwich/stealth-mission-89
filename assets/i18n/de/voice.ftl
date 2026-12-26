@@ -68,11 +68,12 @@ vo-failed = Download fehlgeschlagen: { $error }
 vo-delete =
     .facts = Entfernt die Dateien des Sprachmodells (fragt noch einmal)
 vo-mode-off = Aus
-    .facts = Die Befehle werden nur im Funkmenü ausgewählt
+    .facts = Ohne Stimme: nur Funkmenü und Tasten
 vo-mode-key = Push-to-Talk
     .facts =
         Sprachbefehlstaste halten ({ $key }, oder eine Joystick- oder VR-Taste, die darauf gelegt ist), den Befehl sagen, loslassen
         Die Zeile aus dem Funkmenü sagen, allein oder nach dem Angerufenen: "Zwei, gib mir Deckung"
+        Auch Cockpitbefehle lassen sich sagen: "Fahrwerk"
 vo-mode-auto = Automatisch
     .facts =
         Sagen Sie jederzeit einen Befehl: Er wird übernommen, sobald Sie eine Pause machen

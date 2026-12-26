@@ -68,11 +68,12 @@ vo-failed = It-tniżżil falla: { $error }
 vo-delete =
     .facts = Ineħħi l-fajls tal-mudell tad-diskors (jistaqsi mill-ġdid)
 vo-mode-off = Mitfi
-    .facts = L-ordnijiet jintgħażlu biss mill-menu tar-radju
+    .facts = Bla vuċi: il-menu tar-radju u ċ-ċwievet biss
 vo-mode-key = Agħfas u kellem
     .facts =
         Żomm it-tasta tal-ordni bil-vuċi ({ $key }, jew buttuna ta' joystick jew VR assenjata għaliha), għid l-ordni, itlaq
         Għid il-linja tal-menu tar-radju, waħedha jew wara min qed issejjaħ: "Tnejn, kopri lili"
+        Il-kmandi tal-kabina jistgħu jingħadu wkoll: "Karru tal-inżul"
 vo-mode-auto = Awtomatiku
     .facts =
         Għid ordni meta trid: jittieħed meta tagħmel pawża

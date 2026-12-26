@@ -68,11 +68,12 @@ vo-failed = Unduhan gagal: { $error }
 vo-delete =
     .facts = Menghapus berkas model ucapan (bertanya lagi)
 vo-mode-off = Mati
-    .facts = Perintah hanya dipilih di menu radio
+    .facts = Tanpa suara: hanya menu radio dan tombol
 vo-mode-key = Tekan untuk bicara
     .facts =
         Tahan tombol perintah suara ({ $key }, atau tombol joystick atau VR yang ditetapkan untuknya), ucapkan perintah, lalu lepas
         Ucapkan baris di menu radio, langsung atau setelah nama yang Anda panggil: "Dua, lindungi aku"
+        Perintah kokpit juga bisa diucapkan: "Roda pendarat"
 vo-mode-auto = Otomatis
     .facts =
         Ucapkan perintah kapan saja: diterima saat Anda berhenti sejenak

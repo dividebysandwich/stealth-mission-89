@@ -68,11 +68,12 @@ vo-failed = A letöltés sikertelen: { $error }
 vo-delete =
     .facts = Törli a beszédmodell fájljait (újra rákérdez)
 vo-mode-off = Ki
-    .facts = A parancsok csak a rádiómenüből választhatók
+    .facts = Hang nélkül: csak a rádiómenü és a billentyűk
 vo-mode-key = Nyomd és beszélj
     .facts =
         Tartsd lenyomva a hangparancs gombját ({ $key }, vagy egy hozzárendelt joystick- vagy VR-gomb), mondd a parancsot, majd engedd el
         Mondd a rádiómenü sorát magában vagy a hívott fél neve után: „Kettes, fedezz”
+        A pilótafülke parancsai is mondhatók: "Futómű"
 vo-mode-auto = Automatikus
     .facts =
         Bármikor mondhatod a parancsot: akkor veszi át, amikor szünetet tartasz

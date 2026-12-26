@@ -68,11 +68,12 @@ vo-failed = Atsisiuntimas nepavyko: { $error }
 vo-delete =
     .facts = Pašalina šnekos modelio failus (paklaus dar kartą)
 vo-mode-off = Išjungta
-    .facts = Komandos pasirenkamos tik radijo meniu
+    .facts = Be balso: tik radijo meniu ir klavišai
 vo-mode-key = Spausk ir kalbėk
     .facts =
         Laikykite nuspaudę balso komandos klavišą ({ $key } arba jam priskirtą joysticko ar VR mygtuką), ištarkite komandą, atleiskite
         Ištarkite radijo meniu eilutę, vieną arba po kreipinio į kviečiamąjį: "Antrasis, pridenk mane"
+        Galima ištarti ir kabinos komandas: "Važiuoklė"
 vo-mode-auto = Automatinis
     .facts =
         Ištarkite komandą bet kada: ji priimama, kai padarote pauzę

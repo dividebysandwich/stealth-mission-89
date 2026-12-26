@@ -68,11 +68,12 @@ vo-failed = Sťahovanie zlyhalo: { $error }
 vo-delete =
     .facts = Odstráni súbory rečového modelu (opýta sa znova)
 vo-mode-off = Vypnuté
-    .facts = Povely sa vyberajú iba v rádiovom menu
+    .facts = Bez hlasu: len rádiové menu a klávesy
 vo-mode-key = Stlač a hovor
     .facts =
         Podržte kláves hlasového povelu ({ $key } alebo k nemu priradené tlačidlo joysticku či VR), vyslovte povel, pustite
         Vyslovte riadok rádiového menu, samotný alebo po oslovení volaného: "Dvojka, kry ma"
+        Povedať sa dajú aj príkazy v kokpite: "Podvozok"
 vo-mode-auto = Automaticky
     .facts =
         Povel vyslovte kedykoľvek: prijme sa, keď urobíte pauzu

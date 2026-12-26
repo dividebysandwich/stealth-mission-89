@@ -68,11 +68,12 @@ vo-failed = Allalaadimine ebaõnnestus: { $error }
 vo-delete =
     .facts = Eemaldab kõnemudeli failid (küsib uuesti)
 vo-mode-off = Väljas
-    .facts = Käsklusi saab valida ainult raadiomenüüst
+    .facts = Hääleta: ainult raadiomenüü ja klahvid
 vo-mode-key = Vajuta ja räägi
     .facts =
         Hoia all häälkäskluse klahvi ({ $key } või sellele määratud joysticki või VR-i nupp), ütle käsklus, lase lahti
         Ütle raadiomenüü rida, üksi või pärast seda, keda kutsud: "Kaks, kata mind"
+        Öelda saab ka kabiini käske: "Telik"
 vo-mode-auto = Automaatne
     .facts =
         Ütle käsklus mis tahes ajal: see võetakse vastu, kui teed pausi

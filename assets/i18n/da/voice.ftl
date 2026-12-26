@@ -68,11 +68,12 @@ vo-failed = Download mislykkedes: { $error }
 vo-delete =
     .facts = Fjerner talemodellens filer (spørger igen)
 vo-mode-off = Fra
-    .facts = Ordrerne vælges kun i radiomenuen
+    .facts = Ingen stemme: kun radiomenuen og tasterne
 vo-mode-key = Tryk og tal
     .facts =
         Hold stemmeordretasten nede ({ $key } eller en joystick- eller VR-knap tildelt den), sig ordren, slip
         Sig linjen fra radiomenuen, alene eller efter den, du kalder: "To, dæk mig"
+        Cockpittets kommandoer kan også siges: "Understel"
 vo-mode-auto = Automatisk
     .facts =
         Sig en ordre når som helst: den tages, når du holder en pause

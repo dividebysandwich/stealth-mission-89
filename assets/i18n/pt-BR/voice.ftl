@@ -68,11 +68,12 @@ vo-failed = Falha no download: { $error }
 vo-delete =
     .facts = Remove os arquivos do modelo de fala (pergunta de novo)
 vo-mode-off = Desligado
-    .facts = As ordens são escolhidas somente no menu de rádio
+    .facts = Sem voz: só o menu de rádio e as teclas
 vo-mode-key = Aperte para falar
     .facts =
         Segure a tecla de ordem de voz ({ $key }, ou um botão de joystick ou VR atribuído a ela), diga a ordem, solte
         Diga a linha do menu de rádio, sozinha ou depois de quem você chama: "Dois, me cubra"
+        Os comandos da cabine também podem ser ditos: "Trem de pouso"
 vo-mode-auto = Automático
     .facts =
         Diga uma ordem a qualquer momento: ela é aceita quando você faz uma pausa
