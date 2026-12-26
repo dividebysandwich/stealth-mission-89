@@ -403,6 +403,10 @@ const TYPHOON_DESK_VIEW: DeskView = DeskView { lean: 0.0, drop: 0.0, pitch: 0.06
 const TYPHOON_CLASSIC_HUD_FIT: f32 = 1.3;
 const F16_CLASSIC_HUD_FIT: f32 = 1.2;
 const AH64_CLASSIC_HUD_FIT: f32 = 1.3;
+const CH47_CLASSIC_HUD_FIT: f32 = 1.3;
+const F15E_CLASSIC_HUD_FIT: f32 = 1.2;
+/// In VR the eye is at the design eye, higher than the 2D camera (`F15E_DESK_VIEW`).
+const F15E_VR_CLASSIC_HUD_FIT: f32 = 1.45;
 
 /// Where an aircraft's 2D camera sits and looks relative to the seat's eye.
 #[derive(Clone, Copy, Default)]
@@ -453,14 +457,18 @@ impl Settings {
     /// The classic HUD's scale (`hud::classic_zoom`): the modern HUD's, shrunk further on a
     /// combiner too small for the classic HUD's wide layout. The Typhoon's glass narrows
     /// towards its top, where the classic HUD's g readout and corners were cut off. The F-16's
-    /// frame covered the ends of the weapon line and the tapes, and the AH-64's glass ends above
-    /// the weapon and gun lines (on the screen only: in VR its HUD is drawn small enough).
+    /// frame covered the ends of the weapon line and the tapes, and the AH-64's and the CH-47's
+    /// glass ends above the weapon and gun lines (on the screen only: in VR their HUDs are drawn
+    /// small enough). The F-15E's frame covered the heading tape.
     pub fn classic_hud_scale(&self) -> f32 {
         use crate::cockpit3d::layout::PanelStyle;
         let fit = match self.cockpit().0 {
             PanelStyle::Typhoon => TYPHOON_CLASSIC_HUD_FIT,
             PanelStyle::F16 => F16_CLASSIC_HUD_FIT,
             PanelStyle::Ah64 if !self.vr => AH64_CLASSIC_HUD_FIT,
+            PanelStyle::Ch47 if !self.vr => CH47_CLASSIC_HUD_FIT,
+            PanelStyle::F15e if self.vr => F15E_VR_CLASSIC_HUD_FIT,
+            PanelStyle::F15e => F15E_CLASSIC_HUD_FIT,
             _ => 1.0,
         };
         self.hud_scale() * fit
