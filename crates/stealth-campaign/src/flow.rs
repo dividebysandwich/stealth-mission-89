@@ -140,10 +140,27 @@ pub fn divertible(o: &Objective) -> bool {
     )
 }
 
+/// The AWACS asks a pilot in an aircraft armed so for an urgent mission: jets (raids, cargo
+/// flights) only one that catches them with an air-to-air missile left, the enemy's insertion
+/// helicopters anyone with one, a rescue anyone.
+fn divert_armed(o: &Objective, helicopter: bool, air_to_air: bool) -> bool {
+    match o {
+        Objective::Defend { .. } | Objective::Cargo { .. } => air_to_air && !helicopter,
+        Objective::Intercept { .. } => air_to_air,
+        _ => true,
+    }
+}
+
 impl CampaignState {
     /// The urgent mission the AWACS would divert `player` to: the nearest one on the board in
-    /// reach of where he flies, while his own is not achieved yet nor urgent itself.
-    pub fn divert_for(&self, player: PlayerId) -> Option<&MissionOffer> {
+    /// reach of where he flies that he can fight (`air_to_air`: he has an air-to-air missile
+    /// left), none of those to `skip`, while his own is not achieved yet nor urgent itself.
+    pub fn divert_for(
+        &self,
+        player: PlayerId,
+        air_to_air: bool,
+        skip: impl Fn(&MissionOffer) -> bool,
+    ) -> Option<&MissionOffer> {
         let s = self.sortie(player)?;
         let (x, y) = s.progress.last?;
         if s.progress.achieved || divertible(&s.offer.objective) || s.progress.down.is_some() {
@@ -152,6 +169,8 @@ impl CampaignState {
         self.board
             .iter()
             .filter(|o| divertible(&o.objective) && self.offer_flyable(o, s.aircraft).is_ok())
+            .filter(|o| divert_armed(&o.objective, s.aircraft.helicopter(), air_to_air))
+            .filter(|o| !skip(o))
             .map(|o| (dist(o.x - x, o.y - y), o))
             .filter(|&(d, _)| d <= DIVERT_RANGE)
             .min_by_key(|&(d, o)| (d, o.id))

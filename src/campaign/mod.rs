@@ -45,8 +45,8 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy_egui::EguiPrimaryContextPass;
 use stealth_campaign::{
-    Aircraft as Airframe, CampaignEvent, CampaignSetup, CampaignState, MissionKind, PlaceId,
-    PlayerId, Side, Sortie,
+    Aircraft as Airframe, CampaignEvent, CampaignSetup, CampaignState, MissionKind, MissionOffer,
+    Objective, PlaceId, PlayerId, Side, Sortie,
 };
 use stealth_host::{Debrief, Host, HostEvent, Rules, Stores, save};
 use stealth_i18n::{text, ts};
@@ -347,6 +347,11 @@ pub struct ActiveCampaign {
     crash_timer: f32,
     /// The urgent mission the AWACS called a divert to (accepted with `AcceptTasking`).
     divert: Option<u32>,
+    /// The missions the AWACS called on this sortie (each only once), whether one of them was a
+    /// cargo flight (it asks for no other), and until when it calls no more (campaign clock).
+    diverts_called: Vec<u32>,
+    cargo_called: bool,
+    divert_quiet: f64,
     /// Leave the campaign (back to the menu) at the next frame.
     pub exit: bool,
     /// The stores and the route chosen in the briefing for the sortie being taken.
@@ -455,6 +460,9 @@ impl ActiveCampaign {
             ending: false,
             crash_timer: 0.0,
             divert: None,
+            diverts_called: Vec::new(),
+            cargo_called: false,
+            divert_quiet: 0.0,
             exit: false,
             take_loadout: None,
             take_route: None,
@@ -1854,42 +1862,60 @@ fn handle(c: &mut ActiveCampaign, s: &mut Session, events: Vec<HostEvent>) {
     }
 }
 
-/// A sortie starts: the aircraft (the chosen type) on the base's runway with the mission's
-/// stores and route.
-/// The AWACS calls a divert when an urgent mission comes up near a pilot in the air (once per
-/// mission); the pilot takes it with `AcceptTasking`.
+/// The AWACS calls no other divert this long after one (seconds).
+const DIVERT_QUIET: f64 = 5.0 * 60.0;
+
+/// The AWACS calls a divert when an urgent mission comes up near a pilot in the air that he is
+/// armed for (once per mission, and for one cargo flight a sortie); the pilot takes it with
+/// `AcceptTasking` while it is on the board.
 fn divert_call(c: &mut ActiveCampaign, s: &mut Session) {
     let accept = std::mem::take(&mut s.combat.accept_tasking);
     if c.phase != Phase::Sortie || s.combat.sim.player_absent() {
         c.divert = None;
+        c.diverts_called.clear();
+        c.cargo_called = false;
+        c.divert_quiet = 0.0;
         return;
     }
-    let offer = c.state().divert_for(c.me).map(|o| (o.id, o.title.clone()));
-    let station = crate::awacs::station(&s.combat.sim);
-    if offer.as_ref().map(|o| o.0) != c.divert {
-        c.divert = offer.as_ref().map(|o| o.0);
-        if let Some((_, title)) = offer {
-            let key = s
-                .input
-                .keys_for(crate::hotas::ButtonTarget::Action(crate::input::Action::AcceptTasking))
-                .next()
-                .map_or(String::new(), |k| crate::input::key_label(k.mods, k.key));
-            let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string));
-            let me = me.unwrap_or_default();
-            let call = stealth_i18n::text!(
-                "awacs-divert",
-                callsign = me,
-                station = station,
-                mission = title.clone(),
-            );
-            let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone()));
-            if !spoken {
-                s.players.chat(station, &call.tr_in(s.settings.radio_language()), false);
-            }
-            s.msgs.show(text!("hud-divert-accept", title = title.clone(), key = key));
-        }
+    let cargo = |o: &MissionOffer| matches!(o.objective, Objective::Cargo { .. });
+    // The one called gone from the board: nothing to accept.
+    if c.divert.is_some_and(|d| !c.state().board.iter().any(|o| o.id == d)) {
+        c.divert = None;
     }
-    if accept && let Some(offer) = c.divert {
+    let clock = c.state().clock;
+    let offer = c
+        .state()
+        .divert_for(c.me, s.combat.sim.has_air_to_air(), |o| {
+            c.diverts_called.contains(&o.id) || (c.cargo_called && cargo(o))
+        })
+        .filter(|_| clock >= c.divert_quiet)
+        .map(|o| (o.id, o.title.clone(), cargo(o)));
+    let station = crate::awacs::station(&s.combat.sim);
+    if let Some((id, title, cargo)) = offer {
+        c.divert = Some(id);
+        c.diverts_called.push(id);
+        c.cargo_called |= cargo;
+        c.divert_quiet = clock + DIVERT_QUIET;
+        let key = s
+            .input
+            .keys_for(crate::hotas::ButtonTarget::Action(crate::input::Action::AcceptTasking))
+            .next()
+            .map_or(String::new(), |k| crate::input::key_label(k.mods, k.key));
+        let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string));
+        let me = me.unwrap_or_default();
+        let call = stealth_i18n::text!(
+            "awacs-divert",
+            callsign = me,
+            station = station,
+            mission = title.clone(),
+        );
+        let spoken = s.atc.as_mut().is_some_and(|a| a.radio(station, call.clone()));
+        if !spoken {
+            s.players.chat(station, &call.tr_in(s.settings.radio_language()), false);
+        }
+        s.msgs.show(text!("hud-divert-accept", title = title.clone(), key = key));
+    }
+    if accept && let Some(offer) = c.divert.take() {
         c.actions.push(Action::Retask { offer });
         let me = s.atc.as_ref().and_then(|a| a.callsign().map(str::to_string)).unwrap_or_default();
         if let Some(atc) = s.atc.as_mut() {
@@ -1928,6 +1954,8 @@ fn retask_sortie(c: &ActiveCampaign, s: &mut Session, sortie: &Sortie) {
     s.msgs.show(sortie.offer.title.clone());
 }
 
+/// A sortie starts: the aircraft (the chosen type) on the base's runway with the mission's
+/// stores and route.
 fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start: &PlayerState) {
     let base = sortie.base as usize;
     let m = sortie_mission(&c.mission, c.state(), sortie);

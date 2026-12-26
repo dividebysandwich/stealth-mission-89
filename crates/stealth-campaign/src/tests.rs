@@ -3373,11 +3373,19 @@ fn the_awacs_diverts_a_pilot_to_a_raid_near_him() {
     let defend =
         c.board.iter().find(|o| matches!(o.objective, Objective::Defend { .. })).unwrap().clone();
     // Not seen in the air yet: nothing to divert.
-    assert!(c.divert_for(P0).is_none());
+    assert!(c.divert_for(P0, true, |_| false).is_none());
     let view = WorldView { players: vec![up_at(P0, defend.x, defend.y)], ..Default::default() };
     c.tick(1.0, &view, &[Report::ObjectDestroyed { object: 0, by: Some(P0) }]);
     let kills = c.sortie(P0).unwrap().progress.sites_destroyed.clone();
-    assert_eq!(c.divert_for(P0).map(|o| o.id), Some(defend.id));
+    assert_eq!(c.divert_for(P0, true, |_| false).map(|o| o.id), Some(defend.id));
+    // Without a missile for it, or called for it already: not again.
+    let id = |o: Option<&MissionOffer>| o.map(|o| o.id);
+    assert_ne!(id(c.divert_for(P0, false, |_| false)), Some(defend.id));
+    assert_ne!(id(c.divert_for(P0, true, |o| o.id == defend.id)), Some(defend.id));
+    // Nor a helicopter, whatever it carries.
+    let mut heli = c.clone();
+    heli.slot_mut(P0).sortie.as_mut().unwrap().aircraft = Aircraft::AH64;
+    assert_ne!(id(heli.divert_for(P0, true, |_| false)), Some(defend.id));
     let ev = c.apply(P0, Command::Retask { offer: defend.id }).unwrap();
     assert!(ev.iter().any(|e| matches!(e, CampaignEvent::SortieRetasked { .. })));
     let s = c.sortie(P0).unwrap();
@@ -3385,7 +3393,7 @@ fn the_awacs_diverts_a_pilot_to_a_raid_near_him() {
     assert_eq!(s.progress.sites_destroyed, kills);
     assert!(c.plans.iter().any(|p| p.offer == defend.id && p.flying.contains(&P0)));
     // On an urgent mission now: no divert from it, none back to the strike.
-    assert!(c.divert_for(P0).is_none());
+    assert!(c.divert_for(P0, true, |_| false).is_none());
     let back = c.board.iter().find(|o| o.objective == strike).map(|o| o.id);
     if let Some(back) = back {
         assert!(c.apply(P0, Command::Retask { offer: back }).is_err());

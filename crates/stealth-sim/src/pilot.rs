@@ -401,6 +401,14 @@ impl Sim {
         if k == self.pl.id as usize || k >= self.parked.len() { &self.pl } else { &self.parked[k] }
     }
 
+    /// The active pilot has an air-to-air missile left.
+    pub fn has_air_to_air(&self) -> bool {
+        self.pl.bays.iter().filter(|b| b.0 >= 0 && b.1 > 0).any(|b| {
+            let spec = self.weapon_types.get(b.0 as usize).map_or(0, |w| w.spec as i32);
+            spec > 0 && self.missile(spec).class == 7
+        })
+    }
+
     /// Projectile slots of the active pilot's weapons.
     pub(crate) fn own_slots() -> std::ops::Range<usize> {
         ENEMY_SLOTS..N_PROJ
