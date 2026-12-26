@@ -1074,9 +1074,54 @@ impl CampaignState {
         });
     }
 
+    /// Keeps where the enemy's aircraft were `AIR_TRACK_SECONDS` ago.
+    fn track_air(&mut self, view: &WorldView) {
+        let now = self.clock;
+        let red = |tag: u32| view.flights.iter().find(|f| f.side == Side::Red && f.tag == tag);
+        self.air_tracks.retain(|t| red(t.tag).is_some());
+        for t in &mut self.air_tracks {
+            if let Some(f) = red(t.tag).filter(|_| now - t.last.2 >= AIR_TRACK_SECONDS) {
+                t.was = t.last;
+                t.last = (f.x, f.y, now);
+            }
+        }
+        for f in view.flights.iter().filter(|f| f.side == Side::Red && f.tag != 0) {
+            if !self.air_tracks.iter().any(|t| t.tag == f.tag) {
+                let at = (f.x, f.y, now);
+                self.air_tracks.push(AirTrack { tag: f.tag, was: at, last: at });
+            }
+        }
+    }
+
+    /// The enemy's jets on their way to a friendly place at (`px`, `py`): where they are and how
+    /// far off, none unless one is close or several come.
+    fn inbound(&self, px: i32, py: i32, view: &WorldView) -> Vec<(i32, i32, i32)> {
+        let coming: Vec<(i32, i32, i32)> = view
+            .flights
+            .iter()
+            .filter(|f| f.side == Side::Red)
+            .map(|f| (f, dist(f.x - px, f.y - py)))
+            .filter(|&(f, d)| {
+                d <= AI_CAP_WARN_SEVERAL
+                    && self.air_tracks.iter().find(|t| t.tag == f.tag).is_some_and(|t| {
+                        let secs = self.clock - t.was.2;
+                        let way = dist(f.x - t.was.0, f.y - t.was.1) as f64;
+                        let nearer = dist(t.was.0 - px, t.was.1 - py) - d;
+                        secs >= AIR_TRACK_SECONDS
+                            && way >= AIR_TRACK_SPEED * secs
+                            && nearer as f64 >= AIR_TRACK_CLOSING * way
+                    })
+            })
+            .map(|(f, d)| (f.x, f.y, d))
+            .collect();
+        let near = coming.iter().any(|t| t.2 <= AI_CAP_WARN);
+        if near || coming.len() >= AI_CAP_SEVERAL { coming } else { Vec::new() }
+    }
+
     /// A friendly airfield with enemy aircraft close to it, or to a friendly place whose units
-    /// they are killing, scrambles a CAP of one or two fighters (two against two or more);
-    /// none while its CAP flies, nor for a while after one of its fighters was shot down.
+    /// they are killing, or on their way to one (`inbound`), scrambles a CAP of one or two
+    /// fighters (two against two or more); none while its CAP flies, nor for a while after one
+    /// of its fighters was shot down.
     pub(crate) fn friendly_cap(&mut self, view: &WorldView, ev: &mut Vec<CampaignEvent>) {
         let now = self.clock;
         // Fighters gone from the air without landing: shot down (the simulation reports that a
@@ -1092,11 +1137,24 @@ impl CampaignState {
             self.cap_report(tag, true);
         }
         self.cap_lockout.retain(|l| l.1 > now);
+        self.track_air(view);
         // What the CAPs guard: each airfield itself, and the places whose units enemy aircraft
         // are killing (from the nearest airfield in reach).
         let bases = self.bases(Side::Blue);
-        let mut guard: Vec<(ObjectId, i32, i32)> =
-            bases.iter().filter_map(|&b| self.site(b).map(|s| (b, s.x, s.y))).collect();
+        // (With the enemy's aircraft it is against: where they are and how far off.)
+        type Guard = (ObjectId, i32, i32, Vec<(i32, i32, i32)>);
+        let close = |gx: i32, gy: i32| -> Vec<(i32, i32, i32)> {
+            view.flights
+                .iter()
+                .filter(|f| f.side == Side::Red)
+                .map(|f| (f.x, f.y, dist(f.x - gx, f.y - gy)))
+                .filter(|t| t.2 <= AI_CAP_TRIGGER)
+                .collect()
+        };
+        let mut guard: Vec<Guard> = bases
+            .iter()
+            .filter_map(|&b| self.site(b).map(|s| (b, s.x, s.y, close(s.x, s.y))))
+            .collect();
         for p in self.places.iter().filter(|p| p.owner == Side::Blue) {
             if p.air_struck_at.is_none_or(|t| now - t > PRESSURE_MEMORY) {
                 continue;
@@ -1107,23 +1165,51 @@ impl CampaignState {
                 .filter(|&(_, d)| d <= AI_CAP_REACH)
                 .min_by_key(|&(_, d)| d);
             if let Some((b, _)) = nearest {
-                guard.push((b, p.x, p.y));
+                guard.push((b, p.x, p.y, close(p.x, p.y)));
             }
         }
-        for (base, gx, gy) in guard {
+        // And the places enemy jets are on their way to: the airfields in reach, the nearest
+        // first, send as many as come between them.
+        let mut called: Vec<ObjectId> = Vec::new();
+        for p in self.places.iter().filter(|p| p.owner == Side::Blue) {
+            let coming = self.inbound(p.x, p.y, view);
+            if coming.is_empty() {
+                continue;
+            }
+            let mut near: Vec<(i32, ObjectId)> = bases
+                .iter()
+                .filter_map(|&b| self.site(b).map(|s| (dist(s.x - p.x, s.y - p.y), b)))
+                .filter(|&(d, _)| d <= AI_CAP_REACH)
+                .collect();
+            near.sort_unstable();
+            let up: usize = self
+                .caps
+                .iter()
+                .filter(|c| near.iter().any(|n| n.1 == c.base))
+                .map(|c| c.tags.len())
+                .sum();
+            // (Two for each airfield another place on their way called already.)
+            let up = up + 2 * near.iter().filter(|n| called.contains(&n.1)).count();
+            let spare = (self.blue.fighters as usize).saturating_sub(AI_CAP_SPARE);
+            let short = coming.len().min(AI_CAP_MOST).saturating_sub(up).min(spare);
+            let free = near.iter().filter(|n| {
+                !called.contains(&n.1)
+                    && !self.caps.iter().any(|c| c.base == n.1)
+                    && !self.cap_lockout.iter().any(|l| l.0 == n.1)
+            });
+            let sent: Vec<ObjectId> = free.take(short.div_ceil(2)).map(|n| n.1).collect();
+            called.extend(&sent);
+            for b in sent {
+                guard.push((b, p.x, p.y, coming.clone()));
+            }
+        }
+        for (base, gx, gy, threats) in guard {
             if self.caps.iter().any(|c| c.base == base)
                 || self.cap_lockout.iter().any(|l| l.0 == base)
             {
                 continue;
             }
             let Some(name) = self.site(base).map(|s| s.name.clone()) else { continue };
-            let threats: Vec<(i32, i32, i32)> = view
-                .flights
-                .iter()
-                .filter(|f| f.side == Side::Red)
-                .map(|f| (f.x, f.y, dist(f.x - gx, f.y - gy)))
-                .filter(|t| t.2 <= AI_CAP_TRIGGER)
-                .collect();
             let Some(&(tx, ty, d)) = threats.iter().min_by_key(|t| t.2) else { continue };
             if !self.scramble_ready(base) {
                 continue;

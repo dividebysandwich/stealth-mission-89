@@ -4790,6 +4790,60 @@ fn a_place_under_air_attack_gets_air_cover() {
     assert!(dist(at.0 - x, at.1 - y) <= tuning::AI_CAP_STATION, "{at:?}");
 }
 
+/// Several enemy jets on their way to a friendly place far from any airfield scramble fighters
+/// from the airfields in reach before they strike; jets passing by, or one far off, do not.
+#[test]
+fn jets_on_their_way_to_a_place_call_a_cap() {
+    let launched = |jets: u32, toward: bool| {
+        let mut c = ai_campaign();
+        let bases: Vec<(i32, i32)> = c
+            .bases(Side::Blue)
+            .into_iter()
+            .filter_map(|b| c.site(b).map(|s| (s.x, s.y)))
+            .collect();
+        let near = |x: i32, y: i32| bases.iter().map(|b| dist(b.0 - x, b.1 - y)).min().unwrap();
+        // From 70 km off, away from every airfield.
+        let (x, y, dx, dy) = c
+            .places
+            .iter()
+            .filter(|p| p.owner == Side::Blue && near(p.x, p.y) <= tuning::AI_CAP_REACH)
+            .flat_map(|p| [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(a, b)| (p.x, p.y, a, b)))
+            .find(|&(x, y, dx, dy)| near(x + dx * 0x1180, y + dy * 0x1180) > 0xA80)
+            .expect("a place to come at");
+        let mut n = 0;
+        for k in 0..25 {
+            // 200 m/s.
+            let way = 0x1180 - k * 13;
+            let flights = (0..jets)
+                .map(|j| {
+                    let side = j as i32 * 0x20;
+                    let (x, y) = if toward {
+                        (x + dx * way + dy * side, y + dy * way + dx * side)
+                    } else {
+                        let along = k * 13 + side;
+                        (x + dx * 0x1180 + dy * along, y + dy * 0x1180 + dx * along)
+                    };
+                    FlightView { x, y, side: Side::Red, tag: 700 + j }
+                })
+                .collect();
+            let view = WorldView { flights, ..Default::default() };
+            n += c
+                .tick(1.0, &view, &[])
+                .iter()
+                .filter(|e| matches!(e, CampaignEvent::LaunchFighters { side: Side::Blue, .. }))
+                .count();
+            if n > 0 {
+                break;
+            }
+        }
+        n
+    };
+    let n = launched(4, true);
+    assert!((2..=4).contains(&n), "{n} against four");
+    assert_eq!(launched(4, false), 0, "passing by");
+    assert_eq!(launched(1, true), 0, "one, far off");
+}
+
 /// Theaters that start the friendly side far outnumbered help it; the even ones hardly.
 #[test]
 fn an_outnumbered_friendly_side_gets_help() {

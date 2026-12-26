@@ -1250,6 +1250,9 @@ pub struct CampaignState {
     pub caps: Vec<CapFlight>,
     #[serde(default)]
     pub cap_lockout: Vec<(ObjectId, f64)>,
+    /// The enemy aircraft in the air: where each was lately (`air_tracks`).
+    #[serde(skip)]
+    pub air_tracks: Vec<AirTrack>,
     /// The bases that saw a threat lately, when first and last (their fighters scramble a
     /// while after, `scramble_ready`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1907,6 +1910,14 @@ pub struct CapFlight {
     pub launched: f64,
 }
 
+/// Where an enemy aircraft (its tag) was: the older place and time, the newer ones.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AirTrack {
+    pub tag: u32,
+    pub was: (i32, i32, f64),
+    pub last: (i32, i32, f64),
+}
+
 impl CampaignState {
     /// The theater's size.
     pub fn span(&self) -> stealth_mission::Span {
@@ -2064,6 +2075,7 @@ impl CampaignState {
             patrols: Vec::new(),
             caps: Vec::new(),
             cap_lockout: Vec::new(),
+            air_tracks: Vec::new(),
             scramble_alert: Vec::new(),
             raids: Vec::new(),
             enemy_insert_at: 0.0,

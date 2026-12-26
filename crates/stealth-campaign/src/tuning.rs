@@ -111,6 +111,20 @@ pub const AI_CAP_RESPAWN: f64 = 5.0 * 60.0;
 /// A place under air attack (`Place::air_hits`) is guarded by the CAP of the nearest airfield
 /// within this distance of it (120 km).
 pub const AI_CAP_REACH: i32 = 0x1E00;
+/// Enemy aircraft on their way to a friendly place call for a CAP of the nearest airfield too:
+/// one this close to it (30 km), several (`AI_CAP_SEVERAL`) from further out (80 km). As many
+/// fighters go up in all, from the airfields in reach, as come, up to `AI_CAP_MOST`.
+pub const AI_CAP_WARN: i32 = 0x780;
+pub const AI_CAP_WARN_SEVERAL: i32 = 0x1400;
+pub const AI_CAP_SEVERAL: usize = 2;
+pub const AI_CAP_MOST: usize = 4;
+/// They leave this many of the side's fighters for its missions and the airfields' own defence.
+pub const AI_CAP_SPARE: usize = 6;
+/// An aircraft's way is told from where it was this long before (s): on its way to a place if
+/// this share of it brought it nearer, at the speed of a jet (map units a second; 95 m/s).
+pub const AIR_TRACK_SECONDS: f64 = 10.0;
+pub const AIR_TRACK_CLOSING: f64 = 0.8;
+pub const AIR_TRACK_SPEED: f64 = 6.0;
 /// Patriot batteries defend friendly airfields at least this far behind the front (60 km), at
 /// most this many (plus one per ROE level), standing this far from the airfield (4-6 km).
 pub const PATRIOT_REAR: i32 = 0xF00;

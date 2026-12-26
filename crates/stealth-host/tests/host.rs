@@ -1676,12 +1676,18 @@ fn a_tomahawk_order_plays_out() {
     assert_eq!(host.state.blue.materiel, 100.0 - 3.0 * tuning::TOMAHAWK_COST);
     let mut seen = Vec::new();
     let mut climbed = false;
+    let mut destroyed = 0;
     let secs = (tuning::TOMAHAWK_PREPARE as usize + 60 * 60) * 15;
     for _ in 0..secs {
         let e = sim.step_pilots(&[], 15);
         let mut e2 = host.take_sim_events(&mut sim);
         e2.extend(e);
         host.tick(&mut sim, 1.0 / 15.0, &e2);
+        for e in &e2 {
+            if let stealth_sim::types::SimEvent::StrikeMissileImpact { kills, .. } = e.event {
+                destroyed += kills;
+            }
+        }
         for (i, u) in sim.flights().iter().enumerate() {
             if u.spec == TOMAHAWK && u.flags & 1 != 0 {
                 if !seen.contains(&i) {
@@ -1706,9 +1712,10 @@ fn a_tomahawk_order_plays_out() {
             assert_eq!(seen.len(), 3, "missiles launched");
             assert!(climbed, "none rose from its cell");
             assert_eq!(s.hits + s.down, 3, "{s:?}");
-            // What came through hit the airfield.
+            // What came through hit the airfield (only the salvo's first is aimed right at it,
+            // the others land beside it).
             let hit = host.state.sites.iter().find(|t| (t.x, t.y) == (x, y)).unwrap();
-            assert!(s.hits == 0 || !hit.alive(), "{} hits and it stands", s.hits);
+            assert!(destroyed == 0 || !hit.alive(), "{destroyed} destroyed and it stands");
             return;
         }
     }

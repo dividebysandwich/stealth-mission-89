@@ -3977,8 +3977,11 @@ Each vehicle destroyed counts as a ground kill (20 points).
 | **Forward batteries** | Checked every 10 min, when nothing is on the board near your bases | Two Shilkas, two or three S-60 guns (or ZSU-57-2s) and a MANPADS team 15-35 km from a friendly base near the front, at most two batteries: *CAS - battery*. |
 | **Drone waves** (Ukraine) | Every 80 / 55 / 40 / 30 min, warned 3 min ahead | Six Geran-2s at a friendly city (else an airfield) within 300 km of an enemy base; the first one through destroys it. DEFEND (DRONE DEFENSE) it (chapter 10.3). |
 
-Your own side defends too: an airfield scrambles one or two fighters when enemy aircraft come within 40 km,
-its Gepards and Stinger teams engage what comes closer, and Patriot batteries stand at airfields well behind
+Your own side defends too: an airfield scrambles one or two fighters when enemy aircraft come within 40 km.
+When enemy jets are on their way to one of your places (one within 30 km of it, several within 80 km), the
+airfields within 120 km send up as many fighters as come, up to four, before the first bomb falls. They
+keep a few back for your side's missions.
+Its Gepards and Stinger teams engage what comes closer, and Patriot batteries stand at airfields well behind
 the front.
 
 Everything destroyed is repaired by its owner, as long as it has the materiel, but each side has only a
