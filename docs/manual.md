@@ -2354,7 +2354,8 @@ the aircraft has no use for it (in a helicopter the collective is held, so *Thro
 
 * A phrase that is also a radio call is the call when somebody there can take it: "Next waypoint"
   asks the other seat of a two-seater, and presses the key in a single-seater.
-* *Menu* is only taken under the voice order key, so that nothing overheard pauses the flight.
+* *Fire weapon* and *Menu* are only taken under the voice order key, so that nothing overheard
+  launches a weapon or pauses the flight. *Fire weapon* must also be heard clearly.
 * Left to the keys: what is held (stick, rudder, trim, cursor, view pan), ejection, emergency
   jettison, the engine cut-offs and quitting.
 

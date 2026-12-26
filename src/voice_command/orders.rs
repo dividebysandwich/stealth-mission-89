@@ -167,9 +167,23 @@ impl Order {
         tr_in(lang, self.id()).lines().map(spoken)
     }
 
-    /// Only said under the key: a word overheard mustn't pause the flight.
+    /// Only said under the key: a word overheard mustn't pause the flight or launch a weapon.
     pub fn key_only(self) -> bool {
-        matches!(self, Order::Command(Action::Menu, _))
+        matches!(self, Order::Command(Action::Menu | Action::FireWeapon, _))
+    }
+
+    /// Whether it is taken, its phrase (of `letters`) accepted and `alike` the words heard
+    /// (`similarity`).
+    /// The commands are short, and much that is no order sounds nearly like one: overheard,
+    /// their words must be there, and a weapon's always ("Please" is no "Release").
+    fn taken(self, letters: usize, alike: f32, by_key: bool) -> bool {
+        match self {
+            Order::Command(Action::FireWeapon, _) => {
+                by_key && alike >= if letters < LONG { SURE } else { SIMILAR }
+            }
+            Order::Command(..) if !by_key => !self.key_only() && alike >= SIMILAR,
+            _ => true,
+        }
     }
 
     /// The messages that name who it is said to, before the order.
@@ -211,6 +225,27 @@ impl Phrases {
             }
         }
         out
+    }
+
+    /// The orders `heard` is taken for, phrase `k` the most probable one (see `accept`);
+    /// `by_key`: said under the key, not overheard.
+    pub fn taken(
+        &self,
+        k: usize,
+        heard: &str,
+        gap: f32,
+        no_speech: f32,
+        by_key: bool,
+    ) -> Vec<Order> {
+        let (Some(text), Some(orders)) = (self.text.get(k), self.orders.get(k)) else {
+            return Vec::new();
+        };
+        if !accept(heard, text, gap, no_speech) {
+            return Vec::new();
+        }
+        let phrase = plain(text);
+        let alike = similarity(&plain(heard), &phrase);
+        orders.iter().copied().filter(|o| o.taken(phrase.len(), alike, by_key)).collect()
     }
 
     fn add(&mut self, text: String, order: Order) {
@@ -354,12 +389,16 @@ pub fn is_speech(text: &str) -> bool {
 
 /// The words written are near enough the phrase's.
 const SIMILAR: f32 = 0.7;
+/// The words written are the phrase's, but for a letter at most.
+const SURE: f32 = 0.85;
+/// A phrase of this many letters is not near other words by chance ("Please", "Release").
+const LONG: usize = 8;
 /// Or the phrase nearly as probable as they are (what is no order is 11 and more away).
 const GAP: f32 = 10.0;
 
 /// Whether `heard`, the free words, was the order `phrase`, the most probable one (`gap` less
 /// than the words).
-pub fn accept(heard: &str, phrase: &str, gap: f32, no_speech: f32) -> bool {
+fn accept(heard: &str, phrase: &str, gap: f32, no_speech: f32) -> bool {
     if !is_speech(heard) || no_speech > 0.6 {
         return false;
     }
@@ -461,6 +500,26 @@ mod tests {
         let next = orders("Next waypoint");
         assert!(matches!(next[..], [Order::Crew(_), Order::Command(..)]), "{next:?}");
         assert!(orders("Menu")[0].key_only() && !gear.key_only());
+    }
+
+    /// A weapon needs the key and its words, a command overheard its words.
+    #[test]
+    fn takes_no_command_for_what_sounds_like_it() {
+        let p = Phrases::new(Language::En, None);
+        let taken = |heard: &str, phrase: &str, by_key| {
+            let k = p.text.iter().position(|t| t == phrase).expect(phrase);
+            !p.taken(k, heard, 5.0, 0.0, by_key).is_empty()
+        };
+        assert!(taken("Fire!", "Fire", true) && !taken("Fire!", "Fire", false));
+        for (heard, phrase) in [("Please.", "Release"), ("Five.", "Fire"), ("There.", "Fire")] {
+            assert!(!taken(heard, phrase, true), "{heard}");
+        }
+        assert!(taken("Find weapon.", "Fire weapon", true));
+        assert!(taken("Menu.", "Menu", true) && !taken("Menu.", "Menu", false));
+        assert!(taken("Landing gears.", "Landing gear", false));
+        assert!(taken("Lending here.", "Landing gear", true));
+        assert!(!taken("Bye!", "Gear", false));
+        assert!(taken("Copper me.", "Cover me", false));
     }
 
     #[test]

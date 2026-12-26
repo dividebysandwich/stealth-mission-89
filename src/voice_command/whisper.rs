@@ -615,11 +615,14 @@ mod tests {
                     .recognize(&wav(&file), code, &phrases.text, orders::is_speech)
                     .expect("recognized");
                 times.push(start.elapsed());
+                // An order is said under the key, the rest overheard.
+                let is_order = phrases.orders.iter().flatten().any(|o| o.id() == id);
                 let picked = heard.phrase.filter(|&k| {
-                    orders::accept(&heard.text, &phrases.text[k], heard.gap, heard.no_speech)
+                    let (gap, no_speech) = (heard.gap, heard.no_speech);
+                    !phrases.taken(k, &heard.text, gap, no_speech, is_order).is_empty()
                 });
                 let said = |k: usize| phrases.orders[k].iter().any(|o| o.id() == id);
-                if phrases.orders.iter().flatten().any(|o| o.id() == id) {
+                if is_order {
                     orders_said += 1;
                     if picked.is_some_and(said) {
                         right += 1;
