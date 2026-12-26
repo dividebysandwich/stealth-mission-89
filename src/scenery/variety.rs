@@ -19,6 +19,8 @@ use super::network::{
 };
 use super::projection;
 use super::style::Style;
+use super::vehicle::Kind::{Estate, Hatchback, Saloon, Van};
+use super::vehicle::{self, CAR_PAINT, Detail};
 
 /// How a theater's houses and churches look.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -49,30 +51,23 @@ const THATCH: [u8; 3] = [0xC7, 0xC8, 0xC9];
 const TURF: u8 = 0xA5;
 const CLAY: u8 = 0xC9;
 const SAND: u8 = 0xC4;
-/// The cars' paints: whites, greys, blues, reds, a green, a yellow.
-pub const CAR_PAINT: [u8; 10] = [0xE1, 0xE0, 0xE6, 0xEC, 0xF9, 0xFB, 0xD8, 0xDA, 0xA8, 0xC5];
 
 /// A unit direction as a horizontal vector, and the one across it.
 fn axes(d: Vec2) -> (Vec3, Vec3) {
     (Vec3::new(d.x, 0.0, d.y), Vec3::new(-d.y, 0.0, d.x))
 }
 
-/// A car (length `l`) standing at `c` pointing along `d`: its body and its glazed cabin.
-/// Vans and lorries are the long ones (over 5 and 6.5 m).
-pub fn car(g: &mut Geom, c: Vec3, d: Vec2, l: f32, paint: u8) {
-    let (along, _) = axes(d);
-    if l > 6.5 {
-        // A lorry: the cab, the box behind it.
-        g.block(paint, paint, &rect(c + along * (l * 0.5 - 1.0), d, 2.0, 2.3), 0.5, 2.6);
-        let load = c - along * 1.1;
-        g.block(0xE3, 0xE2, &rect(load, d, l - 2.4, 2.4), 0.7, 3.2);
-        return;
+/// The private cars.
+const PARKED: [vehicle::Kind; 3] = [Saloon, Hatchback, Estate];
+
+/// A parked car standing at `c` pointing along `d`.
+pub fn car(g: &mut Geom, c: Vec3, d: Vec2, kind: vehicle::Kind, paint: u8) {
+    let (along, across) = axes(d);
+    let turn = |p: Vec3| along * p.x + Vec3::Y * p.y + across * p.z;
+    for face in kind.shape().faces(Detail::Middle) {
+        let pts: Vec<Vec3> = face.pts.iter().map(|p| c + turn(*p)).collect();
+        g.face(face.tone.colour(paint), &pts, turn(face.normal));
     }
-    g.block(paint, paint, &rect(c, d, l, 1.8), 0.3, 0.95);
-    let (len, back, top) = if l > 5.0 { (l * 0.78, -0.4, 2.0) } else { (l * 0.5, -0.25, 1.45) };
-    let cabin = c + along * back;
-    g.walls(if l > 5.0 { paint } else { DARK }, &rect(cabin, d, len, 1.6), 0.95, top);
-    g.cap(paint, &rect(cabin, d, len, 1.6), top);
 }
 
 /// A house's extras by its look (its body and roof are drawn already): none on ruins.
@@ -392,9 +387,9 @@ pub fn mesh(b: &Building, c: Vec3, d: Vec2, low: bool, g: &mut Geom) {
                     }
                     let x = (i as f32 + 0.5 - n as f32 * 0.5) * BAY;
                     let nose = if rng.chance(0.7) { s } else { -s };
-                    let len = if rng.chance(0.1) { 5.4 } else { rng.range(3.9, 4.7) as f32 };
+                    let kind = if rng.chance(0.1) { Van } else { rng.pick(&PARKED) };
                     let facing = Vec2::new(across.x, across.z) * nose;
-                    car(g, at(x, s * (w * 0.5 - 2.6)), facing, len, rng.pick(&CAR_PAINT));
+                    car(g, at(x, s * (w * 0.5 - 2.6)), facing, kind, rng.pick(&CAR_PAINT));
                 }
             }
         }
@@ -457,7 +452,7 @@ pub fn mesh(b: &Building, c: Vec3, d: Vec2, low: bool, g: &mut Geom) {
             for (x, z) in [(-0.27, 4.2), (0.03, -4.2)] {
                 if rng.chance(0.6) {
                     let paint = rng.pick(&CAR_PAINT);
-                    car(g, at(l * x, z), d, rng.range(3.9, 4.7) as f32, paint);
+                    car(g, at(l * x, z), d, rng.pick(&PARKED), paint);
                 }
             }
         }

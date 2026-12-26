@@ -5,9 +5,11 @@
 //!
 //! Where a car is follows from the time alone: each road's cars drive round it as a loop, out on
 //! its right lane, back on the other one, a constant way apart, so they neither run into each
-//! other nor appear on an open road, and nothing is kept per car. All of them are one mesh and
-//! all their lamps another, made again every frame.
+//! other nor appear on an open road, and nothing is kept per car. A road across an airfield has
+//! a loop on either side of it. All of them are one mesh and all their lamps another, made
+//! again every frame.
 
+use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use bevy::camera::visibility::NoFrustumCulling;
@@ -16,8 +18,8 @@ use bevy::mesh::{MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 
 use super::network::{Network, RoadKind, TownKind, hash, point_at};
-use super::variety::CAR_PAINT;
-use super::{Scenery, geom};
+use super::vehicle::{CAR_PAINT, Detail, Kind, Shape, Tone};
+use super::{Scenery, airfield, geom};
 use crate::dots::{Glow, GlowKind, GlowTint, dot_batch_coloured, dot_batch_words, glow_word};
 use crate::effects::HEAVY_EFFECTS_OFF;
 use crate::mission::ActiveMission;
@@ -26,9 +28,11 @@ use crate::palette_material::{
     ATTRIBUTE_PALETTE_WORD, TAG_DOT, TAG_VERTEX_HAZE, TAG_WARM, mesh_tag,
 };
 use crate::settings::{AppState, Settings};
-use crate::world::{WorldAnchor, WorldPos};
+use crate::world::{StreamSites, WorldAnchor, WorldPos};
 
-/// How far off cars are drawn (m), whole and as plain boxes, and their lamps at night.
+/// How far off cars are drawn (m): with their small parts, with their wheels and lamps, and
+/// their bodies alone; and their lights at night.
+const CLOSE: f64 = 160.0;
 const NEAR: f64 = 700.0;
 const FAR: f64 = if HEAVY_EFFECTS_OFF { 1800.0 } else { 3200.0 };
 const LAMPS: f64 = if HEAVY_EFFECTS_OFF { 4000.0 } else { 7000.0 };
@@ -46,6 +50,9 @@ const NIGHT: f64 = 0.4;
 const RUINED: f64 = 0.25;
 /// Shorter streets have none (m).
 const SHORTEST: f64 = 150.0;
+/// Cars turn this far outside an airfield's fence, and roads are looked at in these steps (m).
+const FENCE: f64 = 40.0;
+const STEP: f64 = 10.0;
 /// The palette's red (a tail light) and white (a headlight).
 const RED: u8 = 0x92;
 const WHITE: u8 = super::content::LAMP;
@@ -68,15 +75,21 @@ struct TrafficObject;
 struct Traffic {
     cars: Vec<Car>,
     next: f32,
+    /// Each road's open stretches, found when it first comes near.
+    open: HashMap<u32, Vec<Stretch>>,
     /// The cars' and the lamps' meshes, and whether the lamps glow.
     drawn: Option<[(Entity, Handle<Mesh>); 2]>,
     glows: bool,
 }
 
-/// A car of a road: its way round the loop at time 0 (m).
+/// The part of a road its cars drive on: from and to along it (m).
+type Stretch = (f64, f64);
+
+/// A car of a road's stretch: its way round the loop at time 0 (m).
 #[derive(Clone, Copy, Debug)]
 struct Car {
     road: u32,
+    on: Stretch,
     start: f64,
     seed: u64,
 }
@@ -118,22 +131,43 @@ fn flow(net: &Network, road: usize) -> (f64, f64, f64) {
     (speed * (0.88 + own as f64 * 0.0024), r.width * 0.25, apart)
 }
 
-/// The length of a road's loop: out, the turn, back, the turn.
-fn loop_length(total: f64, lane: f64) -> f64 {
-    2.0 * (total + PI * lane)
-}
-
-/// Where a car `s` metres round its road's loop is, and which way it points.
-fn on_loop(net: &Network, road: usize, lane: f64, s: f64) -> (DVec2, DVec2) {
+/// The stretches of a road outside the `closed` ground, the short ones left out.
+fn open_stretches(net: &Network, road: usize, closed: impl Fn(DVec2) -> bool) -> Vec<Stretch> {
     let r = &net.roads[road];
     let total = *r.arc.last().unwrap();
+    let n = (total / STEP).ceil().max(1.0) as usize;
+    let mut out = Vec::new();
+    let mut from = None;
+    for k in 0..=n {
+        let s = k as f64 * total / n as f64;
+        if closed(point_at(r, s).0) {
+            out.extend(from.take().map(|a| (a, s - total / n as f64)));
+        } else {
+            from.get_or_insert(s);
+        }
+    }
+    out.extend(from.map(|a| (a, total)));
+    out.retain(|(a, b)| b - a >= SHORTEST);
+    out
+}
+
+/// The length of a stretch's loop: out, the turn, back, the turn.
+fn loop_length((from, to): Stretch, lane: f64) -> f64 {
+    2.0 * (to - from + PI * lane)
+}
+
+/// Where a car `s` metres round its stretch's loop is, and which way it points.
+fn on_loop(net: &Network, road: usize, on: Stretch, lane: f64, s: f64) -> (DVec2, DVec2) {
+    let r = &net.roads[road];
+    let total = on.1 - on.0;
     let turn = PI * lane;
-    let s = s.rem_euclid(loop_length(total, lane));
+    let s = s.rem_euclid(loop_length(on, lane));
     let right = |d: DVec2| DVec2::new(d.y, -d.x);
     // The road's direction, turning gently where its line bends.
     let along = |s: f64| {
+        let s = on.0 + s;
         let p = point_at(r, s).0;
-        let (a, b) = (point_at(r, (s - 5.0).max(0.0)).0, point_at(r, (s + 5.0).min(total)).0);
+        let (a, b) = (point_at(r, (s - 5.0).max(on.0)).0, point_at(r, (s + 5.0).min(on.1)).0);
         (p, (b - a).normalize_or_zero())
     };
     let turning = |p: DVec2, d: DVec2, a: f64| {
@@ -156,37 +190,55 @@ fn on_loop(net: &Network, road: usize, lane: f64, s: f64) -> (DVec2, DVec2) {
 }
 
 /// The cars within `r` of the eye at time `t`, the nearest first: `share` of them all.
-fn gather(sc: &Scenery, eye: DVec2, r: f64, t: f64, share: f64) -> Vec<Car> {
+fn gather(
+    sc: &Scenery,
+    open: &mut HashMap<u32, Vec<Stretch>>,
+    eye: DVec2,
+    r: f64,
+    t: f64,
+    share: f64,
+) -> Vec<Car> {
     let net = &sc.net;
     let d = DVec2::splat(r);
     let mut roads: Vec<u32> =
         net.segment_index.around(eye - d, eye + d).map(|i| net.segments[i as usize].0).collect();
     roads.sort_unstable();
     roads.dedup();
+    let mut fences: Option<Vec<airfield::Grounds>> = None;
     let mut out: Vec<(f64, Car)> = Vec::new();
     for road in roads {
         let line = &net.roads[road as usize];
-        let total = *line.arc.last().unwrap();
         let mid = line.pts[line.pts.len() / 2];
-        if total < SHORTEST || net.town_at(mid, 1.0).is_some_and(|t| t.ruined > RUINED) {
+        if net.town_at(mid, 1.0).is_some_and(|t| t.ruined > RUINED) {
             continue;
         }
+        let stretches = open.entry(road).or_insert_with(|| {
+            // Nobody drives across an airfield, nor over the theater's other concrete.
+            let fences = fences.get_or_insert_with(|| {
+                sc.airfields.iter().map(|a| airfield::Grounds::new(a, FENCE)).collect()
+            });
+            open_stretches(net, road as usize, |p| {
+                sc.surface(p) == super::Surface::Concrete || fences.iter().any(|f| f.contains(p))
+            })
+        });
         let (speed, lane, apart) = flow(net, road as usize);
-        let length = loop_length(total, lane);
-        let n = (length / apart).round().max(1.0) as i64;
-        let apart = length / n as f64;
-        for k in 0..n {
-            let seed = hash(road as u64, k, 0, 62);
-            if (seed >> 40) as f64 / (1u64 << 24) as f64 >= share {
-                continue;
-            }
-            let jitter = (seed % 1000) as f64 / 1000.0 * 0.7;
-            let start = (k as f64 + jitter) * apart;
-            let (p, _) = on_loop(net, road as usize, lane, start + speed * t);
-            let dist = p.distance(eye);
-            // (Not across a river or an anchorage, nor over a unit's cleared ground.)
-            if dist < r && !sc.is_water(p) && !sc.cleared(p) {
-                out.push((dist, Car { road, start, seed }));
+        for &on in stretches.iter() {
+            let length = loop_length(on, lane);
+            let n = (length / apart).round().max(1.0) as i64;
+            let apart = length / n as f64;
+            for k in 0..n {
+                let seed = hash(road as u64, k, on.0 as i64, 62);
+                if (seed >> 40) as f64 / (1u64 << 24) as f64 >= share {
+                    continue;
+                }
+                let jitter = (seed % 1000) as f64 / 1000.0 * 0.7;
+                let start = (k as f64 + jitter) * apart;
+                let (p, _) = on_loop(net, road as usize, on, lane, start + speed * t);
+                let dist = p.distance(eye);
+                // (Not across a river or an anchorage, nor over a unit's cleared ground.)
+                if dist < r && !sc.is_water(p) && !sc.cleared(p) {
+                    out.push((dist, Car { road, on, start, seed }));
+                }
             }
         }
     }
@@ -195,56 +247,47 @@ fn gather(sc: &Scenery, eye: DVec2, r: f64, t: f64, share: f64) -> Vec<Car> {
     out.into_iter().map(|c| c.1).collect()
 }
 
-/// The parts of a vehicle: boxes from and to (forward, up) with half their width and colour
-/// (None: the car's paint).
-type Part = ([f32; 2], [f32; 2], f32, Option<u8>);
-
-/// A vehicle by its seed: its length and parts.
-fn vehicle(seed: u64) -> (f32, &'static [Part]) {
-    const DARK: Option<u8> = Some(0xEE);
-    match (seed >> 8) % 20 {
-        // A lorry, a van, a car with a long cabin, and the rest.
-        0 | 1 => (
-            8.4,
-            &[([2.2, 0.5], [4.2, 2.7], 1.15, None), ([-4.2, 0.7], [1.9, 3.3], 1.2, Some(0xE3))],
-        ),
-        2..=4 => (
-            5.3,
-            &[([-2.65, 0.35], [1.5, 2.1], 0.95, None), ([1.5, 0.35], [2.65, 1.2], 0.95, None)],
-        ),
-        5..=8 => {
-            (4.4, &[([-2.2, 0.3], [2.2, 0.95], 0.9, None), ([-2.1, 0.95], [0.9, 1.5], 0.8, DARK)])
-        }
-        _ => {
-            (4.2, &[([-2.1, 0.3], [2.1, 0.9], 0.88, None), ([-1.4, 0.9], [0.8, 1.42], 0.78, DARK)])
-        }
+/// The colour of a vehicle's face. The night palettes turn the greys round (white is black
+/// there, and the road's grey among the lightest), so the light paints take others by night,
+/// of a ramp that stays the right way round (0x14 .. 0x21), a step darker on the sides.
+fn tint(tone: Tone, paint: u8, normal: Vec3, lit: bool) -> u8 {
+    let night = match (tone, paint) {
+        _ if !lit => None,
+        (Tone::Head, _) => return WHITE,
+        (Tone::Tail, _) => return RED,
+        (Tone::Glass | Tone::Dark, _) => return 0x05,
+        (Tone::Hub, _) => return 0x21,
+        (Tone::Load, _) | (Tone::Paint, 0xE0) => Some(0x1B),
+        (_, 0xE1..=0xE3) => Some(0x1D),
+        (_, 0xE4..=0xEF) => Some(0x20),
+        _ => None,
+    };
+    match night {
+        Some(c) => c + u8::from(normal.y < 0.5),
+        None => geom::shaded(tone.colour(paint), normal),
     }
 }
 
-/// The triangles of a vehicle at `at`, its axes given, each vertex with its colour byte.
+/// The triangles of a vehicle at `at`, its axes (along, up, to the right) given, each vertex
+/// with its colour byte.
+#[allow(clippy::too_many_arguments)]
 fn put(
     out: &mut Vec<Vec3>,
     colours: &mut Vec<u8>,
     at: Vec3,
     axes: [Vec3; 3],
     paint: u8,
-    parts: &[Part],
+    shape: &Shape,
+    detail: Detail,
+    lit: bool,
 ) {
-    let [along, up, across] = axes;
-    for &([x0, y0], [x1, y1], w, colour) in parts {
-        let p = |x: f32, y: f32, z: f32| at + along * x + up * y + across * z;
-        let c = colour.unwrap_or(paint);
-        // Each face's corners counter-clockwise from outside; the roof in the paint.
-        let faces = [
-            ([p(x0, y1, -w), p(x0, y1, w), p(x1, y1, w), p(x1, y1, -w)], up, paint),
-            ([p(x0, y0, w), p(x1, y0, w), p(x1, y1, w), p(x0, y1, w)], across, c),
-            ([p(x1, y0, -w), p(x0, y0, -w), p(x0, y1, -w), p(x1, y1, -w)], -across, c),
-            ([p(x1, y0, w), p(x1, y0, -w), p(x1, y1, -w), p(x1, y1, w)], along, c),
-            ([p(x0, y0, -w), p(x0, y0, w), p(x0, y1, w), p(x0, y1, -w)], -along, c),
-        ];
-        for ([a, b, c, d], n, colour) in faces {
-            out.extend([a, b, c, a, c, d]);
-            colours.extend([geom::shaded(colour, n); 6]);
+    let axes = Mat3::from_cols_array_2d(&axes.map(|a| a.to_array()));
+    for face in shape.faces(detail) {
+        let colour = tint(face.tone, paint, axes * face.normal, lit);
+        let p = |i: usize| at + axes * face.pts[i];
+        for i in 1..face.pts.len() - 1 {
+            out.extend([p(0), p(i), p(i + 1)]);
+            colours.extend([colour; 3]);
         }
     }
 }
@@ -261,11 +304,13 @@ fn drive(
     palette: Res<Palette>,
     mut traffic: ResMut<Traffic>,
     anchor: Query<&WorldPos, (With<WorldAnchor>, Without<TrafficObject>)>,
+    sites: Res<StreamSites>,
     mut q: Query<(&mut WorldPos, &mut Visibility), With<TrafficObject>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let tr = &mut *traffic;
-    let Ok(eye) = anchor.single().map(|p| p.0) else { return };
+    // (The free view's camera while it is out, however far from the aircraft.)
+    let Ok(eye) = anchor.single().map(|p| sites.eye(p.0)) else { return };
     let war = mission.map_or(0.0, |m| peace(m.0.settings.roe));
     let on = war > 0.0 && detail.0 >= 2 && scenery.style.is_some();
     let lit = palette.lights_on();
@@ -282,7 +327,7 @@ fn drive(
             tr.next = GATHER_S;
             let day = lighting.daylight.clamp(0.0, 1.0) as f64;
             let share = war * (NIGHT + (1.0 - NIGHT) * day);
-            tr.cars = gather(&scenery, ground, reach + MARGIN, t, share);
+            tr.cars = gather(&scenery, &mut tr.open, ground, reach + MARGIN, t, share);
         }
     }
 
@@ -290,11 +335,11 @@ fn drive(
     let (mut points, mut words, mut plain) = (Vec::new(), Vec::new(), Vec::new());
     for (i, car) in tr.cars.iter().enumerate() {
         let (speed, lane, _) = flow(&scenery.net, car.road as usize);
-        let (p, d) = on_loop(&scenery.net, car.road as usize, lane, car.start + speed * t);
+        let (p, d) = on_loop(&scenery.net, car.road as usize, car.on, lane, car.start + speed * t);
         let height = |p: DVec2| scenery.hills.height_m(p.x, p.y) as f64;
         let at = (DVec3::new(p.x, height(p), -p.y) - eye).as_vec3();
         let dist = at.length() as f64;
-        let (length, parts) = vehicle(car.seed);
+        let shape = Kind::of(car.seed).shape();
         // Its nose up or down with the ground.
         let slope = (height(p + d * 2.0) - height(p - d * 2.0)) / 4.0;
         let along = DVec3::new(d.x, slope, -d.y).as_vec3().normalize_or(Vec3::X);
@@ -302,31 +347,27 @@ fn drive(
         let axes = [along, across.cross(along), across];
         if i < MOST && dist < FAR {
             let paint = CAR_PAINT[(car.seed >> 16) as usize % CAR_PAINT.len()];
-            let parts = if dist < NEAR { parts } else { &parts[..1] };
-            put(&mut tris, &mut colours, at, axes, paint, parts);
+            let detail = match dist {
+                d if d < CLOSE => Detail::Full,
+                d if d < NEAR => Detail::Middle,
+                _ => Detail::Far,
+            };
+            put(&mut tris, &mut colours, at, axes, paint, shape, detail, lit);
         }
         if lit && dist < reach {
-            // The headlights from ahead, the tail lights from behind (both abeam), two of each
-            // up close.
+            // Two headlights and two tail lights, each pair brightest from its own end; the
+            // body hides what is behind it.
             let ahead = -at.normalize_or_zero().dot(along);
-            let mut lamp = |end: f32, colour: u8, level: u8, tint: GlowTint| {
-                let sides: &[f32] = if dist < 1200.0 { &[-0.65, 0.65] } else { &[0.0] };
-                for &side in sides {
-                    let q =
-                        at + along * (end * (length * 0.5 + 0.1)) + axes[1] * 0.7 + across * side;
-                    points.push(q);
+            let mut pair = |p: Vec3, level: f32, colour: u8, tint: GlowTint| {
+                for side in [-1.0, 1.0] {
+                    points.push(at + axes[0] * p.x + axes[1] * p.y + axes[2] * (p.z * side));
+                    let level = level as u8;
                     words.push(glow_word(colour, level, GlowKind::Lamp, tint, car.seed as u32));
                     plain.push(colour);
                 }
             };
-            if ahead > -0.1 {
-                // (Brightest seen from the front.)
-                let level = 5 + (ahead.max(0.0) * 7.0) as u8;
-                lamp(1.0, WHITE, level, GlowTint::WarmWindow);
-            }
-            if ahead < 0.1 {
-                lamp(-1.0, RED, 5, GlowTint::Palette);
-            }
+            pair(shape.head, 3.0 + ahead.max(0.0) * 9.0, WHITE, GlowTint::WarmWindow);
+            pair(shape.tail, 3.0 + (-ahead).max(0.0) * 3.0, RED, GlowTint::Palette);
         }
     }
     if tr.drawn.is_none() && tris.is_empty() && points.is_empty() {
@@ -425,18 +466,20 @@ mod tests {
             }
             checked += 1;
             let (_, lane, _) = flow(&net, i);
-            let length = loop_length(total, lane);
+            // The whole road, and one with a closed middle's second part.
+            let on = if i % 2 == 0 { (0.0, total) } else { (total * 0.4, total) };
+            let length = loop_length(on, lane);
             let steps = (length / 0.5) as usize;
-            let mut last = on_loop(&net, i, lane, 0.0).0;
+            let mut last = on_loop(&net, i, on, lane, 0.0).0;
             for k in 1..=steps + 1 {
-                let (p, d) = on_loop(&net, i, lane, k as f64 * length / steps as f64);
+                let (p, d) = on_loop(&net, i, on, lane, k as f64 * length / steps as f64);
                 assert!(p.distance(last) < 2.0, "road {i}: {} m", p.distance(last));
                 assert!((d.length() - 1.0).abs() < 1e-6);
                 last = p;
             }
-            let s = total * 0.5;
-            let (out, d) = on_loop(&net, i, lane, s);
-            let mid = point_at(road, s).0;
+            let s = (on.1 - on.0) * 0.5;
+            let (out, d) = on_loop(&net, i, on, lane, s);
+            let mid = point_at(road, on.0 + s).0;
             assert!((out - mid).dot(DVec2::new(d.y, -d.x)) > 0.0);
         }
         assert!(checked > 3);
@@ -449,28 +492,41 @@ mod tests {
         assert_eq!(stealth_mission::ROE_NAMES[2], "Conventional War");
     }
 
-    /// The faces of a vehicle look outwards.
+    /// The cars turn round before closed ground, on either side of it.
     #[test]
-    fn vehicles_face_outwards() {
-        for seed in 0..20u64 {
-            let (_, parts) = vehicle(seed << 8);
-            for part in parts {
-                let (mut tris, mut colours) = (Vec::new(), Vec::new());
-                put(
-                    &mut tris,
-                    &mut colours,
-                    Vec3::ZERO,
-                    [Vec3::X, Vec3::Y, Vec3::Z],
-                    0xE1,
-                    &[*part],
-                );
-                assert_eq!(tris.len(), colours.len());
-                let centre = tris.iter().sum::<Vec3>() / tris.len() as f32;
-                for t in tris.chunks(3) {
-                    let n = (t[1] - t[0]).cross(t[2] - t[0]);
-                    assert!(n.dot(t[0] - centre) > 0.0, "{seed}: {t:?}");
-                }
+    fn closed_ground_splits_a_road() {
+        let net = net();
+        let long = |r: &super::super::network::Road| *r.arc.last().unwrap() > 1500.0;
+        let i = net.roads.iter().position(long).unwrap();
+        let road = &net.roads[i];
+        let total = *road.arc.last().unwrap();
+        assert_eq!(open_stretches(&net, i, |_| false), [(0.0, total)]);
+        assert!(open_stretches(&net, i, |_| true).is_empty());
+        let middle = point_at(road, total * 0.5).0;
+        let closed = |p: DVec2| p.distance(middle) < 200.0;
+        let open = open_stretches(&net, i, closed);
+        assert_eq!(open.len(), 2, "{open:?}");
+        for on in open {
+            let (_, lane, _) = flow(&net, i);
+            for k in 0..200 {
+                let s = loop_length(on, lane) * k as f64 / 200.0;
+                let p = on_loop(&net, i, on, lane, s).0;
+                assert!(p.distance(middle) > 200.0 - 2.0 * lane - STEP, "{on:?} {s}");
             }
         }
+    }
+
+    /// The faces drawn wind the way the shape's do, whichever way the vehicle points.
+    #[test]
+    fn driving_vehicles_face_outwards() {
+        let (along, across) = (Vec3::new(0.6, 0.0, 0.8), Vec3::new(-0.8, 0.0, 0.6));
+        let axes = [along, Vec3::Y, across];
+        let shape = Kind::Van.shape();
+        let (mut tris, mut colours) = (Vec::new(), Vec::new());
+        put(&mut tris, &mut colours, Vec3::ZERO, axes, 0xE0, shape, Detail::Far, false);
+        assert_eq!(tris.len(), colours.len());
+        let top = tris.chunks(3).filter(|t| t.iter().all(|p| p.y > 2.1)).collect::<Vec<_>>();
+        assert!(!top.is_empty());
+        assert!(top.iter().all(|t| (t[1] - t[0]).cross(t[2] - t[0]).y > 0.0));
     }
 }

@@ -32,6 +32,7 @@ pub use skin::FlatGround;
 mod style;
 mod traffic;
 mod variety;
+mod vehicle;
 
 use std::collections::HashMap;
 use std::sync::Arc;

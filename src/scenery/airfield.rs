@@ -525,6 +525,38 @@ pub fn footprint(a: &Airfield) -> Vec<Rect> {
     out
 }
 
+/// The airfield's own ground, inside its fence: from the runway's strip out to its last
+/// taxiway, apron and building, `margin` metres round them.
+pub struct Grounds {
+    ax: Axes,
+    min: DVec2,
+    max: DVec2,
+}
+
+impl Grounds {
+    pub fn new(a: &Airfield, margin: f64) -> Self {
+        let rw = &a.runway;
+        let ax = Axes::new(rw);
+        let mut max = DVec2::new(rw.half_len + 60.0, rw.half_width + 150.0);
+        let mut min = -max;
+        let mut hold = |p: DVec2, r: f64| {
+            let d = DVec2::new((p - ax.c).dot(ax.u), (p - ax.c).dot(ax.v));
+            min = min.min(d - r);
+            max = max.max(d + r);
+        };
+        a.taxiways.iter().for_each(|t| t.pts.iter().for_each(|p| hold(*p, t.half)));
+        a.pads.iter().flatten().for_each(|p| hold(*p, 0.0));
+        a.buildings.iter().for_each(|b| hold(b.p, b.radius()));
+        Self { ax, min: min - margin, max: max + margin }
+    }
+
+    pub fn contains(&self, p: DVec2) -> bool {
+        let d = p - self.ax.c;
+        let d = DVec2::new(d.dot(self.ax.u), d.dot(self.ax.v));
+        d.cmpge(self.min).all() && d.cmple(self.max).all()
+    }
+}
+
 /// The whole airfield's geometry around the runway centre.
 pub fn build(a: &Airfield) -> Geom {
     let rw = &a.runway;
