@@ -44,6 +44,7 @@ fm-keep-time-accel = BEHOLD ACCELERATION
 fm-tooltips = TOOLTIPS
 fm-kill-cam = NEDSKYDNINGSKAMERA
 fm-player-labels = SPILLERNAVNE
+fm-unit-icons = ENHEDSIKONER
 fm-label-size = NAVNESTØRRELSE
 fm-seat-height = SÆDEHØJDE
 fm-cockpit-size = COCKPITSTØRRELSE

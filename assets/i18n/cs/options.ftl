@@ -41,6 +41,8 @@ options-hit-feedback = Odezva zásahu
     .facts = Když tvá zbraň něco zničí: potvrzovací tón, seznam zničených cílů a cuknutí kniplu, VR ovladačů nebo gamepadu
 options-player-labels = Jména hráčů
     .facts = Hra více hráčů: jména ostatních pilotů nad jejich letadly, na jakoukoli vzdálenost
+options-unit-icons = Ikony jednotek
+    .facts = Značky nad viditelnými letadly, vozidly a loděmi: co to je, typ, vzdálenost (km), modré naše, červené nepřátelské. Velikost jmenovek určuje i jejich velikost
 options-label-size =
     .facts =
         Velikost jmen hráčů

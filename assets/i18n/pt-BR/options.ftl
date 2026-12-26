@@ -41,6 +41,8 @@ options-hit-feedback = Retorno de acerto
     .facts = Quando sua arma destrói algo: um tom de confirmação, uma lista de abates e um tranco no manche, nos controles de VR ou no gamepad
 options-player-labels = Nomes dos jogadores
     .facts = Multijogador: os nomes dos outros pilotos sobre suas aeronaves, a qualquer distância
+options-unit-icons = Ícones de unidades
+    .facts = Sinais sobre aeronaves, veículos e navios à vista: o que é, tipo, distância (km), azul os nossos, vermelho os inimigos. O tamanho dos nomes define o deles
 options-label-size =
     .facts =
         Tamanho dos nomes dos jogadores

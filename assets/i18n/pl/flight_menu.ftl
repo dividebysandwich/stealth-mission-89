@@ -44,6 +44,7 @@ fm-keep-time-accel = ZACHOWAJ PRZYSPIESZENIE
 fm-tooltips = TOOLTIPY
 fm-kill-cam = KAMERA ZESTRZELENIA
 fm-player-labels = NAZWY GRACZY
+fm-unit-icons = IKONY JEDNOSTEK
 fm-label-size = ROZMIAR NAZW
 fm-seat-height = WYSOKOŚĆ FOTELA
 fm-cockpit-size = ROZMIAR KOKPITU

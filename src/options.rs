@@ -205,6 +205,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.hit_feedback = d.hit_feedback;
             s.atc = d.atc;
             s.player_labels = d.player_labels;
+            s.unit_icons = d.unit_icons;
             s.player_label_size = d.player_label_size;
             s.seat_height = d.seat_height;
             s.vr_cockpit_scale = d.vr_cockpit_scale;
@@ -383,12 +384,17 @@ fn flying_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
         t_lines!("options-player-labels.facts"),
     )
     .changed();
+    toggled |= facts(
+        ui.checkbox(&mut s.unit_icons, t!("options-unit-icons")),
+        t_lines!("options-unit-icons.facts"),
+    )
+    .changed();
     let mut percent = s.player_label_size * 100.0;
     let range = PLAYER_LABEL_SIZE_RANGE.start() * 100.0..=PLAYER_LABEL_SIZE_RANGE.end() * 100.0;
     ui.indent("label_size", |ui| {
         let slider = egui::Slider::new(&mut percent, range).step_by(10.0).fixed_decimals(0);
         let resp = facts(
-            ui.add_enabled(s.player_labels, slider.suffix("%")),
+            ui.add_enabled(s.player_labels || s.unit_icons, slider.suffix("%")),
             t_lines!("options-label-size.facts"),
         );
         if resp.changed() {

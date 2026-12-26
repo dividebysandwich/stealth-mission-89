@@ -41,6 +41,8 @@ options-hit-feedback = Trāpījuma atgriezeniskā saite
     .facts = Kad tavs ierocis kaut ko iznīcina: apstiprinājuma signāls, iznīcināto saraksts un grūdiens vadības svirā, VR kontrolieros vai spēļu pultī
 options-player-labels = Spēlētāju vārdi
     .facts = Daudzspēlētāju režīms: citu pilotu vārdi virs viņu lidmašīnām, jebkurā attālumā
+options-unit-icons = Vienību ikonas
+    .facts = Zīmes virs redzamajiem lidaparātiem, transportlīdzekļiem un kuģiem: kas tas ir, tips, attālums (km), zilie mūsu, sarkanie ienaidnieka. Vārdu izmērs nosaka arī to izmēru
 options-label-size =
     .facts =
         Spēlētāju vārdu izmērs

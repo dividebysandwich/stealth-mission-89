@@ -44,6 +44,7 @@ fm-keep-time-accel = MANTER ACELERAÇÃO
 fm-tooltips = TOOLTIPS
 fm-kill-cam = CÂMERA DE ABATE
 fm-player-labels = NOMES DOS JOGADORES
+fm-unit-icons = ÍCONES DE UNIDADES
 fm-label-size = TAMANHO DOS NOMES
 fm-seat-height = ALTURA DO ASSENTO
 fm-cockpit-size = TAMANHO DO COCKPIT

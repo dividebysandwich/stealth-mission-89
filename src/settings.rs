@@ -163,7 +163,9 @@ pub struct Settings {
     pub tooltips: bool,
     /// Name labels over the other players' aircraft in multiplayer (on by default).
     pub player_labels: bool,
-    /// Their size (1: 100%).
+    /// Icons over the units in sight, near and far (`crate::unit_icons`; off by default).
+    pub unit_icons: bool,
+    /// The labels' and the icons' size (1: 100%).
     pub player_label_size: f32,
     /// `--seat-height <cm>`: how much higher (m; negative: lower) the eye sits in the cockpit than the aircraft's
     /// (`cockpit_eye`), on the desktop and in VR.
@@ -633,6 +635,7 @@ impl Settings {
                 .unwrap_or_default(),
             tooltips: true,
             player_labels: true,
+            unit_icons: a.iter().any(|x| x == "--unit-icons"),
             player_label_size: DEFAULT_PLAYER_LABEL_SIZE,
             gunner_cockpit: false,
             asw_console: false,

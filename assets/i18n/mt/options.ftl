@@ -41,6 +41,8 @@ options-hit-feedback = Feedback tal-laqta
     .facts = Meta l-arma tiegħek teqred xi ħaġa: ton ta' konferma, lista ta' dak li qridt u skossa fil-stick, fil-kontrolluri VR jew fil-gamepad
 options-player-labels = Ismijiet tal-plejers
     .facts = Multiplayer: l-ismijiet tal-piloti l-oħra fuq l-ajruplani tagħhom, kemm jekk ikunu 'l bogħod
+options-unit-icons = Ikoni tal-unitajiet
+    .facts = Sinjali fuq ajruplani, vetturi u vapuri li jidhru: x'inhu, tip, distanza (km), blu tagħna, aħmar tal-għadu. Id-daqs tal-ismijiet jagħti d-daqs tagħhom
 options-label-size =
     .facts =
         Daqs tal-ismijiet tal-plejers

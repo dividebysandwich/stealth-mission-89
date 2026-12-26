@@ -41,6 +41,8 @@ options-hit-feedback = 命中反馈
     .facts = 武器摧毁目标时：确认提示音、击毁列表，以及驾驶杆、VR 控制器或手柄的震动
 options-player-labels = 玩家名称
     .facts = 多人游戏：其他飞行员的名字显示在其飞机上方，无论多远
+options-unit-icons = 单位图标
+    .facts = 在可见的飞机、车辆和舰船上方显示：类别、型号、距离（公里），蓝色为我方，红色为敌方。大小由名称大小决定
 options-label-size =
     .facts =
         玩家名称的大小

@@ -41,6 +41,8 @@ options-hit-feedback = Találati visszajelzés
     .facts = Ha a fegyvered megsemmisít valamit: megerősítő hang, találati lista és egy rándulás a botkormányban, a VR-kontrollerekben vagy a gamepadben
 options-player-labels = Játékosnevek
     .facts = Többjátékos: a többi pilóta neve a gépe fölött, bármilyen távolságból
+options-unit-icons = Egységikonok
+    .facts = Jelek a látható repülőgépek, járművek és hajók fölött: mi az, típus, távolság (km), kék a miénk, piros az ellenségé. A névcímkék mérete adja a méretüket
 options-label-size =
     .facts =
         A játékosnevek mérete

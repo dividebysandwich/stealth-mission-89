@@ -44,6 +44,7 @@ fm-keep-time-accel = COINNIGH LUASGHÉARÚ
 fm-tooltips = LEIDEANNA UIRLISE
 fm-kill-cam = CEAMARA SCRIOSTA
 fm-player-labels = AINMNEACHA IMREOIRÍ
+fm-unit-icons = DEILBHÍNÍ AONAD
 fm-label-size = MÉID AINMNEACHA
 fm-seat-height = AIRDE AN TSUÍOCHÁIN
 fm-cockpit-size = MÉID AN CHOCKPIT

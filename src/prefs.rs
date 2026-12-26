@@ -126,6 +126,7 @@ pub struct Prefs {
     pub list_public: Option<bool>,
     pub tooltips: bool,
     pub player_labels: bool,
+    pub unit_icons: bool,
     pub player_label_size: f32,
     pub seat_height: f32,
     pub atc: bool,
@@ -244,6 +245,7 @@ impl Default for Prefs {
             list_public: Some(menu.list_public),
             tooltips: true,
             player_labels: true,
+            unit_icons: false,
             player_label_size: DEFAULT_PLAYER_LABEL_SIZE,
             seat_height: 0.0,
             atc: true,
@@ -398,6 +400,7 @@ impl Prefs {
             list_public: Some(menu.list_public),
             tooltips: s.tooltips,
             player_labels: s.player_labels,
+            unit_icons: s.unit_icons,
             player_label_size: s.player_label_size,
             seat_height: s.seat_height,
             atc: s.atc,
@@ -506,6 +509,7 @@ impl Prefs {
         s.classic_flight |= self.classic_flight;
         s.tooltips = self.tooltips;
         s.player_labels = self.player_labels;
+        s.unit_icons |= self.unit_icons;
         s.atc = self.atc;
         s.voice = self.voice;
         s.voice_volume = self.voice_volume.clamp(0.0, 1.0);
@@ -597,6 +601,7 @@ impl Prefs {
         self.auto_trim = s.auto_trim;
         self.tooltips = s.tooltips;
         self.player_labels = s.player_labels;
+        self.unit_icons = s.unit_icons;
         self.player_label_size = s.player_label_size;
         self.seat_height = s.seat_height;
         self.atc = s.atc;

@@ -44,6 +44,7 @@ fm-keep-time-accel = GARDER ACCÉLÉRATION
 fm-tooltips = TOOLTIPS
 fm-kill-cam = CAMÉRA DE DESTRUCTION
 fm-player-labels = NOMS DES JOUEURS
+fm-unit-icons = ICÔNES DES UNITÉS
 fm-label-size = TAILLE DES NOMS
 fm-seat-height = HAUTEUR DU SIÈGE
 fm-cockpit-size = TAILLE DU COCKPIT

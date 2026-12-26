@@ -44,6 +44,7 @@ fm-keep-time-accel = ZADRŽI UBRZANJE
 fm-tooltips = TOOLTIPI
 fm-kill-cam = KAMERA POGOTKA
 fm-player-labels = IMENA IGRAČA
+fm-unit-icons = IKONE JEDINICA
 fm-label-size = VELIČINA IMENA
 fm-seat-height = VISINA SJEDALA
 fm-cockpit-size = VELIČINA KOKPITA

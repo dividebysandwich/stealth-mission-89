@@ -41,6 +41,8 @@ options-hit-feedback = Pataikymo grįžtamasis ryšys
     .facts = Kai tavo ginklas ką nors sunaikina: patvirtinimo signalas, sunaikintų taikinių sąrašas ir vairalazdės, VR valdiklių ar žaidimų pulto stumtelėjimas
 options-player-labels = Žaidėjų vardai
     .facts = Daugelio žaidėjų režimas: kitų pilotų vardai virš jų lėktuvų, bet kokiu atstumu
+options-unit-icons = Vienetų piktogramos
+    .facts = Ženklai virš matomų orlaivių, mašinų ir laivų: kas tai, tipas, atstumas (km), mėlyni mūsų, raudoni priešo. Vardų dydis nustato ir jų dydį
 options-label-size =
     .facts =
         Žaidėjų vardų dydis

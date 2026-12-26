@@ -43,6 +43,7 @@ fm-keep-time-accel = ЗБЕРІГАТИ ПРИСКОРЕННЯ
 fm-tooltips = ПІДКАЗКИ
 fm-kill-cam = КАМЕРА УРАЖЕННЯ
 fm-player-labels = ІМЕНА ГРАВЦІВ
+fm-unit-icons = ЗНАЧКИ ТЕХНІКИ
 fm-label-size = РОЗМІР ІМЕН
 fm-seat-height = ВИСОТА КРІСЛА
 fm-cockpit-size = РОЗМІР КАБІНИ

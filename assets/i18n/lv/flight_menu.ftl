@@ -44,6 +44,7 @@ fm-keep-time-accel = SAGLABĀT PAĀTRINĀJUMU
 fm-tooltips = TOOLTIPS
 fm-kill-cam = TRĀPĪJUMA KAMERA
 fm-player-labels = SPĒLĒTĀJU VĀRDI
+fm-unit-icons = VIENĪBU IKONAS
 fm-label-size = VĀRDU IZMĒRS
 fm-seat-height = SĒDEKĻA AUGSTUMS
 fm-cockpit-size = KABĪNES IZMĒRS

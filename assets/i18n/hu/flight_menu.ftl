@@ -44,6 +44,7 @@ fm-keep-time-accel = GYORSÍTÁS MEGTARTÁSA
 fm-tooltips = TOOLTIPEK
 fm-kill-cam = TALÁLATKAMERA
 fm-player-labels = JÁTÉKOSNEVEK
+fm-unit-icons = EGYSÉGIKONOK
 fm-label-size = NÉVMÉRET
 fm-seat-height = ÜLÉSMAGASSÁG
 fm-cockpit-size = PILÓTAFÜLKE MÉRETE

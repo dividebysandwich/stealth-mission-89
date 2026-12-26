@@ -43,6 +43,7 @@ fm-keep-time-accel = ZEITRAFFER BEHALTEN
 fm-tooltips = TOOLTIPS
 fm-kill-cam = ABSCHUSSKAMERA
 fm-player-labels = SPIELERNAMEN
+fm-unit-icons = EINHEITENSYMBOLE
 fm-label-size = NAMENSGRÖSSE
 fm-seat-height = SITZHÖHE
 fm-cockpit-size = COCKPITGRÖSSE

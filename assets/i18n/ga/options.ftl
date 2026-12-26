@@ -41,6 +41,8 @@ options-hit-feedback = Aiseolas buille
     .facts = Nuair a scriosann d'arm rud éigin: fuaim dheimhnithe, liosta scriosta agus preab sa mhaide, sna rialaitheoirí VR nó sa cheap cluiche
 options-player-labels = Ainmneacha imreoirí
     .facts = Ilimreoir: ainmneacha na bpíolótaí eile os cionn a n-aerárthaí, is cuma cé chomh fada uait
+options-unit-icons = Deilbhíní aonad
+    .facts = Comharthaí os cionn aerárthaí, feithiclí agus longa atá le feiceáil: cad é, cineál, fad (km), gorm linne, dearg leis an namhaid. Socraíonn méid na n-ainmneacha a méid
 options-label-size =
     .facts =
         Méid ainmneacha na n-imreoirí

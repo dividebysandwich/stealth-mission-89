@@ -41,6 +41,8 @@ options-hit-feedback = Osumapalaute
     .facts = Kun aseesi tuhoaa jotain: vahvistusääni, tuhottujen lista ja nykäisy sauvassa, VR-ohjaimissa tai peliohjaimessa
 options-player-labels = Pelaajien nimet
     .facts = Moninpeli: muiden lentäjien nimet heidän koneidensa yllä, etäisyydestä riippumatta
+options-unit-icons = Yksiköiden kuvakkeet
+    .facts = Merkit näkyvien lentokoneiden, ajoneuvojen ja alusten yllä: mikä se on, tyyppi, etäisyys (km), siniset omia, punaiset vihollisen. Nimien koko määrää niidenkin koon
 options-label-size =
     .facts =
         Pelaajien nimien koko

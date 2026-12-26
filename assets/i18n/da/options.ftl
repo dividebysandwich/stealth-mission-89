@@ -41,6 +41,8 @@ options-hit-feedback = Træfferfeedback
     .facts = Når dit våben ødelægger noget: en bekræftelsestone, en liste over nedskydninger og et ryk i pinden, VR-controllerne eller gamepad'en
 options-player-labels = Spillernavne
     .facts = Multiplayer: de andre piloters navne over deres fly, uanset afstand
+options-unit-icons = Enhedsikoner
+    .facts = Tegn over fly, køretøjer og skibe i sigte: hvad det er, type, afstand (km), blå vores, røde fjendens. Navnestørrelsen bestemmer deres størrelse
 options-label-size =
     .facts =
         Spillernavnenes størrelse

@@ -44,6 +44,7 @@ fm-keep-time-accel = PERTAHANKAN AKSELERASI
 fm-tooltips = TOOLTIP
 fm-kill-cam = KAMERA PENGHANCURAN
 fm-player-labels = NAMA PEMAIN
+fm-unit-icons = IKON UNIT
 fm-label-size = UKURAN NAMA
 fm-seat-height = TINGGI KURSI
 fm-cockpit-size = UKURAN KOKPIT

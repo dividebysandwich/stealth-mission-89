@@ -44,6 +44,7 @@ fm-keep-time-accel = ΔΙΑΤΗΡΗΣΗ ΕΠΙΤΑΧΥΝΣΗΣ
 fm-tooltips = TOOLTIPS
 fm-kill-cam = ΚΑΜΕΡΑ ΚΑΤΑΡΡΙΨΗΣ
 fm-player-labels = ΟΝΟΜΑΤΑ ΠΑΙΚΤΩΝ
+fm-unit-icons = ΕΙΚΟΝΙΔΙΑ ΜΟΝΑΔΩΝ
 fm-label-size = ΜΕΓΕΘΟΣ ΟΝΟΜΑΤΩΝ
 fm-seat-height = ΥΨΟΣ ΚΑΘΙΣΜΑΤΟΣ
 fm-cockpit-size = ΜΕΓΕΘΟΣ ΠΙΛΟΤΗΡΙΟΥ

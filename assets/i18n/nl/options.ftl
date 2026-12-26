@@ -41,6 +41,8 @@ options-hit-feedback = Trefferfeedback
     .facts = Als je wapen iets vernietigt: een bevestigingstoon, een lijst van vernietigde doelen en een schok in de stuurknuppel, de VR-controllers of de gamepad
 options-player-labels = Spelersnamen
     .facts = Multiplayer: de namen van de andere piloten boven hun toestel, op elke afstand
+options-unit-icons = Eenheidspictogrammen
+    .facts = Tekens boven vliegtuigen, voertuigen en schepen in zicht: wat het is, type, afstand (km), blauw van ons, rood van de vijand. De naamgrootte bepaalt hun grootte
 options-label-size =
     .facts =
         Grootte van de spelersnamen

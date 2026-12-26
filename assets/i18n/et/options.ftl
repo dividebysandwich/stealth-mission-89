@@ -41,6 +41,8 @@ options-hit-feedback = Tabamuse tagasiside
     .facts = Kui su relv midagi hävitab: kinnitav helin, hävitatute nimekiri ja tõuge juhtkangis, VR-kontrollerites või mängupuldis
 options-player-labels = Mängijate nimed
     .facts = Mitmikmäng: teiste pilootide nimed nende lennukite kohal, mis tahes kauguselt
+options-unit-icons = Üksuste ikoonid
+    .facts = Märgid nähtavate lennukite, sõidukite ja laevade kohal: mis see on, tüüp, kaugus (km), sinised omad, punased vaenlase omad. Nimede suurus määrab ka nende suuruse
 options-label-size =
     .facts =
         Mängijate nimede suurus

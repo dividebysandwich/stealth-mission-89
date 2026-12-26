@@ -191,6 +191,7 @@ mod trackcam;
 mod trails;
 mod tts;
 mod typhoon;
+mod unit_icons;
 mod vapour_cone;
 mod viewer;
 mod viper;
@@ -519,7 +520,7 @@ pub fn run() {
             stage::StagePlugin,
             campaign::CampaignPlugin,
             net::NetPlugin,
-            player_labels::PlayerLabelsPlugin,
+            (player_labels::PlayerLabelsPlugin, unit_icons::UnitIconsPlugin),
             player_notices::PlayerNoticesPlugin,
             chat::ChatPlugin,
             multiplayer_menu::MultiplayerMenuPlugin,

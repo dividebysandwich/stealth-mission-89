@@ -44,6 +44,7 @@ fm-keep-time-accel = ZACHOVAŤ ZRÝCHLENIE
 fm-tooltips = TOOLTIPY
 fm-kill-cam = KAMERA ZÁSAHU
 fm-player-labels = MENÁ HRÁČOV
+fm-unit-icons = IKONY JEDNOTIEK
 fm-label-size = VEĽKOSŤ MIEN
 fm-seat-height = VÝŠKA SEDADLA
 fm-cockpit-size = VEĽKOSŤ KOKPITU

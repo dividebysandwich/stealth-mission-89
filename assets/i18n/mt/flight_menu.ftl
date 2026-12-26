@@ -44,6 +44,7 @@ fm-keep-time-accel = ŻOMM L-AĊĊELERAZZJONI
 fm-tooltips = TOOLTIPS
 fm-kill-cam = KAMERA TAL-QERDA
 fm-player-labels = ISMIJIET TAL-PLEJERS
+fm-unit-icons = IKONI TAL-UNITAJIET
 fm-label-size = DAQS TAL-ISMIJIET
 fm-seat-height = GĦOLI TAS-SEDIL
 fm-cockpit-size = DAQS TAL-KOKPIT

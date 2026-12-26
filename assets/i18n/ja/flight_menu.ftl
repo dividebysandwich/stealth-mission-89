@@ -44,6 +44,7 @@ fm-keep-time-accel = 加速を維持
 fm-tooltips = ツールチップ
 fm-kill-cam = 撃破カメラ
 fm-player-labels = プレイヤー名
+fm-unit-icons = ユニットアイコン
 fm-label-size = 名前の大きさ
 fm-seat-height = 座席の高さ
 fm-cockpit-size = コックピットのサイズ

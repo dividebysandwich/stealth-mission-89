@@ -44,6 +44,7 @@ fm-keep-time-accel = VERSNELLING BEHOUDEN
 fm-tooltips = TOOLTIPS
 fm-kill-cam = NEERSCHIETCAMERA
 fm-player-labels = SPELERSNAMEN
+fm-unit-icons = EENHEIDSPICTOGRAMMEN
 fm-label-size = NAAMGROOTTE
 fm-seat-height = STOELHOOGTE
 fm-cockpit-size = COCKPITGROOTTE

@@ -41,6 +41,8 @@ options-hit-feedback = Träffåterkoppling
     .facts = När ditt vapen förstör något: en bekräftelseton, en lista över förstörda mål och ett ryck i spaken, VR-kontrollerna eller handkontrollen
 options-player-labels = Spelarnamn
     .facts = Flerspelare: de andra pilotternas namn över deras flygplan, oavsett avstånd
+options-unit-icons = Enhetsikoner
+    .facts = Tecken över flygplan, fordon och fartyg i sikte: vad det är, typ, avstånd (km), blå våra, röda fiendens. Namnstorleken bestämmer deras storlek
 options-label-size =
     .facts =
         Spelarnamnens storlek

@@ -44,6 +44,7 @@ fm-keep-time-accel = IŠLAIKYTI SPARTINIMĄ
 fm-tooltips = PAAIŠKINIMAI
 fm-kill-cam = PATAIKYMO KAMERA
 fm-player-labels = ŽAIDĖJŲ VARDAI
+fm-unit-icons = VIENETŲ PIKTOGRAMOS
 fm-label-size = VARDŲ DYDIS
 fm-seat-height = SĖDYNĖS AUKŠTIS
 fm-cockpit-size = KABINOS DYDIS

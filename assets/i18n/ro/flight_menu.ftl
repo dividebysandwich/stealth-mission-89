@@ -44,6 +44,7 @@ fm-keep-time-accel = PĂSTREAZĂ ACCELERAREA
 fm-tooltips = TOOLTIP-URI
 fm-kill-cam = CAMERĂ DE DOBORÂRE
 fm-player-labels = NUMELE JUCĂTORILOR
+fm-unit-icons = PICTOGRAME UNITĂȚI
 fm-label-size = MĂRIMEA NUMELOR
 fm-seat-height = ÎNĂLȚIMEA SCAUNULUI
 fm-cockpit-size = DIMENSIUNEA COCKPITULUI

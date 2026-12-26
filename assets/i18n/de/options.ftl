@@ -41,6 +41,8 @@ options-hit-feedback = Treffer-Rückmeldung
     .facts = Wenn deine Waffe etwas zerstört: ein Bestätigungston, eine Abschussliste und ein Ruck im Steuerknüppel, in den VR-Controllern oder im Gamepad
 options-player-labels = Spielernamen
     .facts = Mehrspieler: die Namen der anderen Piloten über ihren Flugzeugen, egal wie weit entfernt
+options-unit-icons = Einheitensymbole
+    .facts = Zeichen über Flugzeugen, Fahrzeugen und Schiffen in Sicht: was es ist, Typ, Entfernung (km), blau eigene, rot feindliche. Die Namensgröße bestimmt ihre Größe
 options-label-size =
     .facts =
         Größe der Spielernamen

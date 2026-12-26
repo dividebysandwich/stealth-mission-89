@@ -41,6 +41,8 @@ options-hit-feedback = Povratna informacija o pogotku
     .facts = Kad tvoje oružje nešto uništi: ton potvrde, popis uništenih ciljeva i trzaj palice, VR kontrolera ili gamepada
 options-player-labels = Imena igrača
     .facts = Više igrača: imena drugih pilota iznad njihovih zrakoplova, na bilo kojoj udaljenosti
+options-unit-icons = Ikone jedinica
+    .facts = Oznake iznad vidljivih zrakoplova, vozila i brodova: što je, tip, udaljenost (km), plavo naši, crveno neprijateljski. Veličina imena određuje i njihovu
 options-label-size =
     .facts =
         Veličina imena igrača

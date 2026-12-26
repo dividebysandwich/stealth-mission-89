@@ -41,6 +41,8 @@ options-hit-feedback = Informacja o trafieniu
     .facts = Gdy twoja broń coś zniszczy: sygnał potwierdzenia, lista zniszczonych celów i szarpnięcie drążka, kontrolerów VR lub pada
 options-player-labels = Nazwy graczy
     .facts = Gra wieloosobowa: nazwy innych pilotów nad ich samolotami, z każdej odległości
+options-unit-icons = Ikony jednostek
+    .facts = Znaki nad widocznymi samolotami, pojazdami i okrętami: co to jest, typ, odległość (km), niebieskie nasze, czerwone wroga. Rozmiar nazw ustala także ich rozmiar
 options-label-size =
     .facts =
         Rozmiar nazw graczy

@@ -291,6 +291,7 @@ impl Page {
                 KillCam,
                 Atc,
                 PlayerLabels,
+                UnitIcons,
                 LabelSize,
                 SeatHeight,
                 CockpitSize,
@@ -499,6 +500,7 @@ enum Item {
     KillCam,
     Atc,
     PlayerLabels,
+    UnitIcons,
     LabelSize,
     SeatHeight,
     CockpitSize,
@@ -574,6 +576,7 @@ impl Item {
             Item::KillCam => "fm-kill-cam",
             Item::Atc => "fm-atc",
             Item::PlayerLabels => "fm-player-labels",
+            Item::UnitIcons => "fm-unit-icons",
             Item::LabelSize => "fm-label-size",
             Item::CockpitSize => "fm-cockpit-size",
             Item::SeatHeight => "fm-seat-height",
@@ -628,6 +631,7 @@ impl Item {
             Item::KillCam => on(s.kill_cam),
             Item::Atc => on(s.atc),
             Item::PlayerLabels => on(s.player_labels),
+            Item::UnitIcons => on(s.unit_icons),
             Item::LabelSize => format!("< {:.0}% >", s.player_label_size * 100.0),
             Item::PixelSize => format!("< {} PX >", s.effects.pixel_block),
             Item::Effect(e) => on(e.get(&s.effects)),
@@ -686,7 +690,7 @@ impl Item {
                     && !s.vr
                     && !std::env::args().any(|a| a == "--novsync")
             }
-            Item::LabelSize => s.player_labels,
+            Item::LabelSize => s.player_labels || s.unit_icons,
             Item::PixelSize => crate::palette::pixelized(s),
             Item::RenderScale => !s.vr && !crate::palette::pixelized(s),
             Item::SunMoon => !s.continuous_time,
@@ -1680,6 +1684,7 @@ fn navigate(
         Item::KillCam => s.kill_cam = !s.kill_cam,
         Item::Atc => s.atc = !s.atc,
         Item::PlayerLabels => s.player_labels = !s.player_labels,
+        Item::UnitIcons => s.unit_icons = !s.unit_icons,
         Item::Effect(e) => e.toggle(&mut s.effects),
         Item::LowPass => s.engine_low_pass = !s.engine_low_pass,
         Item::RwrTones => s.rwr_tones = s.rwr_tones.step(dir as i32),

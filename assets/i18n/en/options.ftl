@@ -41,6 +41,8 @@ options-hit-feedback = Hit feedback
     .facts = When your weapon destroys something: a confirmation chime, a kill list, and a jolt of the stick, the VR controllers or the gamepad
 options-player-labels = Player labels
     .facts = Multiplayer: the other pilots' names over their aircraft, however far away
+options-unit-icons = Unit icons
+    .facts = Signs over the aircraft, vehicles and ships in sight: what it is, its type, its distance (km), blue ours, red the enemy's. The label size sets their size
 options-label-size =
     .facts =
         Size of the player labels

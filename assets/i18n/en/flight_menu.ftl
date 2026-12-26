@@ -48,6 +48,7 @@ fm-tooltips = TOOLTIPS
 fm-kill-cam = KILL CAMERA
 fm-atc = AIR TRAFFIC CONTROL
 fm-player-labels = PLAYER LABELS
+fm-unit-icons = UNIT ICONS
 fm-label-size = LABEL SIZE
 fm-seat-height = SEAT HEIGHT
 fm-cockpit-size = COCKPIT SIZE

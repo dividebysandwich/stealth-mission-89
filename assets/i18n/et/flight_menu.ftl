@@ -44,6 +44,7 @@ fm-keep-time-accel = HOIA KIIRENDUST
 fm-tooltips = TOOLTIPS
 fm-kill-cam = TABAMUSKAAMERA
 fm-player-labels = MÄNGIJATE NIMED
+fm-unit-icons = ÜKSUSTE IKOONID
 fm-label-size = NIMEDE SUURUS
 fm-seat-height = ISTME KÕRGUS
 fm-cockpit-size = COCKPITI SUURUS

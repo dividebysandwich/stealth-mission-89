@@ -41,6 +41,8 @@ options-hit-feedback = Răspuns la lovitură
     .facts = Când arma ta distruge ceva: un semnal de confirmare, o listă a țintelor distruse și o zvâcnire a manșei, a controlerelor VR sau a gamepadului
 options-player-labels = Numele jucătorilor
     .facts = Multiplayer: numele celorlalți piloți deasupra aeronavelor lor, la orice distanță
+options-unit-icons = Pictograme pentru unități
+    .facts = Semne deasupra avioanelor, vehiculelor și navelor vizibile: ce este, tip, distanță (km), albastru ale noastre, roșu ale inamicului. Mărimea numelor o stabilește și pe a lor
 options-label-size =
     .facts =
         Mărimea numelor jucătorilor

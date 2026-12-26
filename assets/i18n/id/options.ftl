@@ -41,6 +41,8 @@ options-hit-feedback = Umpan balik tembakan
     .facts = Saat senjatamu menghancurkan sesuatu: nada konfirmasi, daftar sasaran hancur, dan hentakan pada tongkat, kontroler VR, atau gamepad
 options-player-labels = Nama pemain
     .facts = Multiplayer: nama pilot lain di atas pesawat mereka, sejauh apa pun
+options-unit-icons = Ikon unit
+    .facts = Tanda di atas pesawat, kendaraan, dan kapal yang terlihat: jenisnya, tipe, jarak (km), biru milik kita, merah milik musuh. Ukuran nama menentukan ukurannya
 options-label-size =
     .facts =
         Ukuran nama pemain

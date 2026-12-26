@@ -41,6 +41,8 @@ options-hit-feedback = 명중 피드백
     .facts = 무기로 무언가를 파괴하면: 확인음, 격파 목록, 그리고 조종간·VR 컨트롤러·게임패드의 진동
 options-player-labels = 플레이어 이름
     .facts = 멀티플레이: 다른 조종사의 이름을 기체 위에 표시, 거리와 관계없이
+options-unit-icons = 유닛 아이콘
+    .facts = 보이는 항공기, 차량, 함선 위에 표시: 종류, 기종, 거리(km), 파란색은 아군, 빨간색은 적군. 크기는 이름 크기를 따름
 options-label-size =
     .facts =
         플레이어 이름의 크기

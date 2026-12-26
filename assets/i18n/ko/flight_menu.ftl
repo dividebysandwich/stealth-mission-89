@@ -44,6 +44,7 @@ fm-keep-time-accel = 가속 유지
 fm-tooltips = 툴팁
 fm-kill-cam = 격추 카메라
 fm-player-labels = 플레이어 이름
+fm-unit-icons = 유닛 아이콘
 fm-label-size = 이름 크기
 fm-seat-height = 좌석 높이
 fm-cockpit-size = 조종석 크기

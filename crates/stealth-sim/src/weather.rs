@@ -31,6 +31,11 @@ impl Sim {
             || self.weather.los_clear((a.0, a.1, view_z_feet(a.2)), (b.0, b.1, view_z_feet(b.2)))
     }
 
+    /// Clear line of sight between two points (map units, viewZ): no cloud, no mountain.
+    pub fn clear_sight(&self, a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
+        self.sees(a, b) && self.relief().sight_open(a, b)
+    }
+
     /// Clear line of sight from the player.
     pub(crate) fn player_sees(&self, x: i32, y: i32, alt: i32) -> bool {
         self.sees((self.pl.p.mx, self.pl.p.my, self.pl.p.view_z), (x, y, alt))

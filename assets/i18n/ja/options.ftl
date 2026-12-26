@@ -41,6 +41,8 @@ options-hit-feedback = 命中フィードバック
     .facts = 兵器で何かを撃破したとき: 確認音、撃破リスト、スティック・VRコントローラー・ゲームパッドの振動
 options-player-labels = プレイヤー名
     .facts = マルチプレイ：他のパイロットの名前を機体の上に表示、距離に関係なく
+options-unit-icons = ユニットアイコン
+    .facts = 見えている航空機、車両、艦船の上に表示：種類、型式、距離（km）、青は味方、赤は敵。大きさは名前の大きさに従う
 options-label-size =
     .facts =
         プレイヤー名の大きさ

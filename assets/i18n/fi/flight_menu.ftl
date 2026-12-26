@@ -44,6 +44,7 @@ fm-keep-time-accel = PIDÄ KIIHDYTYS
 fm-tooltips = TYÖKALUVIHJEET
 fm-kill-cam = TUHOAMISKAMERA
 fm-player-labels = PELAAJIEN NIMET
+fm-unit-icons = YKSIKÖIDEN KUVAKKEET
 fm-label-size = NIMIEN KOKO
 fm-seat-height = ISTUIMEN KORKEUS
 fm-cockpit-size = OHJAAMON KOKO
