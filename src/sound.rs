@@ -1140,6 +1140,19 @@ fn heard_helicopter(
     settings.aircraft.spec().helicopter
 }
 
+/// The engines of the aircraft the player is in are to be heard: not those of his own one
+/// waiting out of sight while he is at the campaign's map or at a console on the ground. In
+/// another's aircraft (his gunner, WSO, RIO) they are that one's.
+fn aboard(
+    manning: Option<&crate::station::Manning>,
+    combat: Option<&crate::combat::Combat>,
+) -> bool {
+    match manning {
+        Some(m) => m.gunner(),
+        None => !combat.is_some_and(|c| c.sim.player_absent()),
+    }
+}
+
 /// The flown helicopter's rotor and turbines (instead of the engine drone), while the rotor
 /// turns.
 #[allow(clippy::too_many_arguments)]
@@ -1160,6 +1173,7 @@ fn heli_sounds(
     let nr = a.rotor_speed();
     let on = level.0 == 3
         && heard_helicopter(&settings, manning.as_deref(), combat.as_deref())
+        && aboard(manning.as_deref(), combat.as_deref())
         && nr > 0.05
         && a.ended.is_none()
         && !has_ejected(combat.as_deref());
@@ -1221,6 +1235,7 @@ fn jet_sounds(
     let Ok(a) = player.single() else { return };
     let on = level.0 == 3
         && !heard_helicopter(&settings, manning.as_deref(), combat.as_deref())
+        && aboard(manning.as_deref(), combat.as_deref())
         && a.ended.is_none()
         && !has_ejected(combat.as_deref());
     if !on {
@@ -1515,11 +1530,15 @@ fn distant_aircraft(
     settings: Res<crate::settings::Settings>,
     mut muffler: Muffler,
     manning: Option<Res<crate::station::Manning>>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
 ) {
     let gain = Channel::Engine.gain(&settings);
     // A gunner riding in another's aircraft hears its engines as his own (`jet_sounds`).
     let ridden = manning.filter(|m| m.remote_gunner()).map(|m| m.unit as u8);
-    let heard = level.0 == 3 && combat.as_ref().is_some_and(|c| c.end.is_none());
+    // (None at the campaign's map, over the base the player's aircraft waits at.)
+    let heard = level.0 == 3
+        && combat.as_ref().is_some_and(|c| c.end.is_none())
+        && !campaign.is_some_and(|c| c.screen_open());
     let (Some(bank), Some(combat), Ok(eye_tf)) = (bank.filter(|_| heard), combat, eye.single())
     else {
         for (e, ..) in &playing {
