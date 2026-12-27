@@ -83,3 +83,46 @@ fn every_aircraft_has_a_livery_everywhere() {
         assert!(c.of(t).count() >= 3, "{t}: its own livery and two others");
     }
 }
+
+/// Red aircraft are the enemy nation's in its theater, whatever type the mission gives it; only
+/// the big Soviet ones and the Flankers Russia flies abroad are not.
+#[test]
+fn red_aircraft_are_the_nations() {
+    let c = catalogue();
+    let types = "mig17 mig19 mig21 mig23 mig25 mig29 su27 su22 su24 su25 il28 an72 mi24 mi8";
+    for (theater, nation, more) in [
+        ("libya", "libyan", "f1"),
+        ("persian_gulf", "iranian", "f14 f4e f5 a50"),
+        ("vietnam", "north_vietnamese", "yak38"),
+        ("middle_east", "syrian", "f5"),
+        ("desert_storm", "iraqi", "f1 a50"),
+        ("cuba", "cuban", ""),
+        ("korea", "north_korean", ""),
+        ("central_europe", "soviet", "a50 tu95"),
+        ("north_cape", "soviet", "a50 tu95 yak38"),
+        ("ukraine", "russian", "a50 tu95 su35 su30 su33"),
+        ("gulf_of_finland", "russian", "a50 tu95 su35 su30 su33"),
+        ("suwalki", "russian", "a50 tu95 su35 su30 su33"),
+    ] {
+        let eras: &[&str] = match nation {
+            "soviet" => &["vietnam", "cold_war"],
+            "russian" => &["modern"],
+            _ => &["vietnam", "cold_war", "modern"],
+        };
+        for era in eras {
+            for t in types.split_whitespace().chain(more.split_whitespace()) {
+                // (No Beagle or Fresco is left in Russia.)
+                if nation == "russian" && ["il28", "mig17", "mig19"].contains(&t) {
+                    continue;
+                }
+                let id = &c.automatic(t, Side::Red, theater, era).unwrap().id;
+                // (The Russian Su-34s over Syria, drawn as Su-27s.)
+                if (theater, *era, t) == ("middle_east", "modern", "su27") {
+                    assert_eq!(id, "russian_flanker");
+                    continue;
+                }
+                assert!(id.starts_with(nation), "{t} in {theater}, {era}: {id}");
+            }
+        }
+    }
+}
