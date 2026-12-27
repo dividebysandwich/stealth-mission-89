@@ -161,8 +161,10 @@ mod gpu {
         sampler: Sampler,
     }
 
-    /// The view format of the mip passes (`CanvasTexture::mipmapped_levels` allows it).
-    pub const VIEW: TextureFormat = TextureFormat::Rgba8Unorm;
+    /// The view format of the mip passes (`CanvasTexture::mipmapped_levels` allows it). WebGL2
+    /// can't view a texture in another format than its own.
+    pub const VIEW: TextureFormat =
+        if crate::WEBGL2 { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm };
 
     const SHADER: &str = r"
         @group(0) @binding(0) var src: texture_2d<f32>;
@@ -978,7 +980,7 @@ impl CanvasTexture {
         image.texture_descriptor.mip_level_count = levels.len() as u32;
         // The render world draws the levels (`gpu::Mipper`).
         image.texture_descriptor.usage |= TextureUsages::RENDER_ATTACHMENT;
-        image.texture_descriptor.view_formats = &[gpu::VIEW];
+        image.texture_descriptor.view_formats = if crate::WEBGL2 { &[] } else { &[gpu::VIEW] };
         image.data = Some(vec![0; levels.iter().map(|(w, h)| w * h * 4).sum()]);
         image.sampler = ImageSampler::Descriptor(bevy::image::ImageSamplerDescriptor {
             anisotropy_clamp: 16,
