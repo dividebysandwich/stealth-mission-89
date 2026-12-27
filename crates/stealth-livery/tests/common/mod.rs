@@ -77,15 +77,13 @@ impl Glb {
                             .collect()
                     }
                 };
-                for t in index.as_chunks::<3>().0 {
-                    let mut f = Face {
-                        p: [points[t[0]], points[t[1]], points[t[2]]],
-                        paint: false,
-                        weight,
-                    };
-                    f.paint = ramps::painted(ramps::of(model).unwrap(), colour, f.normal());
-                    out.push(f);
-                }
+                let start = out.len();
+                out.extend(index.as_chunks::<3>().0.iter().map(|t| Face {
+                    p: [points[t[0]], points[t[1]], points[t[2]]],
+                    paint: false,
+                    weight,
+                }));
+                ramps::find_paint(ramps::of(model).unwrap(), colour, &mut out[start..]);
             }
         }
         for c in n["children"].as_array().into_iter().flatten() {

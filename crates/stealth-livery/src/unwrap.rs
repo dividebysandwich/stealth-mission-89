@@ -16,9 +16,14 @@ pub struct Face {
 }
 
 impl Face {
+    /// Its outward direction, twice its area long.
+    pub fn area(&self) -> Vec3 {
+        (self.p[1] - self.p[0]).cross(self.p[2] - self.p[0])
+    }
+
     /// Its outward direction (zero for one without area).
     pub fn normal(&self) -> Vec3 {
-        (self.p[1] - self.p[0]).cross(self.p[2] - self.p[0]).normalize_or_zero()
+        self.area().normalize_or_zero()
     }
 }
 

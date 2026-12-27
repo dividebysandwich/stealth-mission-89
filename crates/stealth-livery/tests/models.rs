@@ -31,6 +31,10 @@ fn every_model_takes_paint() {
             atlas.charts.len(),
             512.0 / atlas.charts.iter().map(|c| c.metres).fold(f32::MAX, f32::min),
         );
+        // (Their warped faces: nothing but the canopy and the engines' insides stays bare.)
+        if ["aircraft_022", "aircraft_038", "aircraft_039", "aircraft_040"].contains(&model) {
+            assert!(share > 0.96, "{model}: {share} of it is paint");
+        }
         assert!(share > 0.35, "{model}: {share} of it is paint");
         assert!(used > 0.25, "{model}: {used} of the texture used");
         assert_eq!(atlas.uv.iter().flatten().count(), atlas.chart_of.iter().flatten().count());

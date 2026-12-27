@@ -63,10 +63,9 @@ impl ModelAssets<'_> {
                         let p = t.map(|v| {
                             at.transform_point(v) * crate::player::AIRCRAFT_MODEL_SCALE as f32
                         });
-                        let mut f = Face { p, paint: false, weight };
-                        f.paint = ramps::painted(ramps, colour, f.normal());
-                        f
+                        Face { p, paint: false, weight }
                     }));
+                    ramps::find_paint(ramps, colour, &mut faces[start..]);
                     parts.insert(prim.mesh.id(), start..faces.len());
                 }
             }
