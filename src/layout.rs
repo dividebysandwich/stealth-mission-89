@@ -36,6 +36,12 @@ pub(crate) fn fitted(ctx: &egui::Context, desired: egui::Vec2) -> egui::Vec2 {
     window_size(ctx.content_rect().size(), desired)
 }
 
+/// The size of a window that fills the screen: all of it but the panel's margins (which
+/// `screen_window` leaves out of the size) and the gap around it.
+pub(crate) fn screen_filling(ctx: &egui::Context) -> egui::Vec2 {
+    ctx.content_rect().size() - egui::Vec2::splat(2.0 * FRAME + 24.0)
+}
+
 /// A menu window in the middle of the screen, `desired` big (frame included, as `fixed_size`
 /// takes it) or as big as the screen allows. Its size does not depend on its contents.
 pub(crate) fn screen_window(

@@ -464,11 +464,9 @@ enum ConfirmKind {
     Theater(usize, Era),
 }
 
-/// The editor's size: the screen's, less the panel's margins (`screen_window` leaves them out).
+/// The editor's size: the screen's, up to a limit.
 fn editor_size(ctx: &egui::Context) -> egui::Vec2 {
-    let room =
-        ctx.content_rect().size() - egui::Vec2::splat(2.0 * crate::menu::PANEL_MARGIN + 24.0);
-    room.min(egui::vec2(1900.0, 1100.0))
+    crate::layout::screen_filling(ctx).min(egui::vec2(1900.0, 1100.0))
 }
 
 /// A column `width` wide and `height` high that scrolls.

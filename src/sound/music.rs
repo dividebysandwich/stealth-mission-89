@@ -16,11 +16,21 @@ const FADE: f32 = 3.0;
 #[derive(Resource, Default)]
 pub struct MusicHold(pub bool);
 
-/// The menu music playing: its fade (1 until the menu is left, then down to 0).
+/// The music is silent while this holds (the livery editor is open): it fades out over `HUSH`
+/// seconds and pauses, then plays on from there.
+#[derive(Resource, Default)]
+pub struct MusicMuted(pub bool);
+
+/// The fade into and out of `MusicMuted` (s).
+const HUSH: f32 = 0.5;
+
+/// The menu music playing: its fade (1 until the menu is left, then down to 0), and how loud it
+/// is under `MusicMuted` (0 to 1).
 #[derive(Component)]
 pub(super) struct MenuMusic {
     level: f32,
     fading: bool,
+    hush: f32,
 }
 
 /// In the menu: the music starts (again, replacing one still fading out).
@@ -41,7 +51,7 @@ pub(super) fn start(
     commands.spawn((
         AudioPlayer::<AudioSource>(server.load(TRACK)),
         PlaybackSettings::LOOP.with_volume(Volume::Linear(gain)),
-        MenuMusic { level: 1.0, fading: false },
+        MenuMusic { level: 1.0, fading: false, hush: 1.0 },
     ));
 }
 
@@ -57,6 +67,7 @@ pub(super) fn follow(
     mut commands: Commands,
     time: Res<Time<Real>>,
     settings: Res<Settings>,
+    muted: Res<MusicMuted>,
     mut q: Query<(Entity, &mut MenuMusic, Option<&mut AudioSink>)>,
 ) {
     // A long frame (the flight loading) does not swallow the fade.
@@ -69,10 +80,17 @@ pub(super) fn follow(
                 continue;
             }
         }
+        let hush = if muted.0 { 0.0 } else { 1.0 };
+        m.hush = m.hush + (hush - m.hush).clamp(-dt / HUSH, dt / HUSH);
         if let Some(mut sink) = sink {
             sink.set_volume(Volume::Linear(
-                settings.master_volume * settings.music_volume * m.level,
+                settings.master_volume * settings.music_volume * m.level * m.hush,
             ));
+            if m.hush <= 0.0 && !sink.is_paused() {
+                sink.pause();
+            } else if m.hush > 0.0 && sink.is_paused() {
+                sink.play();
+            }
         }
     }
 }

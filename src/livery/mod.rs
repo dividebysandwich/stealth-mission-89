@@ -40,6 +40,15 @@ impl Plugin for LiveryPlugin {
                     .chain()
                     .run_if(resource_exists::<crate::palette::Palette>),
             )
+            // No menu music while painting.
+            .add_systems(
+                Update,
+                |editor: Res<LiveryEditor>, mut muted: ResMut<crate::sound::MusicMuted>| {
+                    if muted.0 != editor.open() {
+                        muted.0 = editor.open();
+                    }
+                },
+            )
             .add_systems(
                 bevy_egui::EguiPrimaryContextPass,
                 editor::ui::window

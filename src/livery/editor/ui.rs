@@ -14,14 +14,13 @@ use super::view::{self, View};
 use super::{Ask, Kit, LiveryEditor, Session, Spot, Tool, Work, kind_of};
 use crate::aircraft::AircraftKind;
 use crate::exchange;
-use crate::layout::{Split, screen_window};
+use crate::layout::{Split, screen_filling, screen_window};
 use crate::menu::{
     AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, footer_rule, icon, icon_button, icon_text,
     section,
 };
 use crate::text_entry::{Charset, text_entry};
 
-const SIZE: egui::Vec2 = egui::vec2(1500.0, 950.0);
 /// The tools' column, and the window width under which it stands over the picture.
 const TOOLS: f32 = 330.0;
 const NARROW: f32 = 760.0;
@@ -188,7 +187,8 @@ pub(in crate::livery) fn window(
     let note = if s.work.unsaved() { t!("cust-unsaved") } else { "" };
     let vr = settings.vr;
     Panel::new(&heading).note(note).window(
-        screen_window(ctx, "Livery editor", SIZE).order(egui::Order::Foreground),
+        // All of the screen: the menu's scene is not drawn behind it (`menu_scene::quiet`).
+        screen_window(ctx, "Livery editor", screen_filling(ctx)).order(egui::Order::Foreground),
         ctx,
         |ui| {
             let split = Split::new(ui, "livery editor");

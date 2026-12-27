@@ -86,7 +86,7 @@ mod ambient;
 pub(crate) mod muffle;
 mod music;
 #[cfg_attr(not(target_arch = "wasm32"), allow(unused_imports))]
-pub use music::MusicHold;
+pub use music::{MusicHold, MusicMuted};
 
 use muffle::{Muffler, Pitch};
 
@@ -106,6 +106,7 @@ impl Plugin for SoundPlugin {
             .add_audio_source::<muffle::Muffled>()
             .add_systems(Startup, (load_bank, ambient::load))
             .init_resource::<music::MusicHold>()
+            .init_resource::<music::MusicMuted>()
             .add_systems(Update, (muffle::preload, music::follow))
             .add_systems(Update, music::start.run_if(in_state(AppState::Menu)))
             .add_systems(OnExit(AppState::Menu), music::leave)

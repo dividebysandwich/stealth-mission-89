@@ -61,7 +61,15 @@ impl Plugin for MenuScenePlugin {
             .add_systems(OnExit(AppState::Menu), (despawn_scene, crate::world::unload_theater))
             .configure_sets(
                 Update,
-                (DirectorSet, ShotSet.after(DirectorSet)).run_if(resource_exists::<Director>),
+                (DirectorSet, ShotSet.after(DirectorSet))
+                    .run_if(resource_exists::<Director>)
+                    .run_if(not(hidden)),
+            )
+            // Before the lights' shadow cascades are made for the active cameras: a camera
+            // turned on after them reaches the renderer without cascades (a panic in Bevy).
+            .add_systems(
+                PostUpdate,
+                quiet.before(bevy::light::SimulationLightSystems::UpdateDirectionalLightCascades),
             )
             .add_systems(
                 Update,
@@ -116,6 +124,68 @@ impl Plugin for MenuScenePlugin {
 /// The scene is drawn behind the menu.
 #[derive(Resource)]
 pub struct MenuScene;
+
+/// Whether the scene is hidden: the livery editor fills the screen, so the scene is not drawn
+/// and its director waits (in the headset the scene stays around the menu's panel).
+fn hidden(
+    scene: Option<Res<MenuScene>>,
+    editor: Res<crate::livery::LiveryEditor>,
+    settings: Res<crate::settings::Settings>,
+) -> bool {
+    scene.is_some() && editor.open() && !settings.vr
+}
+
+/// A camera `quiet` turned off, turned on again when the scene shows.
+#[derive(Component)]
+struct Quieted;
+
+/// The menu's own clear colour while the scene is hidden: nothing else clears the window then.
+#[derive(Component)]
+struct QuietClear(ClearColorConfig);
+
+/// While the scene is hidden its cameras are off and the menu's camera clears the window;
+/// afterwards all is as it was. (The scaled view's presenter stays on, showing the last picture
+/// under that clear: a window that only the menu's camera draws to is presented undrawn at times,
+/// the Vulkan validation says.)
+#[allow(clippy::type_complexity)]
+fn quiet(
+    hide: Option<Res<MenuScene>>,
+    editor: Res<crate::livery::LiveryEditor>,
+    settings: Res<crate::settings::Settings>,
+    mut commands: Commands,
+    mut cams: Query<
+        (Entity, &mut Camera, Has<Quieted>),
+        (
+            Or<(With<SceneCamera>, With<SceneEntity>, With<ShotEntity>)>,
+            Without<crate::menu::MenuCamera>,
+        ),
+    >,
+    mut menu: Query<(Entity, &mut Camera, Option<&QuietClear>), With<crate::menu::MenuCamera>>,
+) {
+    let hide = hidden(hide, editor, settings);
+    for (e, mut cam, quieted) in &mut cams {
+        if hide && cam.is_active {
+            cam.is_active = false;
+            commands.entity(e).insert(Quieted);
+        } else if !hide && quieted {
+            cam.is_active = true;
+            commands.entity(e).remove::<Quieted>();
+        }
+    }
+    for (e, mut cam, kept) in &mut menu {
+        match kept {
+            None if hide => {
+                let was = std::mem::replace(&mut cam.clear_color, Color::BLACK.into());
+                commands.entity(e).insert(QuietClear(was));
+            }
+            Some(QuietClear(was)) if !hide => {
+                cam.clear_color = *was;
+                commands.entity(e).remove::<QuietClear>();
+            }
+            _ => {}
+        }
+    }
+}
 
 /// Everything spawned for the scenes (gone when the menu closes).
 #[derive(Component)]
