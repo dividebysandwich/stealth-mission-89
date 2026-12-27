@@ -607,6 +607,27 @@ aircraft_023                       attr 131, lod_dists [32769]
       └─ ..._s18v1_dots_pal_015     white
 ```
 
+### Liveries
+
+Aircraft are painted at run time (`crates/stealth-livery`): the game lays a model's painted faces out on
+a texture by itself, so a model needs no UVs, but the game has to know which faces are paint.
+
+- A face is paint when its palette colour is the one its direction gives on one of the model's **paint
+  ramps** (`Ramp` in `tools/models/mklib.py`), so shade the skin with a ramp, and give glass, intakes,
+  nozzles and bays colours outside it (or colours that don't follow the direction).
+- Add the model's ramps, as the builder has them, to `RAMPS` in `crates/stealth-livery/src/ramps.rs`.
+  A model without a row takes no livery and keeps its colours.
+- Lights, lines, flames, `_exhaust` and rotors are left out by their nodes' names. Moving parts are
+  painted in their rest position.
+- Name the type in `types` of `assets/liveries/liveries.json` (`"aircraft_023": "f16"`) and give it its
+  liveries there: a scheme (`schemes/`), a nation's markings (`markings.json`), numbers, and which one it
+  wears in which theater and era.
+- Markings sit at places found from the shape (`anchor.rs`): `wing_top_left`, `wing_bottom_right`,
+  `fin_left`, `nose_left`, `fuselage_right` and so on. Look at the model from all sides in the livery
+  editor (`--livery-editor f16`) and in flight (`--livery <name>`).
+- `cargo test -p stealth-livery` checks that the faces are laid out without overlap and that a
+  plausible share of every model is painted.
+
 The extras, by aircraft type:
 
 - **Navigation lights** (slot 12): red 147 on the left (-X) wingtip, green 151 on the right (+X).
@@ -1063,6 +1084,8 @@ The viewer's palette is not exactly the in-flight one, so check colours in a mis
 - [ ] Anti-collision lights under `_s18v1` / `_s19v1` / `_s20v1`.
 - [ ] `_exhaust` nozzle, `_s13v1` flame; rotors as `_part` on slot 17.
 - [ ] Canopy in 144/145.
+- [ ] Paint ramps in `crates/stealth-livery/src/ramps.rs`, type and liveries in
+      `assets/liveries/liveries.json`.
 
 **Flyable aircraft**
 

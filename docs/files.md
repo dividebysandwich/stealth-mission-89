@@ -34,6 +34,9 @@ first start without a `config` folder copies them over; the old files are left w
 | `exports/controls/*.json` | Control profiles exported, and where their IMPORT looks | no: for sharing |
 | `config/input.json` | Key and joystick bindings: the control profile in use | no: this computer's devices |
 | `config/profiles/*.json` | The other control profiles | no: this computer's devices |
+| `liveries/*.json` | Liveries painted in the livery editor | not yet: needs a Steam Cloud rule for `liveries/` |
+| `exports/liveries/*.json` | Liveries exported, and where their IMPORT looks | no: for sharing |
+| `config/liveries.json` | The livery chosen for each aircraft | no: this computer's |
 | `config/route.json`, `config/loadout.json` | Handed to the game when FLY IN VR restarts it | no |
 | `tacview/*.acmi` | Tacview recordings | no: exports, large |
 | `assets/` (Linux AppImage only) | The game's shaders and data, copied there on every start | no |

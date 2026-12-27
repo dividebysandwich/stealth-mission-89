@@ -162,6 +162,7 @@ On the debrief, Enter or A continues when no button is lit.
 | **CAREER** | A pilot's record over tours of duty of twelve sorties, with promotions, medals and a pilot who can be killed or captured (chapter 8.4). |
 | **DYNAMIC CAMPAIGN** | A whole theater at war, running on in real time: missions from a board, armour columns and helicopter insertions taking ground, an enemy that strikes back (chapter 9). |
 | **MULTIPLAYER** | The dynamic campaign together with up to 64 pilots: join a server or host one (chapter 11). |
+| **LIVERY EDITOR** | Paint your own aircraft: camouflage, numbers and insignia (chapter 1.2a). |
 | **REFERENCE** | Every unit of both sides in a list, with buttons to show only one type (aircraft, helicopters, ground vehicles, air defense, drones, missiles, ships) or one side, and the chosen unit's 3D model: drag it with the mouse to turn it, scroll to zoom (in VR the controller's trigger and thumbstick). |
 | **OPTIONS** | Your own settings for every game: game, graphics, sound, controls (1.3). |
 | **QUIT** | Back to the desktop, after asking. (In the browser version: DOWNLOAD and DISCORD instead.) |
@@ -201,12 +202,54 @@ mouse on an option for a short description.
 | LOAD | Missions saved in flight (*Save mission* in the in-flight menu), newest first; LOAD flies one on, paused. The pencil left of LOAD renames a save (an empty name gives back the mission's title). DELETE removes one save and DELETE ALL every save, each after a confirmation. |
 | PLAN ROUTE | The mission planner (chapter 8.2). |
 | LOADOUT | The stores on each station or bay, seen from above: click one and pick its load (*Same on both sides* mirrors it). Greyed out weapons are out of stock. BRIEFED restores the briefed stores (where your aircraft cannot carry a briefed weapon, the nearest it can for the same target, guided ones first), CLEAR empties everything. Stores of your own that you fly come again on your next missions of the same kind with the same aircraft, as long as every one still fits and is in stock (not on a photo or special equipment mission, which keeps its briefed stores); flying the briefed stores forgets them. |
+| LIVERY | The aircraft's paint, with EDIT for the livery editor (chapter 1.2a). |
 | START LINED UP | At an airfield: on, you start on the runway; off, on the apron, and taxi out. |
 | COLD START | With START LINED UP off, in the F-16C, the A-10C, the AV-8B, the F/A-18E, the EA-18G, the F-15E, the F-4E, the F-14B or the AH-64D: everything is off and you start the engines and the avionics yourself (chapters 16.6 to 16.13). |
 | FLY IN VR | Use a connected OpenXR VR headset with this mission. |
 | FLY | Take off. |
 
 Helicopter missions are short ones near a friendly base; in the UH-60 and the CH-47, the targets become insertions. In Ukraine, a 1024 km theater at true scale, the helicopters fly from forward arming and refuelling points (FARPs) some 20 km behind the front: three pads, fuel bladders and tents, no runway. Only helicopters use them, in single missions and in the campaign (where a FARP is yours while the nearest friendly place holds). The C-5 takes off from a land base and flies an airlift: an airdrop, then a landing with the cargo (chapter 3.12). The AC-130 takes off from a land base against an enemy column (chapter 3.13).
+
+## 1.2a Liveries
+
+Aircraft wear camouflage, national markings and numbers. *LIVERY*, under the choice of the aircraft before
+every flight (single missions, custom missions, the career, the campaign and coop), lists what the
+selected aircraft can wear:
+
+- **Automatic** (the default): the paint that fits the theater, the era and your side, like the AI's
+  aircraft: sand and brown in the deserts, greens and greys in Europe, tan and two greens in Vietnam.
+- **Unpainted**: the plain model.
+- The game's liveries for this aircraft, and your own.
+
+The choice is kept for each aircraft.
+
+**EDIT** opens the **livery editor** with a copy of the livery you wear; the game's own are never changed.
+*LIVERY EDITOR* in the main menu opens it, too. The list at the top changes to another aircraft, *START
+FROM* begins again from another livery. The left mouse button paints straight on the aircraft, the
+right button turns it, the wheel zooms and the middle button moves it; *Left*, *Right*, *Top*,
+*Underside*, *Front* and *Back* look at it from that side.
+
+| Tool | What it does |
+|---|---|
+| Turn | The left button turns the aircraft, too. |
+| Brush / Eraser | Paints, or takes the paint off, in the chosen *Size* (keys `[` and `]`). The brush stays on the surface you paint: a wing's top does not colour its underside. |
+| Fill panel / Fill all | One part of the aircraft in the colour, or all of it, or all that faces one way (the underside, say). |
+| Camouflage | Blotches, splinter, digital, stripes or bands in up to six colours, with their size and the share they cover. *ANOTHER PATTERN* rolls new shapes. |
+| Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. |
+| Pick colour | Takes the colour under the pointer. |
+
+**MIRROR** (key M, on at first) paints everything you do on one side on the other side, too; texts and
+insignia stay readable there. Switch it off to paint one side alone. The paints are those of real
+military aircraft, with their Federal Standard numbers, and you can mix any other colour. *UNDO* and
+*REDO* are Ctrl Z and Ctrl Y.
+
+**SAVE** keeps the livery with your own and puts it on the aircraft. **EXPORT** writes it to a small
+JSON file to share (`exports/liveries` in the game's folder, a download in the browser, the clipboard on
+Android) and **IMPORT** reads one; on the desktop you can also drop the file on the window. A livery
+belongs to the aircraft it was made for and goes there, whichever is selected.
+
+In multiplayer the others see your livery, your own ones too. If you'd rather not see what other players
+paint, switch *Other players' own liveries* off (OPTIONS > GAME): their aircraft then wear the theater's.
 
 ## 1.3 Options
 
@@ -217,7 +260,7 @@ stay as they are.
 
 | Tab | Settings |
 |---|---|
-| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
+| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *Other players' own liveries* (multiplayer, chapter 1.2a). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. The spoken ATC's voices, the coop radio's microphone and the *Voice orders* (4.7b). |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
