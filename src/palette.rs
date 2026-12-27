@@ -263,8 +263,8 @@ pub fn index_from_name(name: &str) -> Option<u8> {
     name.get(i + 4..i + 7)?.parse().ok()
 }
 
-/// [`TimeOfDay::seed`] bit: the palette starts settled (a custom mission starting in the
-/// middle of the day or the night, not at dawn or dusk).
+/// [`TimeOfDay::seed`] bit: the palette starts settled (a mission starting in the middle of the
+/// day or the night, not at dawn or dusk).
 pub const TOD_SETTLED: u8 = 0x10;
 
 /// Mission time of day.

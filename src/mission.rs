@@ -243,6 +243,16 @@ pub fn start_pose(m: &Mission, start_dir: &[i16]) -> StartPose {
     }
 }
 
+/// How the classic time of day starts (`TimeOfDay::seed`): at dawn (the day's palette comes up
+/// out of the night's) or in the dusk it fades, `templates` steps along; at any other hour it is
+/// day or night from the start.
+fn fade_seed(hour: u8, templates: i16) -> u8 {
+    match hour {
+        6 | 18 | 19 => (templates & 15) as u8,
+        _ => crate::palette::TOD_SETTLED,
+    }
+}
+
 /// Fills the flight setup from a generated mission.
 pub fn setup_from_mission(m: &Mission, start_dir: &[i16]) -> MissionSetup {
     MissionSetup {
@@ -253,12 +263,8 @@ pub fn setup_from_mission(m: &Mission, start_dir: &[i16]) -> MissionSetup {
             .skip_while(|a| a != "--tod-seed")
             .nth(1)
             .and_then(|s| s.parse().ok())
-            .unwrap_or(match m.custom {
-                // A custom mission at dawn or dusk fades as a classic one, else it is settled.
-                Some(_) if !matches!(m.time.base_hour, 5..=7 | 17..=19) => {
-                    crate::palette::TOD_SETTLED
-                }
-                _ => ((m.primary.template + m.secondary.template) & 15) as u8,
+            .unwrap_or_else(|| {
+                fade_seed(m.time.base_hour, m.primary.template + m.secondary.template)
             }),
         start_base: Some(m.takeoff.name.clone()),
         start: Some(start_pose(m, start_dir)),
@@ -458,6 +464,34 @@ pub fn ensure_mission(
                 return;
             }
             Err(e) => warn!("mission generation failed for seed {seed}: {e:#}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::palette::{TimeOfDay, load_theater_palettes};
+
+    /// With the classic time of day a mission in the middle of the day starts under the day's sky,
+    /// one at night under the night's; only dawn and dusk fade.
+    #[test]
+    fn the_sky_starts_at_the_hour_chosen() {
+        let p = load_theater_palettes("vietnam");
+        let sky = |hour: u8| {
+            let night_mission = !(6..18).contains(&hour);
+            let mut tod = TimeOfDay::default();
+            (tod.night_mission, tod.seed) = (night_mission, fade_seed(hour, 5));
+            tod.initial(&p).colors
+        };
+        for hour in 7..18 {
+            assert_eq!(sky(hour), p.day.colors, "{hour}:00");
+        }
+        for hour in (20..24).chain(0..6) {
+            assert_eq!(sky(hour), p.night.colors, "{hour}:00");
+        }
+        for hour in [6, 18, 19] {
+            assert!(sky(hour) != p.day.colors && sky(hour) != p.night.colors, "{hour}:00");
         }
     }
 }
