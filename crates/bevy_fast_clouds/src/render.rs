@@ -816,9 +816,6 @@ struct CloudTextures {
     lit: [u32; SLOTS],
 }
 
-/// Slots of light uploaded a frame while the sun moves (all of them at first).
-const LIGHT_UPLOADS: usize = 2;
-
 fn prepare_cloud_textures(
     mut commands: Commands,
     frame: Res<CloudFrame>,
@@ -851,7 +848,7 @@ fn prepare_cloud_textures(
     };
     let mut fresh;
     let (textures, uploads) = match textures {
-        Some(t) => (t.into_inner(), LIGHT_UPLOADS),
+        Some(t) => (t.into_inner(), library::LIGHT_UPLOADS),
         None => {
             let (Some(shapes), Some(noise)) = (library::get(), noise::get()) else { return };
             let make = |label, size: Extent3d, mips: u32, format| {

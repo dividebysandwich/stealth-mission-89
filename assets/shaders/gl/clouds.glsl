@@ -1,10 +1,10 @@
 // The volumetric clouds for the OpenGL headset renderer (src/glvr), as bevy_fast_clouds'
-// wavelet_cloud.wgsl: each cloud's box rasterised, a fixed-step march through it, into a
-// reduced-resolution image of both eyes (premultiplied colour and coverage, and the view
-// distance where the clouds begin, the nearest kept), composited over the eyes' image later
-// (COMPOSITE: that distance as the depth, so nearer geometry hides them). The march isn't
-// clipped by the scene's depth (it isn't drawn yet). Compiled with VERTEX or FRAGMENT;
-// J1..J3 for the finer scales, MARCH_STEPS, DITHER, SUN_SHADOW as in the WGSL.
+// hull_cloud.wgsl (its comments explain the march): each cloud's box rasterised, marched through
+// one of the baked shapes into a reduced-resolution image of both eyes (premultiplied colour and
+// coverage, and the view distance of the cloud seen, the nearest kept), composited over the eyes'
+// image later (COMPOSITE: that distance as the depth, so nearer geometry hides them). The march
+// isn't clipped by the scene's depth (it isn't drawn yet). Compiled with VERTEX or FRAGMENT;
+// MARCH_STEPS, RELIEF, FINE, DITHER, RES_SCALE, COLUMNS, SLOT, NOISE_SIZE as in the WGSL.
 
 #ifdef COMPOSITE
 uniform sampler2DArray u_clouds;
@@ -14,6 +14,10 @@ uniform float u_near;
 // The goggles' tube (`CloudShading::goggles`, cloud_composite.wgsl `goggles`): x > 0 with it,
 // z the daylight their gain follows, w the light the clouds keep outside it.
 uniform vec4 u_goggles;
+// Whether to even out the march's jitter.
+uniform float u_smooth;
+// Only the depth of the nearly opaque clouds is written.
+uniform float u_solid;
 
 #ifdef VERTEX
 #ifndef SINGLE
@@ -34,12 +38,25 @@ in vec2 v_uv;
 layout(location = 0) out vec4 o_colour;
 
 void main() {
-    vec4 c = texture(u_clouds, vec3(v_uv, float(VIEW)));
-    if (c.a <= 0.002) { discard; }
-    // The nearest distance of the low resolution texels around, so clouds never spread over
-    // nearer geometry's edges.
-    float d = textureLod(u_distance, vec3(v_uv, float(VIEW)), 0.0).r;
-    gl_FragDepth = d >= 65000.0 ? 0.0 : clamp(u_near / max(d, u_near), 0.0, 1.0);
+    vec4 c;
+    if (u_smooth > 0.0) {
+        // The jitter evens out over 3x3 pixels: averaged over about as many.
+        vec2 d = 0.6 / vec2(textureSize(u_clouds, 0).xy);
+        float eye = float(VIEW);
+        c = 0.25 * (textureLod(u_clouds, vec3(v_uv + d, eye), 0.0)
+            + textureLod(u_clouds, vec3(v_uv - d, eye), 0.0)
+            + textureLod(u_clouds, vec3(v_uv + vec2(d.x, -d.y), eye), 0.0)
+            + textureLod(u_clouds, vec3(v_uv + vec2(-d.x, d.y), eye), 0.0));
+    } else {
+        c = textureLod(u_clouds, vec3(v_uv, float(VIEW)), 0.0);
+    }
+    if (c.a <= mix(0.002, 0.7, u_solid)) { discard; }
+    // The nearest distance of the low resolution texels around (one texel alone would cut the
+    // soft edges into steps where it is empty); past all of them the edge's last fringe lies far
+    // off, but in front of the sky.
+    vec4 around = textureGather(u_distance, vec3(v_uv, float(VIEW)), 0);
+    float d = min(min(around.x, around.y), min(around.z, around.w));
+    gl_FragDepth = clamp(u_near / max(d, u_near), 0.0, 1.0);
     // The goggles' tube: the clouds (shaded unseen by them) seen through them inside it, a
     // green phosphor picture, and in the night's light round it.
     if (u_goggles.x > 0.0) {
@@ -58,37 +75,36 @@ void main() {
 #endif
 #else
 struct GpuVolume {
-    vec3 aabb_min;
-    float j_max;
-    vec3 aabb_max;
-    float h_max;
-    // Sphere offset, sphere count, seed, camera inside.
+    // The slot's box (world), the cloud's radius and height.
+    vec3 box_min;
+    float radius;
+    vec3 box_max;
+    float height;
+    // Slot, camera inside, storm.
     uvec4 misc;
-    // Fill, core, darken.
+    // Fill, darken, world units per unit of the stored distance, noise offset.
     vec4 fill;
+    // The two clouds standing in its sun: centre (world) and strength, half axes.
+    vec4 shade[4];
 };
 
 layout(std140) uniform CloudGlobals {
     // Direction to the sun, haze distance.
     vec4 sun;
-    // Max march span, sigma_t, phase g, LOD false colour.
-    vec4 params0;
-    // j cap, keep alpha, interior span, frame counter.
-    vec4 params1;
-    vec4 params2;
+    // Resolution scale, frame counter, height up to which the haze lies.
+    vec4 params;
+    vec4 goggles;
     vec4 flash;
     vec4 line_a;
     vec4 line_b;
     vec4 line_color;
     vec4 fog;
+    vec4 sun_color;
     vec4 ramp[16];
 } globals;
 
 layout(std430, binding = 0) readonly buffer Volumes {
     GpuVolume volumes[];
-};
-layout(std430, binding = 1) readonly buffer Spheres {
-    vec4 spheres[];
 };
 
 uniform mat4 u_view_proj[2];
@@ -122,7 +138,7 @@ const vec3 CUBE_UNIT[36] = vec3[36](
 void main() {
     uint inst = u_first + uint(gl_InstanceID);
     GpuVolume vol = volumes[inst];
-    vec3 world = mix(vol.aabb_min, vol.aabb_max, CUBE_UNIT[gl_VertexID]);
+    vec3 world = mix(vol.box_min, vol.box_max, CUBE_UNIT[gl_VertexID]);
     gl_Position = u_view_proj[VIEW] * vec4(world, 1.0);
     v_world = world;
     v_volume = inst;
@@ -133,184 +149,49 @@ void main() {
 in vec3 v_world;
 flat in uint v_volume;
 layout(location = 0) out vec4 o_colour;
-// View distance where the cloud begins (blended to the nearest).
+// View distance of the cloud seen (blended to the nearest).
 layout(location = 1) out vec4 o_distance;
 
-const float PI = 3.141592653589793;
-const float HALF_PI = 1.5707963267948966;
-const float INV_SQRT3 = 0.57735026919;
-const float INV_SQRT2 = 0.70710678118;
-const float NO_CLOUD = 65504.0;
+uniform vec2 u_viewport;
+uniform float u_proj_y[2];
+uniform sampler3D u_shapes;
+uniform sampler3D u_light;
+uniform sampler3D u_noise;
 
-const vec3 N0 = vec3(1.0, 0.0, 0.0);
-const vec3 E1_0 = vec3(0.0, 1.0, 0.0);
-const vec3 N1 = vec3(0.0, 1.0, 0.0);
-const vec3 E1_1 = vec3(0.0, 0.0, 1.0);
-const vec3 N2 = vec3(0.0, 0.0, 1.0);
-const vec3 E1_2 = vec3(1.0, 0.0, 0.0);
-const vec3 N3 = vec3(INV_SQRT3, INV_SQRT3, INV_SQRT3);
-const vec3 E1_3 = vec3(INV_SQRT2, -INV_SQRT2, 0.0);
-const vec3 N4 = vec3(INV_SQRT3, -INV_SQRT3, INV_SQRT3);
-const vec3 E1_4 = vec3(INV_SQRT2, INV_SQRT2, 0.0);
-const vec3 N5 = vec3(INV_SQRT3, INV_SQRT3, -INV_SQRT3);
-const vec3 E1_5 = vec3(INV_SQRT2, -INV_SQRT2, 0.0);
+const float NO_CLOUD = 65504.0;
+// The stored light's falloff (library.rs `LIGHT_K`).
+const float LIGHT_K = 3.0;
+
+// --- The clouds' contrast (layered_cloud.wgsl and gl/clouds.glsl follow it) -----------------
+// Brightness of direct sunlight on a lit edge.
+const float SUNLIT = 2.2;
+// Light diffused through the cloud between, and how fast it falls with optical depth.
+const float DIFFUSED = 0.5;
+const float DIFFUSED_FALL = 0.16;
+// How fast the shadow deepens with optical depth, and the sky's light left deep in it.
+const float SHADE_FALL = 0.12;
+const float SHADE_FLOOR = 0.5;
+// Optical depth of one cloud radius of cloud, of a neighbour as thick as it is wide, and of the
+// billow towards the sun.
+const float DEPTH_TAU = 16.0;
+const float NEIGHBOUR_TAU = 9.0;
+const float RELIEF_TAU = 2.6;
+// How much less light the creases between the billows get.
+const float CREASE = 0.55;
+// The shaded sides take the sky's blue.
+const vec3 SKY_TINT = vec3(0.68, 0.92, 1.3);
+// --------------------------------------------------------------------------------------------
+
+// Extinction at full density, over the cloud's radius: an edge turns opaque in about a
+// twentieth of it.
+const float EXTINCTION = 48.0;
+// How deep the noise cuts into the body's edge.
+const float ERODE = 0.78;
+// Clear air above the clouds (world units of haze distance).
+const float CLEAR_HAZE = 80000.0;
 
 float sat(float x) {
     return clamp(x, 0.0, 1.0);
-}
-
-float malvar_window(float tau) {
-    float t = clamp(tau, -1.0, 1.0);
-    return sin(HALF_PI * (t + 1.0));
-}
-
-float dst_iv_dot(float tau, vec4 c) {
-    float a = PI * tau;
-    return sin(0.5 * a) * c.x + sin(1.5 * a) * c.y + sin(2.5 * a) * c.z + sin(3.5 * a) * c.w;
-}
-
-float hash_u32(uint x_in) {
-    uint x = x_in * 747796405u + 2891336453u;
-    uint word = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
-    word = (word >> 22u) ^ word;
-    return float(word >> 8u) / 16777215.0;
-}
-
-float cell_hash(uint j, int k, uint orient, uint seed) {
-    return hash_u32(seed + j * 1973u + uint(k) * 9277u + orient * 3697u);
-}
-
-vec4 coeffs(uint j, int k, uint orient, uint seed, float amp, vec4 mask) {
-    float h = cell_hash(j, k, orient, seed);
-    return vec4(1.0, 0.70, 0.45, 0.28) * (0.40 + 0.60 * h) * amp * mask;
-}
-
-float ridge(vec3 uv, vec3 n, vec3 e1, uint j, uint orient, uint seed, float amp, vec4 mask, vec3 rd) {
-    float orient_keep = 1.0 - smoothstep(0.55, 0.92, abs(dot(n, rd)));
-    float scale = exp2(float(j));
-    float t_n = scale * dot(uv, n);
-    float k0 = floor(t_n);
-    float tau0 = t_n - k0;
-    float tau1 = tau0 - 1.0;
-    vec4 c0 = coeffs(j, int(k0), orient, seed, amp, mask);
-    vec4 c1 = coeffs(j, int(k0) + 1, orient, seed, amp, mask);
-    float packet = malvar_window(tau0) * dst_iv_dot(tau0, c0) + malvar_window(tau1) * dst_iv_dot(tau1, c1);
-    float frac_ = scale * dot(uv, e1) - floor(scale * dot(uv, e1));
-    float trans = 0.5 * (1.0 + cos(PI * clamp(2.0 * frac_ - 1.0, -1.0, 1.0)));
-    return packet * trans * orient_keep;
-}
-
-float sphere_occ(vec3 p, uint offset, uint local_, uint count) {
-    float live = local_ < count ? 1.0 : 0.0;
-    vec4 s = spheres[min(offset + local_, uint(spheres.length()) - 1u)];
-    vec3 d = p - s.xyz;
-    float x = 1.0 - sqrt(dot(d, d)) / max(s.w, 0.001);
-    float t = sat(x);
-    return live * t * t * (3.0 - 2.0 * t);
-}
-
-float occupancy_volume(GpuVolume vol, vec3 p) {
-    uint offset = vol.misc.x;
-    uint count = vol.misc.y;
-    float d = 0.0;
-    for (uint i = 0u; i < 12u; i++) {
-        d = max(d, sphere_occ(p, offset, i, count));
-    }
-    return d;
-}
-
-float ridge_band(vec3 uv, uint j, uint seed, float occ, vec4 mask, vec3 rd) {
-    float amp = occ / (1.0 + float(j));
-    float keep = mix(1.0, sat((globals.params1.y - cell_hash(j, 0, 0u, seed) + 0.001) * 80.0), sat(float(j) - 1.0));
-    return keep * (
-        ridge(uv, N0, E1_0, j, 0u, seed, amp, mask, rd)
-        + ridge(uv, N1, E1_1, j, 1u, seed, amp, mask, rd)
-        + ridge(uv, N2, E1_2, j, 2u, seed, amp, mask, rd)
-        + ridge(uv, N3, E1_3, j, 3u, seed, amp, mask, rd)
-        + ridge(uv, N4, E1_4, j, 4u, seed, amp, mask, rd)
-        + ridge(uv, N5, E1_5, j, 5u, seed, amp, mask, rd)
-    );
-}
-
-vec2 density_volume(GpuVolume vol, vec3 p, vec3 rd) {
-    float fill = max(vol.fill.x, 0.0);
-    float occ = sat(occupancy_volume(vol, p) * fill);
-    if (occ < 0.02) {
-        return vec2(0.0, occ);
-    }
-    vec3 extent = max(vol.aabb_max - vol.aabb_min, vec3(0.001));
-    vec3 uv_raw = (p - vol.aabb_min) / extent;
-    vec3 uv = clamp(uv_raw, vec3(0.0), vec3(1.0));
-    vec3 outside = min(uv_raw, vec3(1.0) - uv_raw);
-    float inside = sat(min(outside.x, min(outside.y, outside.z)) * 64.0);
-    vec4 mask = vec4(sat(vol.h_max), sat(vol.h_max - 1.0), sat(vol.h_max - 2.0), sat(vol.h_max - 3.0));
-    uint seed = vol.misc.z;
-    float rho = ridge_band(uv, 0u, seed, occ, mask, rd);
-#ifdef J1
-    rho += ridge_band(uv, 1u, seed, occ, mask, rd);
-#endif
-#ifdef J2
-    rho += ridge_band(uv, 2u, seed, occ, mask, rd);
-#endif
-#ifdef J3
-    rho += ridge_band(uv, 3u, seed, occ, mask, rd);
-#endif
-    float core = vol.fill.y;
-    return vec2(max(mix(rho * (0.35 + 0.75 * occ), occ * 1.4 - 0.45 + rho * 0.9, core), 0.0) * inside * fill, occ);
-}
-
-vec2 ray_aabb(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
-    vec3 inv = 1.0 / rd;
-    vec3 t0 = (bmin - ro) * inv;
-    vec3 t1 = (bmax - ro) * inv;
-    vec3 tmin3 = min(t0, t1);
-    vec3 tmax3 = max(t0, t1);
-    return vec2(max(max(tmin3.x, tmin3.y), tmin3.z), min(min(tmax3.x, tmax3.y), tmax3.z));
-}
-
-vec2 sphere_span(GpuVolume vol, vec3 ro, vec3 rd) {
-    vec2 span = vec2(1e20, -1e20);
-    uint last = uint(spheres.length()) - 1u;
-    for (uint i = 0u; i < 12u; i++) {
-        if (i >= vol.misc.y) { break; }
-        vec4 s = spheres[min(vol.misc.x + i, last)];
-        vec3 oc = ro - s.xyz;
-        float b = dot(oc, rd);
-        float h = b * b - (dot(oc, oc) - s.w * s.w);
-        if (h > 0.0) {
-            float q = sqrt(h);
-            span = vec2(min(span.x, -b - q), max(span.y, -b + q));
-        }
-    }
-    return span;
-}
-
-vec3 lod_tint(float j_max, float j_cap) {
-    float t = j_max / max(j_cap, 1.0);
-    return mix(vec3(0.25, 0.45, 1.0), vec3(1.0, 0.85, 0.35), t);
-}
-
-float hg_phase(float cos_theta, float g) {
-    float g2 = g * g;
-    return (1.0 - g2) / max(pow(1.0 + g2 - 2.0 * g * cos_theta, 1.5), 0.001);
-}
-
-float line_glow(GpuVolume vol, vec3 p, float shadow_reach) {
-    float i = globals.line_a.w;
-    if (i <= 0.0) { return 0.0; }
-    vec3 a = globals.line_a.xyz;
-    vec3 ab = globals.line_b.xyz - a;
-    float t = sat(dot(p - a, ab) / max(dot(ab, ab), 1e-3));
-    vec3 to_channel = a + ab * t - p;
-    float d = length(to_channel);
-    float reach = globals.line_b.w;
-    float core = d / (reach * 0.06);
-    float halo = d / (reach * 0.25);
-    float fade = 1.0 - smoothstep(0.5 * reach, 1.5 * reach, d);
-    if (fade <= 0.0) { return 0.0; }
-    vec3 towards = p + to_channel / max(d, 1.0) * min(0.5 * d, shadow_reach);
-    float lit = 1.0 - 0.9 * occupancy_volume(vol, towards);
-    return i * fade * (1.6 / (1.0 + core * core) + 2.0 * lit / (1.0 + halo * halo));
 }
 
 vec3 ramp(float k) {
@@ -319,103 +200,295 @@ vec3 ramp(float k) {
     return mix(globals.ramp[i].rgb, globals.ramp[min(i + 1u, 15u)].rgb, fract(f));
 }
 
+float luminance(vec3 c) {
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// 4x4 ordered dither threshold.
 float bayer4(uvec2 p) {
     const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
     return (m[(p.y & 3u) * 4u + (p.x & 3u)] + 0.5) / 16.0;
 }
 
+// Interleaved gradient noise, the same every frame: hides the last of the steps' banding.
 float ign(vec2 p) {
-    vec2 q = p + 5.588238 * float(uint(globals.params1.w) % 64u);
-    return fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715))));
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+// Henyey-Greenstein, 1 for isotropic scattering.
+float hg(float c, float g) {
+    float g2 = g * g;
+    return (1.0 - g2) / max(pow(1.0 + g2 - 2.0 * g * c, 1.5), 1e-3);
+}
+
+float phase(float c, float k) {
+    return mix(hg(c, 0.75 * k), hg(c, -0.3 * k), 0.5);
+}
+
+vec2 ray_box(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
+    vec3 inv = 1.0 / rd;
+    vec3 t0 = (bmin - ro) * inv;
+    vec3 t1 = (bmax - ro) * inv;
+    vec3 lo = min(t0, t1);
+    vec3 hi = max(t0, t1);
+    return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// Where a point of the box is in the atlas.
+vec3 atlas_uvw(GpuVolume vol, vec3 p) {
+    vec3 uvw = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
+    float slot = float(vol.misc.x);
+    vec2 corner = vec2(slot - COLUMNS * floor(slot / COLUMNS), floor(slot / COLUMNS));
+    return vec3((uvw.xy + corner) / COLUMNS, uvw.z);
+}
+
+float noise_tile(GpuVolume vol) {
+    return (vol.misc.z != 0u ? 1.7 : 1.0) * sqrt(vol.radius * 900.0);
+}
+
+// How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
+// in the creases between them. `level`: the noise's mip; `near`: how much of the fold.
+float erosion(GpuVolume vol, vec3 p, float level, float near) {
+    // Billows in proportion to the cloud, from a few hundred metres down to a few dozen.
+    float tile = noise_tile(vol);
+    vec4 n = textureLod(u_noise, (p - vol.box_min) / tile + vol.fill.w, level);
+    float billow = n.g * 0.55 + n.b * 0.3 + n.a * 0.15;
+    float e = sat((0.72 - billow) / 0.5);
+#ifdef FINE
+    float fold = abs(abs(n.a * 2.0 - 1.0) * 2.0 - 1.0);
+    e = sat(e + near * 0.32 * (fold * fold - 0.4));
+#endif
+    return e;
+}
+
+// The density where the body is `body` and the noise takes `e`, `h` up the cloud.
+float eroded(GpuVolume vol, float body, float e, float h) {
+    // A cloud building up or thinning out: less body, more holes.
+    float b = body - 0.8 * (1.0 - vol.fill.x);
+    // The base stays flat.
+    float cut = ERODE * (vol.misc.z != 0u ? 0.7 : 1.0) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    float d = sat((b - cut) / (1.0 - cut));
+    // Firm close behind the edge.
+    return sqrt(sqrt(d) * d);
+}
+
+// Optical depth of the clouds standing between p and the sun (volume.rs `shaders`): the ray's
+// way through their ellipsoids, thinning out softly at their edges.
+float neighbours(GpuVolume vol, vec3 p, vec3 sun) {
+    float tau = 0.0;
+    for (int i = 0; i < 2; i++) {
+        vec4 c = vol.shade[2 * i];
+        if (c.w <= 0.0) { continue; }
+        vec3 r = vol.shade[2 * i + 1].xyz;
+        vec3 o = (p - c.xyz) / r;
+        vec3 d = sun / r;
+        float a = dot(d, d);
+        float b = dot(o, d);
+        float disc = b * b - a * (dot(o, o) - 1.0);
+        if (disc <= 0.0) { continue; }
+        float q = sqrt(disc);
+        // Of the ray's longest way through (2 / sqrt(a)).
+        float chord = max(q - b, 0.0) - max(-q - b, 0.0);
+        tau += c.w * NEIGHBOUR_TAU * 0.5 * chord / sqrt(a);
+    }
+    return tau;
+}
+
+// Light of the line light at p: a bright core around the channel, and the cloud facing it lit out
+// to its reach.
+float line_glow(vec3 p, float body) {
+    float i = globals.line_a.w;
+    if (i <= 0.0) { return 0.0; }
+    vec3 a = globals.line_a.xyz;
+    vec3 ab = globals.line_b.xyz - a;
+    float t = sat(dot(p - a, ab) / max(dot(ab, ab), 1e-3));
+    float d = length(a + ab * t - p);
+    float reach = globals.line_b.w;
+    float core = d / (reach * 0.06);
+    float halo = d / (reach * 0.25);
+    float fade = 1.0 - smoothstep(0.5 * reach, 1.5 * reach, d);
+    float lit = 1.0 - 0.5 * body;
+    return i * fade * (1.6 / (1.0 + core * core) + 2.0 * lit / (1.0 + halo * halo));
+}
+
+// How far a point at distance t has hazed out, 0..1: the weather's visibility on the part of the
+// way under and among the cloud bases, clear air above (tall clouds stand out of the haze).
+float haze_amount(vec3 cam, vec3 p, float t) {
+    float haze = globals.sun.w;
+    if (haze <= 0.0) { return 0.0; }
+    float lo = min(cam.y, p.y);
+    float hi = max(cam.y, p.y);
+    float low = sat((globals.params.z - lo) / max(hi - lo, 1.0));
+    return sat(t / 1.5 * mix(1.0 / max(haze, CLEAR_HAZE), 1.0 / haze, low));
+}
+
+// What distant clouds haze into: the sunlit cloud colour, at sunset warmer towards the sun.
+vec3 haze_color(float cos_t) {
+    float towards = sat(cos_t);
+    float w = globals.sun_color.w * (0.5 + 0.5 * towards);
+    return mix(globals.ramp[0].rgb, globals.sun_color.rgb * (0.8 + 0.6 * towards * towards), w);
+}
+
+// Colour of a sample: `tau` optical depth to the sun, `sky` how much of the sky it sees, `crease`
+// how far down between the billows, `h` how high in the cloud.
+vec3 shade(GpuVolume vol, float tau, float sky, float crease, float h, float cos_t) {
+    // Three multiple scattering octaves of a two-lobe phase, and light diffused through the
+    // cloud between, gone deep in it.
+    float scatter = exp(-tau) * phase(cos_t, 1.0) + 0.5 * exp(-0.4 * tau) * phase(cos_t, 0.5)
+        + 0.25 * exp(-0.16 * tau) * phase(cos_t, 0.25);
+    float energy = SUNLIT * scatter + DIFFUSED * exp(-DIFFUSED_FALL * tau) * (1.0 - CREASE * crease);
+    // Soft saturation: lit billows keep their gradients.
+    float sunlit = 1.0 - exp(-energy);
+    // How deep in shadow it is: 0 at the lit edge. Dark clouds (storms) only darken there, their
+    // lit edges stay as bright as any cloud's.
+    float deep = 1.0 - exp(-SHADE_FALL * tau);
+    float warm = 0.6 * globals.sun_color.w;
+    vec3 above = mix(ramp(3.0) * SKY_TINT, globals.sun_color.rgb * 0.5, warm);
+    vec3 below = mix(ramp(15.0) * SKY_TINT, globals.sun_color.rgb * 0.3, warm);
+    vec3 ambient = mix(below, above, sat(1.3 * h) * mix(0.15, 1.0, sky));
+    ambient *= mix(1.0, SHADE_FLOOR, deep) * (1.0 - vol.fill.y * deep) * (1.0 - CREASE * crease);
+    // What comes through the cloud has turned to the shade's colour.
+    vec3 through = globals.sun_color.rgb * mix(vec3(1.0), SKY_TINT, deep * (1.0 - globals.sun_color.w));
+    vec3 light = mix(ambient, through, sunlit);
+    // Rims towards the sun flare up.
+    light += globals.sun_color.rgb * min(max(energy - 2.2, 0.0), 1.0) * 0.4;
+    // A warm (sunset) colour past 1 would clip channel by channel into white: scaled as a whole.
+    if (globals.sun_color.w > 0.0) {
+        light /= max(max(light.r, max(light.g, light.b)), 1.0);
+    }
+    return light;
 }
 
 void main() {
     GpuVolume vol = volumes[v_volume];
     vec3 cam = u_eye[VIEW];
-    bool interior = vol.misc.w != 0u;
     vec3 to_hull = v_world - cam;
     vec3 rd = to_hull / max(length(to_hull), 1e-5);
-    vec2 hull = ray_aabb(cam, rd, vol.aabb_min, vol.aabb_max);
-    float t0 = max(hull.x, length(to_hull));
-    float span_cap = globals.params0.x;
-    if (interior) {
-        t0 = 0.0;
-        span_cap = globals.params1.z;
-    }
-    vec2 spheres_hit = sphere_span(vol, cam, rd);
-    t0 = max(t0, spheres_hit.x);
-    float t1 = min(min(hull.y, spheres_hit.y), t0 + span_cap);
-    if (t1 <= t0) { discard; }
-    float span = t1 - t0;
-    float step_ = span / float(MARCH_STEPS);
+    vec2 hull = ray_box(cam, rd, vol.box_min, vol.box_max);
+    float t1 = hull.y;
+    float t = max(hull.x, 0.0);
+    if (t1 <= t) { discard; }
+
     uvec2 p_px = uvec2(gl_FragCoord.xy);
 #ifdef DITHER
     float jitter = bayer4(p_px + uvec2(1u, 2u));
 #else
     float jitter = ign(gl_FragCoord.xy);
 #endif
-    float sigma_t = globals.params0.y;
+    // Width of a marched pixel at distance 1.
+    float pixel = 2.0 * float(RES_SCALE) / (u_proj_y[VIEW] * u_viewport.y);
     vec3 sun = globals.sun.xyz;
-    float haze = globals.sun.w;
-    float forward_lift = 0.8 * (hg_phase(dot(rd, sun), globals.params0.z) - 1.0);
-    vec3 extent = max(vol.aabb_max - vol.aabb_min, vec3(0.001));
-    float shadow_reach = 0.3 * min(extent.x, min(extent.y, extent.z));
+    float cos_t = dot(rd, sun);
+    float tile = noise_tile(vol);
+    float sigma = EXTINCTION / vol.radius;
+#ifdef FINE
+    float fine_step = 0.016 * vol.radius;
+#else
+    float fine_step = 0.022 * vol.radius;
+#endif
+    // Far off nothing smaller than a pixel matters.
+    float least = max(fine_step, 1.5 * pixel * t);
+
     float transmittance = 1.0;
-    float t_front = NO_CLOUD;
-    float shade_sum = 0.0;
-    float glow_sum = 0.0;
-    for (int s = 0; s < MARCH_STEPS; s++) {
-        if (transmittance < 0.03) {
-            break;
-        }
-        float t = t0 + (float(s) + jitter) * step_;
+    vec3 light = vec3(0.0);
+    float weight = 0.0;
+    float t_sum = 0.0;
+    bool started = false;
+    int taken = 0;
+    // Short steps left after backing up to an edge; the last step's length if it found nothing.
+    int close_in = 0;
+    float empty = 0.0;
+    for (int s = 0; s < 3 * MARCH_STEPS; s++) {
+        if (t >= t1 || transmittance < 0.03 || taken >= MARCH_STEPS) { break; }
         vec3 p = cam + rd * t;
-        vec2 d = density_volume(vol, p, rd);
-        float dens = d.x;
-        if (dens <= 0.0) {
+        vec3 uvw = atlas_uvw(vol, p);
+        vec4 shape = textureLod(u_shapes, uvw, 0.0);
+        if (shape.r <= 0.002) {
+            // Outside the body: as far as the stored distance says there is nothing.
+            t += max(shape.g * vol.fill.z, least);
+            started = false;
+            empty = 0.0;
             continue;
         }
-        float a = 1.0 - exp(-sigma_t * dens * step_);
+        if (!started) {
+            // The steps start a little apart from pixel to pixel.
+            started = true;
+            t += (jitter - 0.5) * least;
+        }
+        taken += 1;
+        // Short steps through the edge, longer ones in the solid inside, longer the more of them
+        // were needed (a ray along the edge).
+        float ds = least * (1.0 + 2.0 * shape.r) * (1.0 + 2.0 * float(taken) / float(MARCH_STEPS));
+        if (close_in > 0) {
+            close_in -= 1;
+            ds = 0.25 * ds;
+        }
+        float h = sat((p.y - vol.box_min.y) / (vol.box_max.y - vol.box_min.y));
+        float level = log2(max(max(pixel * t, 0.35 * ds) * NOISE_SIZE / tile, 1.0));
+        float dens = 1.0;
+        float crease = 0.0;
+        if (shape.r < 0.98 || vol.fill.x < 1.0) {
+            float close = 1.0 - smoothstep(0.004, 0.014, pixel * t / tile);
+            crease = erosion(vol, p, level, close);
+            dens = eroded(vol, shape.r, crease, h);
+        }
+        if (dens <= 0.004) {
+            t += ds;
+            empty = ds;
+            continue;
+        }
+#ifdef RELIEF
+        // Stepped into a billow: back up and feel for its edge, or every pixel would find it
+        // at another depth (grain).
+        if (empty > 0.0 && close_in == 0 && transmittance > 0.3) {
+            t -= 0.8 * empty;
+            empty = 0.0;
+            close_in = 5;
+            continue;
+        }
+#endif
+        empty = 0.0;
+        float a = 1.0 - exp(-sigma * dens * ds);
         float w = transmittance * a;
-        if (t_front == NO_CLOUD) {
-            t_front = t;
-        }
-        float height = sat((p.y - vol.aabb_min.y) / extent.y);
-#ifdef SUN_SHADOW
-        float shadow = occupancy_volume(vol, p + sun * shadow_reach);
-#else
-        float shadow = 0.7 * d.y;
+        // Cloud towards the sun: stored for the smooth body, plus the neighbours'.
+        float stored = textureLod(u_light, uvw, 0.0).r;
+        float tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
+#ifdef RELIEF
+        // The billow in front of the sample.
+        vec3 q = p + sun * 0.07 * vol.radius;
+        float body = textureLod(u_shapes, atlas_uvw(vol, q), 0.0).r;
+        tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, level + 0.5, 0.0), h);
 #endif
-        float k = 1.0 + 6.0 * shadow + 4.0 * (1.0 - height) - forward_lift * (1.0 - shadow);
-        if (haze > 0.0) {
-            k -= t / haze * 15.0;
-        }
-        shade_sum += w * max(k, 0.0);
-        glow_sum += w * line_glow(vol, p, shadow_reach);
+        vec3 c = shade(vol, tau, shape.b, crease, h, cos_t);
+        c += globals.line_color.rgb * line_glow(p, shape.r);
+        light += c * w;
+        weight += w;
+        t_sum += t * w;
         transmittance *= 1.0 - a;
+        t += ds;
     }
+
     float alpha = 1.0 - transmittance;
-    if (alpha <= 0.0) { discard; }
-    float k = shade_sum / alpha;
-    float glow = glow_sum / alpha;
-#ifdef DITHER
-    if (alpha < bayer4(p_px)) { discard; }
-    vec3 rgb = globals.ramp[uint(clamp(floor(k + bayer4(p_px + uvec2(2u, 3u))), 0.0, 15.0))].rgb;
-#else
-    vec3 rgb = ramp(k);
-#endif
-    rgb *= 1.0 - vol.fill.z;
-    rgb += globals.flash.rgb + globals.line_color.rgb * glow;
-    rgb = mix(rgb, globals.fog.rgb, globals.fog.a);
-    if (globals.params0.w > 0.0) {
-        rgb = lod_tint(vol.j_max, globals.params1.x);
+    if (alpha <= 0.004) { discard; }
+    vec3 rgb = light / weight;
+    // Nearly opaque is opaque: nothing bright behind shows through thick cloud.
+    if (transmittance < 0.03) {
+        alpha = 1.0;
     }
 #ifdef DITHER
-    o_colour = vec4(rgb, 1.0);
-#else
-    o_colour = vec4(rgb * alpha, alpha);
+    // Screen door coverage and whole ramp entries, as classic mode draws its dithered fills.
+    if (alpha < bayer4(p_px)) { discard; }
+    float k = 12.0 * sat(1.1 - 1.1 * luminance(rgb) / max(luminance(globals.sun_color.rgb), 1e-3));
+    rgb = globals.ramp[uint(clamp(floor(k + bayer4(p_px + uvec2(2u, 3u))), 0.0, 15.0))].rgb;
+    alpha = 1.0;
 #endif
-    o_distance = vec4(min(t_front * max(dot(rd, u_forward[VIEW]), 1e-4), NO_CLOUD));
+    float t_mean = t_sum / weight;
+    rgb += globals.flash.rgb;
+    rgb = mix(rgb, haze_color(cos_t), haze_amount(cam, cam + rd * t_mean, t_mean));
+    rgb = mix(rgb, globals.fog.rgb, globals.fog.a);
+    // What lies nearer than the cloud seen hides it.
+    o_distance = vec4(min(max(t_mean, 5.0) * max(dot(rd, u_forward[VIEW]), 1e-4), NO_CLOUD));
+    o_colour = vec4(rgb * alpha, alpha);
 }
 #endif
 #endif

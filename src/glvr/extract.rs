@@ -175,16 +175,17 @@ pub struct EguiJob {
 }
 
 /// The volumetric clouds of the frame (bevy_fast_clouds' `CloudFrame`), packed for the
-/// shader: globals (std140), volumes and spheres (std430), the batches (exterior LOD 0..3,
-/// interior LOD 0..3: first, count), the march steps per LOD, the look.
+/// shader (clouds.glsl): globals (std140), volumes (std430), those seen from outside and from
+/// inside (first, count), the light baked into the shapes, the look.
 pub struct Clouds {
     pub globals: Vec<f32>,
     pub volumes: Vec<u32>,
-    pub spheres: Vec<f32>,
-    pub batches: [(u32, u32); 8],
-    pub steps: [u32; 4],
+    pub batches: [(u32, u32); 2],
+    pub light: bevy_fast_clouds::library::Light,
+    pub steps: u32,
+    pub relief: bool,
+    pub fine: bool,
     pub dither: bool,
-    pub sun_shadow: bool,
     /// The march's pixels are this many view pixels across.
     pub scale: u32,
     /// The goggles' tube (`CloudShading::goggles`; x 0: none): the clouds seen through them
@@ -1041,11 +1042,27 @@ struct Lit<'a> {
     flags: u32,
 }
 
-/// The clouds' frame packed for the shader (clouds.glsl): not yet, clouds.glsl still marches the
-/// shapes from before the baked ones, so the billboards draw the clouds here
-/// (`CloudQuality::billboard`).
-fn clouds(_world: &World) -> Option<Clouds> {
-    None
+/// The clouds' frame packed for the shader (clouds.glsl).
+fn clouds(world: &World) -> Option<Clouds> {
+    let f = world.get_resource::<bevy_fast_clouds::render::CloudFrame>()?;
+    if f.volumes.is_empty() {
+        return None;
+    }
+    let g = &f.globals;
+    let globals =
+        [g.sun, g.params, g.goggles, g.flash, g.line_a, g.line_b, g.line_color, g.fog, g.sun_color];
+    Some(Clouds {
+        globals: globals.iter().chain(&g.ramp).flat_map(|v| v.to_array()).collect(),
+        volumes: f.volumes.iter().flat_map(|v| v.words()).flatten().collect(),
+        batches: f.batches.map(|b| (b.x, b.y)),
+        light: f.light.clone(),
+        steps: f.steps,
+        relief: f.relief,
+        fine: f.fine,
+        dither: f.dither,
+        scale: f.resolution_scale.max(1),
+        goggles: g.goggles,
+    })
 }
 
 /// A vec4 uniform as its bytes.

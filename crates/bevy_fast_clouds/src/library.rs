@@ -466,6 +466,9 @@ pub fn corner(slot: usize) -> (u32, u32) {
     (((slot % COLUMNS) * SLOT) as u32, ((slot / COLUMNS) * SLOT) as u32)
 }
 
+/// Slots of light uploaded a frame while the sun moves (all of them at first).
+pub const LIGHT_UPLOADS: usize = 2;
+
 /// The light in every slot (which bake it is, its texels).
 #[derive(Clone, Default)]
 pub struct Light {

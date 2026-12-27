@@ -28,8 +28,7 @@ use crate::camera::OffscreenCamera;
 use crate::mission::ActiveMission;
 use crate::palette::Palette;
 use crate::palette_material::{
-    FLAG_CLOUD, FLAG_CLOUD_COVERAGE, FLAG_DECK_SOLID, FLAG_DECK_THIN, PaletteMaterial,
-    PaletteParams, mesh_tag,
+    FLAG_CLOUD, FLAG_DECK_SOLID, FLAG_DECK_THIN, PaletteMaterial, PaletteParams, mesh_tag,
 };
 use crate::settings::{AppState, SetupSet};
 use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
@@ -388,7 +387,6 @@ fn setup_weather(
     palette: Res<Palette>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PaletteMaterial>>,
-    settings: Res<crate::settings::Settings>,
     mut state: ResMut<WeatherState>,
 ) {
     let weather = mission.as_ref().map(|m| m.0.weather).unwrap_or_default();
@@ -401,7 +399,6 @@ fn setup_weather(
         campaign.as_deref(),
         &palette,
         assets,
-        &settings,
         &mut state,
     );
 }
@@ -418,7 +415,6 @@ fn scene_weather(
     palette: Res<Palette>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PaletteMaterial>>,
-    settings: Res<crate::settings::Settings>,
     mut state: ResMut<WeatherState>,
     clouds: Query<Entity, With<CloudEntity>>,
     mut billboards: ResMut<billboard::Billboards>,
@@ -432,7 +428,7 @@ fn scene_weather(
     *billboards = billboard::Billboards::default();
     let assets = (&mut *meshes, &mut *materials);
     let calm = stealth_mission::Wind::default();
-    start(&mut commands, want.0, calm, None, &palette, assets, &settings, &mut state);
+    start(&mut commands, want.0, calm, None, &palette, assets, &mut state);
 }
 
 /// Lays out a weather's clouds (a campaign's changing one from its forecast).
@@ -444,7 +440,6 @@ fn start(
     campaign: Option<&crate::campaign::ActiveCampaign>,
     palette: &Palette,
     (meshes, materials): (&mut Assets<Mesh>, &mut Assets<PaletteMaterial>),
-    settings: &crate::settings::Settings,
     state: &mut WeatherState,
 ) {
     let mut forecast = campaign.and_then(|c| Forecast::new(&c.state().setup));
@@ -461,14 +456,8 @@ fn start(
         _ => (mission_wind, stealth_mission::wind::sea_state(mission_wind.kt)),
     };
     // Stratus sheets are cut out by their coverage field, in two halves: the solid part and the
-    // thin one blended over the volumetric clouds. (`--gl-vr` draws one sheet, alpha to coverage
-    // with MSAA.)
-    let halves: &[u32] = if gl_vr() {
-        if settings.msaa { &[FLAG_CLOUD_COVERAGE] } else { &[0] }
-    } else {
-        &[FLAG_DECK_SOLID, FLAG_DECK_THIN]
-    };
-    let sheets: Vec<_> = halves
+    // thin one blended over the volumetric clouds.
+    let sheets: Vec<_> = [FLAG_DECK_SOLID, FLAG_DECK_THIN]
         .iter()
         .map(|half| {
             materials.add(PaletteMaterial {
@@ -1162,7 +1151,7 @@ impl CloudQuality {
 
     /// Billboard puffs instead of the volumetric clouds.
     pub fn billboard(self) -> bool {
-        self == CloudQuality::Billboard || gl_vr()
+        self == CloudQuality::Billboard
     }
 
     fn id(self) -> &'static str {

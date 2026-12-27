@@ -7,12 +7,13 @@
 use super::extract::{
     Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, Offscreen,
 };
-use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD_COVERAGE, FLAG_CLOUD_SOFT, FLAG_GLOW};
+use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD_SOFT, FLAG_DECK_THIN, FLAG_GLOW};
 use bevy::asset::AssetId;
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::entity::Entity;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
+use bevy_fast_clouds::{layered::noise, library};
 use glow::HasContext;
 use openxr as xr;
 use std::collections::HashMap;
@@ -61,6 +62,8 @@ const STAR_UNIT: u32 = 2;
 /// The texture units of the ocean's displacement, derivatives and open water mask
 /// (`u_ocean_disp`, `u_ocean_deriv`, `u_ocean_mask`) throughout.
 const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
+/// The clouds' shapes, light and noise.
+const CLOUD_UNITS: [u32; 3] = [6, 7, 8];
 
 pub(super) type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
 type MultisampleMultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
@@ -413,11 +416,13 @@ pub struct Renderer {
     /// egui's program, its vertex array and buffers, and a white texture for its untextured
     /// meshes.
     egui: (Program, glow::VertexArray, glow::Buffer, glow::Buffer, glow::Texture),
-    /// The clouds: programs by (finest scale, march steps, dither, sun shadow), their globals,
-    /// volumes and spheres, and an empty vertex array (the boxes are made in the shader).
-    cloud_programs: std::cell::RefCell<HashMap<(u32, u32, bool, bool), Program>>,
-    cloud_buffers: [glow::Buffer; 3],
+    /// The clouds: programs by (march steps, scale, relief, fine, dither), their globals and
+    /// volumes, and an empty vertex array (the boxes are made in the shader).
+    cloud_programs: std::cell::RefCell<HashMap<(u32, u32, bool, bool, bool), Program>>,
+    cloud_buffers: [glow::Buffer; 2],
     cloud_vao: glow::VertexArray,
+    /// Their shapes, light and noise, made with the first clouds; which light each slot holds.
+    cloud_textures: Option<([glow::Texture; 3], [u32; library::SLOTS])>,
     /// The march's target (both eyes' layers: colour, distance; its size) and the composite's
     /// program.
     cloud_target: Option<(glow::Texture, glow::Texture, glow::Framebuffer, (u32, u32))>,
@@ -428,6 +433,8 @@ pub struct Renderer {
     cloud_scale: f32,
     /// The goggles' tube for the clouds' composite (`Clouds::goggles`).
     cloud_goggles: Vec4,
+    /// Whether the composite evens out the march's jitter.
+    cloud_smooth: bool,
     /// The offscreen views' targets by image: a depth buffer and a framebuffer (the colour
     /// texture is in `textures`).
     targets: HashMap<AssetId<Image>, (glow::Renderbuffer, glow::Framebuffer, (u32, u32))>,
@@ -452,7 +459,27 @@ pub struct Renderer {
     frame: usize,
 }
 
+/// `shader` from the folder `SM89_GL_SHADERS` if that is set (development: no rebuild to change
+/// one).
+fn dev_source(shader: &str) -> std::borrow::Cow<'_, str> {
+    let name = match shader {
+        PALETTE_SHADER => "palette.glsl",
+        CLOUDS_SHADER => "clouds.glsl",
+        _ => return shader.into(),
+    };
+    let file = std::env::var_os("SM89_GL_SHADERS").map(|dir| std::path::Path::new(&dir).join(name));
+    match file.map(std::fs::read_to_string) {
+        Some(Ok(source)) => source.into(),
+        Some(Err(e)) => {
+            warn!("glvr: {name}: {e}");
+            shader.into()
+        }
+        None => shader.into(),
+    }
+}
+
 pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result<Program, String> {
+    let shader = dev_source(shader);
     // SAFETY: the context is current; the shaders are this module's.
     unsafe {
         let program = gl.create_program()?;
@@ -623,12 +650,8 @@ impl Renderer {
         let cloud_composite = compile(&gl, CLOUDS_SHADER, "#define COMPOSITE")?;
         let goggles = super::goggles::GogglesPass::new(&gl)?;
         // SAFETY: the context is current.
-        let (cloud_buffers, cloud_vao) = unsafe {
-            (
-                [gl.create_buffer()?, gl.create_buffer()?, gl.create_buffer()?],
-                gl.create_vertex_array()?,
-            )
-        };
+        let (cloud_buffers, cloud_vao) =
+            unsafe { ([gl.create_buffer()?, gl.create_buffer()?], gl.create_vertex_array()?) };
 
         // SAFETY: the context is current.
         let (globals, instances) = unsafe { (gl.create_buffer()?, gl.create_buffer()?) };
@@ -651,11 +674,13 @@ impl Renderer {
             cloud_programs: Default::default(),
             cloud_buffers,
             cloud_vao,
+            cloud_textures: None,
             cloud_target: None,
             cloud_composite,
             goggles,
             cloud_scale: 1.0,
             cloud_goggles: Vec4::ZERO,
+            cloud_smooth: true,
             targets: HashMap::new(),
             globals,
             ocean_uploaded: (0, 0),
@@ -1599,7 +1624,7 @@ impl Renderer {
         let dots = groups(list.dots.iter(), &mut instances);
         let kind = |i: &&Item| match i.flags {
             f if f & FLAG_CLOUD_SOFT != 0 => 2,
-            f if f & FLAG_CLOUD_COVERAGE != 0 => 1,
+            f if f & FLAG_DECK_THIN != 0 => 1,
             _ => 0,
         };
         let clouds: [Vec<Group>; 3] = std::array::from_fn(|k| {
@@ -1612,36 +1637,20 @@ impl Renderer {
                 std::slice::from_raw_parts(instances.as_ptr().cast::<u8>(), instances.len() * 4);
             self.gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::STREAM_DRAW);
         }
-        // Opaque: the world, the cloud surfaces, the stratus sheets (alpha to coverage), the
-        // background sphere behind them.
-        for (p, groups, coverage) in [
-            (programs.object(lit, detail, reflect), &world, false),
-            (&programs.cloud[lit], &clouds[0], false),
-            (&programs.cloud[lit], &clouds[1], true),
-            (&programs.background[lit + 2 * detail], &background, false),
+        // Opaque: the world, the cloud surfaces (the stratus sheet's solid part), the background
+        // sphere behind them.
+        for (p, groups) in [
+            (programs.object(lit, detail, reflect), &world),
+            (&programs.cloud[lit], &clouds[0]),
+            (&programs.background[lit + 2 * detail], &background),
         ] {
             if groups.is_empty() {
                 continue;
             }
             self.use_program(p);
-            if coverage {
-                // SAFETY: the context is current.
-                // (Alpha to one: the eye image stays opaque for the compositor.)
-                unsafe {
-                    self.gl.enable(glow::SAMPLE_ALPHA_TO_COVERAGE);
-                    self.gl.enable(glow::SAMPLE_ALPHA_TO_ONE);
-                };
-            }
             for g in groups {
                 self.draw_group(p, g);
                 stats.draws += 1;
-            }
-            if coverage {
-                // SAFETY: the context is current.
-                unsafe {
-                    self.gl.disable(glow::SAMPLE_ALPHA_TO_COVERAGE);
-                    self.gl.disable(glow::SAMPLE_ALPHA_TO_ONE);
-                };
             }
         }
         // The aircraft in their liveries, on texture unit 0.
@@ -1664,8 +1673,9 @@ impl Renderer {
             self.composite_clouds();
             stats.draws += 1;
         }
-        // Smoke plumes, blended (their proxies have both windings, back faces culled).
-        if !clouds[2].is_empty() {
+        // The stratus sheet's thin parts, then smoke plumes, blended (the plumes' proxies have
+        // both windings, back faces culled).
+        if !clouds[1].is_empty() || !clouds[2].is_empty() {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
@@ -1679,7 +1689,7 @@ impl Renderer {
             }
             let p = &programs.cloud[lit];
             self.use_program(p);
-            for g in &clouds[2] {
+            for g in clouds[1].iter().chain(&clouds[2]) {
                 self.draw_group(p, g);
                 stats.draws += 1;
             }
@@ -1775,6 +1785,118 @@ impl Renderer {
         }
     }
 
+    /// The clouds' shapes and noise (made with the first clouds), and what has been baked of the
+    /// light since, a few slots a frame. Whether they are there.
+    fn cloud_textures(&mut self, c: &Clouds) -> Result<bool, String> {
+        let gl = &self.gl;
+        let slot = library::SLOT as i32;
+        // SAFETY: the context is current; the texture bound is a 3D atlas, `texels` a whole slot.
+        let write_slot = |k: usize, format: u32, texels: &[u8]| unsafe {
+            let (x, y) = library::corner(k);
+            gl.tex_sub_image_3d(
+                glow::TEXTURE_3D,
+                0,
+                x as i32,
+                y as i32,
+                0,
+                slot,
+                slot,
+                slot,
+                format,
+                glow::UNSIGNED_BYTE,
+                glow::PixelUnpackData::Slice(Some(texels)),
+            );
+        };
+        let mut uploads = library::LIGHT_UPLOADS;
+        if self.cloud_textures.is_none() {
+            let (Some(shapes), Some(noise)) = (library::get(), noise::get()) else {
+                return Ok(false);
+            };
+            // SAFETY: the context is current.
+            unsafe { gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1) };
+            let mips = noise::mips(&noise.shape, noise::SHAPE);
+            let make = |levels: usize, format, side: usize, deep: usize| unsafe {
+                // SAFETY: the context is current.
+                let t = gl.create_texture()?;
+                gl.bind_texture(glow::TEXTURE_3D, Some(t));
+                let (side, deep) = (side as i32, deep as i32);
+                gl.tex_storage_3d(glow::TEXTURE_3D, levels as i32, format, side, side, deep);
+                let min = if levels > 1 { glow::LINEAR_MIPMAP_LINEAR } else { glow::LINEAR };
+                for (k, v) in [
+                    (glow::TEXTURE_MIN_FILTER, min),
+                    (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                    (glow::TEXTURE_WRAP_S, glow::REPEAT),
+                    (glow::TEXTURE_WRAP_T, glow::REPEAT),
+                    (glow::TEXTURE_WRAP_R, glow::REPEAT),
+                ] {
+                    gl.tex_parameter_i32(glow::TEXTURE_3D, k, v as i32);
+                }
+                Ok::<_, String>(t)
+            };
+            let side = library::COLUMNS * library::SLOT;
+            let shape = make(1, glow::RGBA8, side, library::SLOT)?;
+            for k in 0..library::SLOTS {
+                write_slot(k, glow::RGBA, shapes.shape(k));
+            }
+            let light = make(1, glow::R8, side, library::SLOT)?;
+            let texture = make(1 + mips.len(), glow::RGBA8, noise::SHAPE, noise::SHAPE)?;
+            for (level, data) in std::iter::once(&noise.shape).chain(&mips).enumerate() {
+                let n = (noise::SHAPE >> level) as i32;
+                // SAFETY: the context is current; `data` is the whole level.
+                unsafe {
+                    gl.tex_sub_image_3d(
+                        glow::TEXTURE_3D,
+                        level as i32,
+                        0,
+                        0,
+                        0,
+                        n,
+                        n,
+                        n,
+                        glow::RGBA,
+                        glow::UNSIGNED_BYTE,
+                        glow::PixelUnpackData::Slice(Some(data)),
+                    );
+                }
+            }
+            self.cloud_textures = Some(([shape, light, texture], [0; library::SLOTS]));
+            uploads = library::SLOTS;
+        }
+        let Some((textures, lit)) = &mut self.cloud_textures else { return Ok(false) };
+        // SAFETY: the context is current.
+        unsafe { gl.bind_texture(glow::TEXTURE_3D, Some(textures[1])) };
+        for (k, (light, lit)) in c.light.slots.iter().zip(lit).enumerate() {
+            if let Some((generation, texels)) = light
+                && uploads > 0
+                && lit != generation
+            {
+                write_slot(k, glow::RED, texels);
+                *lit = *generation;
+                uploads -= 1;
+            }
+        }
+        // SAFETY: the context is current.
+        unsafe { gl.bind_texture(glow::TEXTURE_3D, None) };
+        Ok(true)
+    }
+
+    /// The clouds' textures for the march's program `p` (current).
+    fn bind_cloud_textures(&self, p: &Program) {
+        let Some((textures, _)) = &self.cloud_textures else { return };
+        let gl = &self.gl;
+        // SAFETY: the context is current; the objects are this renderer's.
+        unsafe {
+            for ((name, unit), t) in
+                ["u_shapes", "u_light", "u_noise"].iter().zip(CLOUD_UNITS).zip(textures)
+            {
+                gl.uniform_1_i32(gl.get_uniform_location(p.program, name).as_ref(), unit as i32);
+                gl.active_texture(glow::TEXTURE0 + unit);
+                gl.bind_texture(glow::TEXTURE_3D, Some(*t));
+            }
+            gl.active_texture(glow::TEXTURE0);
+        }
+    }
+
     /// The volumetric clouds' march into their reduced-resolution target (both eyes' layers):
     /// each batch's boxes, premultiplied over each other, the nearest distance kept; from
     /// inside a box its far side. Whether there is a target to composite.
@@ -1785,9 +1907,13 @@ impl Renderer {
         size: (u32, u32),
         stats: &mut Stats,
     ) -> Result<bool, String> {
+        if !self.cloud_textures(c)? {
+            return Ok(false);
+        }
         let small = (size.0.div_ceil(c.scale), size.1.div_ceil(c.scale));
         self.cloud_scale = eyes.first().map_or(1.0, |e| e.scale);
         self.cloud_goggles = c.goggles;
+        self.cloud_smooth = !c.dither;
         if self.cloud_target.is_none_or(|t| t.3 != small) {
             let gl = &self.gl;
             // SAFETY: the context is current; the objects are this renderer's.
@@ -1878,7 +2004,7 @@ impl Renderer {
     }
 
     /// The clouds over the eyes' image (the framebuffer bound): their distance as the depth,
-    /// tested (nearer geometry hides them), not written.
+    /// tested (nearer geometry hides them), written where they are nearly opaque.
     fn composite_clouds(&self) {
         let Some((colour, distance, _, _)) = self.cloud_target else { return };
         let p = &self.cloud_composite;
@@ -1893,6 +2019,8 @@ impl Renderer {
             gl.uniform_1_f32(gl.get_uniform_location(p.program, "u_near").as_ref(), near);
             let goggles = gl.get_uniform_location(p.program, "u_goggles");
             gl.uniform_4_f32_slice(goggles.as_ref(), &self.cloud_goggles.to_array());
+            let smooth = gl.get_uniform_location(p.program, "u_smooth");
+            gl.uniform_1_f32(smooth.as_ref(), self.cloud_smooth as u32 as f32);
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(colour));
             gl.active_texture(glow::TEXTURE1);
@@ -1903,11 +2031,19 @@ impl Renderer {
             gl.depth_mask(false);
             gl.disable(glow::CULL_FACE);
             gl.bind_vertex_array(Some(self.cloud_vao));
+            let solid = gl.get_uniform_location(p.program, "u_solid");
+            gl.uniform_1_f32(solid.as_ref(), 0.0);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            // Then the depth of what is nearly opaque: it hides smoke, lights and the stratus
+            // sheet's thin parts behind it.
+            gl.uniform_1_f32(solid.as_ref(), 1.0);
+            gl.depth_mask(true);
+            gl.color_mask(false, false, false, false);
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            gl.color_mask(true, true, true, true);
             gl.bind_vertex_array(None);
             gl.enable(glow::CULL_FACE);
             gl.disable(glow::BLEND);
-            gl.depth_mask(true);
         }
     }
 
@@ -1934,50 +2070,47 @@ impl Renderer {
                 glow::STREAM_DRAW,
             );
             gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, Some(self.cloud_buffers[1]));
-            gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(self.cloud_buffers[2]));
-            gl.buffer_data_u8_slice(
-                glow::SHADER_STORAGE_BUFFER,
-                as_bytes(&c.spheres),
-                glow::STREAM_DRAW,
-            );
-            gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 1, Some(self.cloud_buffers[2]));
             gl.bind_vertex_array(Some(self.cloud_vao));
             gl.enable(glow::CULL_FACE);
         }
+        let key = (c.steps.max(1), c.scale, c.relief, c.fine, c.dither);
+        let mut programs = self.cloud_programs.borrow_mut();
+        let p = match programs.get(&key) {
+            Some(p) => p,
+            None => {
+                let mut defines = format!(
+                    "#define MARCH_STEPS {}\n#define RES_SCALE {}\n#define COLUMNS {}.0\n\
+                     #define SLOT {}.0\n#define NOISE_SIZE {}.0\n",
+                    key.0,
+                    key.1,
+                    library::COLUMNS,
+                    library::SLOT,
+                    noise::SHAPE
+                );
+                for (on, name) in [(key.2, "RELIEF"), (key.3, "FINE"), (key.4, "DITHER")] {
+                    if on {
+                        defines += &format!("#define {name}\n");
+                    }
+                }
+                match compile(gl, CLOUDS_SHADER, &defines) {
+                    Ok(p) => programs.entry(key).or_insert(p),
+                    Err(e) => {
+                        warn!("glvr: the clouds' shader: {e}");
+                        return;
+                    }
+                }
+            }
+        };
+        self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
+        self.bind_cloud_textures(p);
         for (batch, &(first, count)) in c.batches.iter().enumerate() {
             if count == 0 {
                 continue;
             }
-            let lod = batch as u32 % 4;
-            let key = (lod, c.steps[lod as usize].max(1), c.dither, c.sun_shadow);
-            let mut programs = self.cloud_programs.borrow_mut();
-            let p = match programs.get(&key) {
-                Some(p) => p,
-                None => {
-                    let mut defines = format!("#define MARCH_STEPS {}\n", key.1);
-                    for j in 1..=lod {
-                        defines += &format!("#define J{j}\n");
-                    }
-                    if c.dither {
-                        defines += "#define DITHER\n";
-                    }
-                    if c.sun_shadow {
-                        defines += "#define SUN_SHADOW\n";
-                    }
-                    match compile(gl, CLOUDS_SHADER, &defines) {
-                        Ok(p) => programs.entry(key).or_insert(p),
-                        Err(e) => {
-                            warn!("glvr: the clouds' shader: {e}");
-                            return;
-                        }
-                    }
-                }
-            };
-            self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
             // SAFETY: the context is current; the program is this renderer's.
             unsafe {
                 gl.use_program(Some(p.program));
-                gl.cull_face(if batch >= 4 { glow::FRONT } else { glow::BACK });
+                gl.cull_face(if batch == 1 { glow::FRONT } else { glow::BACK });
                 gl.uniform_1_u32(p.first.as_ref(), first);
                 gl.draw_arrays_instanced(glow::TRIANGLES, 0, 36, count as i32);
             }

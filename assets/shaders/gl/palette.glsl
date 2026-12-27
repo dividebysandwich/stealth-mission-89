@@ -71,6 +71,10 @@ uniform mat4 u_view_proj[2];
 uniform vec3 u_eye[2];
 uniform vec3 u_forward[2];
 uniform uint u_word;
+// The stratus sheet's halves (palette_material.rs), and the coverage from which it is solid.
+const uint FLAG_DECK_SOLID = 4096u;
+const uint FLAG_DECK_THIN = 8192u;
+const float DECK_SOLID = 0.97;
 uniform uint u_flags;
 // The image's size in pixels, each eye's projection y scale, whether a dot batch carries a
 // colour per dot.
@@ -723,6 +727,107 @@ vec3 cloud_ramp(float shade_, float dist, bool modern) {
 vec3 cloud_color(float noise, vec3 n, float dist, bool modern) {
     float shading = (1.0 - n.y) * 4.0 + 4.0 - 3.0 * max(dot(n, g.sun.xyz), 0.0);
     return cloud_ramp(shading + 4.5 * noise, dist, modern);
+}
+
+// --- The stratus sheet up close (modern) -----------------------------------------------------
+// Billows of the sheet: domes round scattered points (cellular noise), smaller ones on them.
+
+// Size of the largest billows (metres; NOISE_PERIOD is a multiple of it), and their height as a
+// share of their size.
+const float BILLOW_CELL = 2560.0;
+const float BILLOW_TALL = 0.3;
+// Clear air above the clouds (metres of haze distance, as bevy_fast_clouds has it).
+const float CLEAR_HAZE = 80000.0;
+
+// Lattice cell i in a noise repeating every `period` cells (% is undefined below 0).
+ivec2 wrap_cell(ivec2 i, int period) {
+    return i - period * ivec2(floor(vec2(i) / float(period)));
+}
+
+// The dome over p: height 0..1 (x) and slope (yz), blended softly where two meet.
+vec3 dome(vec2 p, int period, uint seed) {
+    vec2 fl = floor(p);
+    ivec2 i = ivec2(fl);
+    vec2 f = p - fl;
+    vec3 sum = vec3(0.0);
+    float weight = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            ivec2 o = ivec2(x, y);
+            ivec2 c = wrap_cell(i + o, period);
+            uint h = noise_hash(ivec3(c, int(seed)));
+            vec2 d = f - vec2(o) - vec2(float(h & 0xFFFFu), float(h >> 16u)) / 65535.0;
+            float w = exp(-9.0 * dot(d, d));
+            sum += w * vec3(dot(d, d), d);
+            weight += w;
+        }
+    }
+    sum /= max(weight, 1e-6);
+    return vec3(1.0 - min(sum.x, 1.0), -2.0 * sum.yz);
+}
+
+// Smooth noise 0..1 over `cell` metres, repeating with the floating origin (NOISE_PERIOD).
+float swell_noise(vec2 p, float cell, uint seed) {
+    vec2 q = p / cell;
+    vec2 fl = floor(q);
+    vec2 t = q - fl;
+    vec2 u = t * t * (3.0 - 2.0 * t);
+    int period = int(NOISE_PERIOD / cell);
+    ivec2 a = wrap_cell(ivec2(fl), period);
+    ivec2 b = wrap_cell(a + 1, period);
+    return mix(mix(value_hash(a.x, a.y, seed), value_hash(b.x, a.y, seed), u.x),
+        mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
+}
+
+// Height of the billows at p, 0..1 (x), and the slope of their surface (yz). Billows finer than
+// a few pixels at `dist` metres are left out.
+vec3 billows(vec2 p, float dist, uint octaves) {
+    vec3 sum = vec3(0.0);
+    float amp = 0.5;
+    float cell = BILLOW_CELL;
+    // The smaller billows are pushed about by the larger ones: no even paving.
+    vec2 q = p + 700.0 * vec2(swell_noise(p, 1280.0, 92u), swell_noise(p, 1280.0, 93u));
+    for (uint o = 0u; o < octaves; o++) {
+        float fade = 1.0 - smoothstep(cell * 14.0, cell * 40.0, dist);
+        // Average height of what is left out.
+        sum.x += amp * (1.0 - fade) * 0.75;
+        if (fade > 0.02) {
+            vec3 n = dome(q / cell, int(NOISE_PERIOD / cell), 31u + o);
+            sum += amp * fade * vec3(n.x, n.yz * BILLOW_CELL / cell);
+        }
+        amp *= 0.5;
+        cell *= 0.5;
+    }
+    return vec3(sum.x / 0.94, sum.yz * BILLOW_TALL);
+}
+
+// The sheet's colour at `world`, `dist` metres off: its top (n up) lit by the sun as billows,
+// its underside mottled by how thick it is.
+vec3 deck_color(vec3 world, vec3 n, float dist) {
+    vec2 at = world.xz + g.noise.xy;
+    float thick = smoothstep(0.0, 0.16, stratus_field(world) - g.stratus.x);
+    // Whole regions stand higher or lower.
+    float swell = 0.6 * swell_noise(at, 10240.0, 91u) + 0.4 * swell_noise(at, 4096.0, 94u);
+    if (n.y < 0.0) {
+        // Light comes through where it is thin; the billows hang down.
+        vec3 b = billows(at * 2.0, 2.0 * dist, 3u);
+        float shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
+        return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
+    }
+    vec3 b = billows(at, dist, 4u);
+    vec3 sun = g.sun.xyz;
+    vec3 up = normalize(vec3(-b.y, 1.0, -b.z));
+    // The slopes to the sun bright, those away from it in soft shade (cloud lets light through),
+    // the creases between the billows darkest.
+    float facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
+    float crease = 1.0 - smoothstep(0.3, 0.72, b.x);
+    float deep = clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0);
+    // Air is clear above the clouds.
+    float hazed = dist * g.weather.z / max(g.weather.z, CLEAR_HAZE);
+    vec3 c = cloud_ramp(9.0 * deep, hazed, true);
+    // Lit billows are brighter than the ramp's lightest grey, shaded ones take the sky's blue.
+    vec3 tint = mix(vec3(1.45), vec3(0.84, 0.97, 1.14), smoothstep(0.05, 0.6, deep));
+    return min(c * mix(vec3(1.0), tint, exp(-dist / CLEAR_HAZE)), vec3(1.0));
 }
 
 const float SUN_RADIUS = 0.014;
@@ -1839,15 +1944,22 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     // Stratus sheet: only where the layer's coverage field says so.
     float cover = stratus_cover(v_world);
     if (modern) {
+        // Drawn in two halves: solid before the clouds, thin over them (palette.wgsl).
         if (cover <= 0.0) { discard; }
+        if ((u_flags & FLAG_DECK_SOLID) != 0u) {
+            if (cover < DECK_SOLID) { discard; }
+            cover = 1.0;
+        }
+        if ((u_flags & FLAG_DECK_THIN) != 0u && cover >= 0.9995) { discard; }
     } else {
+        if ((u_flags & FLAG_DECK_THIN) != 0u) { discard; }
         if (cover < bayer4(uvec2(gl_FragCoord.xy))) { discard; }
         cover = 1.0;
     }
     vec3 n = normalize(face);
     if (dot(n, dir) > 0.0) { n = -n; }
-    float noise = cloud_noise(v_world, d);
-    vec3 c = cloud_color(noise, n, d, modern) * (1.0 - night_dark());
+    vec3 c = modern ? deck_color(v_world, n, d) : cloud_color(cloud_noise(v_world, d), n, d, false);
+    c *= 1.0 - night_dark();
     return vec4(flash(whiteout(storm_haze(c, dir / d, d), d), v_world), cover);
 #elif defined(BACKGROUND)
     if ((uint(g.light_info.w) & 2u) != 0u) {
@@ -1908,7 +2020,8 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         }
         if (dd > 0.0) {
             vec3 hit = eye + nd * dd;
-            vec3 c = cloud_color(cloud_noise(hit, dd), n, dd, modern) * (1.0 - night_dark());
+            vec3 c = modern ? deck_color(hit, n, dd) : cloud_color(cloud_noise(hit, dd), n, dd, false);
+            c *= 1.0 - night_dark();
             bg = mix(bg, c, stratus_cover(hit));
         }
     }
