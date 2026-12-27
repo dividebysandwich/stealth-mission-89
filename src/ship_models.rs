@@ -13,7 +13,8 @@ use stealth_formats::{BURKE_YEARS, Era};
 
 use crate::world::Theater;
 
-/// The shared models' file: model 0 with the bow north, 1 with it south.
+/// The shared models' file: the Burke, model 0 with the bow north, 1 with it south (2: the
+/// Krivak, which the North Cape's models refer to).
 pub const FILE: &str = "ships";
 /// A carrier's escorts are the ships this close to it (map units, either way): the
 /// simulation's `naval::ESCORT_REACH`.

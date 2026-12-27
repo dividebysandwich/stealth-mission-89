@@ -39,7 +39,7 @@ WAKE_HEIGHT = 0.4
 SHIPS = [
     ("ships", 0, 0, 78.1, 153.9),  # Arleigh Burke class destroyer
     ("cuba", 18, 180, 240.0, 156.0),  # destroyer
-    ("north_cape", 77, 0, 96.0, 123.5),  # Krivak class frigate
+    ("ships", 2, 0, 63.23, 123.5),  # Krivak class frigate
     ("cuba", 53, 90, 256.0, 59.0),  # missile boat
     ("cuba", 70, 90, 128.0, 135.0),  # cargo ship
     ("cuba", 49, 90, 256.0, 240.0),  # tanker

@@ -426,9 +426,9 @@ const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
     ("libya", &[(23, 0.66), (39, 0.5), (54, 0.32), (69, 0.32), (75, 0.35), (77, 0.2)]),
     // destroyer
     ("middle_east", &[(76, 0.32)]),
-    // destroyer, Typhoon, Krivak, submarine pen (placed on the LOD3 grid, 16 times its LOD1
-    // size: a wall 7.7 km long and 1 km high)
-    ("north_cape", &[(64, 0.32), (70, 1.0 / 32.0), (75, 0.7), (77, 0.65)]),
+    // destroyer, submarine pen (placed on the LOD3 grid, 16 times its LOD1 size: a wall 7.7 km
+    // long and 1 km high), Typhoon; the Krivak is ships.glb's, at its true size
+    ("north_cape", &[(64, 0.32), (70, 1.0 / 32.0), (75, 0.7)]),
     // oil tanker, village, missile boat, destroyer, Aegis cruiser
     ("persian_gulf", &[(25, 0.66), (40, 0.5), (69, 0.32), (76, 0.32), (89, 0.37)]),
     // destroyer, town, missile boat
@@ -617,7 +617,7 @@ impl ModelLibrary {
 
 /// The model drawn for a model of a file that refers to another file's, by its root node's
 /// `ref` extra (a model name `<file>_<NNN>`: every theater's carriers are carrier.glb's ship,
-/// tools/models/carrier.py): (file, number).
+/// tools/models/carrier.py, the North Cape's Krivaks ships.glb's): (file, number).
 pub fn model_ref(node: &GltfNode) -> Option<(String, u16)> {
     let extras = node.extras.as_ref().filter(|x| x.value.contains("\"ref\""))?;
     let v: serde_json::Value = serde_json::from_str(&extras.value).ok()?;
@@ -1328,7 +1328,7 @@ mod tests {
         serde_json::from_slice(&data[20..20 + n]).ok()
     }
 
-    /// Every model that refers to another file's (the theaters' carriers) has nothing of its own
+    /// Every model that refers to another file's (the carriers, the Krivak) has nothing of its own
     /// and names a model there.
     #[test]
     fn model_refs_name_models() {
@@ -1348,7 +1348,8 @@ mod tests {
                 refs += 1;
             }
         }
-        // The carriers: two each in six theaters, one in Cuba's and Korea's.
-        assert_eq!(refs, 14);
+        // The carriers: two each in six theaters, one in Cuba's and Korea's; the North Cape's
+        // Krivak.
+        assert_eq!(refs, 15);
     }
 }

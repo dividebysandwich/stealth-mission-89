@@ -56,7 +56,7 @@ is the F-16 in `aircraft_blue.glb`.
 | `central_europe`, `cuba`, `desert_storm`, `korea`, `libya`, `middle_east`, `north_cape`, `persian_gulf`, `vietnam`, `ukraine`, `gulf_of_finland`, `suwalki` | One per theater: terrain features, airbases, buildings, SAM sites, vehicles, ships | scenery level units |
 | `special_targets` | Stand-ins for recon photo targets | scenery level units |
 | `carrier` | The aircraft carrier, bow north (`carrier_000`) and turned about (`carrier_001`), built by `carrier.py`; every theater's carriers refer to it | scenery level units |
-| `ships` | The carrier groups' escorts: the Arleigh Burke class destroyer, bow north (`ships_000`) and turned about (`ships_001`), built by `ships.py`; the game draws it in place of the classic destroyers that escort a carrier from 1991 on (`src/ship_models.rs`) | scenery level 2 units (4 world units) |
+| `ships` | The carrier groups' escorts: the Arleigh Burke class destroyer, bow north (`ships_000`) and turned about (`ships_001`), built by `ships.py`; the game draws it in place of the classic destroyers that escort a carrier from 1991 on (`src/ship_models.rs`); `ships_002` the Krivak class frigate, which the North Cape's `north_cape_077` refers to | scenery level 2 units (4 world units) |
 | `drones` | The remake's own aircraft (Geran drones, the Mi-24 Hind), numbered from 100 | aircraft units |
 | `birds` | The ambient birds' poses (`src/birds.rs`): one wingbeat in 16 steps (`birds_000`..`birds_015`) and the glide pose (`birds_016`), baked from a rigged and animated bird by `birds.py`; the game swaps a bird's mesh between them | aircraft units |
 | `aaa` | The remake's low-level air defences (Shilka, S-60, MANPADS, Patriot, Gepard, ZSU-57-2), from 110 | aircraft units |
@@ -538,7 +538,8 @@ and their wings drawn in to the real span (`narrowed`), in `aircraft.py`; the To
 without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) the R-77 (`aircraft_041`,
 `r77.blend`, drawn in flight) and the ALARM (`aircraft_042`, `alarm.blend`, the Tornado's store) in
 `stores.py`; the Arleigh
-Burke (`burke.blend`) in `ships.py`. Where the simulation needs a model's pivots and mounts (the
+Burke (`burke.blend`) and the Krivak (`krivak.blend`: `ships_002`, which `north_cape_077` and
+`placed_002` are drawn from) in `ships.py`. Where the simulation needs a model's pivots and mounts (the
 Chaparral's launch station and rails, the Burke's launch cells) the builder prints them, and
 `CHAPARRAL_*` in `crates/stealth-sim/src/aaa.rs` and `BURKE_VLS` in `naval.rs` repeat them.
 

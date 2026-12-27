@@ -503,7 +503,7 @@ const TILES: [(UnitName, Category, Side, &str, u16); 23] = {
         (P("Pantsir-S1 (SA-22) battery"), D, R, "central_europe", 90),
         (Id("obj-aegis-cruiser"), S, B, "persian_gulf", 89),
         (Id("obj-destroyer"), S, R, "north_cape", 64),
-        (P("Krivak"), S, R, "north_cape", 77),
+        (P("Krivak"), S, R, "ships", 2),
         (P("Typhoon"), S, R, "north_cape", 75),
         (Id("obj-missile-boat"), S, R, "cuba", 53),
         (Id("obj-patrol-boat"), S, R, "central_europe", 53),
