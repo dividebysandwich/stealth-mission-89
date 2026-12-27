@@ -337,7 +337,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
         load_and_mach(c, f);
     }
     if let Some(v) = &f.vtol {
-        nozzle(c, v);
+        nozzle(c, f, v);
         if hover {
             drift_vector(c, v.drift, fld);
         }
@@ -345,7 +345,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
 
     // Lower left: mode, stores, gun.
     let bomb = f.cues.bomb.filter(|_| st.mode == HudMode::Gnd);
-    let drop = f.cues.drop.as_ref().filter(|d| d.zone_dir.is_some() && d.pallets > 0);
+    let drop = shown_drop(f);
     let mode = match st.mode {
         HudMode::Nav if f.ils.is_some() => "ILS",
         _ if drop.is_some() => "DROP",
@@ -443,12 +443,18 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     }
 }
 
+/// How far the upper left readouts move from their places on the F-117A's combiner: down with
+/// `top_drop`, and then, beside the airspeed scale, to the right, clear of its ticks.
+fn upper_left_shift(f: &HudFrame) -> Vec2 {
+    let drop = top_drop(f);
+    Vec2::new(if drop > 0.0 { 26.0 } else { 0.0 }, drop)
+}
+
 /// Upper left: load factor, Mach, maximum load factor.
 pub(super) fn load_and_mach(c: &mut Canvas, f: &HudFrame) {
     let g = f.gees as f32 / 16.0;
-    // (Dropped beside the airspeed scale, they stand clear of its ticks.)
-    let drop = top_drop(f);
-    let x = if drop > 0.0 { 326.0 } else { 300.0 };
+    let Vec2 { x: right, y: drop } = upper_left_shift(f);
+    let x = 300.0 + right;
     text(c, x, 100.0 + drop, &format!("{g:.1}"), Align::Left);
     let mach = if f.mach < 1.0 {
         format!(".{:02}", (f.mach * 100.0).round().min(99.0) as i32)
@@ -495,15 +501,17 @@ pub(super) const HOVER_NOZZLE: f32 = 20.0;
 pub(super) const NOZZLE_AT: Vec2 = Vec2::new(300.0, 178.0);
 pub(super) const NOZZLE_GLYPH: Vec2 = Vec2::new(410.0, 172.0);
 
-pub(super) fn nozzle(c: &mut Canvas, v: &super::VtolHud) {
+pub(super) fn nozzle(c: &mut Canvas, f: &HudFrame, v: &super::VtolHud) {
+    let shift = upper_left_shift(f);
+    let (at, glyph) = (NOZZLE_AT + shift, NOZZLE_GLYPH + shift);
     let deg = v.nozzle.round().clamp(0.0, 99.0);
-    text(c, NOZZLE_AT.x, NOZZLE_AT.y, &format!("NOZ {deg:.0}"), Align::Left);
+    text(c, at.x, at.y, &format!("NOZ {deg:.0}"), Align::Left);
     let a = deg.to_radians();
-    c.circle(NOZZLE_GLYPH.x, NOZZLE_GLYPH.y, 2.5, INK);
-    c.stroke(NOZZLE_GLYPH, NOZZLE_GLYPH + Vec2::new(-a.cos(), a.sin()) * 20.0, PEN, INK);
+    c.circle(glyph.x, glyph.y, 2.5, INK);
+    c.stroke(glyph, glyph + Vec2::new(-a.cos(), a.sin()) * 20.0, PEN, INK);
     // The aft and the hover marks the exit moves between.
-    c.stroke(NOZZLE_GLYPH + Vec2::new(-24.0, 0.0), NOZZLE_GLYPH + Vec2::new(-28.0, 0.0), THIN, INK);
-    c.stroke(NOZZLE_GLYPH + Vec2::new(0.0, 24.0), NOZZLE_GLYPH + Vec2::new(0.0, 28.0), THIN, INK);
+    c.stroke(glyph + Vec2::new(-24.0, 0.0), glyph + Vec2::new(-28.0, 0.0), THIN, INK);
+    c.stroke(glyph + Vec2::new(0.0, 24.0), glyph + Vec2::new(0.0, 28.0), THIN, INK);
 }
 
 /// Drawn in the HUD's own frame, as on a real HUD: its wings stay parallel to the aircraft's
@@ -622,6 +630,17 @@ fn calibrated(mach: f32, alt: f32) -> f32 {
     661.47 * (5.0 * ((impact * delta + 1.0).powf(2.0 / 7.0) - 1.0)).sqrt()
 }
 
+/// The airdrop whose readouts are shown lower right: with pallets left and a zone to drop on.
+fn shown_drop(f: &HudFrame) -> Option<&super::DropCue> {
+    f.cues.drop.as_ref().filter(|d| d.zone_dir.is_some() && d.pallets > 0)
+}
+
+/// The bottom row of the airspeed and altitude scales, `half` under the boresight at most:
+/// over the lower readouts beside them, whose top line is at row `readouts`.
+fn scale_bottom(half: f32, readouts: f32) -> i32 {
+    (CY + half).min(readouts - TEXT) as i32
+}
+
 /// Airspeed scale (left): 2 pixels per knot, ticks every 10 kt, labels every 50 kt, and the
 /// boxed readout inside the scale. The F-16's is the speed its HUD panel's switch says, its
 /// letter over it: calibrated (C), true (T), over the ground (G).
@@ -635,7 +654,8 @@ pub(super) fn airspeed(c: &mut Canvas, f: &HudFrame) {
     let kt = kt.max(0) as f32;
     let (x, half) = (300.0, 120.0);
     if f.state.scales() == 0 {
-        c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, (CY + half) as i32);
+        let bottom = scale_bottom(half, if f.throttle.is_some() { 366.0 } else { 392.0 });
+        c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, bottom);
         let first = ((kt - 60.0) / 10.0).floor() as i32 * 10;
         for v in (first..first + 130).step_by(10) {
             if v < 0 {
@@ -702,7 +722,8 @@ pub(super) fn altitude(c: &mut Canvas, f: &HudFrame) {
     let alt = if radar { f.radar_alt } else { f.alt.max(0) as f32 };
     let (x, half) = (980.0, 120.0);
     if f.state.scales() == 0 {
-        c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, (CY + half) as i32);
+        let bottom = scale_bottom(half, if shown_drop(f).is_some() { 366.0 } else { 392.0 });
+        c.set_clip(0, (CY - half) as i32, WIDTH as i32 - 1, bottom);
         let first = ((alt - 600.0) / 100.0).floor() as i32 * 100;
         for v in (first..first + 1300).step_by(100) {
             if v < 0 {
@@ -1575,6 +1596,39 @@ mod tests {
         assert_eq!(ink(&f, drift), 0, "fast: no drift vector");
         f.knots = 5;
         assert!(ink(&f, drift) > 0, "hovering: the drift vector");
+    }
+
+    /// Under a low glass top (the Harrier's) the upper left readouts drop together: neither they
+    /// nor the mode under the airspeed scale overlap each other or the scale.
+    #[test]
+    fn left_readouts_stay_apart() {
+        let mut f = frame(HudMode::Nav);
+        f.knots = 153;
+        let vtol = crate::hud::VtolHud { nozzle: 0.0, drift: Vec2::ZERO };
+        for (field_top, throttle) in [(Some(51.0), None), (Some(51.0), Some(80))] {
+            f.field_top = field_top;
+            f.throttle = throttle;
+            let layer = |draw: &dyn Fn(&mut Canvas)| {
+                let mut c = Canvas::new(WIDTH, HEIGHT);
+                draw(&mut c);
+                c.px
+            };
+            let layers = [
+                layer(&|c| airspeed(c, &f)),
+                layer(&|c| load_and_mach(c, &f)),
+                layer(&|c| nozzle(c, &f, &vtol)),
+                layer(&|c| text(c, 270.0, 392.0, "NAV", Align::Left)),
+                layer(&|c| {
+                    if let Some(t) = f.throttle {
+                        text(c, 270.0, 366.0, &crate::hud::throttle_text(t), Align::Left);
+                    }
+                }),
+            ];
+            for i in 0..WIDTH * HEIGHT {
+                let n = layers.iter().filter(|l| l[i] != 0).count();
+                assert!(n < 2, "overlap at {},{} ({field_top:?})", i % WIDTH, i / WIDTH);
+            }
+        }
     }
 
     #[test]
