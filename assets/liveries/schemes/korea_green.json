@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "korea_green",
+  "layers": [
+    {"fill": {"color": "#66735a"}},
+    {"camo": {"pattern": "blotch", "colors": ["#4a583f"], "scale": 5, "cover": 0.42, "seed": 37}},
+    {"fill": {"color": "#a5b8bf", "facing": "down"}}
+  ] }

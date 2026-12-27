@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "hornet_grey",
+  "layers": [
+    {"fill": {"color": "#858f96"}},
+    {"fill": {"color": "#a0a8ac", "facing": "down"}}
+  ] }

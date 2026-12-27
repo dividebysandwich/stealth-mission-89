@@ -118,6 +118,7 @@ pub fn sync_sfw(
                         ..default()
                     },
                     globals: assets.palette.globals.clone(),
+                    ..default()
                 })
             };
             (line(BODY), line(FLARE))

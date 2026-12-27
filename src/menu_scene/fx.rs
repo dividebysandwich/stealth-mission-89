@@ -152,6 +152,7 @@ pub fn tracer_material(
                 ..default()
             },
             globals: palette.globals.clone(),
+            ..default()
         });
         (m, palette.globals.id())
     });

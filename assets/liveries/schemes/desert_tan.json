@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "desert_tan",
+  "layers": [
+    {"fill": {"color": "#bba077"}},
+    {"camo": {"pattern": "blotch", "colors": ["#8a6b4c"], "scale": 5, "cover": 0.4, "seed": 8}},
+    {"fill": {"color": "#b9b4a4", "facing": "down"}}
+  ] }

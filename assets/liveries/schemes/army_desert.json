@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "army_desert",
+  "layers": [
+    {"fill": {"color": "#b39b75"}}
+  ] }

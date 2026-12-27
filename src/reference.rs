@@ -1148,6 +1148,7 @@ fn update(
             Transform::from_scale(Vec3::splat(entry.scale())),
             LodBias(1e9),
             state,
+            crate::livery::Wearer::new(&*entry.node, crate::livery::Who::Shown),
         ));
         let root = commands
             .spawn((ReferenceModel, Transform::from_translation(AT), Visibility::default()))
@@ -1233,6 +1234,7 @@ fn update(
                                 ..default()
                             },
                             globals: globals.clone(),
+                            ..default()
                         })
                     })
                     .clone();

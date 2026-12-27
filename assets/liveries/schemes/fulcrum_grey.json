@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "fulcrum_grey",
+  "layers": [
+    {"fill": {"color": "#97a2a2"}},
+    {"camo": {"pattern": "blotch", "colors": ["#6f8076"], "scale": 5.5, "cover": 0.45, "seed": 25}},
+    {"fill": {"color": "#a9b6ba", "facing": "down"}}
+  ] }

@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "raptor_grey",
+  "layers": [
+    {"fill": {"color": "#7f878c"}},
+    {"camo": {"pattern": "blotch", "colors": ["#5f676d"], "scale": 5, "cover": 0.45, "seed": 4, "mirror": true}},
+    {"fill": {"color": "#8d959a", "facing": "down"}}
+  ] }

@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "seahawk_grey",
+  "layers": [
+    {"fill": {"color": "#858d92"}},
+    {"fill": {"color": "#9aa2a6", "facing": "down"}}
+  ] }

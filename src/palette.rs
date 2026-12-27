@@ -360,6 +360,7 @@ impl Palette {
         let mk = |word: u16, flags: u32| PaletteMaterial {
             params: PaletteParams { word: word as u32, flags, ..default() },
             globals: globals.clone(),
+            ..default()
         };
         palette.materials = (0..=255u8)
             .map(|c| materials.add(mk(palette.word(c), palette.polygon_flags(c))))
@@ -384,6 +385,7 @@ impl Palette {
         palette.per_vertex = materials.add(PaletteMaterial {
             params: PaletteParams { word: crate::palette_material::WORD_PER_VERTEX, ..default() },
             globals: globals.clone(),
+            ..default()
         });
         palette.background = materials.add(mk(0, FLAG_BACKGROUND));
         palette.background_flir =

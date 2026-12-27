@@ -227,6 +227,7 @@ fn spawn_aircraft(
     commands.entity(model).insert((
         Transform::from_xyz(0.0, spec.model_lift, 0.0).with_scale(Vec3::splat(scale)),
         state,
+        crate::livery::Wearer::new(spec.model, crate::livery::Who::Shown),
     ));
     commands
         .spawn((
@@ -263,6 +264,7 @@ fn spawn_heli(
     commands.entity(model).insert((
         Transform::from_xyz(0.0, spec.model_lift, 0.0).with_scale(Vec3::splat(scale)),
         state,
+        crate::livery::Wearer::new(spec.model, crate::livery::Who::Shown),
     ));
     commands
         .spawn((
@@ -336,6 +338,7 @@ fn spawn_traffic(
             Transform::from_scale(Vec3::splat(scale)),
             state,
             crate::models::LodRange(40.0),
+            crate::livery::Wearer::new(name, crate::livery::Who::Shown),
         ));
     }
 }
@@ -620,6 +623,7 @@ fn schedule_passes(
             Transform::from_scale(Vec3::splat(scale)).with_rotation(rotation),
             state,
             crate::models::LodRange(if kind == PassKind::Contrail { 2000.0 } else { 200.0 }),
+            crate::livery::Wearer::new(spec.model, crate::livery::Who::Shown),
             ModelLift(spec.model_lift),
             p,
         ));

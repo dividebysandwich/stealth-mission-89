@@ -152,6 +152,7 @@ pub fn ground_fire(
                         ..default()
                     },
                     globals: palette.globals.clone(),
+                    ..default()
                 })
             };
             (line(crate::sim_render::TRACER), line(crate::sim_render::ENEMY_TRACER))

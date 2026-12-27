@@ -393,7 +393,8 @@ fn attach_own_model(
     ) else {
         return;
     };
-    commands.entity(model).insert((OwnModel, transform, Visibility::Hidden));
+    let wears = crate::livery::Wearer::new(spec.model, crate::livery::Who::Own);
+    commands.entity(model).insert((OwnModel, transform, Visibility::Hidden, wears.clone()));
     if let Some(wake) = crate::rotor_blur::WaterWake::of(settings.aircraft) {
         commands.entity(model).insert(wake);
     }
@@ -404,7 +405,7 @@ fn attach_own_model(
         |p: Vec3| (spec.eye + p - Vec3::Y * spec.model_lift) / AIRCRAFT_MODEL_SCALE as f32;
     let (lo, hi) = (to_model(view.cut.0), to_model(view.cut.1));
     let inside = |v: Vec3| v.cmpge(lo).all() && v.cmple(hi).all();
-    let interior = commands.spawn((OwnModelInterior, transform, Visibility::Hidden)).id();
+    let interior = commands.spawn((OwnModelInterior, transform, Visibility::Hidden, wears)).id();
     commands.entity(player).add_child(interior);
     if let Some(lights) = assets.spawn_lights(
         &mut commands,
@@ -421,29 +422,38 @@ fn attach_own_model(
         0,
         true,
     ));
-    for (colour, tris) in assets.node_triangles(&file, &format!("{}_lod0", spec.model)) {
+    for (colour, from) in assets.node_parts(&file, &format!("{}_lod0", spec.model)) {
         if view.canopy_colours.contains(&colour) {
             continue;
         }
-        let mut kept: Vec<[Vec3; 3]> = tris
-            .into_iter()
-            .filter(|t| !t.iter().any(|&v| inside(v)) && !inside((t[0] + t[1] + t[2]) / 3.0))
-            .collect();
+        let tris = assets.triangles(&from);
+        let cut =
+            |t: &[Vec3; 3]| t.iter().any(|&v| inside(v)) || inside((t[0] + t[1] + t[2]) / 3.0);
+        // Its triangles left, by number, and whether each is turned over.
+        let mut kept: Vec<(u32, bool)> =
+            (0..tris.len()).filter(|&i| !cut(&tris[i])).map(|i| (i as u32, false)).collect();
         if view.two_sided {
             // The inside of the hull: each triangle again, facing in.
-            let inner: Vec<[Vec3; 3]> = kept.iter().map(|t| [t[0], t[2], t[1]]).collect();
-            kept.extend(inner);
+            kept.extend(kept.clone().iter().map(|k| (k.0, true)));
         }
         if kept.is_empty() {
             continue;
         }
-        let mesh = crate::models::triangle_mesh(&kept);
+        let points: Vec<[Vec3; 3]> = kept
+            .iter()
+            .map(|&(i, turned)| {
+                let [a, b, c] = tris[i as usize];
+                if turned { [a, c, b] } else { [a, b, c] }
+            })
+            .collect();
+        let mesh = crate::models::triangle_mesh(&points);
         let child = commands
             .spawn((
                 MeshMaterial3d(assets.palette.material(colour)),
                 tag.clone(),
                 Transform::default(),
                 Visibility::Inherited,
+                crate::livery::CutFrom { mesh: from, kept },
             ))
             .id();
         commands.entity(interior).add_child(child);

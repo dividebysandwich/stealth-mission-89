@@ -1305,6 +1305,7 @@ fn colour_material(
     let m = materials.add(PaletteMaterial {
         params: PaletteParams { word: 0xFF00 | idx as u32, flags: FLAG_LINE, ..default() },
         globals: globals.clone(),
+        ..default()
     });
     p.colours.push((idx, m.clone()));
     m

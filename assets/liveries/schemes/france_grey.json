@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "france_grey",
+  "layers": [
+    {"fill": {"color": "#6d7f8d"}},
+    {"camo": {"pattern": "blotch", "colors": ["#8496a3"], "scale": 6, "cover": 0.45, "seed": 18}},
+    {"fill": {"color": "#a5adb1", "facing": "down"}}
+  ] }

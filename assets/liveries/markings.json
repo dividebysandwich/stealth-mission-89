@@ -1,0 +1,406 @@
+{
+  "usaf_low": [
+    {"mark": {"id": "us_low", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "us_low", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "us_low", "at": "fuselage_left", "size": 0.5}},
+    {"mark": {"id": "us_low", "at": "fuselage_right", "size": 0.5}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#3c4247", "shift": [0, 0.35]}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#3c4247", "shift": [0, 0.35]}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.252, "color": "#3c4247", "shift": [0, -1.5]}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.252, "color": "#3c4247", "shift": [0, -1.5]}}
+  ],
+  "usaf_dark": [
+    {"mark": {"id": "us_dim", "at": "wing_top_left", "size": 0.9}},
+    {"mark": {"id": "us_dim", "at": "wing_bottom_right", "size": 0.9}},
+    {"mark": {"id": "us_dim", "at": "fuselage_left", "size": 0.45}},
+    {"mark": {"id": "us_dim", "at": "fuselage_right", "size": 0.45}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#2c3034", "shift": [0, 0.35]}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#2c3034", "shift": [0, 0.35]}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.252, "color": "#2c3034", "shift": [0, -1.5]}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.252, "color": "#2c3034", "shift": [0, -1.5]}}
+  ],
+  "usaf_colour": [
+    {"mark": {"id": "us", "at": "wing_top_left", "size": 1.1}},
+    {"mark": {"id": "us", "at": "wing_bottom_right", "size": 1.1}},
+    {"mark": {"id": "us", "at": "fuselage_left", "size": 0.7}},
+    {"mark": {"id": "us", "at": "fuselage_right", "size": 0.7}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#17181a", "shift": [0, 0.35]}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#17181a", "shift": [0, 0.35]}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.252, "color": "#17181a", "shift": [0, -1.5]}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.252, "color": "#17181a", "shift": [0, -1.5]}}
+  ],
+  "usaf_black": [
+    {"mark": {"id": "us_black", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "us_black", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "us_black", "at": "fuselage_left", "size": 0.55}},
+    {"mark": {"id": "us_black", "at": "fuselage_right", "size": 0.55}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#17181a", "shift": [0, 0.35]}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#17181a", "shift": [0, 0.35]}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.252, "color": "#17181a", "shift": [0, -1.5]}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.252, "color": "#17181a", "shift": [0, -1.5]}}
+  ],
+  "usaf_vietnam": [
+    {"mark": {"id": "us", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "us", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "us", "at": "fuselage_left", "size": 0.5}},
+    {"mark": {"id": "us", "at": "fuselage_right", "size": 0.5}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#e6e6e0", "shift": [0, 0.35]}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#e6e6e0", "shift": [0, 0.35]}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.252, "color": "#e6e6e0", "shift": [0, -1.5]}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.252, "color": "#e6e6e0", "shift": [0, -1.5]}}
+  ],
+  "usaf_transport": [
+    {"mark": {"id": "us_low", "at": "wing_top_left", "size": 1.6}},
+    {"mark": {"id": "us_low", "at": "wing_bottom_right", "size": 1.6}},
+    {"mark": {"id": "us_low", "at": "fuselage_left", "size": 1.0}},
+    {"mark": {"id": "us_low", "at": "fuselage_right", "size": 1.0}},
+    {"mark": {"id": "flag_us", "at": "fin_left", "size": 1.0}},
+    {"mark": {"id": "flag_us", "at": "fin_right", "size": 1.0}}
+  ],
+  "usaf_transport_white": [
+    {"mark": {"id": "us", "at": "wing_top_left", "size": 2.0}},
+    {"mark": {"id": "us", "at": "wing_bottom_right", "size": 2.0}},
+    {"mark": {"id": "us", "at": "fuselage_left", "size": 1.4}},
+    {"mark": {"id": "us", "at": "fuselage_right", "size": 1.4}},
+    {"mark": {"id": "flag_us", "at": "fin_left", "size": 1.4}},
+    {"mark": {"id": "flag_us", "at": "fin_right", "size": 1.4}}
+  ],
+  "navy_low": [
+    {"mark": {"id": "us_low", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "us_low", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "us_low", "at": "fuselage_left", "size": 0.5}},
+    {"mark": {"id": "us_low", "at": "fuselage_right", "size": 0.5}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.55, "color": "#474e54"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.55, "color": "#474e54"}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.8, "color": "#474e54"}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.8, "color": "#474e54"}}
+  ],
+  "navy_colour": [
+    {"mark": {"id": "us", "at": "wing_top_left", "size": 1.3}},
+    {"mark": {"id": "us", "at": "wing_bottom_right", "size": 1.3}},
+    {"mark": {"id": "us", "at": "fuselage_left", "size": 0.7}},
+    {"mark": {"id": "us", "at": "fuselage_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.6, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.6, "color": "#17181a"}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.9, "color": "#17181a"}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.9, "color": "#17181a"}}
+  ],
+  "marines_low": [
+    {"mark": {"id": "us_low", "at": "wing_top_left", "size": 0.6}},
+    {"mark": {"id": "us_low", "at": "wing_bottom_right", "size": 0.6}},
+    {"mark": {"id": "us_low", "at": "fuselage_left", "size": 0.4}},
+    {"mark": {"id": "us_low", "at": "fuselage_right", "size": 0.4}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.45, "color": "#33393e"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.45, "color": "#33393e"}},
+    {"text": {"text": "{code}", "at": "fin_left", "height": 0.6, "color": "#33393e"}},
+    {"text": {"text": "{code}", "at": "fin_right", "height": 0.6, "color": "#33393e"}}
+  ],
+  "army": [
+    {"text": {"text": "UNITED STATES ARMY", "at": "fuselage_left", "height": 0.24, "color": "#17181a"}},
+    {"text": {"text": "UNITED STATES ARMY", "at": "fuselage_right", "height": 0.24, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.2, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.2, "color": "#17181a"}}
+  ],
+  "army_colour": [
+    {"text": {"text": "UNITED STATES ARMY", "at": "fuselage_left", "height": 0.28, "color": "#e6e6e0"}},
+    {"text": {"text": "UNITED STATES ARMY", "at": "fuselage_right", "height": 0.28, "color": "#e6e6e0"}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.24, "color": "#e6e6e0"}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.24, "color": "#e6e6e0"}}
+  ],
+  "raf_low": [
+    {"mark": {"id": "raf_low", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "raf_low", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "raf_low", "at": "nose_left", "size": 0.45}},
+    {"mark": {"id": "raf_low", "at": "nose_right", "size": 0.45}},
+    {"mark": {"id": "flag_uk_low", "at": "fin_left", "size": 0.4}},
+    {"mark": {"id": "flag_uk_low", "at": "fin_right", "size": 0.4}},
+    {"text": {"text": "{n}", "at": "fuselage_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "fuselage_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "raf_desert": [
+    {"mark": {"id": "raf_low", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "raf_low", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "raf_low", "at": "nose_left", "size": 0.45}},
+    {"mark": {"id": "raf_low", "at": "nose_right", "size": 0.45}},
+    {"mark": {"id": "flag_uk_low", "at": "fin_left", "size": 0.4}},
+    {"mark": {"id": "flag_uk_low", "at": "fin_right", "size": 0.4}},
+    {"text": {"text": "{n}", "at": "fuselage_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "fuselage_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "raf_dark": [
+    {"mark": {"id": "raf_dark", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "raf_dark", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "raf_dark", "at": "nose_left", "size": 0.55}},
+    {"mark": {"id": "raf_dark", "at": "nose_right", "size": 0.55}},
+    {"mark": {"id": "flag_uk_fin", "at": "fin_left", "size": 0.5}},
+    {"mark": {"id": "flag_uk_fin", "at": "fin_right", "size": 0.5}},
+    {"text": {"text": "{n}", "at": "fuselage_left", "height": 0.4, "color": "#e6e6e0"}},
+    {"text": {"text": "{n}", "at": "fuselage_right", "height": 0.4, "color": "#e6e6e0"}}
+  ],
+  "france": [
+    {"mark": {"id": "france", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "france", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "france", "at": "fuselage_left", "size": 0.45}},
+    {"mark": {"id": "france", "at": "fuselage_right", "size": 0.45}},
+    {"mark": {"id": "flag_france", "at": "fin_left", "size": 0.6}},
+    {"mark": {"id": "flag_france", "at": "fin_right", "size": 0.6}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.35, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.35, "color": "#2a2f33"}}
+  ],
+  "france_low": [
+    {"mark": {"id": "france_low", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "france_low", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "france_low", "at": "fuselage_left", "size": 0.4}},
+    {"mark": {"id": "france_low", "at": "fuselage_right", "size": 0.4}},
+    {"mark": {"id": "flag_france", "at": "fin_left", "size": 0.4}},
+    {"mark": {"id": "flag_france", "at": "fin_right", "size": 0.4}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.35, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.35, "color": "#2a2f33"}}
+  ],
+  "germany": [
+    {"mark": {"id": "germany", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "germany", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "germany", "at": "wing_bottom_left", "size": 0.8}},
+    {"mark": {"id": "germany", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "germany", "at": "fuselage_left", "size": 0.55}},
+    {"mark": {"id": "germany", "at": "fuselage_right", "size": 0.55}},
+    {"mark": {"id": "flag_germany", "at": "fin_left", "size": 0.35}},
+    {"mark": {"id": "flag_germany", "at": "fin_right", "size": 0.35}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.35, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.35, "color": "#2a2f33"}}
+  ],
+  "italy": [
+    {"mark": {"id": "italy", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "italy", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "italy", "at": "fuselage_left", "size": 0.4}},
+    {"mark": {"id": "italy", "at": "fuselage_right", "size": 0.4}},
+    {"mark": {"id": "flag_italy", "at": "fin_left", "size": 0.35}},
+    {"mark": {"id": "flag_italy", "at": "fin_right", "size": 0.35}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "spain": [
+    {"mark": {"id": "spain", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "spain", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "spain", "at": "fuselage_left", "size": 0.4}},
+    {"mark": {"id": "spain", "at": "fuselage_right", "size": 0.4}},
+    {"mark": {"id": "flag_spain", "at": "fin_left", "size": 0.35}},
+    {"mark": {"id": "flag_spain", "at": "fin_right", "size": 0.35}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "norway": [
+    {"mark": {"id": "norway", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "norway", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "norway", "at": "wing_bottom_left", "size": 0.7}},
+    {"mark": {"id": "norway", "at": "wing_bottom_right", "size": 0.7}},
+    {"mark": {"id": "norway", "at": "fuselage_left", "size": 0.4}},
+    {"mark": {"id": "norway", "at": "fuselage_right", "size": 0.4}},
+    {"mark": {"id": "flag_norway", "at": "fin_left", "size": 0.5}},
+    {"mark": {"id": "flag_norway", "at": "fin_right", "size": 0.5}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.35, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.35, "color": "#2a2f33"}}
+  ],
+  "finland": [
+    {"mark": {"id": "finland", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "finland", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "finland", "at": "wing_bottom_left", "size": 0.8}},
+    {"mark": {"id": "finland", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "finland", "at": "fuselage_left", "size": 0.5}},
+    {"mark": {"id": "finland", "at": "fuselage_right", "size": 0.5}},
+    {"text": {"text": "HN-{n}", "at": "fin_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "HN-{n}", "at": "fin_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "poland": [
+    {"mark": {"id": "poland", "at": "wing_top_left", "size": 0.6}},
+    {"mark": {"id": "poland", "at": "wing_top_right", "size": 0.6}},
+    {"mark": {"id": "poland", "at": "wing_bottom_left", "size": 0.6}},
+    {"mark": {"id": "poland", "at": "wing_bottom_right", "size": 0.6}},
+    {"mark": {"id": "poland", "at": "fin_left", "size": 0.6}},
+    {"mark": {"id": "poland", "at": "fin_right", "size": 0.6}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.4, "color": "#2a2f33"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.4, "color": "#2a2f33"}}
+  ],
+  "israel": [
+    {"mark": {"id": "israel", "at": "wing_top_left", "size": 1.1}},
+    {"mark": {"id": "israel", "at": "wing_top_right", "size": 1.1}},
+    {"mark": {"id": "israel", "at": "wing_bottom_left", "size": 1.1}},
+    {"mark": {"id": "israel", "at": "wing_bottom_right", "size": 1.1}},
+    {"mark": {"id": "israel", "at": "fuselage_left", "size": 0.6}},
+    {"mark": {"id": "israel", "at": "fuselage_right", "size": 0.6}},
+    {"text": {"text": "{n}", "at": "fin_left", "height": 0.6, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "fin_right", "height": 0.6, "color": "#17181a"}}
+  ],
+  "ukraine": [
+    {"mark": {"id": "ukraine", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "ukraine", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "ukraine", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "ukraine", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "flag_ukraine", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_ukraine", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.6, "color": "#f0c818"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.6, "color": "#f0c818"}}
+  ],
+  "ukraine_low": [
+    {"mark": {"id": "ukraine_low", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "ukraine_low", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "ukraine_low", "at": "wing_bottom_left", "size": 0.8}},
+    {"mark": {"id": "ukraine_low", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "flag_ukraine", "at": "fin_left", "size": 0.5}},
+    {"mark": {"id": "flag_ukraine", "at": "fin_right", "size": 0.5}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.5, "color": "#e6e6e0"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.5, "color": "#e6e6e0"}}
+  ],
+  "soviet_red": [
+    {"mark": {"id": "soviet", "at": "wing_top_left", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_top_right", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_left", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_right", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "fin_left", "size": 1.0}},
+    {"mark": {"id": "soviet", "at": "fin_right", "size": 1.0}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.7, "color": "#d02028"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.7, "color": "#d02028"}}
+  ],
+  "soviet_blue": [
+    {"mark": {"id": "soviet", "at": "wing_top_left", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_top_right", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_left", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_right", "size": 1.3}},
+    {"mark": {"id": "soviet", "at": "fin_left", "size": 1.0}},
+    {"mark": {"id": "soviet", "at": "fin_right", "size": 1.0}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.7, "color": "#2a5aa6"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.7, "color": "#2a5aa6"}}
+  ],
+  "soviet_large": [
+    {"mark": {"id": "soviet", "at": "wing_top_left", "size": 2.8}},
+    {"mark": {"id": "soviet", "at": "wing_top_right", "size": 2.8}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_left", "size": 2.8}},
+    {"mark": {"id": "soviet", "at": "wing_bottom_right", "size": 2.8}},
+    {"mark": {"id": "soviet", "at": "fin_left", "size": 1.6}},
+    {"mark": {"id": "soviet", "at": "fin_right", "size": 1.6}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 1.0, "color": "#d02028"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 1.0, "color": "#d02028"}}
+  ],
+  "russia_large": [
+    {"mark": {"id": "russia", "at": "wing_top_left", "size": 2.6}},
+    {"mark": {"id": "russia", "at": "wing_top_right", "size": 2.6}},
+    {"mark": {"id": "russia", "at": "wing_bottom_left", "size": 2.6}},
+    {"mark": {"id": "russia", "at": "wing_bottom_right", "size": 2.6}},
+    {"mark": {"id": "russia", "at": "fin_left", "size": 1.5}},
+    {"mark": {"id": "russia", "at": "fin_right", "size": 1.5}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 1.0, "color": "#d02028"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 1.0, "color": "#d02028"}}
+  ],
+  "russia": [
+    {"mark": {"id": "russia", "at": "wing_top_left", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_top_right", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_bottom_left", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_bottom_right", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "fin_left", "size": 0.9}},
+    {"mark": {"id": "russia", "at": "fin_right", "size": 0.9}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.65, "color": "#d02028"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.65, "color": "#d02028"}}
+  ],
+  "russia_blue": [
+    {"mark": {"id": "russia", "at": "wing_top_left", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_top_right", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_bottom_left", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "wing_bottom_right", "size": 1.2}},
+    {"mark": {"id": "russia", "at": "fin_left", "size": 0.9}},
+    {"mark": {"id": "russia", "at": "fin_right", "size": 0.9}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.65, "color": "#e6e6e0"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.65, "color": "#e6e6e0"}}
+  ],
+  "russia_low": [
+    {"mark": {"id": "russia_low", "at": "wing_top_left", "size": 0.7}},
+    {"mark": {"id": "russia_low", "at": "wing_top_right", "size": 0.7}},
+    {"mark": {"id": "russia_low", "at": "fin_left", "size": 0.5}},
+    {"mark": {"id": "russia_low", "at": "fin_right", "size": 0.5}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.4, "color": "#8f9aa2"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.4, "color": "#8f9aa2"}}
+  ],
+  "libya": [
+    {"mark": {"id": "libya", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "libya", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "libya", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "libya", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "flag_libya", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_libya", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.5, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.5, "color": "#17181a"}}
+  ],
+  "libya_new": [
+    {"mark": {"id": "libya_new", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "libya_new", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "libya_new", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "libya_new", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "flag_libya_new", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_libya_new", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.5, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.5, "color": "#17181a"}}
+  ],
+  "iraq": [
+    {"mark": {"id": "iraq", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "iraq", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "iraq", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "iraq", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "iraq", "at": "fuselage_left", "size": 0.5}},
+    {"mark": {"id": "iraq", "at": "fuselage_right", "size": 0.5}},
+    {"mark": {"id": "flag_iraq", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_iraq", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.45, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.45, "color": "#17181a"}}
+  ],
+  "iran": [
+    {"mark": {"id": "iran", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "iran", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "iran", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "iran", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "iran", "at": "fuselage_left", "size": 0.55}},
+    {"mark": {"id": "iran", "at": "fuselage_right", "size": 0.55}},
+    {"mark": {"id": "flag_iran", "at": "fin_left", "size": 0.6}},
+    {"mark": {"id": "flag_iran", "at": "fin_right", "size": 0.6}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.45, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.45, "color": "#17181a"}}
+  ],
+  "syria": [
+    {"mark": {"id": "syria", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "syria", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "syria", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "syria", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "flag_syria", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_syria", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.5, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.5, "color": "#17181a"}}
+  ],
+  "north_vietnam": [
+    {"mark": {"id": "north_vietnam", "at": "wing_top_left", "size": 0.8}},
+    {"mark": {"id": "north_vietnam", "at": "wing_top_right", "size": 0.8}},
+    {"mark": {"id": "north_vietnam", "at": "wing_bottom_left", "size": 0.8}},
+    {"mark": {"id": "north_vietnam", "at": "wing_bottom_right", "size": 0.8}},
+    {"mark": {"id": "north_vietnam", "at": "fuselage_left", "size": 0.45}},
+    {"mark": {"id": "north_vietnam", "at": "fuselage_right", "size": 0.45}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.55, "color": "#c8202c"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.55, "color": "#c8202c"}}
+  ],
+  "north_korea": [
+    {"mark": {"id": "north_korea", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "north_korea", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "north_korea", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "north_korea", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "north_korea", "at": "fin_left", "size": 0.8}},
+    {"mark": {"id": "north_korea", "at": "fin_right", "size": 0.8}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.55, "color": "#c8202c"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.55, "color": "#c8202c"}}
+  ],
+  "cuba": [
+    {"mark": {"id": "cuba", "at": "wing_top_left", "size": 1.0}},
+    {"mark": {"id": "cuba", "at": "wing_top_right", "size": 1.0}},
+    {"mark": {"id": "cuba", "at": "wing_bottom_left", "size": 1.0}},
+    {"mark": {"id": "cuba", "at": "wing_bottom_right", "size": 1.0}},
+    {"mark": {"id": "flag_cuba", "at": "fin_left", "size": 0.7}},
+    {"mark": {"id": "flag_cuba", "at": "fin_right", "size": 0.7}},
+    {"text": {"text": "{n}", "at": "nose_left", "height": 0.55, "color": "#17181a"}},
+    {"text": {"text": "{n}", "at": "nose_right", "height": 0.55, "color": "#17181a"}}
+  ]
+}

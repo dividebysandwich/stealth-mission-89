@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "ukraine_green",
+  "layers": [
+    {"fill": {"color": "#66704a"}},
+    {"camo": {"pattern": "digital", "colors": ["#4a563a", "#8a8462"], "scale": 2.6, "cover": 0.34, "seed": 23}},
+    {"fill": {"color": "#9ab4c2", "facing": "down"}}
+  ] }

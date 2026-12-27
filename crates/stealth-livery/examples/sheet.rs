@@ -2,7 +2,8 @@
 //!
 //!     cargo run -p stealth-livery --example sheet -- <out folder> <livery.json|-> [model ...]
 //!
-//! Each model gets a PPM of six views. `-` paints a test pattern: what stays magenta takes no
+//! In the livery's place also `auto:<blue|red>:<theater>:<era>` (what each wears there) or the name
+//! of one of the game's. Each model gets a PPM of six views. `-` paints a test pattern: what stays magenta takes no
 //! paint, the discs are the markings' places.
 
 #[path = "../tests/common/mod.rs"]
@@ -10,8 +11,10 @@ mod common;
 
 use glam::{Vec2, Vec3};
 use stealth_livery::format::{Camo, Facing, Fill, Layer, Mark, Pattern, Place};
-use stealth_livery::{Anchors, Atlas, Colour, Livery, Marks, Picture, Texels, Tools, anchor};
-use stealth_livery::{bake, ramps, unwrap};
+use stealth_livery::{
+    Anchors, Atlas, Catalogue, Colour, Livery, Marks, Picture, Side, Texels, Tools,
+};
+use stealth_livery::{anchor, bake, ramps, unwrap};
 
 const W: usize = 420;
 const H: usize = 300;
@@ -111,18 +114,31 @@ fn view(
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let marks = std::fs::read_to_string(common::assets().join("liveries/marks.json")).ok();
-    let mut marks = marks.map_or(Marks::default(), |t| Marks::from_json(&t).unwrap());
+    let all = Catalogue::load(|f| Ok(std::fs::read_to_string(common::assets().join(f))?)).unwrap();
+    let mut marks = all.marks.clone();
     let test = r##"{"test": [{"color": "#ffffff", "disc": [0, 0, 1]}, {"color": "#d02020", "star": [0, 0, 0.95]}]}"##;
     marks.0.extend(Marks::from_json(test).unwrap().0);
-    let livery = match args[1].as_str() {
-        "-" => test_livery(),
-        file => Livery::from_json(&std::fs::read_to_string(file).unwrap()).unwrap(),
+    let livery = |model: &str| -> Option<Livery> {
+        let aircraft = all.type_of(model)?;
+        let auto: Vec<&str> = args[1].split(':').collect();
+        match auto[..] {
+            ["-"] => Some(test_livery()),
+            ["auto", side, theater, era] => {
+                let side = if side == "red" { Side::Red } else { Side::Blue };
+                let e = all.automatic(aircraft, side, theater, era)?;
+                Some(all.livery(e, aircraft))
+            }
+            _ if args[1].ends_with(".json") => {
+                Some(Livery::from_json(&std::fs::read_to_string(&args[1]).unwrap()).unwrap())
+            }
+            _ => all.of(aircraft).find(|e| e.id == args[1]).map(|e| all.livery(e, aircraft)),
+        }
     };
     for (model, faces) in common::models() {
         if args.len() > 2 && !args[2..].iter().any(|a| model.ends_with(a.as_str())) {
             continue;
         }
+        let Some(livery) = livery(model) else { continue };
         let anchors = Anchors::of(&faces);
         let atlas = unwrap(faces);
         let texels = Texels::new(&atlas, 1024);

@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "raf_desert_pink",
+  "layers": [
+    {"fill": {"color": "#c0997c"}}
+  ] }

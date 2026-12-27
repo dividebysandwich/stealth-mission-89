@@ -74,6 +74,7 @@ pub fn sync_rockets(
                         ..default()
                     },
                     globals: assets.palette.globals.clone(),
+                    ..default()
                 })
             })
         })

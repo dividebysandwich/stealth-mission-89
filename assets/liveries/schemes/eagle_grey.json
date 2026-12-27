@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "eagle_grey",
+  "layers": [
+    {"fill": {"color": "#8e979c"}},
+    {"camo": {"pattern": "blotch", "colors": ["#737c82"], "scale": 6, "cover": 0.45, "seed": 11, "mirror": true}},
+    {"fill": {"color": "#8e979c", "facing": "down"}}
+  ] }

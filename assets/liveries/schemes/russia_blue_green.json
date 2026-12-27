@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "russia_blue_green",
+  "layers": [
+    {"fill": {"color": "#587580"}},
+    {"camo": {"pattern": "blotch", "colors": ["#3d545d"], "scale": 7, "cover": 0.45, "seed": 28}},
+    {"fill": {"color": "#9db4c0", "facing": "down"}}
+  ] }

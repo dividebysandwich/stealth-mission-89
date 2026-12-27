@@ -252,6 +252,7 @@ fn setup(
                 ..default()
             },
             globals: palette.globals.clone(),
+            ..default()
         }),
         proxy: meshes.add(plume_proxy()),
         flame: meshes.add(flame_mesh()),
@@ -266,6 +267,7 @@ fn setup(
                         ..default()
                     },
                     globals: palette.globals.clone(),
+                    ..default()
                 });
                 (c, m)
             })

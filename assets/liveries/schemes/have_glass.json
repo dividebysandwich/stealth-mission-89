@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "have_glass",
+  "layers": [
+    {"fill": {"color": "#5e6468"}}
+  ] }

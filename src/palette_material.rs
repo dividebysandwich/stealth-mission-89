@@ -18,6 +18,11 @@ const PREPASS_SHADER: &str = "shaders/palette_prepass.wgsl";
 /// draw), drawn with `Palette::per_vertex`.
 pub const ATTRIBUTE_PALETTE_WORD: MeshVertexAttribute =
     MeshVertexAttribute::new("PaletteWord", 0x7D07_0002, VertexFormat::Uint32);
+/// An aircraft's face on its livery's texture (x, y) and the light baked into its palette
+/// colour (z, linear; 0: no paint on it): a mesh with it is drawn with `PaletteMaterial::livery`
+/// (src/livery).
+pub const ATTRIBUTE_LIVERY: MeshVertexAttribute =
+    MeshVertexAttribute::new("Livery", 0x7D07_0003, VertexFormat::Float32x3);
 /// `PaletteParams::word` of the material whose meshes carry their words per vertex.
 pub const WORD_PER_VERTEX: u32 = u32::MAX;
 
@@ -87,10 +92,17 @@ pub struct PaletteParams {
     pub fx: u32,
 }
 
-#[derive(Asset, TypePath, Clone, Debug)]
+#[derive(Asset, TypePath, Clone, Debug, Default)]
 pub struct PaletteMaterial {
     pub params: PaletteParams,
     pub globals: Handle<ShaderBuffer>,
+    /// The aircraft's livery (src/livery), on meshes with `ATTRIBUTE_LIVERY`.
+    pub livery: Option<Handle<Image>>,
+}
+
+/// The livery of a material of any kind (for `globals_bind_group!`).
+pub(crate) fn livery_of(material: &dyn std::any::Any) -> Option<&Handle<Image>> {
+    material.downcast_ref::<PaletteMaterial>()?.livery.as_ref()
 }
 
 /// `AsBindGroup` for a material of a uniform (binding 0, the field named) and the shared
@@ -172,7 +184,9 @@ macro_rules! globals_bind_group {
                     };
                     let disp = get(&$crate::ocean::OCEAN_DISP)?;
                     let deriv = get(&$crate::ocean::OCEAN_DERIV)?;
-                    let mask = get(&$crate::ocean::OCEAN_MASK)?;
+                    // (An aircraft's livery in the mask's place.)
+                    let livery = $crate::palette_material::livery_of(self);
+                    let mask = get(livery.unwrap_or(&$crate::ocean::OCEAN_MASK))?;
                     bindings.extend([
                         (
                             3,
@@ -423,6 +437,13 @@ impl Material for PaletteMaterial {
             descriptor.vertex.shader_defs.push("VERTEX_WORD".into());
             if let Some(fragment) = descriptor.fragment.as_mut() {
                 fragment.shader_defs.push("VERTEX_WORD".into());
+            }
+        }
+        if layout.0.contains(ATTRIBUTE_LIVERY) {
+            attributes.push(ATTRIBUTE_LIVERY.at_shader_location(4));
+            descriptor.vertex.shader_defs.push("LIVERY".into());
+            if let Some(fragment) = descriptor.fragment.as_mut() {
+                fragment.shader_defs.push("LIVERY".into());
             }
         }
         let vertex_layout = layout.0.get_layout(&attributes)?;

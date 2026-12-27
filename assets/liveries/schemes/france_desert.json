@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "france_desert",
+  "layers": [
+    {"fill": {"color": "#c3a577"}},
+    {"camo": {"pattern": "blotch", "colors": ["#85664a"], "scale": 5, "cover": 0.45, "seed": 19}},
+    {"fill": {"color": "#a5b3bb", "facing": "down"}}
+  ] }

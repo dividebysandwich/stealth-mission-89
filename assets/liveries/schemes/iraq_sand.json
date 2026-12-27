@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "iraq_sand",
+  "layers": [
+    {"fill": {"color": "#bda27a"}},
+    {"camo": {"pattern": "blotch", "colors": ["#6d7552"], "scale": 5.5, "cover": 0.45, "seed": 31}},
+    {"fill": {"color": "#a6bac3", "facing": "down"}}
+  ] }

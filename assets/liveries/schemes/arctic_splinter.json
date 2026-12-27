@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "arctic_splinter",
+  "layers": [
+    {"fill": {"color": "#dfe3e4"}},
+    {"camo": {"pattern": "splinter", "colors": ["#8a979f", "#3c454b"], "scale": 4, "cover": 0.3, "seed": 12}},
+    {"fill": {"color": "#b9c0c4", "facing": "down"}}
+  ] }

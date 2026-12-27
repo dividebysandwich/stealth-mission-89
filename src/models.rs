@@ -971,6 +971,11 @@ impl ModelAssets<'_> {
     /// The triangles of a model node's own meshes (not its children's), by palette colour
     /// (model units).
     pub fn node_triangles(&self, file: &Handle<Gltf>, name: &str) -> Vec<(u8, Vec<[Vec3; 3]>)> {
+        self.node_parts(file, name).into_iter().map(|(c, m)| (c, self.triangles(&m))).collect()
+    }
+
+    /// The meshes of a model node (not its children's) by palette colour.
+    pub fn node_parts(&self, file: &Handle<Gltf>, name: &str) -> Vec<(u8, Handle<Mesh>)> {
         let Some(g) = self.gltfs.get(file) else { return vec![] };
         let Some(node) = g.named_nodes.get(name).and_then(|n| self.nodes.get(n)) else {
             return vec![];
@@ -989,12 +994,13 @@ impl ModelAssets<'_> {
                 .and_then(|m| names.get(&m.id()))
                 .and_then(|n| index_from_name(n))
                 .unwrap_or(15);
-            out.push((colour, self.triangles(&prim.mesh)));
+            out.push((colour, prim.mesh.clone()));
         }
         out
     }
 
-    fn triangles(&self, mesh: &Handle<Mesh>) -> Vec<[Vec3; 3]> {
+    /// A mesh's triangles, in their order.
+    pub(crate) fn triangles(&self, mesh: &Handle<Mesh>) -> Vec<[Vec3; 3]> {
         let Some(m) = self.mesh_data.get(mesh) else { return vec![] };
         let p = self.positions(mesh);
         let idx: Vec<usize> = match m.indices() {

@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "russia_heli",
+  "layers": [
+    {"fill": {"color": "#4b524e"}},
+    {"fill": {"color": "#8296a0", "facing": "down"}}
+  ] }

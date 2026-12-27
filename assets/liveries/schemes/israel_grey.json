@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "israel_grey",
+  "layers": [
+    {"fill": {"color": "#8d979d"}},
+    {"fill": {"color": "#a0a8ac", "facing": "down"}}
+  ] }

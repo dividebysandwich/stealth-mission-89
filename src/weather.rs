@@ -541,6 +541,7 @@ fn start(
     let material = materials.add(PaletteMaterial {
         params: PaletteParams { word: 0xFFE0, flags: FLAG_CLOUD | coverage, ..default() },
         globals: palette.globals.clone(),
+        ..default()
     });
     let args: Vec<String> = std::env::args().collect();
     let test_strike = args
@@ -1744,6 +1745,7 @@ fn rain(
             let material = materials.add(PaletteMaterial {
                 params: PaletteParams { word, flags, ..default() },
                 globals: palette.globals.clone(),
+                ..default()
             });
             let e = commands
                 .spawn((

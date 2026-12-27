@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "flanker_blue",
+  "layers": [
+    {"fill": {"color": "#9ab7c8"}},
+    {"camo": {"pattern": "blotch", "colors": ["#7497ae", "#5b7b92"], "scale": 5.5, "cover": 0.36, "seed": 24}},
+    {"fill": {"color": "#a9c6d4", "facing": "down"}}
+  ] }

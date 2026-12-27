@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "desert_sand",
+  "layers": [
+    {"fill": {"color": "#c0a57c"}}
+  ] }

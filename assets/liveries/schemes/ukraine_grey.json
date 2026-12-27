@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "ukraine_grey",
+  "layers": [
+    {"fill": {"color": "#7e8a90"}},
+    {"camo": {"pattern": "blotch", "colors": ["#667379"], "scale": 5, "cover": 0.42, "seed": 22}},
+    {"fill": {"color": "#a3adb1", "facing": "down"}}
+  ] }

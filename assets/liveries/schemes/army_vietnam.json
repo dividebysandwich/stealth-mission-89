@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "army_vietnam",
+  "layers": [
+    {"fill": {"color": "#4c5136"}}
+  ] }

@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "libya_sand",
+  "layers": [
+    {"fill": {"color": "#bfa172"}},
+    {"camo": {"pattern": "blotch", "colors": ["#6f7850", "#86684a"], "scale": 5, "cover": 0.36, "seed": 30}},
+    {"fill": {"color": "#a6bfca", "facing": "down"}}
+  ] }

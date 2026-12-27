@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "ghost_grey",
+  "layers": [
+    {"fill": {"color": "#8b949a"}},
+    {"camo": {"pattern": "blotch", "colors": ["#7a848b"], "scale": 7, "cover": 0.4, "seed": 3}},
+    {"fill": {"color": "#a3abaf", "facing": "down"}}
+  ] }

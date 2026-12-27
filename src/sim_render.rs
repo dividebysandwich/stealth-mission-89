@@ -379,6 +379,7 @@ fn solid_material(
             materials.add(PaletteMaterial {
                 params: PaletteParams { word: 0xFF00 | idx as u32, flags: FLAG_LINE, ..default() },
                 globals: globals.clone(),
+                ..default()
             })
         })
         .clone()
@@ -1108,6 +1109,7 @@ fn sync_aaa(
                     ..default()
                 },
                 globals,
+                ..default()
             })
         })
         .clone();
@@ -1510,7 +1512,10 @@ pub(crate) fn sync_objects(
             let Some(e) = spawn_model(&mut commands, &assets, &file, model, friendly) else {
                 continue;
             };
-            commands.entity(e).insert(crate::camera::Observable::Flight(i));
+            commands.entity(e).insert((
+                crate::camera::Observable::Flight(i),
+                crate::livery::Wearer::side(crate::model_files::node_of(model), friendly),
+            ));
             // Fixed-wing aircraft (and strike missiles, the drones the size of one) leave a
             // wake low over the water; helicopters' rotors stir it instead.
             if !helicopter_model(model) {
@@ -1752,6 +1757,7 @@ pub(crate) fn sync_objects(
                         ..default()
                     },
                     globals: globals.clone(),
+                    ..default()
                 });
                 vis.materials.insert(colour, h.clone());
                 h
@@ -2542,7 +2548,10 @@ pub(crate) fn sync_remote_pilots(
                 scale,
                 spec.helicopter,
             );
-            commands.entity(e).insert(crate::camera::Observable::Remote(p.id));
+            commands.entity(e).insert((
+                crate::camera::Observable::Remote(p.id),
+                crate::livery::Wearer::new(spec.model, crate::livery::Who::Remote),
+            ));
             if let Some(wake) =
                 crate::rotor_blur::WaterWake::of(crate::aircraft::AircraftKind::of_remote(p))
             {

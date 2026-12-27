@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "raf_grey",
+  "layers": [
+    {"fill": {"color": "#838d94"}},
+    {"fill": {"color": "#959da0", "facing": "down"}}
+  ] }

@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "sea_black",
+  "layers": [
+    {"fill": {"color": "#a08464"}},
+    {"camo": {"pattern": "blotch", "colors": ["#63704a", "#475439"], "scale": 6, "cover": 0.4, "seed": 7}},
+    {"fill": {"color": "#242527", "facing": "down"}}
+  ] }

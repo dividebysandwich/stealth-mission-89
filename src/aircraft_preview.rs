@@ -239,6 +239,7 @@ fn update(
         commands.entity(model).insert((
             Transform::from_xyz(0.0, spec.model_lift, 0.0).with_scale(Vec3::splat(scale)),
             LodBias(1e9),
+            crate::livery::Wearer::new(spec.model, crate::livery::Who::Own),
         ));
         let root = commands
             .spawn((

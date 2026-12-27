@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "russia_two_blue",
+  "layers": [
+    {"fill": {"color": "#7f9fb3"}},
+    {"camo": {"pattern": "blotch", "colors": ["#4d6a7f"], "scale": 6, "cover": 0.45, "seed": 29}},
+    {"fill": {"color": "#a6c3d2", "facing": "down"}}
+  ] }

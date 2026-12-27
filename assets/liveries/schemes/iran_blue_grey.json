@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "iran_blue_grey",
+  "layers": [
+    {"fill": {"color": "#8f9fa8"}},
+    {"camo": {"pattern": "blotch", "colors": ["#6c808d"], "scale": 6, "cover": 0.45, "seed": 35}},
+    {"fill": {"color": "#a9b3b7", "facing": "down"}}
+  ] }

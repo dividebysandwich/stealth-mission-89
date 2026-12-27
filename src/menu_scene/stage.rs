@@ -92,7 +92,11 @@ impl Stage<'_, '_> {
         let scale = crate::player::AIRCRAFT_MODEL_SCALE as f32;
         self.commands
             .entity(model)
-            .insert((Transform::from_xyz(0.0, lift, 0.0).with_scale(Vec3::splat(scale)), state));
+            .insert((
+                Transform::from_xyz(0.0, lift, 0.0).with_scale(Vec3::splat(scale)),
+                state,
+                crate::livery::Wearer::new(name, crate::livery::Who::Shown),
+            ));
         let root = self
             .commands
             .spawn((

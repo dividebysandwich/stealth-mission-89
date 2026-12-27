@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "israel_desert",
+  "layers": [
+    {"fill": {"color": "#c1a77c"}},
+    {"camo": {"pattern": "blotch", "colors": ["#8a7a55", "#7a5a40"], "scale": 5, "cover": 0.36, "seed": 20}},
+    {"fill": {"color": "#b4c0c6", "facing": "down"}}
+  ] }

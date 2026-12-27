@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "soviet_bomber",
+  "layers": [
+    {"fill": {"color": "#a4aaa9"}},
+    {"fill": {"color": "#dfe2e0", "facing": "down"}}
+  ] }

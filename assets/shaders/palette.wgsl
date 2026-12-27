@@ -209,6 +209,11 @@ struct Vertex {
     // `ATTRIBUTE_PALETTE_WORD`).
     @location(3) word: u32,
 #endif
+#ifdef LIVERY
+    // An aircraft's face on its livery's texture (xy), and the light baked into the face's
+    // palette colour (z; 0: the face takes no paint) (palette_material.rs `ATTRIBUTE_LIVERY`).
+    @location(4) livery: vec3<f32>,
+#endif
 };
 
 struct VertexOutput {
@@ -244,6 +249,9 @@ struct VertexOutput {
 #ifdef OCEAN_GRID
     // The waves' mesh: the undisplaced point (xy), the level (z), the waves' rise (w).
     @location(11) ocean: vec4<f32>,
+#endif
+#ifdef LIVERY
+    @location(12) livery: vec3<f32>,
 #endif
 };
 
@@ -390,6 +398,9 @@ fn vertex(v: Vertex) -> VertexOutput {
             || (tag & (TAG_WARM | TAG_HOT | TAG_SMOKE | TAG_DOT_SPOT)) == (TAG_WARM | TAG_HOT));
 #ifdef DOT_COLOUR
     out.dot_colour = v.colour;
+#endif
+#ifdef LIVERY
+    out.livery = v.livery;
 #endif
 #ifdef VERTEX_WORD
     out.word = v.word & 0xFFFFu;
@@ -2445,6 +2456,10 @@ struct Deriv {
     // The surface's world position change per pixel across and down the screen.
     world_dx: vec3<f32>,
     world_dy: vec3<f32>,
+#ifdef LIVERY
+    // The livery's paint here (a: 0 where the model keeps its own colour).
+    livery: vec4<f32>,
+#endif
 }
 
 // The colour word: the material's, or the vertex's.
@@ -2563,6 +2578,17 @@ fn colour_word(in: VertexOutput) -> u32 {
 #endif
 }
 
+#ifdef LIVERY
+// How the palette has changed a colour since the day: by its greys, the lit, middle and shaded
+// ones together (a single entry's change is too much its own at dusk).
+fn paint_tint() -> vec3<f32> {
+    let now = pal(0xE2u) + pal(0xE6u) + pal(0xEAu);
+    let day = globals.recon_palette[0xE2u].rgb + globals.recon_palette[0xE6u].rgb
+        + globals.recon_palette[0xEAu].rgb;
+    return min(now / max(day, vec3<f32>(0.01)), vec3<f32>(1.5));
+}
+#endif
+
 // The background sphere's derivatives on the sea-level plane where the view ray meets it.
 fn background_ground(world: vec3<f32>, deriv: ptr<function, Deriv>) {
     let ray = world - view.world_position;
@@ -2587,6 +2613,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     deriv.foot = length(fwidth(in.world_position));
     deriv.ground_dx = dpdx(in.world_position.xz);
     deriv.ground_dy = dpdy(in.world_position.xz);
+#ifdef LIVERY
+    // (The livery is bound in the ocean mask's place: an aircraft has no water.)
+    deriv.livery = textureSample(ocean_mask, ocean_mask_sampler, in.livery.xy);
+#endif
 #ifdef OCEAN_GRID
     // The waves' mesh: only over the open water, and not where the finer level inside it is.
     // A level reaches one of the finer level's cells into it (where the finer level lies on
@@ -2845,6 +2875,16 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             rgb = pal(select(lo, hi, ((px.x + px.y) & 1u) == 1u));
         }
     }
+#ifdef LIVERY
+    // The aircraft's paint in the place of its face's colour: as light or dark as the palette
+    // is at this time of day, and as far gone into the haze.
+    if (in.livery.z > 0.0 && !flir_view()) {
+        let tint = paint_tint();
+        let hazed = clamp(in.fog_f / f32(max(lo & 15u, 1u)), 0.0, 1.0);
+        let paint = mix(deriv.livery.rgb * in.livery.z * tint, rgb, hazed);
+        rgb = mix(rgb, paint, deriv.livery.a);
+    }
+#endif
     // The water's dots, the low-power stand-in for its reflections (`PALETTE_WATER`).
 #ifndef PALETTE_WATER
     if ((material.flags & FLAG_WATER) != 0u) {

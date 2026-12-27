@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "gull_grey_white",
+  "layers": [
+    {"fill": {"color": "#adaea6"}},
+    {"fill": {"color": "#ecebe4", "facing": "down"}}
+  ] }

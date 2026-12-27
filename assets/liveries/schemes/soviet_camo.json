@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "soviet_camo",
+  "layers": [
+    {"fill": {"color": "#76805a"}},
+    {"camo": {"pattern": "blotch", "colors": ["#8a7450", "#48553a"], "scale": 5, "cover": 0.36, "seed": 26}},
+    {"fill": {"color": "#9fbccc", "facing": "down"}}
+  ] }

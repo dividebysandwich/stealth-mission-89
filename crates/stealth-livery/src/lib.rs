@@ -8,6 +8,7 @@
 
 pub mod anchor;
 pub mod bake;
+pub mod catalogue;
 pub mod font;
 pub mod format;
 pub mod marks;
@@ -16,6 +17,7 @@ pub mod unwrap;
 
 pub use anchor::Anchors;
 pub use bake::{Canvas, Picture, Texels, Tools, bake};
+pub use catalogue::{Catalogue, Side};
 pub use format::{Colour, Livery};
 pub use marks::Marks;
 pub use unwrap::{Atlas, Face, unwrap};

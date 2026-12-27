@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "rafale_grey",
+  "layers": [
+    {"fill": {"color": "#70787d"}}
+  ] }

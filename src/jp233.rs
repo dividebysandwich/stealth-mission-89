@@ -83,6 +83,7 @@ pub fn sync_jp233(
             materials.add(PaletteMaterial {
                 params: PaletteParams { word: 0xFF00 | BODY as u32, flags: FLAG_LINE, ..default() },
                 globals: assets.palette.globals.clone(),
+                ..default()
             })
         })
         .clone();

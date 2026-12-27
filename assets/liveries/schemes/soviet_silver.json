@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "soviet_silver",
+  "layers": [
+    {"fill": {"color": "#bcc1c2"}}
+  ] }

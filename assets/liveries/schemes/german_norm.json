@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "german_norm",
+  "layers": [
+    {"fill": {"color": "#5b6147"}},
+    {"camo": {"pattern": "blotch", "colors": ["#3c4a3a", "#46494a"], "scale": 4.5, "cover": 0.36, "seed": 17}},
+    {"fill": {"color": "#9ba3a5", "facing": "down"}}
+  ] }

@@ -330,6 +330,7 @@ fn drive(
             let material = materials.add(PaletteMaterial {
                 params: PaletteParams { word, flags: FLAG_WATER | FLAG_OCEAN, ..default() },
                 globals: palette.globals.clone(),
+                ..default()
             });
             let e = commands
                 .spawn((

@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "f16_grey",
+  "layers": [
+    {"fill": {"color": "#6c757b"}},
+    {"camo": {"pattern": "bands", "colors": ["#868f95"], "scale": 9, "cover": 0.4, "seed": 2}},
+    {"fill": {"color": "#a0a8ac", "facing": "down"}}
+  ] }

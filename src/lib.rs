@@ -102,6 +102,7 @@ mod kneeboard;
 mod landing_lights;
 mod layout;
 mod lighting;
+mod livery;
 mod lightning;
 mod loading;
 mod loadout;
@@ -470,6 +471,7 @@ pub fn run() {
             tacview_real_time::TacviewRealTimePlugin,
         ))
         .add_plugins(f117::F117Plugin)
+        .add_plugins(livery::LiveryPlugin)
         .add_plugins(birds::BirdsPlugin)
         // The atmosphere effects (effects.rs).
         .add_plugins((

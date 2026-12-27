@@ -201,6 +201,7 @@ fn side_gun_fx(
                     ..default()
                 },
                 globals: palette.globals.clone(),
+                ..default()
             })
         })
         .clone();

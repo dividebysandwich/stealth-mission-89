@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "stealth_black",
+  "layers": [
+    {"fill": {"color": "#26282b"}}
+  ] }

@@ -589,6 +589,7 @@ fn draw(
                 ..default()
             },
             globals: palette.globals.clone(),
+            ..default()
         });
         let e = commands
             .spawn((

@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "typhoon_grey",
+  "layers": [
+    {"fill": {"color": "#8b959b"}},
+    {"fill": {"color": "#9aa2a5", "facing": "down"}}
+  ] }

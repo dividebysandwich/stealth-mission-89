@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "transport_white",
+  "layers": [
+    {"fill": {"color": "#e4e4de"}},
+    {"fill": {"color": "#a9adac", "facing": "down"}}
+  ] }

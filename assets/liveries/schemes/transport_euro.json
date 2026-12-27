@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "transport_euro",
+  "layers": [
+    {"fill": {"color": "#4a523c"}},
+    {"camo": {"pattern": "blotch", "colors": ["#36423a", "#4c5153"], "scale": 9, "cover": 0.38, "seed": 15}}
+  ] }

@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "bare_metal",
+  "layers": [
+    {"fill": {"color": "#b2b6b7"}}
+  ] }

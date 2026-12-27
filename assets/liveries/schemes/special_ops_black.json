@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "special_ops_black",
+  "layers": [
+    {"fill": {"color": "#303336"}}
+  ] }

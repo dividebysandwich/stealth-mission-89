@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "cuba_camo",
+  "layers": [
+    {"fill": {"color": "#b39d72"}},
+    {"camo": {"pattern": "blotch", "colors": ["#5f7048", "#7d6448"], "scale": 4.5, "cover": 0.36, "seed": 39}},
+    {"fill": {"color": "#a5bfca", "facing": "down"}}
+  ] }

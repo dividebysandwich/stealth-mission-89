@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "syria_green",
+  "layers": [
+    {"fill": {"color": "#b49a6e"}},
+    {"camo": {"pattern": "blotch", "colors": ["#5e6e4a", "#7e6246"], "scale": 4.5, "cover": 0.38, "seed": 33}},
+    {"fill": {"color": "#a6bfca", "facing": "down"}}
+  ] }

@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "hind_green",
+  "layers": [
+    {"fill": {"color": "#6e7a52"}},
+    {"camo": {"pattern": "blotch", "colors": ["#8d7a55"], "scale": 4, "cover": 0.45, "seed": 27}},
+    {"fill": {"color": "#9fbccc", "facing": "down"}}
+  ] }

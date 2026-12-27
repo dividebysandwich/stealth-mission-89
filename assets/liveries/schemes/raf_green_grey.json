@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "raf_green_grey",
+  "layers": [
+    {"fill": {"color": "#5e6870"}},
+    {"camo": {"pattern": "blotch", "colors": ["#444e3b"], "scale": 5, "cover": 0.5, "seed": 16}},
+    {"fill": {"color": "#9ba1a0", "facing": "down"}}
+  ] }

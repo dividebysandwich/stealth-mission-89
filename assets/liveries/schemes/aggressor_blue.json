@@ -1,0 +1,6 @@
+{ "format": "sm89-livery", "version": 1, "name": "aggressor_blue",
+  "layers": [
+    {"fill": {"color": "#8ea2b0"}},
+    {"camo": {"pattern": "blotch", "colors": ["#5f7e98", "#3f5870"], "scale": 4.5, "cover": 0.35, "seed": 9}},
+    {"fill": {"color": "#a9b4ba", "facing": "down"}}
+  ] }
