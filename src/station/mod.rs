@@ -188,7 +188,7 @@ pub struct ConsoleUi {
     parked: Option<(DVec3, Aircraft)>,
     /// The player's own aircraft type, while he sits in another's AH-64 or OH-58D
     /// (`settings.aircraft` is its then).
-    parked_kind: Option<crate::aircraft::AircraftKind>,
+    pub(crate) parked_kind: Option<crate::aircraft::AircraftKind>,
     /// The hand controller's slew (rad/s: traverse, elevation) as last sent, its trigger held.
     pub slew: Vec2,
     trigger: bool,

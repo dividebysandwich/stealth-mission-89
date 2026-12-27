@@ -1408,3 +1408,51 @@ fn liveries_reach_the_others_and_late_joiners() {
     }
     assert_eq!(got, Some((ids[0], own("No. 1"))));
 }
+
+/// A livery painted up to the limits of the format, in brush strokes that hardly compress.
+#[test]
+fn the_largest_livery_arrives_whole() {
+    use stealth_livery::format::{Colour, Layer, MAX_BYTES, Stroke};
+    use stealth_net::protocol::{LiveryChoice, LiveryNote};
+    let mut livery = stealth_livery::Livery::new("Full", "f16", vec![]);
+    let mut n = 1u32;
+    let mut roll = || {
+        n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (n >> 8) as f32 / (1 << 24) as f32 * 20.0 - 10.0
+    };
+    while livery.to_json().len() < MAX_BYTES - 4096 {
+        livery.layers.push(Layer::Brush(Stroke {
+            color: Some(Colour([200, 0, 200])),
+            radius: 0.3,
+            points: (0..50).map(|_| [roll(), roll(), roll()]).collect(),
+            normals: vec![],
+            mirror: false,
+        }));
+    }
+    livery.check().unwrap();
+    let note = LiveryNote { aircraft: "f16".into(), choice: LiveryChoice::Own(livery.to_json()) };
+    let mut w = world();
+    let addr = format!("127.0.0.1:{}", w.server.port().unwrap());
+    let mut now = Instant::now();
+    let mut a = Client::connect(&addr, "Painter").unwrap();
+    let mut b = Client::connect(&addr, "Watcher").unwrap();
+    let ids = all_in(&mut w, &mut [&mut a, &mut b], &mut now);
+    a.send(&ToServer::Livery(note.clone()));
+    let mut got = None;
+    for _ in 0..600 {
+        now += Duration::from_millis(10);
+        a.flush(now);
+        serve(&mut w, now);
+        a.poll(now);
+        b.flush(now);
+        for e in b.poll(now) {
+            if let ClientEvent::Livery { from, note } = e {
+                got = Some((from, note));
+            }
+        }
+        if got.is_some() {
+            break;
+        }
+    }
+    assert!(got == Some((ids[0], note)), "the livery did not arrive as it was sent");
+}

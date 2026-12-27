@@ -21,6 +21,7 @@ pub(super) fn share(
     mut inbox: ResMut<NetInbox>,
     mut liveries: ResMut<Liveries>,
     settings: Res<crate::settings::Settings>,
+    console: Option<Res<crate::station::ConsoleUi>>,
     time: Res<Time<Real>>,
     mut told: Local<Told>,
 ) {
@@ -52,7 +53,9 @@ pub(super) fn share(
         NetLink::Host(_) => true,
     };
     let now = time.elapsed_secs();
-    let Some(aircraft) = liveries.catalogue.type_of(settings.aircraft.spec().model) else { return };
+    // (In another's crew seat `Settings::aircraft` is that one's: his own is parked, still seen.)
+    let kind = console.and_then(|c| c.parked_kind).unwrap_or(settings.aircraft);
+    let Some(aircraft) = liveries.catalogue.type_of(kind.spec().model) else { return };
     if !joined || told.0.is_some() && now - told.1 < EVERY {
         return;
     }
