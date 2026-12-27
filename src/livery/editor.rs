@@ -184,6 +184,19 @@ impl Work {
         self.step(before);
     }
 
+    /// Paints the camouflage being chosen, which shows all over the aircraft before it is painted:
+    /// what is saved is what is seen. The brush is next. False if it did not fit.
+    pub fn paint_shown(&mut self, kit: &mut Kit) -> bool {
+        if kit.tool != Tool::Camo {
+            return true;
+        }
+        if let Some(l) = kit.coat() {
+            self.paint(l);
+        }
+        kit.tool = Tool::Brush;
+        !self.full
+    }
+
     /// Starts over from these layers (one step for UNDO).
     pub fn replace(&mut self, layers: Vec<Layer>) {
         let before = std::mem::replace(&mut self.livery.layers, layers);
@@ -387,6 +400,13 @@ pub(super) struct Session {
     pub pasted: Option<String>,
 }
 
+impl Session {
+    /// Something seen on the aircraft is not saved: painted, or the camouflage being chosen.
+    pub fn unsaved(&self, kit: &Kit) -> bool {
+        self.work.unsaved() || kit.tool == Tool::Camo
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct LiveryEditor {
     session: Option<Session>,
@@ -432,6 +452,10 @@ impl LiveryEditor {
             }
         };
         self.view.reset();
+        // (The last aircraft's camouflage does not show on this one unasked.)
+        if self.kit.tool == Tool::Camo {
+            self.kit.tool = Tool::Brush;
+        }
         self.session = Some(Session {
             kind,
             aircraft: aircraft.into(),
@@ -562,6 +586,20 @@ mod tests {
             w.livery.layers.iter().all(|l| matches!(l, Layer::Erase(s) if s.points.len() == 1))
         );
         w.livery.check().unwrap();
+    }
+
+    #[test]
+    fn the_camouflage_shown_is_painted_once() {
+        let mut w = work();
+        let mut kit = Kit { tool: Tool::Camo, ..default() };
+        assert!(w.paint_shown(&mut kit) && w.paint_shown(&mut kit));
+        assert!(matches!(w.livery.layers[..], [Layer::Camo(_)]));
+        assert!(kit.tool == Tool::Brush && w.unsaved());
+        // One that does not fit is not taken for painted.
+        let mark = Kit { tool: Tool::Mark, ..default() }.layer_at(spot(1.0)).unwrap();
+        w.livery.layers = vec![mark; stealth_livery::format::MAX_LAYERS];
+        kit.tool = Tool::Camo;
+        assert!(!w.paint_shown(&mut kit));
     }
 
     #[test]

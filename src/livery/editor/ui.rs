@@ -184,7 +184,7 @@ pub(in crate::livery) fn window(
         s.next = None;
     }
     let heading = format!("{}  ·  {}", t!("livery-title"), s.kind.name().to_uppercase());
-    let note = if s.work.unsaved() { t!("cust-unsaved") } else { "" };
+    let note = if s.unsaved(kit) { t!("cust-unsaved") } else { "" };
     let vr = settings.vr;
     Panel::new(&heading).note(note).window(
         // All of the screen: the menu's scene is not drawn behind it (`menu_scene::quiet`).
@@ -222,14 +222,14 @@ pub(in crate::livery) fn window(
         },
     );
     if (leave || s.next.is_some()) && s.ask.is_none() {
-        if s.work.unsaved() {
+        if s.unsaved(kit) {
             s.ask = Some(Ask::Leave);
         } else {
             act = Some(Act::Close);
         }
     }
     if let Some(act) = act
-        && obey(ctx, s, &mut liveries, act)
+        && obey(ctx, s, kit, &mut liveries, act)
     {
         *last = None;
         match s.next.take() {
@@ -266,7 +266,18 @@ fn keys(ctx: &egui::Context, s: &mut Session, kit: &mut Kit) {
 const BRUSH: (f32, f32) = (0.02, 2.0);
 
 /// Does what was asked. Whether the editor closes.
-fn obey(ctx: &egui::Context, s: &mut Session, liveries: &mut Liveries, act: Act) -> bool {
+fn obey(
+    ctx: &egui::Context,
+    s: &mut Session,
+    kit: &mut Kit,
+    liveries: &mut Liveries,
+    act: Act,
+) -> bool {
+    // (Not without the camouflage shown, if that doesn't fit: the footer says so.)
+    if matches!(act, Act::Save | Act::Export) && !s.work.paint_shown(kit) {
+        s.ask = None;
+        return false;
+    }
     match act {
         Act::Close => return true,
         Act::Save => {
@@ -307,7 +318,7 @@ fn obey(ctx: &egui::Context, s: &mut Session, liveries: &mut Liveries, act: Act)
                     let kind = kind_of(&liveries.catalogue, &l.aircraft);
                     let aircraft = kind.map_or("", |k| k.name());
                     let said = t!("livery-imported", name = l.name.as_str(), aircraft = aircraft);
-                    if l.aircraft == s.aircraft && !s.work.unsaved() {
+                    if l.aircraft == s.aircraft && !s.unsaved(kit) {
                         s.work = Work::new(l, Some(slug));
                     }
                     (said, false)
@@ -589,13 +600,11 @@ fn options(
     }
     if matches!(kit.tool, Tool::Fill | Tool::Camo) {
         let paint = ui.add(big_button(t!("livery-paint")).icon(icon::DONE));
-        if paint.clicked()
-            && let Some(l) = kit.coat()
-        {
-            s.work.paint(l);
-            // (The camouflage chosen is on now, no longer shown over it.)
+        if paint.clicked() {
             if kit.tool == Tool::Camo {
-                kit.tool = Tool::Brush;
+                s.work.paint_shown(kit);
+            } else if let Some(l) = kit.coat() {
+                s.work.paint(l);
             }
         }
     }
