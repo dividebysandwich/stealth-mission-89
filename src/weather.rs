@@ -28,7 +28,8 @@ use crate::camera::OffscreenCamera;
 use crate::mission::ActiveMission;
 use crate::palette::Palette;
 use crate::palette_material::{
-    FLAG_CLOUD, FLAG_CLOUD_COVERAGE, PaletteMaterial, PaletteParams, mesh_tag,
+    FLAG_CLOUD, FLAG_CLOUD_COVERAGE, FLAG_DECK_SOLID, FLAG_DECK_THIN, PaletteMaterial,
+    PaletteParams, mesh_tag,
 };
 use crate::settings::{AppState, SetupSet};
 use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
@@ -459,14 +460,24 @@ fn start(
         }
         _ => (mission_wind, stealth_mission::wind::sea_state(mission_wind.kt)),
     };
-    // Stratus sheets are cut out by their coverage field: alpha to coverage with MSAA, a
-    // dithered screen door otherwise.
-    let coverage = if settings.msaa { FLAG_CLOUD_COVERAGE } else { 0 };
-    let material = materials.add(PaletteMaterial {
-        params: PaletteParams { word: 0xFFE0, flags: FLAG_CLOUD | coverage, ..default() },
-        globals: palette.globals.clone(),
-        ..default()
-    });
+    // Stratus sheets are cut out by their coverage field, in two halves: the solid part and the
+    // thin one blended over the volumetric clouds. (`--gl-vr` draws one sheet, alpha to coverage
+    // with MSAA.)
+    let halves: &[u32] = if gl_vr() {
+        if settings.msaa { &[FLAG_CLOUD_COVERAGE] } else { &[0] }
+    } else {
+        &[FLAG_DECK_SOLID, FLAG_DECK_THIN]
+    };
+    let sheets: Vec<_> = halves
+        .iter()
+        .map(|half| {
+            materials.add(PaletteMaterial {
+                params: PaletteParams { word: 0xFFE0, flags: FLAG_CLOUD | half, ..default() },
+                globals: palette.globals.clone(),
+                ..default()
+            })
+        })
+        .collect();
     let args: Vec<String> = std::env::args().collect();
     let test_strike = args
         .iter()
@@ -499,21 +510,21 @@ fn start(
     // The base seen from below, the top seen from above.
     for (normal, top) in [(Vec3::NEG_Y, false), (Vec3::Y, true)] {
         let alt_ft = if top { l.top_ft } else { l.base_ft };
-        commands.spawn((
-            CloudEntity,
-            DeckPlane { top },
-            Mesh3d(
-                meshes.add(positions_only(
-                    Plane3d::new(normal, Vec2::splat(DECK_HALF)).mesh().build(),
-                )),
-            ),
-            MeshMaterial3d(material.clone()),
-            MeshTag(mesh_tag(1, 0, true)),
-            WorldPos(DVec3::new(0.0, alt_ft as f64 * WU, 0.0)),
-            Transform::default(),
-            bevy::camera::visibility::NoFrustumCulling,
-            bevy::light::NotShadowCaster,
-        ));
+        let mesh =
+            meshes.add(positions_only(Plane3d::new(normal, Vec2::splat(DECK_HALF)).mesh().build()));
+        for sheet in &sheets {
+            commands.spawn((
+                CloudEntity,
+                DeckPlane { top },
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(sheet.clone()),
+                MeshTag(mesh_tag(1, 0, true)),
+                WorldPos(DVec3::new(0.0, alt_ft as f64 * WU, 0.0)),
+                Transform::default(),
+                bevy::camera::visibility::NoFrustumCulling,
+                bevy::light::NotShadowCaster,
+            ));
+        }
     }
 }
 

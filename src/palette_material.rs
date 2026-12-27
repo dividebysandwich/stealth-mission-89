@@ -57,6 +57,11 @@ pub const FLAG_GLOW: u32 = 1024;
 /// (`water_ssr::active`): their depth written, so the mirror sees them in front of the sky
 /// (else, drawn without, they show in the water where the sky beyond them would).
 pub const FLAG_DOT_DEPTH: u32 = 2048;
+/// With `FLAG_CLOUD`: the stratus sheet's solid part, opaque: the volumetric clouds stop at it.
+pub const FLAG_DECK_SOLID: u32 = 4096;
+/// With `FLAG_CLOUD`: its thin parts, blended over whatever is behind them, the volumetric
+/// clouds too, after those are drawn.
+pub const FLAG_DECK_THIN: u32 = 8192;
 /// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
 /// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;
@@ -352,13 +357,19 @@ impl Material for PaletteMaterial {
     fn alpha_mode(&self) -> AlphaMode {
         if self.params.flags & FLAG_GLOW != 0 {
             AlphaMode::Add
-        } else if self.params.flags & (FLAG_CLOUD_SOFT | FLAG_DOT) != 0 {
+        } else if self.params.flags & (FLAG_CLOUD_SOFT | FLAG_DOT | FLAG_DECK_THIN) != 0 {
             AlphaMode::Blend
         } else if self.params.flags & FLAG_CLOUD_COVERAGE != 0 {
             AlphaMode::AlphaToCoverage
         } else {
             AlphaMode::Opaque
         }
+    }
+
+    // The thin sheet is the farthest thing blended: its centre is over the eye, but smoke, lights
+    // and tracers are mostly nearer than the part of it behind them. (Only sorts.)
+    fn depth_bias(&self) -> f32 {
+        if self.params.flags & FLAG_DECK_THIN != 0 { -1.0e7 } else { 0.0 }
     }
 
     fn enable_prepass() -> bool {

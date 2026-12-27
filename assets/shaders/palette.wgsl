@@ -14,6 +14,11 @@ const LIGHT_SHADOWS: u32 = 1u;
 const LIGHT_LOCAL: u32 = 2u;
 const LIGHT_MOON_KEY: u32 = 4u;
 const FLAG_CLOUD: u32 = 8u;
+// The stratus sheet's halves (palette_material.rs).
+const FLAG_DECK_SOLID: u32 = 4096u;
+const FLAG_DECK_THIN: u32 = 8192u;
+// Coverage from which the sheet is solid.
+const DECK_SOLID: f32 = 0.97;
 // Smoke plume volume (fires.rs), optionally lit by a fire at its base.
 const TAG_SMOKE: u32 = 8192u;
 const TAG_SMOKE_FIRE: u32 = 16384u;
@@ -947,6 +952,102 @@ fn cloud_noise(world: vec3<f32>, dist: f32) -> f32 {
 fn cloud_color(noise: f32, n: vec3<f32>, dist: f32, modern: bool) -> vec3<f32> {
     let shading = (1.0 - n.y) * 4.0 + 4.0 - 3.0 * max(dot(n, globals.sun.xyz), 0.0);
     return cloud_ramp(shading + 4.5 * noise, dist, modern);
+}
+
+// --- The stratus sheet up close (modern) -----------------------------------------------------
+// Billows of the sheet: domes round scattered points (cellular noise), smaller ones on them.
+
+// Size of the largest billows (metres; NOISE_PERIOD is a multiple of it), and their height as a
+// share of their size.
+const BILLOW_CELL: f32 = 2560.0;
+const BILLOW_TALL: f32 = 0.3;
+// Clear air above the clouds (metres of haze distance, as bevy_fast_clouds has it).
+const CLEAR_HAZE: f32 = 80000.0;
+
+// The dome over p: height 0..1 (x) and slope (yz), blended softly where two meet.
+fn dome(p: vec2<f32>, period: i32, seed: u32) -> vec3<f32> {
+    let fl = floor(p);
+    let i = vec2<i32>(fl);
+    let f = p - fl;
+    var sum = vec3<f32>(0.0);
+    var weight = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let o = vec2<i32>(x, y);
+            let c = ((i + o) % period + period) % period;
+            let h = noise_hash(vec3<i32>(c, i32(seed)));
+            let d = f - vec2<f32>(o) - vec2<f32>(f32(h & 0xFFFFu), f32(h >> 16u)) / 65535.0;
+            let w = exp(-9.0 * dot(d, d));
+            sum += w * vec3<f32>(dot(d, d), d);
+            weight += w;
+        }
+    }
+    sum /= max(weight, 1e-6);
+    return vec3<f32>(1.0 - min(sum.x, 1.0), -2.0 * sum.yz);
+}
+
+// Smooth noise 0..1 over `cell` metres, repeating with the floating origin (NOISE_PERIOD).
+fn swell_noise(p: vec2<f32>, cell: f32, seed: u32) -> f32 {
+    let q = p / cell;
+    let fl = floor(q);
+    let t = q - fl;
+    let u = t * t * (3.0 - 2.0 * t);
+    let period = i32(NOISE_PERIOD / cell);
+    let a = ((vec2<i32>(fl) % period) + period) % period;
+    let b = (a + 1) % period;
+    return mix(mix(value_hash(a.x, a.y, seed), value_hash(b.x, a.y, seed), u.x),
+        mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
+}
+
+// Height of the billows at p, 0..1 (x), and the slope of their surface (yz). Billows finer than
+// a few pixels at `dist` metres are left out.
+fn billows(p: vec2<f32>, dist: f32, octaves: u32) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    var amp = 0.5;
+    var cell = BILLOW_CELL;
+    // The smaller billows are pushed about by the larger ones: no even paving.
+    let q = p + 700.0 * vec2<f32>(swell_noise(p, 1280.0, 92u), swell_noise(p, 1280.0, 93u));
+    for (var o = 0u; o < octaves; o++) {
+        let fade = 1.0 - smoothstep(cell * 14.0, cell * 40.0, dist);
+        // Average height of what is left out.
+        sum.x += amp * (1.0 - fade) * 0.75;
+        if (fade > 0.02) {
+            let n = dome(q / cell, i32(NOISE_PERIOD / cell), 31u + o);
+            sum += amp * fade * vec3<f32>(n.x, n.yz * BILLOW_CELL / cell);
+        }
+        amp *= 0.5;
+        cell *= 0.5;
+    }
+    return vec3<f32>(sum.x / 0.94, sum.yz * BILLOW_TALL);
+}
+
+// The sheet's colour at `world`, `dist` metres off: its top (n up) lit by the sun as billows,
+// its underside mottled by how thick it is.
+fn deck_color(world: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
+    let at = world.xz + globals.noise.xy;
+    let thick = smoothstep(0.0, 0.16, stratus_field(world) - globals.stratus.x);
+    // Whole regions stand higher or lower.
+    let swell = 0.6 * swell_noise(at, 10240.0, 91u) + 0.4 * swell_noise(at, 4096.0, 94u);
+    if (n.y < 0.0) {
+        // Light comes through where it is thin; the billows hang down.
+        let b = billows(at * 2.0, 2.0 * dist, 3u);
+        let shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
+        return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
+    }
+    let b = billows(at, dist, 4u);
+    let sun = globals.sun.xyz;
+    let up = normalize(vec3<f32>(-b.y, 1.0, -b.z));
+    // The slopes to the sun bright, those away from it in soft shade (cloud lets light through),
+    // the creases between the billows darkest.
+    let facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
+    let crease = smoothstep(0.72, 0.3, b.x);
+    let deep = clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0);
+    // Air is clear above the clouds.
+    let hazed = dist * globals.weather.z / max(globals.weather.z, CLEAR_HAZE);
+    let c = cloud_ramp(9.0 * deep, hazed, true);
+    // Lit billows are brighter than the ramp's lightest grey, shaded ones take the sky's blue.
+    let tint = mix(vec3<f32>(1.45), vec3<f32>(0.84, 0.97, 1.14), smoothstep(0.05, 0.6, deep));
+    return min(c * mix(vec3<f32>(1.0), tint, exp(-dist / CLEAR_HAZE)), vec3<f32>(1.0));
 }
 
 // Grey ramp entry k (0 lightest), hazed with distance.
@@ -2707,15 +2808,29 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         // Stratus sheet: only where the layer's coverage field says so.
         var cover = stratus_cover(in.world_position);
         if (modern) {
+            // Drawn in two halves: solid before the clouds (they stop at it), thin over them.
             if (cover <= 0.0) { discard; }
+            if ((material.flags & FLAG_DECK_SOLID) != 0u) {
+                if (cover < DECK_SOLID) { discard; }
+                cover = 1.0;
+            }
+            // (The thin half reaches over the solid one's edge: the clouds, marched at a lower
+            // resolution, spill over it a little.)
+            if ((material.flags & FLAG_DECK_THIN) != 0u && cover >= 0.9995) { discard; }
         } else {
+            if ((material.flags & FLAG_DECK_THIN) != 0u) { discard; }
             if (cover < bayer4(vec2<u32>(in.clip_position.xy))) { discard; }
             cover = 1.0;
         }
         var n = normalize(deriv.face);
         if (dot(n, dir) > 0.0) { n = -n; }
-        let noise = cloud_noise(in.world_position, d);
-        let c = cloud_color(noise, n, d, modern) * (1.0 - night_dark());
+        var c: vec3<f32>;
+        if (modern) {
+            c = deck_color(in.world_position, n, d);
+        } else {
+            c = cloud_color(cloud_noise(in.world_position, d), n, d, false);
+        }
+        c *= 1.0 - night_dark();
         return vec4<f32>(flash(whiteout(storm_haze(c, dir / d, d), d), in.world_position), cover);
     }
 #else ifdef PALETTE_BACKGROUND
@@ -2785,7 +2900,13 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             }
             if (d > 0.0) {
                 let hit = eye + nd * d;
-                let c = cloud_color(cloud_noise(hit, d), n, d, modern) * (1.0 - night_dark());
+                var c: vec3<f32>;
+                if (modern) {
+                    c = deck_color(hit, n, d);
+                } else {
+                    c = cloud_color(cloud_noise(hit, d), n, d, false);
+                }
+                c *= 1.0 - night_dark();
                 bg = mix(bg, c, stratus_cover(hit));
             }
         }
