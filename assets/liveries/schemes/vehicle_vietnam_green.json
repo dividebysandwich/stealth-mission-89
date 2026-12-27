@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_vietnam_green",
+  "layers": [
+    {"fill": {"color": "#505b39"}},
+    {"camo": {"pattern": "blotch", "colors": ["#3b4730"], "scale": 2.6, "cover": 0.38, "seed": 73}}
+  ] }

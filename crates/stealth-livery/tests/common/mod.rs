@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use glam::{Affine3A, Quat, Vec3};
 use stealth_livery::{Face, ramps};
 
-/// Metres a model unit.
-pub const SCALE: f32 = 1.0 / 16.384;
+/// Metres a unit of the aircraft's and ground units' models, and of the SAM sites'.
+const SCALE: f32 = 1.0 / 16.384;
+const SITE_SCALE: f32 = 8.0 * SCALE;
 
 pub fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
@@ -48,6 +49,7 @@ impl Glb {
         if let Some(m) = n["mesh"].as_u64()
             && ramps::node_takes_paint(name, rotor)
         {
+            let scale = if ramps::sam_site(model) { SITE_SCALE } else { SCALE };
             for p in self.json["meshes"][m as usize]["primitives"].as_array().unwrap() {
                 if p["mode"].as_u64().unwrap_or(4) != 4 {
                     continue;
@@ -60,7 +62,7 @@ impl Glb {
                 let f = |i: usize| f32::from_le_bytes(b[i * 4..i * 4 + 4].try_into().unwrap());
                 let points: Vec<Vec3> = (0..count)
                     .map(|i| Vec3::new(f(i * 3), f(i * 3 + 1), f(i * 3 + 2)))
-                    .map(|p| at.transform_point3(p) * SCALE)
+                    .map(|p| at.transform_point3(p) * scale)
                     .collect();
                 let index: Vec<usize> = match p["indices"].as_u64() {
                     None => (0..count).collect(),
@@ -83,7 +85,7 @@ impl Glb {
                     paint: false,
                     weight,
                 }));
-                ramps::find_paint(ramps::of(model).unwrap(), colour, &mut out[start..]);
+                ramps::find_paint(model, colour, &mut out[start..]);
             }
         }
         for c in n["children"].as_array().into_iter().flatten() {
@@ -92,21 +94,32 @@ impl Glb {
     }
 }
 
-/// The faces of every model that takes a livery.
+fn root(g: &Glb, model: &str) -> Option<Vec<Face>> {
+    let i = g.json["nodes"].as_array().unwrap().iter().position(|n| n["name"] == model)?;
+    let mut out = Vec::new();
+    g.faces(i, Affine3A::IDENTITY, 1.0, model, &mut out);
+    Some(out)
+}
+
+/// The faces of every aircraft that takes a livery.
+#[allow(dead_code)]
 pub fn models() -> Vec<(&'static str, Vec<Face>)> {
     let files = ["aircraft_blue", "aircraft_red", "drones"].map(glb);
     ramps::models()
-        .map(|model| {
-            let (g, i) = files
-                .iter()
-                .find_map(|g| {
-                    let nodes = g.json["nodes"].as_array().unwrap();
-                    Some((g, nodes.iter().position(|n| n["name"] == model)?))
-                })
-                .unwrap_or_else(|| panic!("no model {model}"));
-            let mut out = Vec::new();
-            g.faces(i, Affine3A::IDENTITY, 1.0, model, &mut out);
-            (model, out)
+        .map(|m| (m, files.iter().find_map(|g| root(g, m)).unwrap_or_else(|| panic!("no {m}"))))
+        .collect()
+}
+
+/// The faces of every ground unit that takes one.
+#[allow(dead_code)]
+pub fn vehicles() -> Vec<(String, Vec<Face>)> {
+    let mut files = std::collections::HashMap::new();
+    ramps::vehicles()
+        .map(|m| {
+            let file = m.rsplit_once('_').unwrap().0.to_string();
+            let g = files.entry(file.clone()).or_insert_with(|| glb(&file));
+            let faces = root(g, &m).unwrap_or_else(|| panic!("no {m}"));
+            (m, faces)
         })
         .collect()
 }

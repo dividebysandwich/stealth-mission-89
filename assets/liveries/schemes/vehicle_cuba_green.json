@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_cuba_green",
+  "layers": [
+    {"fill": {"color": "#59653d"}},
+    {"camo": {"pattern": "blotch", "colors": ["#a19163"], "scale": 2.8, "cover": 0.33, "seed": 75}}
+  ] }

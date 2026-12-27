@@ -221,7 +221,8 @@ selected aircraft can wear:
 - **Unpainted**: the plain model.
 - The game's liveries for this aircraft, and your own.
 
-The choice is kept for each aircraft.
+The choice is kept for each aircraft. The enemy's aircraft wear the paint and markings of the theater's
+nation, and the ground units of both sides a camouflage that fits the theater and era.
 
 **EDIT** opens the **livery editor** with a copy of the livery you wear; the game's own are never changed.
 *LIVERY EDITOR* in the main menu opens it, too. The list at the top changes to another aircraft, *START

@@ -35,7 +35,8 @@ fn catalogue() -> Catalogue {
 #[test]
 fn every_livery_is_sound() {
     let c = catalogue();
-    let types: BTreeSet<&str> = ramps::models().map(|m| c.type_of(m).expect(m)).collect();
+    let mut types: BTreeSet<&str> = ramps::models().map(|m| c.type_of(m).expect(m)).collect();
+    types.extend([ramps::BLUE_VEHICLE, ramps::RED_VEHICLE]);
     let mut ids = BTreeSet::new();
     for t in &types {
         for e in c.of(t) {
@@ -125,4 +126,21 @@ fn red_aircraft_are_the_nations() {
             }
         }
     }
+}
+
+/// The ground units have a camouflage in every theater and era, no aircraft's.
+#[test]
+fn ground_units_have_a_livery_everywhere() {
+    let c = catalogue();
+    for theater in THEATERS {
+        for era in ["vietnam", "cold_war", "modern"] {
+            for (side, t) in [(Side::Blue, ramps::BLUE_VEHICLE), (Side::Red, ramps::RED_VEHICLE)] {
+                let e = c.automatic(t, side, theater, era).expect(theater);
+                assert!(e.id.starts_with("vehicle_"), "{}", e.id);
+            }
+        }
+    }
+    let worn = |side, t, theater| &c.automatic(t, side, theater, "modern").unwrap().id;
+    assert_eq!(worn(Side::Red, ramps::RED_VEHICLE, "desert_storm"), "vehicle_iraq_sand");
+    assert_eq!(worn(Side::Blue, ramps::BLUE_VEHICLE, "ukraine"), "vehicle_ukraine_digital");
 }

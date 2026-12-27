@@ -435,22 +435,6 @@ const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
     ("vietnam", &[(18, 0.32), (26, 0.5), (53, 0.32)]),
 ];
 
-/// The red SAM sites' tile models per library (tools/theater/libraries `sa_missile`,
-/// `sam_radar`, `mobile_sam`, and Central Europe's SA-15/17/22 models): their intact vehicles
-/// (`_s1v0`) are hot in the FLIR picture like the units, not just warm like the buildings round
-/// them.
-const HOT_TILES: &[(&str, &[u16])] = &[
-    ("central_europe", &[33, 38, 76, 83, 87, 88, 89, 90]),
-    ("cuba", &[33, 38]),
-    ("desert_storm", &[47, 52]),
-    ("korea", &[33, 38]),
-    ("libya", &[44, 49, 76]),
-    ("middle_east", &[47, 52]),
-    ("north_cape", &[31, 36]),
-    ("persian_gulf", &[47, 52]),
-    ("vietnam", &[33, 38]),
-];
-
 /// Whether a tile model's mesh node (`<theater>_<shape>_lod<k>_s1v0...`) is a SAM site's intact
 /// vehicle (hot in the FLIR picture).
 fn hot_tile_mesh(name: &str) -> bool {
@@ -458,14 +442,7 @@ fn hot_tile_mesh(name: &str) -> bool {
     if !rest.contains("_s1v0") {
         return false;
     }
-    let Some((theater, shape)) = model.rsplit_once('_') else { return false };
-    let Ok(shape) = shape.parse::<u16>() else { return false };
-    // (The SAM systems' shared models are all vehicles.)
-    if theater == crate::sam_models::FILE {
-        return true;
-    }
-    let library = library_of(theater);
-    HOT_TILES.iter().any(|(l, s)| *l == library && s.contains(&shape))
+    stealth_livery::ramps::sam_site(model)
 }
 
 /// The classic model library a theater's tile models come from (tools/theater/regions).

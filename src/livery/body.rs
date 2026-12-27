@@ -31,7 +31,8 @@ impl ModelAssets<'_> {
         file: &Handle<Gltf>,
         model: &str,
     ) -> Option<(Vec<Face>, Parts)> {
-        let ramps = ramps::of(model)?;
+        ramps::of(model)?;
+        let scale = metres(model);
         let g = self.gltfs.get(file)?;
         let root = g.named_nodes.get(model)?;
         let materials: HashMap<AssetId<GltfMaterial>, &str> =
@@ -60,12 +61,10 @@ impl ModelAssets<'_> {
                     }
                     let start = faces.len();
                     faces.extend(self.triangles(&prim.mesh).into_iter().map(|t| {
-                        let p = t.map(|v| {
-                            at.transform_point(v) * crate::player::AIRCRAFT_MODEL_SCALE as f32
-                        });
+                        let p = t.map(|v| at.transform_point(v) * scale);
                         Face { p, paint: false, weight }
                     }));
-                    ramps::find_paint(ramps, colour, &mut faces[start..]);
+                    ramps::find_paint(model, colour, &mut faces[start..]);
                     parts.insert(prim.mesh.id(), start..faces.len());
                 }
             }
@@ -73,6 +72,22 @@ impl ModelAssets<'_> {
         }
         Some((faces, parts))
     }
+}
+
+/// The model file with root node `model`.
+pub(super) fn file_of(model: &str) -> &str {
+    if ramps::sam_site(model) {
+        model.rsplit_once('_').map_or(model, |(file, _)| file)
+    } else {
+        crate::model_files::file_of_node(model)
+    }
+}
+
+/// Metres a model's unit (the SAM sites' are the scenery's: a world unit).
+fn metres(model: &str) -> f32 {
+    let unit =
+        if ramps::sam_site(model) { crate::world::WU } else { crate::player::AIRCRAFT_MODEL_SCALE };
+    unit as f32
 }
 
 /// A rotor: turned by state slot 17.

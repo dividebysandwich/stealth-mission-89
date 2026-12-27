@@ -829,6 +829,9 @@ fn sync_aaa(
             };
             let k = crate::camera::Observable::Unit(av.units.len());
             commands.entity(e).insert((crate::models::LodRange(AAA_LOD_RANGE), k));
+            if let Some(w) = crate::livery::Wearer::ground(&node) {
+                commands.entity(e).insert(w);
+            }
             av.units.push(e);
         }
         // Not loaded yet: again next frame.

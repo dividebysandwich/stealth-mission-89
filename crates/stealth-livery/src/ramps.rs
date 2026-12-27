@@ -66,14 +66,90 @@ const RAMPS: &[(&str, &[(u8, u8)])] = &[
     ("drones_107", &[(170, 175), (164, 169), (241, 243)]),
 ];
 
-/// The models that take a livery (their root nodes' names).
+/// The ground units' greens (tools/models/air_defence.py `OLIVE`, `OLIVE_DARK`, `NATO`,
+/// `NATO_DARK`; sam_sites.py `FOREST`), those with patches of khaki too, and the sand of the
+/// desert theaters' SAM sites (`DESERT`).
+const GREEN: &[(u8, u8)] = &[(166, 175), (170, 175), (169, 175), (172, 175)];
+const GREEN_KHAKI: &[(u8, u8)] = &[(166, 175), (170, 175), (161, 165)];
+const SAND: &[(u8, u8)] = &[(193, 197), (195, 197)];
+
+/// The ground units painted, by their number in aaa.glb (`aaa_117`), of each side: vehicles,
+/// guns and launchers; not people, buildings, boats and civilian trucks.
+const BLUE_UNITS: &[u16] =
+    &[113, 114, 115, 118, 119, 121, 122, 130, 131, 145, 146, 147, 151, 152, 154];
+const RED_UNITS: &[u16] = &[110, 111, 117, 120, 129, 133, 135, 144, 148, 149, 150, 153, 155, 156];
+/// Those with khaki patches: T-90, T-55, T-72.
+const KHAKI_UNITS: &[u16] = &[117, 148, 150];
+
+/// The guns in pits of earth (S-60, KS-19), whose walls share some of the paint's colours.
+const IN_PITS: &[&str] = &["aaa_111", "aaa_144"];
+
+/// The theater libraries' own SAM sites (tools/theater/libraries' `sa_missile`, `sam_radar`,
+/// `mobile_sam`, and Central Europe's SA-15/17/22 models), and whether they are sand.
+const SITES: &[(&str, &[u16], bool)] = &[
+    ("central_europe", CENTRAL_EUROPE, false),
+    ("ukraine", CENTRAL_EUROPE, false),
+    ("suwalki", CENTRAL_EUROPE, false),
+    ("gulf_of_finland", CENTRAL_EUROPE, false),
+    ("cuba", &[33, 38], false),
+    ("korea", &[33, 38], false),
+    ("vietnam", &[33, 38], false),
+    ("north_cape", &[31, 36], false),
+    ("desert_storm", &[47, 52], true),
+    ("libya", &[44, 49, 76], true),
+    ("middle_east", &[47, 52], true),
+    ("persian_gulf", &[47, 52], true),
+];
+const CENTRAL_EUROPE: &[u16] = &[33, 38, 76, 83, 87, 88, 89, 90];
+/// The SAM systems' shared models (sams.glb): of each four the last two are sand.
+const SAMS: u16 = 36;
+
+/// The types (`Catalogue::automatic`) all ground units of a side have.
+pub const BLUE_VEHICLE: &str = "vehicle_blue";
+pub const RED_VEHICLE: &str = "vehicle_red";
+
+/// A ground unit's type and paint ramps, by its root node's name; None for another model.
+fn ground(node: &str) -> Option<(&'static str, &'static [(u8, u8)])> {
+    let (family, n) = node.rsplit_once('_')?;
+    let n: u16 = n.parse().ok()?;
+    match family {
+        "aaa" if BLUE_UNITS.contains(&n) => Some((BLUE_VEHICLE, GREEN)),
+        "aaa" if KHAKI_UNITS.contains(&n) => Some((RED_VEHICLE, GREEN_KHAKI)),
+        "aaa" if RED_UNITS.contains(&n) => Some((RED_VEHICLE, GREEN)),
+        "sams" if n < SAMS => Some((RED_VEHICLE, if n % 4 < 2 { GREEN } else { SAND })),
+        _ => {
+            let (.., sand) = SITES.iter().find(|s| s.0 == family && s.1.contains(&n))?;
+            Some((RED_VEHICLE, if *sand { SAND } else { GREEN }))
+        }
+    }
+}
+
+/// The type of ground unit `node` is, None for an aircraft or one that takes no paint.
+pub fn vehicle(node: &str) -> Option<&'static str> {
+    ground(node).map(|g| g.0)
+}
+
+/// Whether `node` is a SAM site's of the scenery or the systems' shared ones (not a unit of
+/// aaa.glb).
+pub fn sam_site(node: &str) -> bool {
+    !node.starts_with("aaa_") && ground(node).is_some()
+}
+
+/// The ground units that take a livery.
+pub fn vehicles() -> impl Iterator<Item = String> {
+    let aaa = BLUE_UNITS.iter().chain(RED_UNITS).map(|n| format!("aaa_{n:03}"));
+    let sites = SITES.iter().flat_map(|s| s.1.iter().map(move |n| format!("{}_{n:03}", s.0)));
+    aaa.chain((0..SAMS).map(|n| format!("sams_{n:03}"))).chain(sites)
+}
+
+/// The aircraft models that take a livery (their root nodes' names).
 pub fn models() -> impl Iterator<Item = &'static str> {
     RAMPS.iter().map(|r| r.0)
 }
 
 /// The paint ramps of model `node`, None for one that takes no livery.
 pub fn of(node: &str) -> Option<&'static [(u8, u8)]> {
-    RAMPS.iter().find(|r| r.0 == node).map(|r| r.1)
+    RAMPS.iter().find(|r| r.0 == node).map(|r| r.1).or_else(|| ground(node).map(|g| g.1))
 }
 
 /// How far down its ramp a face turned to `n` is shaded, 0 lit .. 1 in the shade.
@@ -96,10 +172,22 @@ fn matches(ramps: &[(u8, u8)], colour: u8, n: Vec3, off: f32) -> bool {
 /// The most triangles of one polygon looked for.
 const POLYGON: usize = 8;
 
-/// Finds which of a mesh's `faces`, all of palette colour `colour`, are painted in one of
-/// `ramps`. The builders shade whole polygons: the triangles of a warped one face their own ways
+/// Finds which of the `faces` of a mesh of `model`, all of palette colour `colour`, are paint.
+pub fn find_paint(model: &str, colour: u8, faces: &mut [Face]) {
+    let Some(ramps) = of(model) else { return };
+    if ground(model).is_some() && !IN_PITS.contains(&model) {
+        // Their paint's colours are nothing else's, and some are turned after their shading (a
+        // battery's vans and trucks).
+        let paint = ramps.iter().any(|r| (r.0..=r.1).contains(&colour));
+        faces.iter_mut().for_each(|f| f.paint = paint);
+    } else {
+        shaded(ramps, colour, faces);
+    }
+}
+
+/// Finds the faces in the shades their directions give on one of `ramps`. The builders shade whole polygons: the triangles of a warped one face their own ways
 /// and only their mean direction gives its colour. (They follow one another in the file.)
-pub fn find_paint(ramps: &[(u8, u8)], colour: u8, faces: &mut [Face]) {
+fn shaded(ramps: &[(u8, u8)], colour: u8, faces: &mut [Face]) {
     for f in faces.iter_mut() {
         f.paint = matches(ramps, colour, f.normal(), 1.01);
     }
@@ -137,9 +225,12 @@ pub fn shade(n: Vec3) -> f32 {
 
 /// What of a model takes part, by its node's name: not its lights and lines, flames, nozzles'
 /// glow, a sonar or MAD bird let down on its cable (slots 30, 31: far below); the rotors (turned
-/// by state slot 17) have their own look.
+/// by state slot 17) have their own look. Of a ground unit only the intact vehicle: not its
+/// wreck, nor the earth walls round it.
 pub fn node_takes_paint(name: &str, rotor: bool) -> bool {
+    let aircraft = name.starts_with("aircraft_") || name.starts_with("drones_");
     !rotor
+        && (aircraft || name.contains("_s1v0"))
         && !name.contains("_pal_")
         && !["_exhaust", "_s13v1", "_s14v1", "_s30v1", "_s31v1"].iter().any(|s| name.contains(s))
 }
@@ -162,7 +253,7 @@ mod tests {
         assert!(faces.iter().any(|f| !matches(&ramps, colour, f.normal(), 1.01)));
         let paint = |colour| {
             let mut f = faces;
-            find_paint(&ramps, colour, &mut f);
+            shaded(&ramps, colour, &mut f);
             f.map(|f| f.paint)
         };
         assert_eq!(paint(colour), [true; 2]);

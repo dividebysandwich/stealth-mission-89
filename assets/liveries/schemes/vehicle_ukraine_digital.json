@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_ukraine_digital",
+  "layers": [
+    {"fill": {"color": "#6a7354"}},
+    {"camo": {"pattern": "digital", "colors": ["#465240", "#97977a"], "scale": 1.8, "cover": 0.34, "seed": 66}}
+  ] }

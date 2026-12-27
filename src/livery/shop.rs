@@ -131,7 +131,7 @@ impl Paintshop {
             let laid = if stealth_livery::ramps::of(model).is_none() {
                 Laid::Never
             } else {
-                let file = library.load(server, crate::model_files::file_of_node(model));
+                let file = library.load(server, super::body::file_of(model));
                 let faces = assets.livery_faces(&file, model)?;
                 Laid::Under(AsyncComputeTaskPool::get().spawn(async move { Body::new(faces) }))
             };

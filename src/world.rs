@@ -853,6 +853,9 @@ fn stream_tiles(
             else {
                 continue;
             };
+            if let Some(w) = crate::livery::Wearer::ground(&name) {
+                commands.entity(e).insert(w);
+            }
             if wrecked {
                 let mut state = crate::models::ModelState::default();
                 state.0[1] = 1;

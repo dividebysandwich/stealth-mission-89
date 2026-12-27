@@ -45,13 +45,20 @@ pub enum Who {
     Remote(u8),
     /// One of a side's.
     Side(Side),
-    /// An aircraft shown for itself (the menus' scenes): of the side that flies its type.
+    /// An aircraft shown for itself (the menus' scenes) or a ground unit: of the side that has
+    /// its type.
     Shown,
 }
 
 impl Wearer {
     pub fn new(model: impl Into<String>, who: Who) -> Self {
         Self { model: model.into(), who }
+    }
+
+    /// A ground unit or SAM site, None for a model that takes no paint.
+    pub fn ground(model: &str) -> Option<Self> {
+        stealth_livery::ramps::vehicle(model)?;
+        Some(Self::new(model, Who::Shown))
     }
 
     pub fn side(model: impl Into<String>, friendly: bool) -> Self {
@@ -221,7 +228,8 @@ impl Liveries {
                 Who::Shown => {
                     use crate::aircraft::AircraftKind;
                     let flown = AircraftKind::ALL.iter().any(|k| k.spec().model == w.model);
-                    let side = if flown { Side::Blue } else { Side::Red };
+                    let blue = flown || aircraft == stealth_livery::ramps::BLUE_VEHICLE;
+                    let side = if blue { Side::Blue } else { Side::Red };
                     self.automatic(aircraft, side, &self.here)
                 }
             }

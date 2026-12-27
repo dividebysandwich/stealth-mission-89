@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_syria_sand",
+  "layers": [
+    {"fill": {"color": "#ab9b70"}},
+    {"camo": {"pattern": "blotch", "colors": ["#626b4a"], "scale": 2.8, "cover": 0.36, "seed": 72}}
+  ] }

@@ -40,3 +40,23 @@ fn every_model_takes_paint() {
         assert_eq!(atlas.uv.iter().flatten().count(), atlas.chart_of.iter().flatten().count());
     }
 }
+
+/// So does every ground unit's (its share of paint is smaller: tracks, guns, missiles).
+#[test]
+fn every_ground_unit_takes_paint() {
+    for (model, faces) in common::vehicles() {
+        let area = |paint: bool| -> f32 {
+            let all = faces.iter().filter(|f| f.weight >= 1.0 && (f.paint || !paint));
+            all.map(|f| f.area().length() / 2.0).sum()
+        };
+        let share = area(true) / area(false);
+        let atlas = unwrap(faces);
+        let texels = Texels::new(&atlas, 512);
+        let used = texels.len() as f32 / (512.0 * 512.0);
+        let metres = atlas.charts.iter().map(|c| c.metres).fold(f32::MAX, f32::min);
+        println!("{model}: paint {share:.2}, {metres:.0} m across, {used:.2} used");
+        assert!(share > 0.2, "{model}: {share} of it is paint");
+        assert!(used > 0.2, "{model}: {used} of the texture used");
+        assert!((5.0..200.0).contains(&metres), "{model}: {metres} m across the texture");
+    }
+}

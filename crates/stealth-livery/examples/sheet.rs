@@ -134,11 +134,12 @@ fn main() {
             _ => all.of(aircraft).find(|e| e.id == args[1]).map(|e| all.livery(e, aircraft)),
         }
     };
-    for (model, faces) in common::models() {
+    let aircraft = common::models().into_iter().map(|(m, f)| (m.to_string(), f));
+    for (model, faces) in aircraft.chain(common::vehicles()) {
         if args.len() > 2 && !args[2..].iter().any(|a| model.ends_with(a.as_str())) {
             continue;
         }
-        let Some(livery) = livery(model) else { continue };
+        let Some(livery) = livery(&model) else { continue };
         let anchors = Anchors::of(&faces);
         let atlas = unwrap(faces);
         let texels = Texels::new(&atlas, 1024);

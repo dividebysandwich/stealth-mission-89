@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_nordic_woodland",
+  "layers": [
+    {"fill": {"color": "#536140"}},
+    {"camo": {"pattern": "blotch", "colors": ["#7a7550", "#2f352d"], "scale": 2.6, "cover": 0.32, "seed": 62}}
+  ] }

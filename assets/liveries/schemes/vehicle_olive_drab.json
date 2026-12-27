@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_olive_drab",
+  "layers": [
+    {"fill": {"color": "#4d4c35"}}
+  ] }

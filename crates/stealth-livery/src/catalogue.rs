@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::format::{Layer, Livery};
 use crate::marks::Marks;
+use crate::ramps;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,9 +92,9 @@ impl Catalogue {
         Ok(c)
     }
 
-    /// The type (`f16`) of a model (`aircraft_023`).
+    /// The type (`f16`) of a model (`aircraft_023`); a ground unit's is its side's.
     pub fn type_of(&self, model: &str) -> Option<&str> {
-        self.list.types.get(model).map(String::as_str)
+        self.list.types.get(model).map(String::as_str).or_else(|| ramps::vehicle(model))
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {

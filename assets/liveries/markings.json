@@ -1,4 +1,5 @@
 {
+  "none": [],
   "usaf_low": [
     {"mark": {"id": "us_low", "at": "wing_top_left", "size": 1.0}},
     {"mark": {"id": "us_low", "at": "wing_bottom_right", "size": 1.0}},

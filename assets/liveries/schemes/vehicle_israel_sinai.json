@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_israel_sinai",
+  "layers": [
+    {"fill": {"color": "#918a6d"}}
+  ] }

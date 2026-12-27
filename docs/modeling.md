@@ -614,7 +614,8 @@ a texture by itself, so a model needs no UVs, but the game has to know which fac
 
 - A face is paint when its palette colour is the one its direction gives on one of the model's **paint
   ramps** (`Ramp` in `tools/models/mklib.py`), so shade the skin with a ramp, and give glass, intakes,
-  nozzles and bays colours outside it (or colours that don't follow the direction).
+  nozzles and bays colours outside it (or colours that don't follow the direction). Whole polygons are
+  shaded, so a warped one counts by the mean direction of its triangles.
 - Add the model's ramps, as the builder has them, to `RAMPS` in `crates/stealth-livery/src/ramps.rs`.
   A model without a row takes no livery and keeps its colours.
 - Lights, lines, flames, `_exhaust` and rotors are left out by their nodes' names. Moving parts are
@@ -625,6 +626,12 @@ a texture by itself, so a model needs no UVs, but the game has to know which fac
 - Markings sit at places found from the shape (`anchor.rs`): `wing_top_left`, `wing_bottom_right`,
   `fin_left`, `nose_left`, `fuselage_right` and so on. Look at the model from all sides in the livery
   editor (`--livery-editor f16`) and in flight (`--livery <name>`).
+- Ground units and SAM sites wear a camouflage by side, theater and era the same way, without markings.
+  They all share two types, `vehicle_blue` and `vehicle_red`: add a new unit's number to `BLUE_UNITS` or
+  `RED_UNITS` in `ramps.rs` and shade it with one of the olive ramps. Only `_s1v0` nodes are painted, so
+  wrecks stay burnt.
+- `cargo run -p stealth-livery --example sheet -- <folder> auto:red:korea:modern aaa_117` draws a model from
+  six sides without the game (`-` in place of `auto:...` shows in magenta what takes no paint).
 - `cargo test -p stealth-livery` checks that the faces are laid out without overlap and that a
   plausible share of every model is painted.
 
@@ -1077,6 +1084,7 @@ The viewer's palette is not exactly the in-flight one, so check colours in a mis
 - [ ] Night lights under `_s10v1`; obstacle lights on tall things.
 - [ ] Radar antennas as `_part` on slot 16; turret/gun parts with origins at their pivots.
 - [ ] Coarser LODs down to a dot; optional `planes` + `radius`.
+- [ ] A vehicle's number in `BLUE_UNITS` / `RED_UNITS` of `crates/stealth-livery/src/ramps.rs`.
 
 **Aircraft**
 

@@ -118,7 +118,22 @@
     {"id": "north_korean_fulcrum", "name": "North Korean Fulcrum Green", "scheme": "korea_grey_green", "markings": "north_korea", "number": "550", "code": "", "aircraft": ["mig29", "mig25", "su27"]},
     {"id": "cuban_camo", "name": "Cuban Camouflage", "scheme": "cuba_camo", "markings": "cuba", "number": "672", "code": "", "aircraft": ["mig21", "mig23", "mig17", "mig19", "mi24", "mi8", "an72", "su22", "su24", "su25"]},
     {"id": "cuban_grey", "name": "Cuban Interceptor Grey", "scheme": "soviet_grey", "markings": "cuba", "number": "911", "code": "", "aircraft": ["mig29", "mig23", "mig21", "mig25", "su27"]},
-    {"id": "cuban_metal", "name": "Cuban Bare Metal", "scheme": "bare_metal", "markings": "cuba", "number": "232", "code": "", "aircraft": ["mig17", "mig19", "mig21", "il28"]}
+    {"id": "cuban_metal", "name": "Cuban Bare Metal", "scheme": "bare_metal", "markings": "cuba", "number": "232", "code": "", "aircraft": ["mig17", "mig19", "mig21", "il28"]},
+    {"id": "vehicle_nato_woodland", "name": "NATO Vehicle Woodland", "scheme": "vehicle_nato_woodland", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_nordic_woodland", "name": "Nordic Vehicle Woodland", "scheme": "vehicle_nordic_woodland", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_olive_drab", "name": "US Vehicle Olive Drab", "scheme": "vehicle_olive_drab", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_desert_tan", "name": "US Vehicle Desert Tan", "scheme": "vehicle_desert_tan", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_israel_sinai", "name": "Israeli Vehicle Sinai Grey", "scheme": "vehicle_israel_sinai", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_ukraine_digital", "name": "Ukrainian Vehicle Digital", "scheme": "vehicle_ukraine_digital", "markings": "none", "aircraft": ["vehicle_blue"]},
+    {"id": "vehicle_soviet_green", "name": "Soviet Vehicle Green", "scheme": "vehicle_soviet_green", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_russia_three_tone", "name": "Russian Vehicle Three-Tone", "scheme": "vehicle_russia_three_tone", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_libya_sand", "name": "Libyan Vehicle Sand", "scheme": "vehicle_libya_sand", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_iran_sand", "name": "Iranian Vehicle Sand and Brown", "scheme": "vehicle_iran_sand", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_iraq_sand", "name": "Iraqi Vehicle Sand and Green", "scheme": "vehicle_iraq_sand", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_syria_sand", "name": "Syrian Vehicle Sand and Green", "scheme": "vehicle_syria_sand", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_vietnam_green", "name": "North Vietnamese Vehicle Green", "scheme": "vehicle_vietnam_green", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_korea_green", "name": "North Korean Vehicle Green", "scheme": "vehicle_korea_green", "markings": "none", "aircraft": ["vehicle_red"]},
+    {"id": "vehicle_cuba_green", "name": "Cuban Vehicle Green and Sand", "scheme": "vehicle_cuba_green", "markings": "none", "aircraft": ["vehicle_red"]}
   ],
   "automatic": [
     {"side": "blue", "theaters": ["middle_east"], "liveries": ["israeli_desert", "israeli_grey"]},
@@ -148,6 +163,21 @@
     {"side": "red", "theaters": ["central_europe", "north_cape", "suwalki", "gulf_of_finland", "ukraine"], "eras": ["modern"], "liveries": ["russian_fulcrum", "russian_flanker", "russian_su35", "russian_su33", "russian_fencer", "russian_frogfoot", "russian_transport", "russian_helicopter", "russian_interceptor"]},
     {"side": "red", "eras": ["modern"], "liveries": ["russian_su35", "russian_su33", "russian_flanker", "russian_fullback"]},
     {"side": "red", "eras": ["vietnam"], "liveries": ["soviet_mig17"]},
-    {"side": "red", "liveries": ["soviet_fulcrum", "soviet_flanker", "soviet_fencer", "soviet_bear", "soviet_naval", "soviet_hind", "soviet_frontal", "soviet_interceptor", "russian_su35", "russian_su33", "soviet_mig17", "libyan_sand", "iranian_blue_grey"]}
+    {"side": "red", "liveries": ["soviet_fulcrum", "soviet_flanker", "soviet_fencer", "soviet_bear", "soviet_naval", "soviet_hind", "soviet_frontal", "soviet_interceptor", "russian_su35", "russian_su33", "soviet_mig17", "libyan_sand", "iranian_blue_grey"]},
+    {"side": "blue", "theaters": ["middle_east"], "liveries": ["vehicle_israel_sinai"]},
+    {"side": "blue", "theaters": ["ukraine"], "liveries": ["vehicle_ukraine_digital"]},
+    {"side": "blue", "eras": ["vietnam"], "liveries": ["vehicle_olive_drab"]},
+    {"side": "blue", "theaters": ["libya", "persian_gulf", "desert_storm"], "liveries": ["vehicle_desert_tan"]},
+    {"side": "blue", "theaters": ["north_cape", "gulf_of_finland"], "liveries": ["vehicle_nordic_woodland"]},
+    {"side": "blue", "liveries": ["vehicle_nato_woodland"]},
+    {"side": "red", "theaters": ["libya"], "liveries": ["vehicle_libya_sand"]},
+    {"side": "red", "theaters": ["persian_gulf"], "liveries": ["vehicle_iran_sand"]},
+    {"side": "red", "theaters": ["desert_storm"], "liveries": ["vehicle_iraq_sand"]},
+    {"side": "red", "theaters": ["middle_east"], "liveries": ["vehicle_syria_sand"]},
+    {"side": "red", "theaters": ["vietnam"], "liveries": ["vehicle_vietnam_green"]},
+    {"side": "red", "theaters": ["korea"], "liveries": ["vehicle_korea_green"]},
+    {"side": "red", "theaters": ["cuba"], "liveries": ["vehicle_cuba_green"]},
+    {"side": "red", "eras": ["modern"], "liveries": ["vehicle_russia_three_tone"]},
+    {"side": "red", "liveries": ["vehicle_soviet_green"]}
   ]
 }

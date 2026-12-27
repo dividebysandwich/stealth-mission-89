@@ -1,0 +1,5 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_russia_three_tone",
+  "layers": [
+    {"fill": {"color": "#56613f"}},
+    {"camo": {"pattern": "blotch", "colors": ["#988a63", "#2f322d"], "scale": 2.8, "cover": 0.3, "seed": 68}}
+  ] }

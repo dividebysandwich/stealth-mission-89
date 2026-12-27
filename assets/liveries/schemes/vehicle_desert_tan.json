@@ -1,0 +1,4 @@
+{ "format": "sm89-livery", "version": 1, "name": "vehicle_desert_tan",
+  "layers": [
+    {"fill": {"color": "#b39d78"}}
+  ] }
