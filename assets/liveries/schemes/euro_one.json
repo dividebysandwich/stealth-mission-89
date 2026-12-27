@@ -1,5 +1,5 @@
 { "format": "sm89-livery", "version": 1, "name": "euro_one",
   "layers": [
-    {"fill": {"color": "#46503c"}},
-    {"camo": {"pattern": "blotch", "colors": ["#34433a", "#484c4e"], "scale": 5, "cover": 0.4, "seed": 5}}
+    {"fill": {"color": "#5f6b52"}},
+    {"camo": {"pattern": "blotch", "colors": ["#475b4f", "#616669"], "scale": 5, "cover": 0.4, "seed": 5}}
   ] }

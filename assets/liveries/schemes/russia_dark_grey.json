@@ -1,5 +1,5 @@
 { "format": "sm89-livery", "version": 1, "name": "russia_dark_grey",
   "layers": [
-    {"fill": {"color": "#4d565d"}},
+    {"fill": {"color": "#616c74"}},
     {"fill": {"color": "#8ba3b1", "facing": "down"}}
   ] }
