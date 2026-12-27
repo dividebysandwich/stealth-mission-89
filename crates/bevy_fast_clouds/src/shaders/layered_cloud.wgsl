@@ -50,6 +50,18 @@ const STORM_TILE: f32 = 6000.0;
 const DECK_TILE: f32 = 8000.0;
 const DETAIL_TILE: f32 = 800.0;
 
+// The clouds' contrast (the same names in hull_cloud.wgsl).
+// Brightness of direct sunlight on a lit edge.
+const SUNLIT: f32 = 1.5;
+// Light diffused through the cloud between, and how fast it falls with optical depth.
+const DIFFUSED: f32 = 0.45;
+const DIFFUSED_FALL: f32 = 0.10;
+// How fast the shadow deepens with optical depth, and the sky's light left deep in it.
+const SHADE_FALL: f32 = 0.05;
+const SHADE_FLOOR: f32 = 0.55;
+// The shaded sides take the sky's blue.
+const SKY_TINT: vec3<f32> = vec3<f32>(0.68, 0.92, 1.3);
+
 fn sat(x: f32) -> f32 {
     return clamp(x, 0.0, 1.0);
 }
@@ -221,17 +233,26 @@ fn large_noise(np: vec3<f32>) -> vec4<f32> {
 // How far a storm cell's anvil is blown downwind at its top (m).
 const ANVIL_SHEAR: f32 = 3500.0;
 
+// How far the turrets bulge a storm cell's sides in and out (m).
+const STORM_BULGE: f32 = 2200.0;
+
 // A storm cell: a towering column under an anvil spreading wide and blown downwind, from the
 // weather map's nearest cell.
 fn storm_cell(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>, detail: bool) -> Sample {
     var s = Sample(0.0, 0.0, 0.0, 0.0);
     var w = warped_weather(p, np, big);
     if (w.r >= 3.0 || w.g < 1.5) { return s; }
+    var n = shape_at(np, STORM_TILE);
+    // Turrets bulge out of the column at every height (the map alone is the same all the way up:
+    // it would stand in upright curtains).
+    let q = p + vec3<f32>(n.g - 0.5, 0.0, n.b - 0.5) * STORM_BULGE;
+    w = warped_weather(q, np, big);
+    if (w.r >= 3.0 || w.g < 1.5) { return s; }
     var h = (p.y - w.b - globals.params.w) / max(w.a - w.b, 1.0);
     // The anvil is blown downwind: high up, the cell is found upwind.
     if (h > 0.55) {
         let shear = globals.layer.yz * ANVIL_SHEAR * smoothstep(0.55, 0.95, h);
-        let ws = warped_weather(p - vec3<f32>(shear.x, 0.0, shear.y), np, big);
+        let ws = warped_weather(q - vec3<f32>(shear.x, 0.0, shear.y), np, big);
         if (ws.g >= 1.5 && ws.r < w.r + 0.5) {
             w = ws;
             h = (p.y - w.b - globals.params.w) / max(w.a - w.b, 1.0);
@@ -245,7 +266,6 @@ fn storm_cell(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>, detail: bool) -> Samp
     let top_cut = 1.0 - smoothstep(0.95, 1.0, h);
     let cover = sat((1.0 - dr / rr) * 1.4) * fill * top_cut;
     if (cover <= 0.001) { return s; }
-    var n = shape_at(np, STORM_TILE);
     if (anvil > 0.0) {
         // The anvil's ice: fibrous, stretched sideways rather than billowing.
         let f = shape_at(vec3<f32>(np.x, np.y * 5.0, np.z), ANVIL_TILE);
@@ -462,32 +482,32 @@ fn occupied(p: vec3<f32>) -> bool {
     return false;
 }
 
-// Ambient occlusion: coarse cloud above and on four sides of p (the sky's light comes from
-// there), so valleys between billows and folds in thick cloud shade, seen from above too.
-// Fixed directions: a turning pattern would leave a fine grain the accumulation can't hide.
+// Ambient occlusion: coarse cloud above p (the sky's light comes from there), so valleys between
+// billows and folds in thick cloud shade, seen from above too.
 fn occlusion(p: vec3<f32>) -> f32 {
-    var od = density(p + vec3<f32>(0.0, 120.0, 0.0), false).density * 120.0;
-    od += density(p + vec3<f32>(0.0, 400.0, 0.0), false).density * 250.0;
-    od += density(p + vec3<f32>(250.0, 60.0, 0.0), false).density * 75.0;
-    od += density(p + vec3<f32>(-250.0, 60.0, 0.0), false).density * 75.0;
-    od += density(p + vec3<f32>(0.0, 60.0, 250.0), false).density * 75.0;
-    od += density(p + vec3<f32>(0.0, 60.0, -250.0), false).density * 75.0;
+    var od = density(p + vec3<f32>(60.0, 130.0, 40.0), false).density * 250.0;
+    od += density(p + vec3<f32>(-120.0, 420.0, -90.0), false).density * 350.0;
     return od * SIGMA;
 }
 
 // Clear air above the clouds (m of haze distance).
 const CLEAR_HAZE: f32 = 80000.0;
 
-// The haze distance: the weather's visibility (under and among the clouds), lengthening to
-// clear air's as the eye climbs above the highest layer.
-fn haze_distance(cam: vec3<f32>) -> f32 {
+// How far the haze reaches over the lowest cloud bases (m).
+const HAZE_TOP: f32 = 1200.0;
+
+// How far a point at distance t (m) has hazed out, 0..1: the weather's visibility on the part of
+// the way under and among the cloud bases, clear air above (tall clouds stand out of the haze).
+fn haze_amount(cam: vec3<f32>, p: vec3<f32>, t: f32) -> f32 {
     let haze = globals.sun.w;
-    if (haze <= 0.0) { return haze; }
-    var top = -1e9;
-    if (globals.deck.w > 0.0) { top = max(top, globals.deck.y); }
-    if (globals.band.z > 0.0) { top = max(top, globals.band.y); }
-    if (top < -1e8) { return haze; }
-    return mix(haze, max(haze, CLEAR_HAZE), smoothstep(0.0, 2000.0, cam.y - top));
+    if (haze <= 0.0) { return 0.0; }
+    var base = 1e9;
+    if (globals.deck.w > 0.0) { base = min(base, globals.deck.x); }
+    if (globals.band.z > 0.0) { base = min(base, globals.band.x); }
+    let lo = min(cam.y, p.y);
+    let hi = max(cam.y, p.y);
+    let low = sat((base + HAZE_TOP - lo) / max(hi - lo, 1.0));
+    return sat(t / 1.5 * mix(1.0 / max(haze, CLEAR_HAZE), 1.0 / haze, low));
 }
 
 // Primary step length at distance t (m): fine near the eye, longer far out.
@@ -499,12 +519,13 @@ fn march(m: ptr<function, March>, cam: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f3
     if (t1 <= t0) { return; }
     let sun = globals.sun.xyz;
     let cos_t = dot(rd, sun);
-    let haze = haze_distance(cam);
     let haze_col = haze_color(cos_t);
     var t = t0 + jitter * step_at(t0);
     var taken = 0;
     var skipped = false;
     var backed = false;
+    var tau = 0.0;
+    var ao = 1.0;
     // Long stretches (looking down across the whole band from high up) take longer steps, so
     // the budget lasts to the far end.
     let least = (t1 - t0) / f32(3 * MAX_STEPS);
@@ -540,9 +561,12 @@ fn march(m: ptr<function, March>, cam: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f3
         // Sunlight: three multiple scattering octaves of a two-lobe phase, Beer's law along
         // the light march, a powder term darkening the sunward edges seen from the sun's side,
         // and light diffused through the cloud above (thinner parts glow).
-        let tau = light_depth(p, sun);
-        // Only the upper parts: an underside's light comes from below and the sides.
-        let ao = mix(1.0, exp(-0.1 * occlusion(p)), sat(s.height * 2.0));
+        // The two light reads are the cost: every other sample uses its neighbour's, deep in a
+        // storm cell (dark all through) three of four.
+        if ((taken & select(1, 3, s.core > 0.6 && tau > 20.0)) == 1) {
+            tau = light_depth(p, sun);
+            ao = exp(-0.12 * occlusion(p));
+        }
         var scatter = 0.0;
         var a = 1.0;
         var b = 1.0;
@@ -550,39 +574,39 @@ fn march(m: ptr<function, March>, cam: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f3
         for (var o = 0; o < 3; o++) {
             scatter += a * exp(-tau * b) * phase(cos_t, c);
             a *= 0.5;
-            b *= 0.5;
+            b *= 0.4;
             c *= 0.5;
         }
         let powder = mix(1.0, 1.0 - exp(-s.density * 6.0), 0.6 * sat(0.5 - 0.5 * cos_t));
-        // Deep in dense cloud little light gets through: the cores of storm cells go dark.
-        let diffuse = 0.5 * exp(-0.045 * tau) * mix(0.5, 1.0, ao);
-        // Soft saturation: sunlit tops keep their gradients (powder edges, billows' shade,
-        // occlusion) instead of all clipping to the brightest colour.
-        let energy = scatter * powder * 0.75 + diffuse;
-        let sunlit = 1.0 - exp(-1.5 * energy);
+        // Light diffused through the cloud between: gone deep in dense cloud.
+        let energy = SUNLIT * scatter * powder + DIFFUSED * exp(-DIFFUSED_FALL * tau);
+        // Soft saturation: sunlit tops keep their gradients (powder edges, billows' shade)
+        // instead of all clipping to the brightest colour.
+        let sunlit = 1.0 - exp(-energy);
+        // How deep in shadow the sample is, 0 at the lit edge.
+        let deep = 1.0 - exp(-SHADE_FALL * tau);
         // Ambient: the sky above, the ground below.
         // At sunset the sky's light is warm too, and so is the light off the sea and land
         // under a cloud: the shaded sides and the bases take on the sun's colour.
-        let sky_light = mix(ramp(3.0), globals.sun_color.rgb * 0.5, 0.6 * globals.sun_color.w);
-        let ground_light = mix(ramp(10.0) * 0.6, globals.sun_color.rgb * 0.3, 0.6 * globals.sun_color.w);
-        let ambient = mix(ground_light, sky_light, sat(s.height * 1.4)) * mix(mix(0.5, 0.2, sat(s.darken * 3.0)), 1.0, exp(-0.03 * tau)) * mix(0.35, 1.0, ao);
-        var light = mix(ambient, globals.sun_color.rgb, sunlit) * mix(0.65, 1.0, ao)
-            + globals.sun_color.rgb * min(max(energy - 1.5, 0.0), 1.0) * mix(0.2, 0.6, globals.sun_color.w);
+        let sky_light = mix(ramp(4.0) * SKY_TINT, globals.sun_color.rgb * 0.5, 0.6 * globals.sun_color.w);
+        let ground_light = mix(ramp(14.0) * SKY_TINT, globals.sun_color.rgb * 0.3, 0.6 * globals.sun_color.w);
+        var ambient = mix(ground_light, sky_light, sat(s.height * 1.4) * mix(0.25, 1.0, ao));
+        ambient *= mix(1.0, SHADE_FLOOR, deep);
+        // Dark clouds (storms) only darken where they are in shadow: their lit edges stay as
+        // bright as any cloud's.
+        ambient *= 1.0 - s.darken * deep * (0.5 + 0.5 * s.core);
+        let through = globals.sun_color.rgb
+            * mix(vec3<f32>(1.0), SKY_TINT, deep * (1.0 - globals.sun_color.w));
+        var light = mix(ambient, through, sunlit)
+            + globals.sun_color.rgb * min(max(energy - 1.8, 0.0), 1.0) * mix(0.2, 0.6, globals.sun_color.w);
         // A warm (sunset) colour past 1 would clip channel by channel into white: scale it as a
         // whole.
         if (globals.sun_color.w > 0.0) {
             light /= max(max(light.r, max(light.g, light.b)), 1.0);
         }
-        // Dark clouds (storms) darken further the deeper the light has to go and the deeper in
-        // their body (an anvil's core too, lit from above as it is); thick cloud of any kind
-        // shades a little in its core.
-        light *= max(1.0 - s.darken * (0.8 + 1.3 * sat(tau / 30.0) + 1.2 * s.core), 0.04);
-        light *= 1.0 - 0.3 * s.core * s.core;
         light += globals.flash.rgb + globals.line_color.rgb * line_glow(p);
         // Haze: towards the sunlit cloud colour with distance.
-        if (haze > 0.0) {
-            light = mix(light, haze_col, sat(t / (1.5 * haze)));
-        }
+        light = mix(light, haze_col, haze_amount(cam, p, t));
         let w = (*m).transmittance * (1.0 - step_t);
         (*m).light += light * w;
         (*m).t_sum += t * w;
@@ -673,10 +697,7 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
             // As the marched deck looks there: hazed alike, so the two meet without a seam.
             var c = select(ramp(8.0), mix(ramp(3.0), globals.sun_color.rgb, 0.5 * sun_up), from_above)
                 * (1.0 - globals.deck_field.y);
-            let haze = haze_distance(cam);
-            if (haze > 0.0) {
-                c = mix(c, haze_color(dot(rd, globals.sun.xyz)), sat(f0 / (1.5 * haze)));
-            }
+            c = mix(c, haze_color(dot(rd, globals.sun.xyz)), haze_amount(cam, cam + rd * f0, f0));
             let w = m.transmittance * alpha;
             m.light += c * w;
             m.t_sum += f0 * w;
