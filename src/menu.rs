@@ -52,10 +52,7 @@ impl Plugin for MenuPlugin {
             )
             .add_systems(EguiPrimaryContextPass, menu_ui.run_if(in_state(AppState::Menu)));
         #[cfg(not(target_arch = "wasm32"))]
-        app.add_systems(
-            Update,
-            crate::custom_mission::list::dropped_files.run_if(in_state(AppState::Menu)),
-        );
+        app.add_systems(Update, crate::exchange::dropped_files);
         // `--export-maps <dir>`: write every theater's map picture (the master server's) and exit.
         if let Some(dir) = std::env::args().skip_while(|a| a != "--export-maps").nth(1) {
             app.insert_resource(crate::planner::MapExport::new(dir))

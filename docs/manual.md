@@ -294,6 +294,18 @@ change is saved at once.
   `BRAKES -> ArrowLeft (was: ROLL LEFT)`. **UNDO** beside it puts the bindings back as they were
   before the last binding, *DEFAULT KEYS*, *DEFAULT JOYSTICK* or *CLEAR ALL*.
 
+**Control profiles.** *PROFILE* at the top of the window keeps several complete mappings, say a full
+HOTAS at the desk and a small joystick on the sofa. Pick one in the list to switch to it at once, also
+from the in-flight menu. **NEW** starts a profile as a copy of the one in use, the pencil renames it,
+**DELETE** removes it (after a second click). Whatever you bind is saved in the profile in use. A profile
+holds the axes with their curves, the buttons, the keys and mouse buttons and the VR controller mapping;
+the pages of the MFD panels are kept apart from it.
+
+**EXPORT** writes the profile to a file (`exports/controls` in the game's folder, a download in the
+browser, the clipboard on Android) and **IMPORT** takes one in as a new profile; on the desktop you can
+also drop the file on the window. Joysticks are told apart by the codes the operating system gives their
+buttons and axes, so a profile made on Linux may need rebinding on Windows and the other way round.
+
 ![VR controller mapping](images/controls_vr.png)
 
 **VR controllers.** The last section assigns an action to each controller input. The defaults work like

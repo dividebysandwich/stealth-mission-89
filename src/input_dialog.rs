@@ -5,7 +5,8 @@
 //! key guide's search; Esc or its X clears it). An action a VR button can be set to holding it
 //! keeps every VR input, with their lists narrowed to the matching actions; in VR it types with
 //! the virtual keyboard (`text_entry.rs`). The field takes the keyboard once clicked; until then
-//! a key or a joystick button pressed jumps to the row it is bound to and highlights it.
+//! a key or a joystick button pressed jumps to the row it is bound to and highlights it. The
+//! row over its pages switches between control profiles (`profiles`).
 
 use std::collections::{HashMap, HashSet};
 use stealth_i18n::t;
@@ -24,6 +25,7 @@ use crate::menu::{AMBER, BRIGHT, DIM, GREEN, big_button, icon, icon_text};
 use crate::text_entry::{Charset, virtual_keyboard};
 
 mod panels;
+mod profiles;
 
 #[derive(Resource, Default)]
 pub struct InputDialog {
@@ -37,6 +39,8 @@ pub struct InputDialog {
     /// (`panels::icp_found`).
     icp_assign: Option<(usize, Capture)>,
     status: Option<String>,
+    /// The profile row above the pages.
+    profiles: profiles::ProfileRow,
     /// What is on disk, to save only real changes.
     saved: Option<InputConfig>,
     /// The search field's text.
@@ -76,6 +80,7 @@ impl InputDialog {
         self.search.clear();
         self.jump = None;
         self.undo = None;
+        self.profiles = default();
     }
 
     /// The status of a binding made: what was bound to what, and what lost the input to it.
@@ -936,6 +941,8 @@ pub fn show(
                 }
             }
         });
+        profiles::row(ui, dialog, config, vr);
+        ui.separator();
         if dialog.panels {
             let split = Split::new(ui, "mfd_panels");
             split.body(ui, |ui| panels::page(ui, dialog, config, hotas, screens, &mut start));

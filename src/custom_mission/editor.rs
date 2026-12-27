@@ -522,12 +522,7 @@ fn top_bar(ui: &mut egui::Ui, e: &mut Editor, issues: &[Issue], vr: bool, outcom
             .clicked()
             {
                 e.message = Some(match store::export(&e.mission) {
-                    Ok(store::Exported::File(path)) => (t!("cust-exported", path = path), false),
-                    Ok(store::Exported::Download) => (t!("cust-downloaded").to_string(), false),
-                    Ok(store::Exported::Clipboard(text)) => {
-                        ui.ctx().copy_text(text);
-                        (t!("cust-copied").to_string(), false)
-                    }
+                    Ok(done) => (done.message(ui.ctx()), false),
                     Err(err) => (format!("{err:#}"), true),
                 });
             }

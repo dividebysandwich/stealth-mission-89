@@ -4,6 +4,7 @@ use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 
 use super::{CustomMissionWindow, Tables, dim, editor, preflight, store};
+use crate::exchange;
 use crate::layout::{Split, screen_window};
 use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, icon};
 use crate::mission::MissionData;
@@ -211,12 +212,7 @@ fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData, sett
         }
         Some(Row::Export(m)) => {
             w.message = Some(match store::export(&m) {
-                Ok(store::Exported::File(path)) => (t!("cust-exported", path = path), false),
-                Ok(store::Exported::Download) => (t!("cust-downloaded").to_string(), false),
-                Ok(store::Exported::Clipboard(text)) => {
-                    ui.ctx().copy_text(text);
-                    (t!("cust-copied").to_string(), false)
-                }
+                Ok(done) => (done.message(ui.ctx()), false),
                 Err(e) => (format!("{e:#}"), true),
             });
         }
@@ -248,7 +244,7 @@ enum Row {
 fn start_import(w: &mut CustomMissionWindow) {
     w.message = None;
     #[cfg(target_arch = "wasm32")]
-    if let Err(e) = store::web::upload() {
+    if let Err(e) = exchange::web::upload() {
         w.message = Some((format!("{e:#}"), true));
     }
     #[cfg(target_os = "android")]
@@ -257,9 +253,9 @@ fn start_import(w: &mut CustomMissionWindow) {
     }
     #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
     {
-        let files = store::importable();
+        let files = exchange::importable("");
         if files.is_empty() {
-            let dir = store::export_dir().map_or(String::new(), |d| d.display().to_string());
+            let dir = exchange::export_dir("").map_or(String::new(), |d| d.display().to_string());
             w.message = Some((t!("cust-import-none", path = dir), true));
         } else {
             w.importing = Some(files);
@@ -316,41 +312,10 @@ fn imported(r: anyhow::Result<String>) -> (String, bool) {
     }
 }
 
-/// A file dropped on the game's window (desktop) or uploaded (browser): imported.
+/// Files dropped on the game's window (desktop) or uploaded (browser): imported.
 fn take_imports(w: &mut CustomMissionWindow) {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(text) = store::web::take_upload() {
-        w.message = Some(imported(store::import(&text)));
+    for (_, text) in exchange::take_incoming() {
+        w.message = Some(imported(text.and_then(|t| store::import(&t))));
         w.refresh();
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    for path in std::mem::take(&mut *DROPPED.lock().unwrap()) {
-        w.message = Some(imported(
-            std::fs::read_to_string(&path)
-                .map_err(anyhow::Error::from)
-                .and_then(|t| store::import(&t)),
-        ));
-        w.refresh();
-    }
-}
-
-/// Files dropped on the window since the last frame (`dropped_files`).
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) static DROPPED: std::sync::Mutex<Vec<std::path::PathBuf>> =
-    std::sync::Mutex::new(Vec::new());
-
-/// Bevy's file drops: the JSON files kept for the custom mission window (while it is open).
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn dropped_files(
-    mut events: bevy::prelude::MessageReader<bevy::window::FileDragAndDrop>,
-    w: bevy::prelude::Res<CustomMissionWindow>,
-) {
-    for e in events.read() {
-        if let bevy::window::FileDragAndDrop::DroppedFile { path_buf, .. } = e
-            && w.open
-            && path_buf.extension().is_some_and(|x| x.eq_ignore_ascii_case("json"))
-        {
-            DROPPED.lock().unwrap().push(path_buf.clone());
-        }
     }
 }

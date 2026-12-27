@@ -31,7 +31,9 @@ first start without a `config` folder copies them over; the old files are left w
 | `missions/*.json` | Custom missions made in the mission editor (CUSTOM MISSION) | not yet: needs a Steam Cloud rule for `missions/` |
 | `exports/*.json` | Custom missions exported (EXPORT), and where IMPORT looks for files to read | no: for sharing |
 | `config/prefs.json` | Options and the menu's choices | no: this computer's |
-| `config/input.json` | Key and joystick bindings | no: this computer's devices |
+| `exports/controls/*.json` | Control profiles exported, and where their IMPORT looks | no: for sharing |
+| `config/input.json` | Key and joystick bindings: the control profile in use | no: this computer's devices |
+| `config/profiles/*.json` | The other control profiles | no: this computer's devices |
 | `config/route.json`, `config/loadout.json` | Handed to the game when FLY IN VR restarts it | no |
 | `tacview/*.acmi` | Tacview recordings | no: exports, large |
 | `assets/` (Linux AppImage only) | The game's shaders and data, copied there on every start | no |

@@ -595,6 +595,8 @@ pub struct InputConfig {
     /// A WinWing ViperAce ICP plugged in shows the flown aircraft's DED, or the campaign's
     /// status (`viper::mirror`).
     pub icp_ded: bool,
+    /// The control profile's name (`control_profiles`); empty: the default one.
+    pub profile: String,
     /// Mapping version (`migrate`); files from before the versions read 0.
     #[serde(default)]
     pub version: u32,
@@ -630,6 +632,7 @@ impl Default for InputConfig {
             cleared_defaults: Vec::new(),
             ffb_strength: 0.8,
             icp_ded: true,
+            profile: String::new(),
             version: VERSION,
         }
     }
@@ -644,6 +647,17 @@ impl InputConfig {
             warn!("saving {FILE}: {e}");
         }
         c
+    }
+
+    /// A mapping from its JSON (a control profile's), brought up to date.
+    pub fn from_json(text: &str) -> anyhow::Result<Self> {
+        // Every field has a default: anything else's JSON would read as the default mapping.
+        let v: serde_json::Value = serde_json::from_str(text)?;
+        let mapping = ["axes", "buttons", "keys"].iter().all(|k| v[k].is_array());
+        anyhow::ensure!(mapping, "not a control profile");
+        let mut c: Self = serde_json::from_value(v)?;
+        c.migrate();
+        Ok(c)
     }
 
     /// Brings an older saved mapping up to date; true if it changed. Every version: new actions
