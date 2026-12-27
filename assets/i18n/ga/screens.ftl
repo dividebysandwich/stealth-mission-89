@@ -66,6 +66,7 @@ saves-none = Gan misean sábháilte
 saves-line = { $theater }  -  { $aircraft }  -  am misin { $time }
 saves-saved-at = Sábháilte { $date }
 saves-unreadable = Sábháil ólégtha (leagan eile)
+saves-old-map = Sábháladh an misean seo ar sheanléarscáil an cheantair chogaidh, a bhí níos lú, agus ní féidir é a eitilt ar an gceann nua
 saves-delete =
     .facts = Scrios an tsábháil seo
 saves-rename =

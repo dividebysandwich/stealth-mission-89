@@ -65,6 +65,7 @@ saves-none = Tidak ada misi tersimpan
 saves-line = { $theater }  -  { $aircraft }  -  waktu misi { $time }
 saves-saved-at = Disimpan { $date }
 saves-unreadable = Simpanan tidak terbaca (versi lain)
+saves-old-map = Misi ini disimpan di peta lama medan perang yang lebih kecil dan tidak bisa diterbangkan di peta baru
 saves-delete =
     .facts = Hapus simpanan ini
 saves-rename =

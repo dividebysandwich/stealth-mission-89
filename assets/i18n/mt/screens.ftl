@@ -66,6 +66,7 @@ saves-none = L-ebda missjoni maħżuna
 saves-line = { $theater }  -  { $aircraft }  -  ħin tal-missjoni { $time }
 saves-saved-at = Maħżun { $date }
 saves-unreadable = Ħażna li ma tinqarax (verżjoni oħra)
+saves-old-map = Din il-missjoni ġiet issejvjata fuq il-mappa l-antika u iżgħar tat-teatru u ma tistax tittajjar fuq il-ġdida
 saves-delete =
     .facts = Ħassar din il-ħażna
 saves-rename =

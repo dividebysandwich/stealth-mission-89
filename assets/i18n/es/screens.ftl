@@ -65,6 +65,7 @@ saves-none = No hay misiones guardadas
 saves-line = { $theater }  -  { $aircraft }  -  tiempo de misión { $time }
 saves-saved-at = Guardada el { $date }
 saves-unreadable = Partida guardada ilegible (otra versión)
+saves-old-map = Esta misión se guardó en el mapa antiguo del teatro, más pequeño, y no se puede volar en el nuevo
 saves-delete =
     .facts = Eliminar esta partida guardada
 saves-rename =

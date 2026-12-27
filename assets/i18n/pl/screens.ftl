@@ -66,6 +66,7 @@ saves-none = Brak zapisanych misji
 saves-line = { $theater }  -  { $aircraft }  -  czas misji { $time }
 saves-saved-at = Zapisano { $date }
 saves-unreadable = Nieczytelny zapis (inna wersja)
+saves-old-map = Tę misję zapisano na starej, mniejszej mapie teatru i nie można jej lecieć na nowej
 saves-delete =
     .facts = Usunąć ten zapis
 saves-rename =

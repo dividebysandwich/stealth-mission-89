@@ -66,6 +66,7 @@ saves-none = Salvestatud missioone pole
 saves-line = { $theater }  -  { $aircraft }  -  missiooni aeg { $time }
 saves-saved-at = Salvestatud { $date }
 saves-unreadable = Loetamatu salvestus (teine versioon)
+saves-old-map = See missioon salvestati sõjatandri vanal, väiksemal kaardil ja seda ei saa uuel lennata
 saves-delete =
     .facts = Kustuta see salvestus
 saves-rename =

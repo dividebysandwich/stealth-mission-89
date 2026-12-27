@@ -65,6 +65,7 @@ saves-none = 没有已保存的任务
 saves-line = { $theater }  -  { $aircraft }  -  任务时间 { $time }
 saves-saved-at = 保存于 { $date }
 saves-unreadable = 存档无法读取（其他版本）
+saves-old-map = 此任务保存在战区旧的较小地图上，无法在新地图上继续
 saves-delete =
     .facts = 删除此存档
 saves-rename =

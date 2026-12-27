@@ -66,6 +66,7 @@ saves-none = Nema spremljenih misija
 saves-line = { $theater }  -  { $aircraft }  -  vrijeme misije { $time }
 saves-saved-at = Spremljeno { $date }
 saves-unreadable = Nečitljiv spremak (druga verzija)
+saves-old-map = Ova misija spremljena je na staroj, manjoj karti bojišta i ne može se letjeti na novoj
 saves-delete =
     .facts = Izbriši ovaj spremak
 saves-rename =

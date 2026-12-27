@@ -66,6 +66,7 @@ saves-none = Žádné uložené mise
 saves-line = { $theater }  -  { $aircraft }  -  čas mise { $time }
 saves-saved-at = Uloženo { $date }
 saves-unreadable = Nečitelné uložení (jiná verze)
+saves-old-map = Tato mise byla uložena na staré, menší mapě bojiště a na nové ji nelze letět
 saves-delete =
     .facts = Smazat toto uložení
 saves-rename =

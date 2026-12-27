@@ -66,6 +66,7 @@ saves-none = セーブ済みのミッションはありません
 saves-line = { $theater }  -  { $aircraft }  -  ミッション時間 { $time }
 saves-saved-at = 保存日時 { $date }
 saves-unreadable = 読み込めないセーブ（別バージョン）
+saves-old-map = このミッションは以前の小さいマップで保存されたため、新しいマップでは飛行できません
 saves-delete =
     .facts = このセーブを削除
 saves-rename =

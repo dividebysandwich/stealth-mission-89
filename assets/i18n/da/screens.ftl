@@ -66,6 +66,7 @@ saves-none = Ingen gemte missioner
 saves-line = { $theater }  -  { $aircraft }  -  missionstid { $time }
 saves-saved-at = Gemt { $date }
 saves-unreadable = Ulæseligt gemt spil (en anden version)
+saves-old-map = Missionen blev gemt på krigsskuepladsens gamle, mindre kort og kan ikke flyves på det nye
 saves-delete =
     .facts = Slet dette gemte spil
 saves-rename =

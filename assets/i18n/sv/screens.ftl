@@ -66,6 +66,7 @@ saves-none = Inga sparade uppdrag
 saves-line = { $theater }  -  { $aircraft }  -  uppdragstid { $time }
 saves-saved-at = Sparad { $date }
 saves-unreadable = Oläsbar sparfil (annan version)
+saves-old-map = Uppdraget sparades på krigsskådeplatsens gamla, mindre karta och kan inte flygas på den nya
 saves-delete =
     .facts = Ta bort denna sparfil
 saves-rename =

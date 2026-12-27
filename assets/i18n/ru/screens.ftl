@@ -65,6 +65,7 @@ saves-none = Нет сохранённых миссий
 saves-line = { $theater }  -  { $aircraft }  -  время миссии { $time }
 saves-saved-at = Сохранено: { $date }
 saves-unreadable = Сохранение не читается (другая версия)
+saves-old-map = Эта миссия сохранена на старой, меньшей карте театра, и на новой её нельзя продолжить
 saves-delete =
     .facts = Удалить это сохранение
 saves-rename =

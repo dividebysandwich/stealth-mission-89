@@ -65,6 +65,7 @@ saves-none = 저장된 임무 없음
 saves-line = { $theater }  -  { $aircraft }  -  임무 시간 { $time }
 saves-saved-at = 저장: { $date }
 saves-unreadable = 읽을 수 없는 저장 파일 (다른 버전)
+saves-old-map = 이 임무는 이전의 작은 지도에서 저장되어 새 지도에서 비행할 수 없습니다
 saves-delete =
     .facts = 이 저장 파일 삭제
 saves-rename =

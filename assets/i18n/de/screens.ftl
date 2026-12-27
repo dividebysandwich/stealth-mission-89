@@ -66,6 +66,7 @@ saves-none = Keine gespeicherten Missionen
 saves-line = { $theater }  -  { $aircraft }  -  Missionszeit { $time }
 saves-saved-at = Gespeichert am { $date }
 saves-unreadable = Unlesbarer Spielstand (andere Version)
+saves-old-map = Diese Mission wurde auf der alten, kleineren Karte des Kriegsschauplatzes gespeichert und kann auf der neuen nicht geflogen werden
 saves-delete =
     .facts = Diesen Spielstand löschen
 saves-rename =

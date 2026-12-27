@@ -70,6 +70,7 @@ saves-none = No saved missions
 saves-line = { $theater }  -  { $aircraft }  -  mission time { $time }
 saves-saved-at = Saved { $date }
 saves-unreadable = Unreadable save (another version)
+saves-old-map = This mission was saved on the theater's old, smaller map and can't be flown on the new one
 saves-delete =
     .facts = Delete this save
 saves-rename =

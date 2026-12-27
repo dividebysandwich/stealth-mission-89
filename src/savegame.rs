@@ -70,7 +70,8 @@ impl Plugin for SaveGamePlugin {
 /// The store directory of the saves.
 const DIR: &str = "saves";
 
-/// The saves' format; a save of another one is listed as unreadable.
+/// The saves' format; a save of another one is listed as unreadable. A field added to anything a
+/// save holds needs a serde default, not a new version (test `old_saves_still_read`).
 const VERSION: u32 = 1;
 
 /// What the list of saves shows.
@@ -191,8 +192,20 @@ fn read(name: &str) -> anyhow::Result<SavedFlight> {
     let key = key(name);
     let text =
         stealth_host::store::read(&key)?.ok_or_else(|| anyhow::anyhow!("the save is gone"))?;
-    let mut save: SavedFlight = serde_json::from_str(&text)?;
+    from_text(&text)
+}
+
+/// A save's file, brought up to this version of the game.
+fn from_text(text: &str) -> anyhow::Result<SavedFlight> {
+    let mut save: SavedFlight = serde_json::from_str(text)?;
     anyhow::ensure!(save.summary.version == VERSION, "a save of another version of the game");
+    // Saved before the theater was drawn at its true size: nothing in it is where it was.
+    let code = &save.mission.theater_code;
+    anyhow::ensure!(
+        save.mission.world.span == stealth_formats::theater_span(code),
+        "{}",
+        t!("saves-old-map")
+    );
     // Saved before the Retro F-117: an F-117A without the real one's limits is that.
     if save.summary.aircraft == AircraftKind::F117
         && save.mission.settings.plane != stealth_mission::Plane::Lockheed
@@ -826,6 +839,37 @@ mod tests {
         assert_eq!(old.summary.name, None);
         save.summary.name = Some(String::new());
         assert_eq!(save.summary.display_title(), save.summary.title);
+    }
+
+    /// Saves written by the games of 2026-10-30 (0.8.0) and 2026-12-07 (90 s into a strike) still
+    /// read: whatever a save holds got since then has a default. One from before the theater
+    /// grew says so.
+    #[test]
+    fn old_saves_still_read() {
+        let october = include_str!("../tests/saves/2026-10-30.json");
+        let december = include_str!("../tests/saves/2026-12-07.json");
+        for old in [october, december] {
+            let save = from_text(old).expect("the old save");
+            assert_eq!(save.mission.theater_code.to_ascii_lowercase(), "central_europe");
+            assert!(!save.sim.objects().is_empty() && !save.record.samples.is_empty());
+            // It flies on with this game's aircraft and weapons.
+            let tables = stealth_host::theater::sim_tables().expect("sim tables");
+            let fresh = Sim::with_options(&tables, &save.mission, save.sim.opts.clone());
+            let mut sim = save.sim;
+            assert!(sim.aircraft_types.len() < fresh.aircraft_types.len());
+            sim.keep_relief_of(&fresh);
+            sim.keep_tables_of(&fresh);
+            assert_eq!(sim.aircraft_types.len(), fresh.aircraft_types.len());
+            let idle = stealth_sim::types::PlayerState { fuel: 9000, ..default() };
+            for _ in 0..15 * 60 {
+                sim.step(&idle, 15);
+            }
+            let code = |c: &str| format!("\"theater_code\":\"{c}\"");
+            let small = old.replace(&code("central_europe"), &code("ukraine"));
+            assert_ne!(small, old);
+            let error = from_text(&small).err().expect("a save on the old map").to_string();
+            assert_eq!(error, t!("saves-old-map"));
+        }
     }
 
     #[test]

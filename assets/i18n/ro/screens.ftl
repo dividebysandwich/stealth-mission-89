@@ -66,6 +66,7 @@ saves-none = Nicio misiune salvată
 saves-line = { $theater }  -  { $aircraft }  -  durata misiunii { $time }
 saves-saved-at = Salvat { $date }
 saves-unreadable = Salvare ilizibilă (altă versiune)
+saves-old-map = Această misiune a fost salvată pe harta veche, mai mică, a teatrului și nu poate fi zburată pe cea nouă
 saves-delete =
     .facts = Șterge această salvare
 saves-rename =

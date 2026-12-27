@@ -66,6 +66,7 @@ saves-none = Ni shranjenih misij
 saves-line = { $theater }  -  { $aircraft }  -  čas misije { $time }
 saves-saved-at = Shranjeno { $date }
 saves-unreadable = Neberljiv zapis (druga različica)
+saves-old-map = Ta misija je bila shranjena na starem, manjšem zemljevidu bojišča in je na novem ni mogoče leteti
 saves-delete =
     .facts = Izbriši ta zapis
 saves-rename =

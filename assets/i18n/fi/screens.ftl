@@ -66,6 +66,7 @@ saves-none = Ei tallennettuja tehtäviä
 saves-line = { $theater }  -  { $aircraft }  -  tehtävän aika { $time }
 saves-saved-at = Tallennettu { $date }
 saves-unreadable = Lukukelvoton tallennus (toinen versio)
+saves-old-map = Tehtävä tallennettiin sotanäyttämön vanhalla, pienemmällä kartalla, eikä sitä voi lentää uudella
 saves-delete =
     .facts = Poista tämä tallennus
 saves-rename =

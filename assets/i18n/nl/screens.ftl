@@ -65,6 +65,7 @@ saves-none = Geen opgeslagen missies
 saves-line = { $theater }  -  { $aircraft }  -  missietijd { $time }
 saves-saved-at = Opgeslagen { $date }
 saves-unreadable = Onleesbare save (andere versie)
+saves-old-map = Deze missie is opgeslagen op de oude, kleinere kaart van het strijdtoneel en kan niet op de nieuwe worden gevlogen
 saves-delete =
     .facts = Deze save verwijderen
 saves-rename =

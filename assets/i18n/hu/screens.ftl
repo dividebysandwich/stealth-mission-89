@@ -66,6 +66,7 @@ saves-none = Nincs mentett küldetés
 saves-line = { $theater }  -  { $aircraft }  -  küldetési idő { $time }
 saves-saved-at = Mentve: { $date }
 saves-unreadable = Olvashatatlan mentés (másik verzió)
+saves-old-map = Ezt a küldetést a hadszíntér régi, kisebb térképén mentették, az újon nem repülhető
 saves-delete =
     .facts = A mentés törlése
 saves-rename =

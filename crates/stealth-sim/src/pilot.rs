@@ -120,6 +120,7 @@ pub struct Pilot {
     #[serde(default)]
     pub(crate) rounds: Vec<Bullet>,
     #[serde(default)]
+    #[serde(deserialize_with = "crate::padded")]
     pub(crate) missiles: [Projectile; PILOT_SLOTS],
     /// His last report from the flight model (used again when none comes this frame).
     #[serde(default)]

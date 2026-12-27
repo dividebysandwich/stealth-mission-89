@@ -63,7 +63,10 @@ pub enum HudMode {
     Gnd,
 }
 
+/// Kept in saved missions: what a save from before a field was added does not have is at its
+/// default.
 #[derive(Resource, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct HudState {
     pub mode: HudMode,
     /// V: 0 = tapes, 1 = boxed digits, 2 = boxed digits + heading box.

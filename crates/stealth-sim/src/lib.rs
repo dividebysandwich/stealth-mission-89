@@ -127,6 +127,35 @@ fn no_objects(n: &usize) -> bool {
     *n == 0
 }
 
+/// An array that got longer since it was saved: what the save does not have at its end is empty.
+pub(crate) fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default + Copy,
+{
+    struct Padded<T, const N: usize>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de> + Default + Copy, const N: usize> serde::de::Visitor<'de>
+        for Padded<T, N>
+    {
+        type Value = [T; N];
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(f, "an array of at most {N}")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut a: A) -> Result<[T; N], A::Error> {
+            let mut out = [T::default(); N];
+            for slot in &mut out {
+                let Some(v) = a.next_element()? else { break };
+                *slot = v;
+            }
+            Ok(out)
+        }
+    }
+    // (As serde reads any array: the other formats' bytes stay the same.)
+    d.deserialize_tuple(N, Padded(std::marker::PhantomData))
+}
+
 /// The complete simulation state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Sim {
@@ -251,6 +280,7 @@ pub struct Sim {
     /// A single mission's SEAD package still to take off ([`sead`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) sead: Option<sead::SeadPackage>,
+    #[serde(deserialize_with = "padded")]
     pub(crate) proj: [Projectile; N_PROJ],
     pub(crate) bullets: Vec<Bullet>,
     /// Number of player gun-round slots (enemy rounds follow them).
@@ -1515,6 +1545,20 @@ impl Sim {
         }
         self.levelled.clear();
         self.level_structures();
+    }
+
+    /// A state saved by an older game takes the tables of types (threats, aircraft, missiles,
+    /// weapons) of a sim made for the same mission: they only ever got longer. The aircraft
+    /// types keep their kills.
+    pub fn keep_tables_of(&mut self, fresh: &Sim) {
+        self.threats.clone_from(&fresh.threats);
+        self.missile_types.clone_from(&fresh.missile_types);
+        self.weapon_types.clone_from(&fresh.weapon_types);
+        self.compat.clone_from(&fresh.compat);
+        let saved = std::mem::replace(&mut self.aircraft_types, fresh.aircraft_types.clone());
+        for (t, old) in self.aircraft_types.iter_mut().zip(saved) {
+            t.kills = old.kills;
+        }
     }
 
     pub fn flights(&self) -> &[FlightUnit] {

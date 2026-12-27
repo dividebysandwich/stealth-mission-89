@@ -66,6 +66,7 @@ saves-none = Išsaugotų misijų nėra
 saves-line = { $theater }  -  { $aircraft }  -  misijos laikas { $time }
 saves-saved-at = Išsaugota { $date }
 saves-unreadable = Neperskaitomas išsaugojimas (kita versija)
+saves-old-map = Ši misija įrašyta senajame, mažesniame karo veiksmų teatro žemėlapyje, todėl naujajame jos skristi negalima
 saves-delete =
     .facts = Ištrinti šį išsaugojimą
 saves-rename =

@@ -669,6 +669,7 @@ impl Combat {
     /// its mission logic chose last is no news.
     pub fn restore(&mut self, mut sim: Sim, record: crate::recorder::FlightRecord) {
         sim.keep_relief_of(&self.sim);
+        sim.keep_tables_of(&self.sim);
         self.prev_flights = sim.flights().to_vec();
         self.prev_fine = fines(&sim);
         self.prev_proj = *sim.projectiles();
