@@ -6,6 +6,7 @@
 //! of this frame, so updating and drawing overlap as with Bevy's pipelined rendering.
 //! Only the palette world is drawn so far (no cockpit, clouds, dots or effects).
 
+mod cloud_cover;
 mod controllers;
 mod egl;
 mod extract;

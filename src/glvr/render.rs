@@ -4,6 +4,7 @@
 //! invalidated at the end. That one pass a frame, straight into the runtime's image, is what
 //! Valve's density map layers foveate where the eyes look.
 
+use super::cloud_cover::{CloudCover, LEAST_SIZE};
 use super::extract::{
     Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, Offscreen,
 };
@@ -66,7 +67,8 @@ const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
 const CLOUD_UNITS: [u32; 3] = [6, 7, 8];
 
 pub(super) type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
-type MultisampleMultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
+pub(super) type MultisampleMultiviewFn =
+    unsafe extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
 type ClipControlFn = unsafe extern "system" fn(u32, u32);
 
 struct GpuMesh {
@@ -77,6 +79,8 @@ struct GpuMesh {
     mode: u32,
     /// Carries a colour per vertex (batched dot lights).
     colours: bool,
+    /// The sides of the box round its vertices.
+    size: Vec3,
 }
 
 /// A shader program and its uniforms (those it lacks are None).
@@ -406,6 +410,17 @@ fn timers_wanted() -> bool {
     std::env::var("SM89_GL_TIMER").is_ok_and(|v| v == "1")
 }
 
+/// The clouds' march's target: colour, distance and depth (closed where the cockpit hides them),
+/// the framebuffer, the size.
+#[derive(Clone, Copy)]
+struct CloudTarget {
+    colour: glow::Texture,
+    distance: glow::Texture,
+    depth: glow::Texture,
+    fb: glow::Framebuffer,
+    size: (u32, u32),
+}
+
 pub struct Renderer {
     pub gl: glow::Context,
     /// The world's programs for both eyes, and for the offscreen views.
@@ -423,10 +438,11 @@ pub struct Renderer {
     cloud_vao: glow::VertexArray,
     /// Their shapes, light and noise, made with the first clouds; which light each slot holds.
     cloud_textures: Option<([glow::Texture; 3], [u32; library::SLOTS])>,
-    /// The march's target (both eyes' layers: colour, distance; its size) and the composite's
-    /// program.
-    cloud_target: Option<(glow::Texture, glow::Texture, glow::Framebuffer, (u32, u32))>,
+    /// The march's target (both eyes' layers) and the composite's program.
+    cloud_target: Option<CloudTarget>,
     cloud_composite: Program,
+    /// What the cockpit hides of them.
+    cloud_cover: CloudCover,
     /// The goggles' tube's optics over the eyes' images (goggles.rs).
     goggles: super::goggles::GogglesPass,
     /// World units per view unit of the eyes the clouds were marched for.
@@ -465,6 +481,7 @@ fn dev_source(shader: &str) -> std::borrow::Cow<'_, str> {
     let name = match shader {
         PALETTE_SHADER => "palette.glsl",
         CLOUDS_SHADER => "clouds.glsl",
+        super::cloud_cover::SHADER => "cloud_cover.glsl",
         _ => return shader.into(),
     };
     let file = std::env::var_os("SM89_GL_SHADERS").map(|dir| std::path::Path::new(&dir).join(name));
@@ -604,6 +621,37 @@ pub fn inside(planes: &[Vec4; 5], t: &GlobalTransform, aabb: &Aabb) -> bool {
     })
 }
 
+/// The second longest side of a box with sides `size` as `model` scales it.
+fn second_side(size: Vec3, model: &Mat4) -> f32 {
+    let scale = |k: usize| model.col(k).truncate().length();
+    let mut sides = [size.x * scale(0), size.y * scale(1), size.z * scale(2)];
+    sides.sort_by(f32::total_cmp);
+    sides[1]
+}
+
+/// Words of a cloud in `Clouds::volumes` (its box's corners in the first and fifth to seventh).
+const CLOUD_WORDS: usize = 4 * bevy_fast_clouds::render::VOLUME_TEXELS;
+
+/// The clouds whose box reaches into the view of either eye, however little of it, in their order
+/// (those outside, then those around the eye), and the two batches. None: no cloud in view.
+fn clouds_in_view(c: &Clouds, eyes: &[EyeView]) -> Option<(Vec<u32>, [(u32, u32); 2])> {
+    let views: Vec<[Vec4; 5]> = eyes.iter().map(|e| planes(e.view_proj)).collect();
+    let mut out = Vec::with_capacity(c.volumes.len());
+    let batches = c.batches.map(|(first, count)| {
+        let start = out.len() / CLOUD_WORDS;
+        let words = first as usize * CLOUD_WORDS..(first + count) as usize * CLOUD_WORDS;
+        for v in c.volumes[words].chunks_exact(CLOUD_WORDS) {
+            let at = |k: usize| Vec3::from_array(std::array::from_fn(|i| f32::from_bits(v[k + i])));
+            let aabb = Aabb::from_min_max(at(0), at(4));
+            if views.iter().any(|f| inside(f, &GlobalTransform::IDENTITY, &aabb)) {
+                out.extend_from_slice(v);
+            }
+        }
+        (start as u32, (out.len() / CLOUD_WORDS - start) as u32)
+    });
+    (!out.is_empty()).then_some((out, batches))
+}
+
 impl Renderer {
     pub fn new(
         gl: glow::Context,
@@ -648,6 +696,7 @@ impl Renderer {
         let glass = compile(&gl, GLASS_SHADER, "")?;
         let egui = Self::egui_setup(&gl)?;
         let cloud_composite = compile(&gl, CLOUDS_SHADER, "#define COMPOSITE")?;
+        let cloud_cover = CloudCover::new(&gl)?;
         let goggles = super::goggles::GogglesPass::new(&gl)?;
         // SAFETY: the context is current.
         let (cloud_buffers, cloud_vao) =
@@ -675,6 +724,7 @@ impl Renderer {
             cloud_buffers,
             cloud_vao,
             cloud_textures: None,
+            cloud_cover,
             cloud_target: None,
             cloud_composite,
             goggles,
@@ -733,6 +783,10 @@ impl Renderer {
 
     fn upload(gl: &glow::Context, mesh: &MeshData) -> Option<GpuMesh> {
         let positions = &mesh.positions;
+        let corner = |least: fn(Vec3, Vec3) -> Vec3| {
+            positions.iter().map(|p| Vec3::from_array(*p)).reduce(least).unwrap_or_default()
+        };
+        let size = corner(Vec3::max) - corner(Vec3::min);
         let mode = match mesh.topology {
             PrimitiveTopology::TriangleList => glow::TRIANGLES,
             PrimitiveTopology::TriangleStrip => glow::TRIANGLE_STRIP,
@@ -815,7 +869,15 @@ impl Renderer {
                 None => (positions.len() as i32, None),
             };
             gl.bind_vertex_array(None);
-            Some(GpuMesh { vao, buffers, count, indexed, mode, colours: mesh.colours.is_some() })
+            Some(GpuMesh {
+                vao,
+                buffers,
+                count,
+                indexed,
+                mode,
+                colours: mesh.colours.is_some(),
+                size,
+            })
         }
     }
 
@@ -1162,7 +1224,7 @@ impl Renderer {
         // The clouds' march first, at reduced resolution, into its own target; composited in
         // the eyes' pass (one pass: switching targets within it would split it).
         let clouds = match &list.volumetric {
-            Some(c) => self.march_clouds(c, &eyes, size, &mut stats)?,
+            Some(c) => self.march_clouds(c, &list.lit, &eyes, size, &mut stats)?,
             None => false,
         };
         let programs = [&self.lit, &self.glass, &self.cloud_composite];
@@ -1262,6 +1324,7 @@ impl Renderer {
             gl.depth_mask(true);
             gl.bind_vertex_array(None);
             gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
+            gl.depth_func(glow::GREATER);
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
         }
         // The goggles' optics over their tube (it also sets back the alpha the cockpit left
@@ -1903,6 +1966,7 @@ impl Renderer {
     fn march_clouds(
         &mut self,
         c: &Clouds,
+        cockpit: &[LitItem],
         eyes: &[EyeView],
         size: (u32, u32),
         stats: &mut Stats,
@@ -1910,18 +1974,20 @@ impl Renderer {
         if !self.cloud_textures(c)? {
             return Ok(false);
         }
+        let Some((volumes, batches)) = clouds_in_view(c, eyes) else { return Ok(false) };
         let small = (size.0.div_ceil(c.scale), size.1.div_ceil(c.scale));
         self.cloud_scale = eyes.first().map_or(1.0, |e| e.scale);
         self.cloud_goggles = c.goggles;
         self.cloud_smooth = !c.dither;
-        if self.cloud_target.is_none_or(|t| t.3 != small) {
+        if self.cloud_target.is_none_or(|t| t.size != small) {
             let gl = &self.gl;
             // SAFETY: the context is current; the objects are this renderer's.
             unsafe {
-                if let Some((a, b, fb, _)) = self.cloud_target.take() {
-                    gl.delete_texture(a);
-                    gl.delete_texture(b);
-                    gl.delete_framebuffer(fb);
+                if let Some(t) = self.cloud_target.take() {
+                    for t in [t.colour, t.distance, t.depth] {
+                        gl.delete_texture(t);
+                    }
+                    gl.delete_framebuffer(t.fb);
                 }
                 let layered = |format: u32, filter: u32| -> Result<glow::Texture, String> {
                     let t = gl.create_texture()?;
@@ -1947,8 +2013,10 @@ impl Renderer {
                 // Colour upsampled smoothly; the distance nearest (never blended across edges).
                 let colour = layered(glow::RGBA16F, glow::LINEAR)?;
                 let distance = layered(glow::R32F, glow::NEAREST)?;
+                let depth = layered(glow::DEPTH_COMPONENT16, glow::NEAREST)?;
                 let fb = gl.create_framebuffer()?;
                 gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fb));
+                (self.multiview)(glow::FRAMEBUFFER, glow::DEPTH_ATTACHMENT, depth.0.get(), 0, 0, 2);
                 (self.multiview)(
                     glow::FRAMEBUFFER,
                     glow::COLOR_ATTACHMENT0,
@@ -1972,17 +2040,22 @@ impl Renderer {
                 if !complete {
                     return Err("OpenGL can't draw the clouds' target".into());
                 }
-                self.cloud_target = Some((colour, distance, fb, small));
+                self.cloud_target = Some(CloudTarget { colour, distance, depth, fb, size: small });
             }
         }
-        let fb = self.cloud_target.expect("the clouds' target").2;
+        let cover = self.cloud_cover.on();
+        if cover {
+            self.cover_clouds(cockpit, eyes, small, stats)?;
+        }
+        let fb = self.cloud_target.expect("the clouds' target").fb;
         // SAFETY: the context is current.
         unsafe {
             let gl = &self.gl;
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fb));
             gl.viewport(0, 0, small.0 as i32, small.1 as i32);
-            gl.disable(glow::DEPTH_TEST);
-            gl.depth_mask(false);
+            gl.enable(glow::DEPTH_TEST);
+            gl.depth_mask(true);
+            gl.clear_buffer_f32_slice(glow::DEPTH, 0, &[0.0]);
             gl.clear_buffer_f32_slice(glow::COLOR, 0, &[0.0; 4]);
             gl.clear_buffer_f32_slice(glow::COLOR, 1, &[65504.0; 4]);
             gl.enable(glow::BLEND);
@@ -1991,10 +2064,21 @@ impl Renderer {
             gl.blend_func_draw_buffer(1, glow::ONE, glow::ONE);
             gl.blend_equation_draw_buffer(1, glow::MIN);
         }
-        self.draw_clouds(c, eyes, small, stats);
+        if cover {
+            self.cloud_cover.close(&self.gl, self.cloud_vao);
+            stats.draws += 1;
+        }
+        // SAFETY: the context is current.
+        // (Equal passes: far clouds' depths round to 0, what the open pixels hold.)
+        unsafe {
+            self.gl.depth_mask(false);
+            self.gl.depth_func(glow::GEQUAL);
+        }
+        self.draw_clouds(c, &volumes, batches, eyes, small, stats);
         // SAFETY: the context is current.
         unsafe {
             let gl = &self.gl;
+            gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
             gl.blend_equation(glow::FUNC_ADD);
             gl.disable(glow::BLEND);
             gl.enable(glow::DEPTH_TEST);
@@ -2003,10 +2087,50 @@ impl Renderer {
         Ok(true)
     }
 
+    /// Draws the cockpit's larger opaque parts into the mask of what they hide of the clouds
+    /// (`CloudCover`), `size` big.
+    fn cover_clouds(
+        &mut self,
+        cockpit: &[LitItem],
+        eyes: &[EyeView],
+        size: (u32, u32),
+        stats: &mut Stats,
+    ) -> Result<(), String> {
+        self.cloud_cover.begin(&self.gl, self.multiview, self.multisample, size)?;
+        let p = self.cloud_cover.program();
+        self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
+        let least = LEAST_SIZE * eyes.first().map_or(1.0, |e| e.scale);
+        // (16: alpha tested, may have holes. A texture still on its way: not drawn, `draw_lit`.)
+        let hides = |i: &&LitItem| {
+            !i.blend
+                && i.flags & (ON_TOP | 16) == 0
+                && self.meshes.get(&i.mesh).is_some_and(|m| second_side(m.size, &i.model) > least)
+                && i.base_texture.is_none_or(|t| self.textures.contains_key(&t))
+        };
+        for item in cockpit.iter().filter(hides) {
+            let Some(m) = self.bind_mesh(item.mesh) else { continue };
+            // SAFETY: the context is current; the program is the mask's.
+            unsafe {
+                let model = item.model.to_cols_array();
+                self.gl.uniform_matrix_4_f32_slice(p.model.as_ref(), false, &model);
+                if item.double_sided {
+                    self.gl.disable(glow::CULL_FACE);
+                }
+            }
+            self.submit(m);
+            stats.draws += 1;
+            if item.double_sided {
+                // SAFETY: the context is current.
+                unsafe { self.gl.enable(glow::CULL_FACE) };
+            }
+        }
+        Ok(())
+    }
+
     /// The clouds over the eyes' image (the framebuffer bound): their distance as the depth,
     /// tested (nearer geometry hides them), written where they are nearly opaque.
     fn composite_clouds(&self) {
-        let Some((colour, distance, _, _)) = self.cloud_target else { return };
+        let Some(CloudTarget { colour, distance, .. }) = self.cloud_target else { return };
         let p = &self.cloud_composite;
         let gl = &self.gl;
         // SAFETY: the context is current; the objects are this renderer's.
@@ -2048,7 +2172,15 @@ impl Renderer {
     }
 
     /// The clouds' boxes (`march_clouds`).
-    fn draw_clouds(&self, c: &Clouds, eyes: &[EyeView], size: (u32, u32), stats: &mut Stats) {
+    fn draw_clouds(
+        &self,
+        c: &Clouds,
+        volumes: &[u32],
+        batches: [(u32, u32); 2],
+        eyes: &[EyeView],
+        size: (u32, u32),
+        stats: &mut Stats,
+    ) {
         let gl = &self.gl;
         let as_bytes = |v: &[f32]| {
             // SAFETY: plain floats.
@@ -2064,11 +2196,7 @@ impl Renderer {
             gl.buffer_data_u8_slice(glow::UNIFORM_BUFFER, as_bytes(&c.globals), glow::STREAM_DRAW);
             gl.bind_buffer_base(glow::UNIFORM_BUFFER, 1, Some(self.cloud_buffers[0]));
             gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(self.cloud_buffers[1]));
-            gl.buffer_data_u8_slice(
-                glow::SHADER_STORAGE_BUFFER,
-                words(&c.volumes),
-                glow::STREAM_DRAW,
-            );
+            gl.buffer_data_u8_slice(glow::SHADER_STORAGE_BUFFER, words(volumes), glow::STREAM_DRAW);
             gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, Some(self.cloud_buffers[1]));
             gl.bind_vertex_array(Some(self.cloud_vao));
             gl.enable(glow::CULL_FACE);
@@ -2103,7 +2231,7 @@ impl Renderer {
         };
         self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
         self.bind_cloud_textures(p);
-        for (batch, &(first, count)) in c.batches.iter().enumerate() {
+        for (batch, &(first, count)) in batches.iter().enumerate() {
             if count == 0 {
                 continue;
             }
@@ -2332,5 +2460,70 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe { gl.enable(glow::CULL_FACE) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A cloud 100 m across at each of `at`, seen from the origin along -z.
+    fn clouds(at: &[Vec3]) -> Clouds {
+        let volumes = at.iter().flat_map(|p| {
+            let mut v = [0u32; CLOUD_WORDS];
+            for i in 0..3 {
+                v[i] = (p[i] - 50.0).to_bits();
+                v[4 + i] = (p[i] + 50.0).to_bits();
+            }
+            v
+        });
+        Clouds {
+            globals: Vec::new(),
+            volumes: volumes.collect(),
+            batches: [(0, at.len() as u32 - 1), (at.len() as u32 - 1, 1)],
+            light: Default::default(),
+            steps: 16,
+            relief: false,
+            fine: false,
+            dither: false,
+            scale: 3,
+            goggles: Vec4::ZERO,
+        }
+    }
+
+    #[test]
+    fn only_clouds_wholly_out_of_both_views_are_left_out() {
+        // 45 degrees to each side; the second eye turned 90 degrees to the right.
+        let eye = |turn: f32| {
+            let world_from_eye = Mat4::from_rotation_y(turn);
+            EyeView {
+                view_proj: projection_tan(-1.0, 1.0, -1.0, 1.0, NEAR) * world_from_eye.inverse(),
+                tan: Vec4::ONE,
+                right: Vec3::X,
+                up: Vec3::Y,
+                proj_y: 1.0,
+                eye: Vec3::ZERO,
+                forward: Vec3::NEG_Z,
+                scale: 1.0,
+            }
+        };
+        let c = clouds(&[
+            // Ahead; behind; its middle left of the view but its corner in it; left of it.
+            Vec3::new(0.0, 0.0, -1000.0),
+            Vec3::new(0.0, 0.0, 1000.0),
+            Vec3::new(-1090.0, 0.0, -1000.0),
+            Vec3::new(-1110.0, 0.0, -1000.0),
+            // To the right; around the eye.
+            Vec3::new(1000.0, 0.0, 0.0),
+            Vec3::ZERO,
+        ]);
+        let seen = |eyes: &[EyeView]| {
+            let (v, b) = clouds_in_view(&c, eyes).unwrap();
+            assert_eq!(v.len(), (b[0].1 + b[1].1) as usize * CLOUD_WORDS);
+            assert_eq!(b[1], (b[0].1, 1), "the cloud around the eye stays the last");
+            b[0].1
+        };
+        assert_eq!(seen(&[eye(0.0)]), 2);
+        assert_eq!(seen(&[eye(0.0), eye(-std::f32::consts::FRAC_PI_2)]), 3);
     }
 }
