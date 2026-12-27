@@ -1,4 +1,4 @@
-//! JSON files the player shares (custom missions, control profiles): written to the `exports/`
+//! JSON files the player shares (custom missions, control profiles, liveries): written to the `exports/`
 //! folder on the desktop (and read from it, or dropped on the window), a download and an upload
 //! in the browser, the clipboard and a paste field on Android.
 
@@ -96,18 +96,19 @@ pub fn stem(path: &std::path::Path) -> String {
 }
 
 /// Bevy's file drops: the JSON files kept for the window that imports them, while it is open
-/// (the custom missions', the controls').
+/// (the custom missions', the controls', the livery editor).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn dropped_files(
     mut events: bevy::prelude::MessageReader<bevy::window::FileDragAndDrop>,
     missions: bevy::prelude::Res<crate::custom_mission::CustomMissionWindow>,
     controls: bevy::prelude::Res<crate::input_dialog::InputDialog>,
+    livery: bevy::prelude::Res<crate::livery::LiveryEditor>,
     state: bevy::prelude::Res<bevy::prelude::State<crate::settings::AppState>>,
 ) {
     let missions = missions.open && *state.get() == crate::settings::AppState::Menu;
     for e in events.read() {
         if let bevy::window::FileDragAndDrop::DroppedFile { path_buf, .. } = e
-            && (missions || controls.open)
+            && (missions || controls.open || livery.open())
             && path_buf.extension().is_some_and(|x| x.eq_ignore_ascii_case("json"))
         {
             DROPPED.lock().unwrap().push(path_buf.clone());

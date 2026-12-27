@@ -141,6 +141,10 @@ pub(super) fn briefing(
     planner: &mut crate::planner::Planner,
     weather: Option<&str>,
     map_wx: &MapWeather,
+    (liveries, livery_editor): (
+        &mut bevy::prelude::ResMut<crate::livery::Liveries>,
+        &mut crate::livery::LiveryEditor,
+    ),
 ) {
     let Some(mut b) = c.ui.briefing.take() else { return };
     let Some(o) = c.state().board.iter().find(|o| o.id == b.offer).cloned() else {
@@ -274,7 +278,7 @@ pub(super) fn briefing(
                             step_heading(ui, Step::Aircraft, t!("brief-choose-aircraft"));
                             egui::ScrollArea::vertical()
                                 .id_salt("aircraft_step")
-                                .max_height(max_h - 170.0)
+                                .max_height(max_h - 240.0)
                                 .show(ui, |ui| {
                                     let changed = aircraft_step(ui, c, &o, &mut b, taken, now);
                                     if changed {
@@ -285,6 +289,8 @@ pub(super) fn briefing(
                                         planner.refit();
                                     }
                                 });
+                            let kind = b.kind();
+                            crate::livery::livery_row(ui, liveries, livery_editor, kind, None);
                             step_footer(ui, &mut b, None);
                         },
                     );

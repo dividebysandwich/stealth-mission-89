@@ -25,6 +25,8 @@ pub enum Pick {
     Unpainted,
     /// One of the game's (`Catalogue`).
     Game(String),
+    /// One of the player's own files (`store`).
+    Own(String),
 }
 
 /// On an aircraft model's root: whose livery it wears.
@@ -39,8 +41,8 @@ pub struct Wearer {
 pub enum Who {
     /// The player's own aircraft (and the menus' picture of it).
     Own,
-    /// Another pilot's.
-    Remote,
+    /// Another player's (his number).
+    Remote(u8),
     /// One of a side's.
     Side(Side),
     /// An aircraft shown for itself (the menus' scenes): of the side that flies its type.
@@ -59,9 +61,9 @@ impl Wearer {
 
 /// Where and when an aircraft flies.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Place {
-    theater: String,
-    era: Era,
+pub struct Place {
+    pub theater: String,
+    pub era: Era,
 }
 
 #[derive(Resource)]
@@ -70,10 +72,21 @@ pub struct Liveries {
     /// `--livery`: what every aircraft wears (a file), or the player's (a name).
     test: Option<Arc<Paint>>,
     picks: BTreeMap<String, Pick>,
+    /// `--livery`'s picks, before the player's own and never saved.
+    asked: BTreeMap<String, Pick>,
+    /// The player's own, by file.
+    pub(super) own: BTreeMap<String, Arc<Paint>>,
     /// The theater flown in or behind the menus, and the one chosen in a menu.
     here: Place,
     chosen: Place,
     flying: bool,
+    /// What the other players' aircraft are painted with, by number: the type and the choice
+    /// (`Pick::Own` with its paint).
+    pub(super) others: HashMap<u8, (String, Pick, Option<Arc<Paint>>)>,
+    /// Those they painted themselves are shown (`Settings::other_liveries`).
+    show_others: bool,
+    /// The player whose aircraft this one is a crewman of.
+    ridden: Option<u8>,
     /// The game's liveries made so far, by name and aircraft.
     made: Mutex<HashMap<(String, String), Arc<Paint>>>,
 }
@@ -86,12 +99,12 @@ impl FromWorld for Liveries {
         });
         let args: Vec<String> = std::env::args().collect();
         let named = args.iter().position(|a| a == "--livery").and_then(|i| args.get(i + 1));
-        let mut picks: BTreeMap<String, Pick> = crate::prefs::load_json(FILE).unwrap_or_default();
+        let mut asked = BTreeMap::new();
         let mut test = None;
         if let Some(name) = named {
             if let Some(e) = catalogue.get(name) {
                 for a in &e.aircraft {
-                    picks.insert(a.clone(), Pick::Game(e.id.clone()));
+                    asked.insert(a.clone(), Pick::Game(e.id.clone()));
                 }
             } else if name == "none" {
                 let plain = Livery::new("", "", vec![]);
@@ -109,10 +122,15 @@ impl FromWorld for Liveries {
         Self {
             catalogue: Arc::new(catalogue),
             test,
-            picks,
+            picks: crate::prefs::load_json(FILE).unwrap_or_default(),
+            asked,
+            own: super::store::list(),
             here: place.clone(),
             chosen: place,
             flying: false,
+            others: HashMap::new(),
+            show_others: true,
+            ridden: None,
             made: default(),
         }
     }
@@ -136,8 +154,56 @@ impl Liveries {
         self.game(&e.id, aircraft)
     }
 
+    /// The player's choice for a type; the theater's livery for one that is gone.
     pub fn pick(&self, aircraft: &str) -> Pick {
-        self.picks.get(aircraft).cloned().unwrap_or_default()
+        let pick = self.asked.get(aircraft).or_else(|| self.picks.get(aircraft));
+        match pick {
+            Some(Pick::Game(id)) if self.catalogue.get(id).is_none() => Pick::Automatic,
+            Some(Pick::Own(slug)) if !self.own.contains_key(slug) => Pick::Automatic,
+            p => p.cloned().unwrap_or_default(),
+        }
+    }
+
+    /// The player chooses: remembered.
+    pub fn set_pick(&mut self, aircraft: &str, pick: Pick) {
+        self.asked.remove(aircraft);
+        self.picks.insert(aircraft.into(), pick);
+        if let Err(e) = crate::prefs::save_json(FILE, &self.picks) {
+            warn!("{FILE}: {e:#}");
+        }
+    }
+
+    /// Where the player's aircraft flies: the menu's choice, or the flight's.
+    pub fn place(&self) -> &Place {
+        if self.flying { &self.here } else { &self.chosen }
+    }
+
+    /// The game's livery the player's aircraft wears by itself.
+    pub fn standard(&self, aircraft: &str) -> Option<&stealth_livery::catalogue::Entry> {
+        let p = self.place();
+        let era = p.era.in_theater(&p.theater).code();
+        self.catalogue.automatic(aircraft, Side::Blue, &p.theater, era)
+    }
+
+    /// The paint of a choice for a type; None for the plain model.
+    pub fn paint_of(&self, aircraft: &str, pick: &Pick) -> Option<Arc<Paint>> {
+        match pick {
+            Pick::Unpainted => None,
+            Pick::Game(id) => self.game(id, aircraft),
+            Pick::Own(slug) => self.own.get(slug).cloned(),
+            Pick::Automatic => self.automatic(aircraft, Side::Blue, self.place()),
+        }
+    }
+
+    /// What player `p`'s aircraft wears: the theater's until he says something else.
+    fn other(&self, p: u8, aircraft: &str) -> Option<Arc<Paint>> {
+        let automatic = || self.automatic(aircraft, Side::Blue, &self.here);
+        match self.others.get(&p).filter(|o| o.0 == aircraft) {
+            Some((_, Pick::Unpainted, _)) => None,
+            Some((_, Pick::Game(id), _)) => self.game(id, aircraft).or_else(automatic),
+            Some((_, Pick::Own(_), Some(paint))) if self.show_others => Some(paint.clone()),
+            _ => automatic(),
+        }
     }
 
     fn worn(&self, w: &Wearer) -> Wears {
@@ -148,15 +214,9 @@ impl Liveries {
             }
             let aircraft = self.catalogue.type_of(&w.model)?;
             match w.who {
-                Who::Own => {
-                    let place = if self.flying { &self.here } else { &self.chosen };
-                    match self.pick(aircraft) {
-                        Pick::Unpainted => None,
-                        Pick::Game(id) => self.game(&id, aircraft),
-                        Pick::Automatic => self.automatic(aircraft, Side::Blue, place),
-                    }
-                }
-                Who::Remote => self.automatic(aircraft, Side::Blue, &self.here),
+                Who::Own if let Some(p) = self.ridden => self.other(p, aircraft),
+                Who::Own => self.paint_of(aircraft, &self.pick(aircraft)),
+                Who::Remote(p) => self.other(p, aircraft),
                 Who::Side(side) => self.automatic(aircraft, side, &self.here),
                 Who::Shown => {
                     use crate::aircraft::AircraftKind;
@@ -166,7 +226,7 @@ impl Liveries {
                 }
             }
         };
-        Wears { model: w.model.clone(), paint: paint(), own }
+        Wears { model: w.model.clone(), paint: paint(), live: None, own }
     }
 }
 
@@ -176,13 +236,27 @@ pub(super) fn follow_flight(
     theater: Option<Res<crate::world::Theater>>,
     mission: Option<Res<crate::mission::ActiveMission>>,
     state: Res<State<AppState>>,
+    settings: Res<crate::settings::Settings>,
+    manning: Option<Res<crate::station::Manning>>,
 ) {
+    let ridden = manning.filter(|m| m.remote_gunner()).map(|m| m.unit as u8);
+    let show = settings.other_liveries;
+    if (liveries.ridden, liveries.show_others) != (ridden, show) {
+        (liveries.ridden, liveries.show_others) = (ridden, show);
+    }
     let Some(theater) = theater else { return };
     let flying = *state.get() != AppState::Menu;
     let era = mission.filter(|_| flying).map_or(Era::Native, |m| m.0.settings.era);
     let here = Place { theater: theater.id.clone(), era };
     if liveries.here != here || liveries.flying != flying {
         (liveries.here, liveries.flying) = (here, flying);
+    }
+}
+
+/// A menu's choice of where and when to fly.
+pub fn choose_place(liveries: &mut ResMut<Liveries>, theater: &str, era: Era) {
+    if liveries.chosen.theater != theater || liveries.chosen.era != era {
+        liveries.chosen = Place { theater: theater.into(), era };
     }
 }
 
@@ -194,7 +268,8 @@ pub(super) fn choose(
 ) {
     for (e, w) in &wearers {
         if liveries.is_changed() || w.is_changed() {
-            commands.entity(e).insert(liveries.worn(&w));
+            // (It may go in the same frame.)
+            commands.entity(e).try_insert(liveries.worn(&w));
         }
     }
 }

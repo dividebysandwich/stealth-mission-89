@@ -503,13 +503,15 @@ fn msaa_override() -> Option<Msaa> {
 }
 
 /// The cameras that take the MSAA option: the main views, the menu scenes' pod cameras and the
-/// REFERENCE window's preview (its cockpits' buttons and lamps as smooth as in flight).
+/// REFERENCE window's preview (its cockpits' buttons and lamps as smooth as in flight) and the
+/// livery editor's.
 type MsaaCameras = (
     With<Camera3d>,
     Or<(
         Without<crate::camera::OffscreenCamera>,
         With<crate::menu_scene::pod::PodCamera>,
         With<crate::reference::ReferenceCamera>,
+        With<crate::livery::EditorCamera>,
     )>,
 );
 

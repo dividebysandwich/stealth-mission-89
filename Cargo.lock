@@ -6838,6 +6838,7 @@ dependencies = [
  "stealth-campaign",
  "stealth-host",
  "stealth-i18n",
+ "stealth-livery",
  "stealth-master",
  "stealth-master-proto",
  "stealth-mission",

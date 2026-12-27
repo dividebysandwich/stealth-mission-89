@@ -36,6 +36,9 @@ const FAR_EVERY: u32 = 4;
 /// Voice packets a player may send a second (about 17 while talking), and in a burst.
 const VOICE_RATE: f32 = 30.0;
 const VOICE_BURST: f32 = 45.0;
+/// Liveries a player may send a second, and in a burst.
+pub const LIVERY_RATE: f32 = 0.2;
+const LIVERY_BURST: f32 = 4.0;
 /// The roster's best pilots a player is sent when he joins (with the campaign's own).
 const WELCOME_PILOTS: usize = 100;
 
@@ -56,6 +59,8 @@ struct Remote {
     rate: u32,
     /// Voice packets he may still send (refilled at `VOICE_RATE`).
     voice_budget: f32,
+    /// Liveries, too (at `LIVERY_RATE`).
+    livery_budget: f32,
 }
 
 pub struct Server {
@@ -84,6 +89,10 @@ pub struct Server {
     chat: Vec<(String, String)>,
     /// The players' radio transmissions for the listen server's own player.
     voice: Vec<(PlayerId, VoicePacket)>,
+    /// What the players' aircraft are painted with (for who joins later), and what is new to the
+    /// listen server's own player.
+    liveries: HashMap<PlayerId, LiveryNote>,
+    new_liveries: Vec<(PlayerId, LiveryNote)>,
     /// On the public server list: its reporter, and the time since the last update.
     master: Option<crate::master::Reporter>,
     master_timer: f32,
@@ -120,6 +129,8 @@ impl Server {
             log: Vec::new(),
             chat: Vec::new(),
             voice: Vec::new(),
+            liveries: HashMap::new(),
+            new_liveries: Vec::new(),
             master: None,
             master_timer: f32::MAX,
             earlier: Vec::new(),
@@ -182,6 +193,7 @@ impl Server {
                             sent: 0,
                             rate: 0,
                             voice_budget: VOICE_BURST,
+                            livery_budget: LIVERY_BURST,
                         },
                     );
                 }
@@ -228,6 +240,7 @@ impl Server {
         self.rate_timer += dt;
         for r in self.remotes.values_mut() {
             r.voice_budget = (r.voice_budget + dt * VOICE_RATE).min(VOICE_BURST);
+            r.livery_budget = (r.livery_budget + dt * LIVERY_RATE).min(LIVERY_BURST);
         }
         if self.rate_timer >= 1.0 {
             for r in self.remotes.values_mut() {
@@ -328,6 +341,17 @@ impl Server {
                 }
                 return Vec::new();
             }
+            (ToServer::Livery(note), Some(p)) => {
+                // (A bad one, or too many, are dropped.)
+                let Some(r) = self.remotes.get_mut(&conn) else { return Vec::new() };
+                if r.livery_budget >= 1.0 {
+                    r.livery_budget -= 1.0;
+                    if note.check() {
+                        self.relay_livery(Some(conn), p, note);
+                    }
+                }
+                return Vec::new();
+            }
             (ToServer::Rearm { stores }, Some(p)) => {
                 host.rearm(sim, p, &stores).map(|_| Vec::new())
             }
@@ -413,6 +437,33 @@ impl Server {
         if let Some(p) = self.local {
             self.relay_voice(None, p, packet);
         }
+    }
+
+    /// What player `p`'s aircraft is painted with, to every player but him, and kept for those
+    /// who join later.
+    fn relay_livery(&mut self, from: Option<ConnId>, p: PlayerId, note: LiveryNote) {
+        let msg = encode(&ToClient::Livery { from: p, note: note.clone() });
+        for r in self.remotes.values() {
+            if r.player.is_some() && Some(r.conn) != from {
+                self.net.send(r.conn, Channel::Reliable, &msg);
+            }
+        }
+        if from.is_some() && self.local.is_some() {
+            self.new_liveries.push((p, note.clone()));
+        }
+        self.liveries.insert(p, note);
+    }
+
+    /// The listen server's own player's aircraft.
+    pub fn livery(&mut self, note: LiveryNote) {
+        if let Some(p) = self.local {
+            self.relay_livery(None, p, note);
+        }
+    }
+
+    /// The players' liveries since the last call: a listen server's.
+    pub fn take_liveries(&mut self) -> Vec<(PlayerId, LiveryNote)> {
+        std::mem::take(&mut self.new_liveries)
     }
 
     /// The players' transmissions since the last call: a listen server's.
@@ -501,6 +552,12 @@ impl Server {
             earlier: self.earlier_for(&host.state),
         };
         self.send(conn, Channel::Reliable, &welcome);
+        // The others' liveries (another player may have had his number before: his is gone).
+        self.liveries.remove(&id);
+        for (&from, note) in &self.liveries {
+            let msg = encode(&ToClient::Livery { from, note: note.clone() });
+            self.net.send(conn, Channel::Reliable, &msg);
+        }
         self.log.push(format!("{name} joined as player {}", id.0 + 1));
         self.roster_timer = ROSTER_EVERY;
     }

@@ -97,6 +97,15 @@ impl Body {
         self.parts.keys().copied()
     }
 
+    /// Which faces are in these meshes.
+    pub fn faces_of(&self, meshes: impl Iterator<Item = AssetId<Mesh>>) -> Vec<bool> {
+        let mut shown = vec![false; self.atlas.faces.len()];
+        for r in meshes.filter_map(|m| self.parts.get(&m)) {
+            shown[r.clone()].fill(true);
+        }
+        shown
+    }
+
     /// Whether any face of a model's mesh takes paint.
     pub fn paints(&self, mesh: AssetId<Mesh>) -> bool {
         self.parts.get(&mesh).is_some_and(|r| self.atlas.uv[r.clone()].iter().any(Option::is_some))

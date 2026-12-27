@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 117;
+pub const PROTOCOL: u16 = 118;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -156,7 +156,46 @@ pub enum ToServer {
     Asw(stealth_sim::asw::AswCmd),
     /// A piece of his radio transmission (unreliable).
     Voice(VoicePacket),
+    /// What his aircraft is painted with (said when he takes off in it, and when he changes it).
+    Livery(LiveryNote),
     Bye,
+}
+
+/// What a player paints his aircraft of a type with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveryNote {
+    /// The type (`f16`, `stealth_livery::Catalogue::type_of`).
+    pub aircraft: String,
+    pub choice: LiveryChoice,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum LiveryChoice {
+    /// The theater's.
+    Automatic,
+    /// The plain model.
+    Unpainted,
+    /// One of the game's, by name.
+    Game(String),
+    /// One he painted: the livery's JSON.
+    Own(String),
+}
+
+impl LiveryNote {
+    /// Whether it may be passed on (the server) and painted (the players): names that are names,
+    /// a livery within its limits.
+    pub fn check(&self) -> bool {
+        let name = |s: &str| {
+            let ok = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+            !s.is_empty() && s.len() <= 32 && s.chars().all(ok)
+        };
+        name(&self.aircraft)
+            && match &self.choice {
+                LiveryChoice::Automatic | LiveryChoice::Unpainted => true,
+                LiveryChoice::Game(id) => name(id),
+                LiveryChoice::Own(json) => stealth_livery::Livery::from_json(json).is_ok(),
+            }
+    }
 }
 
 /// Where a returning player's aircraft is: his sortie and the simulation's view of him.
@@ -253,6 +292,11 @@ pub enum ToClient {
         from: PlayerId,
         packet: VoicePacket,
     },
+    /// What another player's aircraft is painted with.
+    Livery {
+        from: PlayerId,
+        note: LiveryNote,
+    },
     Shutdown(stealth_i18n::Text),
 }
 
@@ -346,6 +390,30 @@ mod tests {
     use super::*;
 
     /// The air defence consoles' commands and state go over the wire.
+    #[test]
+    fn liveries_are_checked() {
+        let note = |aircraft: &str, choice| LiveryNote { aircraft: aircraft.into(), choice };
+        let own = stealth_livery::Livery::new("Mine", "f16", vec![]).to_json();
+        for good in [
+            note("f16", LiveryChoice::Automatic),
+            note("f16", LiveryChoice::Game("usaf_hill_grey".into())),
+            note("f16", LiveryChoice::Own(own.clone())),
+        ] {
+            assert!(good.check(), "{good:?}");
+            let m = ToServer::Livery(good);
+            assert_eq!(decode_within::<ToServer>(&encode(&m), MAX_FROM_CLIENT), Some(m));
+        }
+        for bad in [
+            note("", LiveryChoice::Automatic),
+            note("../f16", LiveryChoice::Unpainted),
+            note("f16", LiveryChoice::Game("x".repeat(40))),
+            note("f16", LiveryChoice::Own("{}".into())),
+            note("f16", LiveryChoice::Own(own.replace("Mine", &"x".repeat(200_000)))),
+        ] {
+            assert!(!bad.check());
+        }
+    }
+
     #[test]
     fn station_messages_survive_encoding() {
         use stealth_sim::station::{DefenceState, Guidance, Station, StationCmd};

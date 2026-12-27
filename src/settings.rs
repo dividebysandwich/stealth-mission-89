@@ -163,6 +163,8 @@ pub struct Settings {
     pub tooltips: bool,
     /// Name labels over the other players' aircraft in multiplayer (on by default).
     pub player_labels: bool,
+    /// The liveries other players painted themselves (else their aircraft wear the theater's).
+    pub other_liveries: bool,
     /// Icons over the units in sight, near and far (`crate::unit_icons`; off by default).
     pub unit_icons: bool,
     /// The labels' and the icons' size (1: 100%).
@@ -635,6 +637,7 @@ impl Settings {
                 .unwrap_or_default(),
             tooltips: true,
             player_labels: true,
+            other_liveries: true,
             unit_icons: a.iter().any(|x| x == "--unit-icons"),
             player_label_size: DEFAULT_PLAYER_LABEL_SIZE,
             gunner_cockpit: false,

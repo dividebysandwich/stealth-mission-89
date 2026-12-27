@@ -909,6 +909,8 @@ pub(crate) mod icon {
     pub(crate) const OPTIONS: char = '\u{e29a}'; // sliders-horizontal
     pub(crate) const QUIT: char = '\u{e140}'; // power
     pub(crate) const REFERENCE: char = '\u{e05f}'; // book-open
+    /// LIVERY EDITOR.
+    pub(crate) const LIVERIES: char = '\u{e2e7}'; // paintbrush
     /// CUSTOM MISSION: the player's own missions.
     pub(crate) const CUSTOM_MISSION: char = '\u{e1f9}'; // pencil
     /// The browser's DOWNLOAD, a voice's DOWNLOAD.
@@ -1825,8 +1827,13 @@ fn main_screen(
     multiplayer: &mut crate::multiplayer_menu::MultiplayerWindow,
     reference: &mut crate::reference::ReferenceWindow,
     custom: &mut crate::custom_mission::CustomMissionWindow,
-    vr: bool,
+    (liveries, livery_editor): (
+        &mut ResMut<crate::livery::Liveries>,
+        &mut crate::livery::LiveryEditor,
+    ),
+    settings: &crate::settings::Settings,
 ) {
+    let vr = settings.vr;
     // Every button as wide as the longest label needs, its icon and label at the left.
     let mut labels = vec![
         (t!("menu-single-mission"), icon::SINGLE_MISSION),
@@ -1834,6 +1841,7 @@ fn main_screen(
         (t!("menu-career"), icon::CAREER),
         (t!("menu-campaign"), icon::CAMPAIGN),
         (t!("menu-multiplayer"), icon::MULTIPLAYER),
+        (t!("livery-title"), icon::LIVERIES),
         (t!("menu-reference"), icon::REFERENCE),
         (t!("menu-options"), icon::OPTIONS),
     ];
@@ -1908,6 +1916,16 @@ fn main_screen(
                 .clicked()
                 {
                     multiplayer.show();
+                }
+                if facts(
+                    ui.add(wide(t!("livery-title")).icon(icon::LIVERIES)),
+                    t_lines!("livery-edit-note"),
+                )
+                .clicked()
+                {
+                    // (Automatic: as in the theater chosen last.)
+                    crate::livery::choose_place(liveries, THEATERS[state.theater].0, state.era);
+                    livery_editor.show(liveries, settings.aircraft);
                 }
                 if facts(
                     ui.add(wide(t!("menu-reference")).icon(icon::REFERENCE)),
@@ -2076,6 +2094,8 @@ pub(crate) fn menu_ui(
         ResMut<crate::aircraft_preview::AircraftPreview>,
         ResMut<crate::reference::ReferenceWindow>,
         ResMut<crate::custom_mission::CustomMissionWindow>,
+        ResMut<crate::livery::Liveries>,
+        ResMut<crate::livery::LiveryEditor>,
     ),
 ) -> Result {
     let (
@@ -2089,7 +2109,13 @@ pub(crate) fn menu_ui(
         mut preview,
         mut reference,
         mut custom,
+        mut liveries,
+        mut livery_editor,
     ) = windows;
+    // The livery editor is in place of the screen it was opened from.
+    if livery_editor.open() {
+        return Ok(());
+    }
     // Generator data is loaded on first use.
     let Some(data) = data else {
         match MissionData::load() {
@@ -2219,7 +2245,8 @@ pub(crate) fn menu_ui(
             &mut multiplayer,
             &mut reference,
             &mut custom,
-            settings.vr,
+            (&mut liveries, &mut livery_editor),
+            &settings,
         );
         confirm_quit(ctx, &mut exit);
     }
@@ -2308,6 +2335,13 @@ pub(crate) fn menu_ui(
                                 state.era,
                                 state.any_aircraft,
                                 aircraft_list,
+                            );
+                            crate::livery::livery_row(
+                                ui,
+                                &mut liveries,
+                                &mut livery_editor,
+                                settings.aircraft,
+                                Some((THEATERS[state.theater].0, state.era)),
                             );
                             // A troop helicopter flies the same seed's targets as insertions,
                             // the cargo jet as an airdrop and a delivery; helicopters fly
@@ -2581,6 +2615,7 @@ pub(crate) fn menu_ui(
         &mut settings,
         &mut options,
         &mut preview,
+        (&mut liveries, &mut livery_editor),
     );
     crate::options::options_ui(
         ctx,
@@ -2591,7 +2626,14 @@ pub(crate) fn menu_ui(
         &input_config,
     );
     crate::reference::reference_ui(ctx, &mut reference);
-    crate::custom_mission::ui(ctx, &mut custom, &data, &mut planner, &settings);
+    crate::custom_mission::ui(
+        ctx,
+        &mut custom,
+        &data,
+        &mut planner,
+        &settings,
+        (&mut liveries, &mut livery_editor),
+    );
     // A custom mission to fly (its stores and start chosen: `preflight`).
     if let Some(p) = custom.fly.take() {
         let dir = &tables.start_dir;

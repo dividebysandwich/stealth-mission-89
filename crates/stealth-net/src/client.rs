@@ -54,6 +54,11 @@ pub enum ClientEvent {
         from: PlayerId,
         packet: VoicePacket,
     },
+    /// What another player's aircraft is painted with.
+    Livery {
+        from: PlayerId,
+        note: LiveryNote,
+    },
 }
 
 pub struct Client {
@@ -200,6 +205,7 @@ impl Client {
             ToClient::Roster(r) => ClientEvent::Roster(r),
             ToClient::Chat { from, text } => ClientEvent::Chat { from, text },
             ToClient::Voice { from, packet } => ClientEvent::Voice { from, packet },
+            ToClient::Livery { from, note } => ClientEvent::Livery { from, note },
             ToClient::Shutdown(why) => {
                 self.closed = true;
                 ClientEvent::Closed(why)

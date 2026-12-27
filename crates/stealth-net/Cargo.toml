@@ -10,6 +10,7 @@ stealth-sim = { path = "../stealth-sim" }
 stealth-mission = { path = "../stealth-mission" }
 stealth-campaign = { path = "../stealth-campaign" }
 stealth-host = { path = "../stealth-host" }
+stealth-livery = { path = "../stealth-livery" }
 stealth-i18n.workspace = true
 serde.workspace = true
 anyhow.workspace = true

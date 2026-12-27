@@ -49,6 +49,8 @@ pub struct NetInbox {
     pub chat: Vec<(String, String)>,
     /// The radio's voice (sender, packet).
     pub voice: Vec<(stealth_campaign::PlayerId, stealth_net::voice::VoicePacket)>,
+    /// What the others' aircraft are painted with.
+    pub liveries: Vec<(stealth_campaign::PlayerId, stealth_net::protocol::LiveryNote)>,
 }
 
 impl NetInbox {
@@ -62,6 +64,7 @@ impl NetInbox {
             ClientEvent::Events(e) => self.sim.push(SimMsg::Events(e)),
             ClientEvent::Chat { from, text } => self.chat.push((from, text)),
             ClientEvent::Voice { from, packet } => self.voice.push((from, packet)),
+            ClientEvent::Livery { from, note } => self.liveries.push((from, note)),
             e => self.campaign.push(e),
         }
     }

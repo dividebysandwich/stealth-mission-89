@@ -381,6 +381,10 @@ pub fn career_ui(
     settings: &mut ResMut<Settings>,
     options: &mut crate::options::OptionsWindow,
     preview: &mut crate::aircraft_preview::AircraftPreview,
+    (liveries, livery_editor): (
+        &mut ResMut<crate::livery::Liveries>,
+        &mut crate::livery::LiveryEditor,
+    ),
 ) {
     // Hidden while OPTIONS is open over it.
     if !w.open || options.open {
@@ -443,6 +447,16 @@ pub fn career_ui(
                         stealth_mission::Era::Native,
                         true,
                         aircraft_list,
+                    );
+                    crate::livery::livery_row(
+                        ui,
+                        liveries,
+                        livery_editor,
+                        settings.aircraft,
+                        Some((
+                            crate::menu::THEATERS[state.theater].0,
+                            stealth_mission::Era::Native,
+                        )),
                     );
                 });
             });

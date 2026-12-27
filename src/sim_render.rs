@@ -2550,7 +2550,7 @@ pub(crate) fn sync_remote_pilots(
             );
             commands.entity(e).insert((
                 crate::camera::Observable::Remote(p.id),
-                crate::livery::Wearer::new(spec.model, crate::livery::Who::Remote),
+                crate::livery::Wearer::new(spec.model, crate::livery::Who::Remote(p.id)),
             ));
             if let Some(wake) =
                 crate::rotor_blur::WaterWake::of(crate::aircraft::AircraftKind::of_remote(p))

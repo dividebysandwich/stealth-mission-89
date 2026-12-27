@@ -2,6 +2,7 @@
 //! starts on an airfield (lined up on the runway or on the apron, there running or cold), as the
 //! single mission screen offers them.
 
+use bevy::prelude::ResMut;
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 use stealth_mission::Mission;
@@ -61,7 +62,14 @@ impl Preflight {
 }
 
 /// The screen.
-pub fn ui(ctx: &egui::Context, p: &mut Preflight) -> Answer {
+pub fn ui(
+    ctx: &egui::Context,
+    p: &mut Preflight,
+    (liveries, livery_editor): (
+        &mut ResMut<crate::livery::Liveries>,
+        &mut crate::livery::LiveryEditor,
+    ),
+) -> Answer {
     let mut answer = Answer::Stay;
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         return Answer::Back;
@@ -86,6 +94,9 @@ pub fn ui(ctx: &egui::Context, p: &mut Preflight) -> Answer {
                         }
                     });
                 }
+                let m = &p.mission;
+                let place = Some((m.theater.as_str(), m.era));
+                crate::livery::livery_row(ui, liveries, livery_editor, aircraft, place);
                 ui.add_space(8.0);
                 let left = (room - (ui.cursor().top() - top)).max(240.0);
                 editor(ui, &mut p.window, &mut p.loadout, &p.flown, left, &|_| None);

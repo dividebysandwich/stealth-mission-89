@@ -436,7 +436,15 @@ pub fn ops_ui(
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
     scenery: Option<Res<crate::scenery::Scenery>>,
     mut voice: ResMut<crate::voice::Voice>,
+    (mut liveries, mut livery_editor): (
+        ResMut<crate::livery::Liveries>,
+        ResMut<crate::livery::LiveryEditor>,
+    ),
 ) -> Result {
+    // The livery editor is in place of the briefing it was opened from.
+    if livery_editor.open() {
+        return Ok(());
+    }
     // On the desktop the in-flight menu (OPTIONS) is drawn in the view the screen covers.
     if !c.screen_open() || c.exit || (menu.open && !settings.vr) {
         return Ok(());
@@ -467,7 +475,8 @@ pub fn ops_ui(
     }
     if c.ui.briefing.is_some() {
         let line = wx.as_ref().map(|w| w.1.as_str());
-        briefing::briefing(ctx, c, &combat.sim, &mut planner, line, &map_wx);
+        let livery = (&mut liveries, &mut *livery_editor);
+        briefing::briefing(ctx, c, &combat.sim, &mut planner, line, &map_wx, livery);
         return Ok(());
     }
     super::designate::test_aid(c, &combat.sim, scenery.as_deref());

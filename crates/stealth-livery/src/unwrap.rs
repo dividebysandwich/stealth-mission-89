@@ -196,13 +196,9 @@ impl Swap for Vec2 {
 }
 
 impl Atlas {
-    /// Where a ray first meets the aircraft's finest detail level: the point, the face.
-    pub fn hit(
-        &self,
-        from: Vec3,
-        dir: Vec3,
-        shown: impl Fn(usize) -> bool,
-    ) -> Option<(Vec3, usize)> {
+    /// Where a ray first meets the aircraft's finest detail level: the point, the face. Only
+    /// faces `shown` (by face; empty: all).
+    pub fn hit(&self, from: Vec3, dir: Vec3, shown: &[bool]) -> Option<(Vec3, usize)> {
         let mut best: Option<(f32, usize)> = None;
         for (i, f) in self.faces.iter().enumerate().filter(|(_, f)| f.weight >= 1.0) {
             let (e1, e2) = (f.p[1] - f.p[0], f.p[2] - f.p[0]);
@@ -225,7 +221,7 @@ impl Atlas {
                 && u + v <= 1.0
                 && t > 0.0
                 && best.is_none_or(|b| t < b.0)
-                && shown(i)
+                && shown.get(i).is_none_or(|s| *s)
             {
                 best = Some((t, i));
             }
@@ -312,7 +308,7 @@ pub(crate) mod tests {
         // To scale: 8 m long.
         let long = a.charts.iter().map(|c| (c.max.x - c.min.x) * c.metres).fold(0.0, f32::max);
         assert!((long - 8.0).abs() < 0.01);
-        let (at, face) = a.hit(Vec3::new(0.0, 9.0, 1.0), Vec3::NEG_Y, |_| true).unwrap();
+        let (at, face) = a.hit(Vec3::new(0.0, 9.0, 1.0), Vec3::NEG_Y, &[]).unwrap();
         assert!(at.distance(Vec3::new(0.0, 1.0, 1.0)) < 1e-4);
         assert!(a.faces[face].normal().y > 0.99);
         assert_eq!(a.chart_at(at), a.chart_of[face]);

@@ -205,6 +205,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.hit_feedback = d.hit_feedback;
             s.atc = d.atc;
             s.player_labels = d.player_labels;
+            s.other_liveries = d.other_liveries;
             s.unit_icons = d.unit_icons;
             s.player_label_size = d.player_label_size;
             s.seat_height = d.seat_height;
@@ -382,6 +383,11 @@ fn flying_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     toggled |= facts(
         ui.checkbox(&mut s.player_labels, t!("options-player-labels")),
         t_lines!("options-player-labels.facts"),
+    )
+    .changed();
+    toggled |= facts(
+        ui.checkbox(&mut s.other_liveries, t!("livery-others")),
+        t_lines!("livery-others-note"),
     )
     .changed();
     toggled |= facts(

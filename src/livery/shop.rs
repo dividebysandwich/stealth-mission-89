@@ -45,6 +45,10 @@ impl Paint {
         livery.to_json().hash(&mut h);
         Arc::new(Self { livery, key: h.finish() })
     }
+
+    pub fn key(&self) -> u64 {
+        self.key
+    }
 }
 
 /// On an aircraft model's root (or a root with some of its meshes): what it wears.
@@ -54,17 +58,26 @@ pub struct Wears {
     pub model: String,
     /// None: the plain model.
     pub paint: Option<Arc<Paint>>,
+    /// This texture instead (the editor's, painted while it shows).
+    pub live: Option<Handle<Image>>,
     /// The player's own: painted finer.
     pub own: bool,
 }
 
 /// What a root's meshes are dressed in now.
-#[derive(Component, PartialEq)]
-pub(super) struct Dressed(Option<u64>);
+#[derive(Component)]
+pub(super) struct Dressed(Option<Worn>);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Worn {
+    /// `Paint::key`.
+    Paint(u64),
+    Live(AssetId<Image>),
+}
 
 /// On a dressed mesh: its plain one.
 #[derive(Component)]
-pub(super) struct Plain(Handle<Mesh>);
+pub(super) struct Plain(pub Handle<Mesh>);
 
 /// On a mesh cut out of a model's (the hull seen from the cockpit): the mesh it is from and which
 /// of its triangles, and whether each is turned over.
@@ -81,14 +94,16 @@ enum Laid {
     Never,
 }
 
+/// Materials with a texture, by the plain ones' colour word, flags and shader globals.
+type Coated = HashMap<(u32, u32, AssetId<ShaderBuffer>), Handle<PaletteMaterial>>;
+
 enum Coat {
     Wet(Task<Picture>),
-    /// Its texture, the frames since it was made and its materials, by the plain ones' colour
-    /// word, flags and shader globals.
+    /// Its texture, the frames since it was made and its materials.
     Dry {
         image: Handle<Image>,
         age: u8,
-        materials: HashMap<(u32, u32, AssetId<ShaderBuffer>), Handle<PaletteMaterial>>,
+        materials: Coated,
     },
 }
 
@@ -105,7 +120,7 @@ pub(super) struct Paintshop {
 
 impl Paintshop {
     /// The model laid out, once it is.
-    fn body(
+    pub(super) fn body(
         &mut self,
         assets: &ModelAssets,
         library: &mut ModelLibrary,
@@ -132,7 +147,7 @@ impl Paintshop {
         }
     }
 
-    /// The model's coat of a livery, once its texture is there.
+    /// Has the model's coat of a livery painted, and its texture made once it is.
     fn coat(
         &mut self,
         images: &mut Assets<Image>,
@@ -141,7 +156,7 @@ impl Paintshop {
         key: &(String, u64, u32),
         paint: &Arc<Paint>,
         now: f32,
-    ) -> Option<&mut Coat> {
+    ) {
         let (coat, worn) = self.coats.entry(key.clone()).or_insert_with(|| {
             let (body, paint, all, size) = (body.clone(), paint.clone(), catalogue.clone(), key.2);
             let task = AsyncComputeTaskPool::get().spawn(async move {
@@ -153,11 +168,10 @@ impl Paintshop {
         });
         *worn = now;
         if let Coat::Wet(task) = coat {
-            let picture = block_on(poll_once(task))?;
+            let Some(picture) = block_on(poll_once(task)) else { return };
             let image = images.add(image_of(picture));
-            *coat = Coat::Dry { image, age: 0, materials: HashMap::new() };
+            *coat = Coat::Dry { image, age: 0, materials: Coated::new() };
         }
-        Some(coat)
     }
 }
 
@@ -196,7 +210,8 @@ type Meshes<'w, 's> = Query<
     Without<ExhaustGlow>,
 >;
 
-/// Puts on every aircraft what it `Wears`, as soon as that is painted.
+/// Puts on every aircraft what it `Wears`, as soon as that is painted. (One may go in the same
+/// frame: `try_insert`.)
 #[allow(clippy::too_many_arguments)]
 pub(super) fn dress(
     mut commands: Commands,
@@ -220,11 +235,14 @@ pub(super) fn dress(
     let now = time.elapsed_secs();
     let shop = &mut *shop;
     for (root, wears, dressed) in &roots {
-        let wanted = wears.paint.as_ref().map(|p| p.key);
+        let wanted = match &wears.live {
+            Some(h) => Some(Worn::Live(h.id())),
+            None => wears.paint.as_ref().map(|p| Worn::Paint(p.key)),
+        };
         if dressed.map_or(wanted.is_none(), |d| d.0 == wanted) {
             continue;
         }
-        let Some(paint) = &wears.paint else {
+        let Some(wanted) = wanted else {
             // Back to the plain model.
             for e in children.iter_descendants(root) {
                 let Ok((_, material, Some(plain), _)) = meshes.get(e) else { continue };
@@ -232,24 +250,29 @@ pub(super) fn dress(
                 m.livery = None;
                 commands
                     .entity(e)
-                    .insert((Mesh3d(plain.0.clone()), MeshMaterial3d(materials.add(m))))
-                    .remove::<Plain>();
+                    .try_insert((Mesh3d(plain.0.clone()), MeshMaterial3d(materials.add(m))))
+                    .try_remove::<Plain>();
             }
-            commands.entity(root).insert(Dressed(None));
+            commands.entity(root).try_insert(Dressed(None));
             continue;
         };
         let Some(body) = shop.body(&assets, &mut library, &server, &wears.model) else { continue };
         let size = if wears.own { OWN_SIZE } else { OTHER_SIZE };
-        let key = (wears.model.clone(), paint.key, size);
-        let Some(Coat::Dry { image, age, .. }) =
-            shop.coat(&mut images, &liveries.catalogue, &body, &key, paint, now)
-        else {
-            continue;
+        let mut live = Coated::new();
+        let (image, made) = match (&wears.live, &wears.paint) {
+            (Some(image), _) => (image.clone(), &mut live),
+            (None, None) => continue,
+            (None, Some(paint)) => {
+                let key = (wears.model.clone(), paint.key, size);
+                shop.coat(&mut images, &liveries.catalogue, &body, &key, paint, now);
+                match shop.coats.get_mut(&key) {
+                    Some((Coat::Dry { image, age, materials }, _)) if *age >= SETTLE => {
+                        (image.clone(), materials)
+                    }
+                    _ => continue,
+                }
+            }
         };
-        if *age < SETTLE {
-            continue;
-        }
-        let image = image.clone();
         for e in children.iter_descendants(root) {
             let Ok((mesh, material, plain, cut)) = meshes.get(e) else { continue };
             let plain = plain.map_or(&mesh.0, |p| &p.0);
@@ -278,31 +301,28 @@ pub(super) fn dress(
             };
             let Some(m) = materials.get(&material.0) else { continue };
             let m = PaletteMaterial { livery: Some(image.clone()), ..m.clone() };
-            let Some((Coat::Dry { materials: made, .. }, _)) = shop.coats.get_mut(&key) else {
-                continue;
-            };
             let material = made
                 .entry((m.params.word, m.params.flags, m.globals.id()))
                 .or_insert_with(|| materials.add(m))
                 .clone();
-            commands.entity(e).insert((
+            commands.entity(e).try_insert((
                 Mesh3d(painted),
                 MeshMaterial3d(material),
                 Plain(plain.clone()),
             ));
         }
-        commands.entity(root).insert(Dressed(wanted));
+        commands.entity(root).try_insert(Dressed(Some(wanted)));
     }
 }
 
 /// Drops the textures nobody wears any more, and the models laid out for them.
-pub(super) fn sweep(mut shop: ResMut<Paintshop>, time: Res<Time<Real>>, worn: Query<&Wears>) {
+pub(super) fn sweep(mut shop: ResMut<Paintshop>, time: Res<Time<Real>>, roots: Query<&Wears>) {
     let now = time.elapsed_secs();
     if now - shop.swept < SWEEP {
         return;
     }
     shop.swept = now;
-    let worn: std::collections::HashSet<(&str, u64, bool)> = worn
+    let worn: std::collections::HashSet<(&str, u64, bool)> = roots
         .iter()
         .filter_map(|w| Some((w.model.as_str(), w.paint.as_ref()?.key, w.own)))
         .collect();
@@ -316,7 +336,9 @@ pub(super) fn sweep(mut shop: ResMut<Paintshop>, time: Res<Time<Real>>, worn: Qu
     let coats = &shop.coats;
     let mut gone = Vec::new();
     shop.bodies.retain(|model, laid| {
-        let keep = !matches!(laid, Laid::Done(_)) || coats.keys().any(|k| k.0 == *model);
+        let keep = !matches!(laid, Laid::Done(_))
+            || coats.keys().any(|k| k.0 == *model)
+            || roots.iter().any(|w| w.live.is_some() && w.model == *model);
         if !keep && let Laid::Done(b) = laid {
             gone.extend(b.meshes());
         }

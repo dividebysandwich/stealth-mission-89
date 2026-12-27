@@ -1323,3 +1323,88 @@ fn the_pilot_roster_comes_with_the_welcome_and_the_report() {
     assert_eq!((names[0], names[9]), ("Ace 0", "Ace 9"));
     assert_eq!(report.top[0].points, 2000);
 }
+
+/// Runs the server and the clients until all are in, and gives their ids.
+fn all_in(w: &mut World, clients: &mut [&mut Client], now: &mut Instant) -> Vec<PlayerId> {
+    let mut ids = vec![None; clients.len()];
+    for _ in 0..600 {
+        *now += Duration::from_millis(66);
+        serve(w, *now);
+        for (c, id) in clients.iter_mut().zip(&mut ids) {
+            c.flush(*now);
+            for e in c.poll(*now) {
+                if let ClientEvent::Welcome { id: me, .. } = e {
+                    *id = Some(me);
+                }
+            }
+        }
+        if ids.iter().all(Option::is_some) {
+            break;
+        }
+    }
+    ids.into_iter().map(|i| i.expect("welcome")).collect()
+}
+
+#[test]
+fn liveries_reach_the_others_and_late_joiners() {
+    use stealth_net::protocol::{LiveryChoice, LiveryNote};
+    let mut w = world();
+    let addr = format!("127.0.0.1:{}", w.server.port().unwrap());
+    let mut now = Instant::now();
+    let mut a = Client::connect(&addr, "Painter").unwrap();
+    let mut b = Client::connect(&addr, "Watcher").unwrap();
+    let ids = all_in(&mut w, &mut [&mut a, &mut b], &mut now);
+    let heard = |w: &mut World, c: &mut Client, other: &mut Client, now: &mut Instant| {
+        let mut got = Vec::new();
+        for _ in 0..40 {
+            *now += Duration::from_millis(10);
+            serve(w, *now);
+            other.flush(*now);
+            for e in other.poll(*now) {
+                assert!(!matches!(e, ClientEvent::Livery { .. }), "not back to who sent it");
+            }
+            c.flush(*now);
+            got.extend(c.poll(*now).into_iter().filter_map(|e| match e {
+                ClientEvent::Livery { from, note } => Some((from, note)),
+                _ => None,
+            }));
+        }
+        got
+    };
+    let own = |name: &str| LiveryNote {
+        aircraft: "f16".into(),
+        choice: LiveryChoice::Own(stealth_livery::Livery::new(name, "f16", vec![]).to_json()),
+    };
+    // A bad one is dropped (its sender stays), a good one arrives.
+    let bad = LiveryNote { aircraft: "f16".into(), choice: LiveryChoice::Own("{}".into()) };
+    a.send(&ToServer::Livery(bad));
+    a.send(&ToServer::Livery(own("Mine")));
+    assert_eq!(heard(&mut w, &mut b, &mut a, &mut now), vec![(ids[0], own("Mine"))]);
+    // Too many are dropped: two are left of the burst of four.
+    for i in 0..10 {
+        a.send(&ToServer::Livery(own(&format!("No. {i}"))));
+    }
+    let got = heard(&mut w, &mut b, &mut a, &mut now);
+    assert_eq!(got, vec![(ids[0], own("No. 0")), (ids[0], own("No. 1"))]);
+    // Who joins later gets the last one.
+    let mut late = Client::connect(&addr, "Late").unwrap();
+    let mut got = None;
+    for _ in 0..600 {
+        now += Duration::from_millis(10);
+        serve(&mut w, now);
+        for c in [&mut a, &mut b] {
+            c.flush(now);
+            c.poll(now);
+        }
+        late.flush(now);
+        for e in late.poll(now) {
+            if let ClientEvent::Livery { from, note } = e {
+                got = Some((from, note));
+            }
+        }
+        if got.is_some() {
+            break;
+        }
+    }
+    assert_eq!(got, Some((ids[0], own("No. 1"))));
+}

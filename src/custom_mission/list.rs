@@ -1,5 +1,6 @@
 //! The CUSTOM MISSION window's list of the player's missions.
 
+use bevy::prelude::ResMut;
 use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 
@@ -20,6 +21,7 @@ pub fn ui(
     data: &MissionData,
     planner: &mut crate::planner::Planner,
     settings: &Settings,
+    liveries: (&mut ResMut<crate::livery::Liveries>, &mut crate::livery::LiveryEditor),
 ) {
     if !w.open {
         return;
@@ -27,7 +29,7 @@ pub fn ui(
     let tables = w.tables.get_or_insert_with(|| std::sync::Arc::new(Tables::load(&data.0))).clone();
     // FLY clicked: the stores and the start first.
     if let Some(p) = w.preflight.as_mut() {
-        match preflight::ui(ctx, p) {
+        match preflight::ui(ctx, p, liveries) {
             preflight::Answer::Stay => {}
             preflight::Answer::Back => w.preflight = None,
             preflight::Answer::Fly => w.fly = w.preflight.take(),

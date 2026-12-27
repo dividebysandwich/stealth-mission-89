@@ -29,7 +29,7 @@ mod frag;
 mod front;
 mod logistics;
 mod menu;
-mod ops;
+pub(crate) mod ops;
 pub(crate) mod picture;
 pub mod quick;
 pub(crate) mod shell;

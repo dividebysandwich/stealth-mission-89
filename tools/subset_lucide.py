@@ -19,7 +19,8 @@ from fontTools.ttLib import TTFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SOURCES = ["src/menu.rs", "src/flight_menu.rs"]
-CODE_POINT = re.compile(r"\\u\{([0-9a-fA-F]+)\}")
+# (The icons are in the private use area: a dash written so is not one.)
+CODE_POINT = re.compile(r"\\u\{([eE][0-9a-fA-F]{3})\}")
 
 
 def used_icons():
