@@ -2273,17 +2273,34 @@ fn town_defenders_round_the_edge() {
     }
 }
 
-/// Some towns have an SA-9 or SA-13 by their edge besides the MANPADS teams.
+/// SA-9s and SA-13s stand by some towns' edges, by the enemy's airfields and by some of its SAM
+/// sites, and never away from the places and targets of the mission.
 #[test]
-fn towns_field_infrared_missile_vehicles() {
+fn infrared_missile_vehicles_by_towns_airfields_and_sam_sites() {
+    use stealth_sim::types::oflags;
     let d = data();
-    let (_, sim) = aaa_mission(d);
+    let (m, sim) = aaa_mission(d);
     let towns = &d.sim.theaters[3].towns;
     let vehicles: Vec<_> = sim.units().iter().filter(|u| u.kind.ir_vehicle()).collect();
-    assert!(!vehicles.is_empty(), "{:?}", sim.units());
-    let dist = |u: &aaa::GroundUnit, t: &Town| ((u.x - t.x) as f64).hypot((u.y - t.y) as f64);
+    let near = |u: &aaa::GroundUnit, x: i32, y: i32, r: f64| {
+        ((u.x - x) as f64).hypot((u.y - y) as f64) < r
+    };
+    let gu = m.world.ground_unit_count as usize;
+    let red = |f: i32| f & (oflags::FRIENDLY | oflags::NEUTRAL) == 0;
+    let objects = sim.objects();
+    let sites: Vec<_> = objects[3..gu].iter().filter(|o| o.unit_type > 0).collect();
+    let airfields: Vec<_> =
+        objects[gu..].iter().filter(|o| o.flags & oflags::AIRFIELD != 0 && red(o.flags)).collect();
+    let by_town =
+        |u: &aaa::GroundUnit| towns.iter().any(|t| near(u, t.x, t.y, 1.2 * t.r as f64));
+    let by_site = |u: &aaa::GroundUnit| sites.iter().any(|o| near(u, o.x, o.y, 75.0));
+    let by_airfield = |u: &aaa::GroundUnit| airfields.iter().any(|o| near(u, o.x, o.y, 75.0));
+    let by_target = |u: &aaa::GroundUnit| objects[1..].iter().any(|o| near(u, o.x, o.y, 75.0));
+    assert!(vehicles.iter().any(|u| by_town(u)), "none by a town: {vehicles:?}");
+    assert!(vehicles.iter().any(|u| by_airfield(u)), "none by an airfield: {vehicles:?}");
+    assert!(vehicles.iter().any(|u| by_site(u)), "none by a SAM site: {vehicles:?}");
     for u in vehicles {
-        assert!(towns.iter().any(|t| dist(u, t) < 1.2 * t.r as f64), "not by a town: {u:?}");
+        assert!(by_town(u) || by_site(u) || by_target(u), "in the open: {u:?}");
     }
 }
 
@@ -2479,9 +2496,10 @@ fn flak_leads_a_moving_target() {
     };
     *sim.units_mut() = vec![unit];
     let mut misses = Vec::new();
-    // Flying east at 15 map units a second (234 m/s), 1500 ft, 2.5 km north of the gun.
-    for f in 0..15 * 20 {
-        let px = x - 200 + f;
+    // Flying east at 15 map units a second (234 m/s), 1500 ft, 2.5 km north of the gun, eight
+    // times (a pass alone is a dozen bursts, and their scatter is wide).
+    for f in 0..8 * 15 * 20 {
+        let px = x - 200 + f % (15 * 20);
         let p = player_at(px, y - 160, 1500, 0x4000, 450);
         for e in sim.step(&p, 15) {
             if let SimEvent::Flak { x: bx, y: by, alt, .. } = e {
@@ -2493,7 +2511,7 @@ fn flak_leads_a_moving_target() {
         }
     }
     misses.sort_by(f64::total_cmp);
-    assert!(misses.len() > 5);
+    assert!(misses.len() > 40);
     let median = misses[misses.len() / 2];
     assert!(median < 80.0, "median miss {median:.0} m of {misses:?}");
 }

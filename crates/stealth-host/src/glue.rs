@@ -55,9 +55,10 @@ pub fn terrain(setup: &CampaignSetup, data: &GameData, classic: bool) -> stealth
 }
 
 /// The simulation's vehicles of a side's convoy `id` (`garrison`: the side's tank and infantry
-/// fighting vehicle in the era, `Sim::garrison_kinds`): every other enemy column is covered by
-/// a ZSU-57-2 instead of a Shilka, every other friendly one by a Chaparral instead of its gun
-/// (in the years it served: the simulation's `Fielder` gives the gun back in the others).
+/// fighting vehicle in the era, `Sim::garrison_kinds`): the enemy columns are covered by a
+/// Shilka, a ZSU-57-2 or an infrared missile vehicle (SA-13, SA-9) in turn, every other friendly
+/// one by a Chaparral instead of its gun (in the years they served: the simulation gives a gun
+/// back in the others).
 pub fn convoy_kinds(
     id: u32,
     side: Side,
@@ -73,8 +74,12 @@ pub fn convoy_kinds(
             ConvoyUnit::Carrier => ifv,
             ConvoyUnit::Escort if blue && id % 2 == 1 => GroundKind::Chaparral,
             ConvoyUnit::Escort if blue => GroundKind::Gepard,
-            ConvoyUnit::Escort if id % 2 == 1 => GroundKind::Zsu572,
-            ConvoyUnit::Escort => GroundKind::Zsu,
+            ConvoyUnit::Escort => match id % 6 {
+                0 | 3 => GroundKind::Zsu,
+                1 | 4 => GroundKind::Zsu572,
+                2 => GroundKind::Sa13,
+                _ => GroundKind::Sa9,
+            },
             ConvoyUnit::CivTruck => GroundKind::CivTruck,
             ConvoyUnit::ArmyTruck => GroundKind::ArmyTruck,
             ConvoyUnit::Technical => GroundKind::Technical,

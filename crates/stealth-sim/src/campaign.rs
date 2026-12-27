@@ -1084,6 +1084,11 @@ impl Sim {
                     }
                 }
                 put(GroundKind::Manpads, spot(&mut rng, x, y, 15, 80));
+                // An SA-9 or SA-13, in the eras that field one (no spot drawn otherwise).
+                let ir = crate::aaa::ir_sam_vehicle(x, y);
+                if fielder.kind(ir).is_some() {
+                    put(ir, spot(&mut rng, x, y, 26, 90));
+                }
             }
             (false, false) => {
                 let (tx, ty, lo, hi) = around(15, 80);
@@ -1166,11 +1171,11 @@ impl Sim {
         }
     }
 
-    /// Campaign: an enemy forward battery at (x, y): two Shilkas, an S-60 battery and a MANPADS
-    /// team, all within 80 map units of it.
+    /// Campaign: an enemy forward battery at (x, y): two Shilkas, an S-60 battery, a MANPADS
+    /// team and in the eras that field one an SA-9 or SA-13, all within 80 map units of it.
     pub fn place_battery(&mut self, x: i32, y: i32) {
         let Some(mut c) = self.campaign.take() else { return };
-        if self.units.len() + 7 <= MAX_UNITS {
+        if self.units.len() + 8 <= MAX_UNITS {
             let mut rng = c.rng;
             let water = self.water.clone();
             let span = self.span;
@@ -1206,6 +1211,10 @@ impl Sim {
                 add(&mut rng, radar, bx, by, 11, 16);
             }
             add(&mut rng, GroundKind::Manpads, x, y, 15, 60);
+            let ir = crate::aaa::ir_sam_vehicle(x, y);
+            if fielder.kind(ir).is_some() {
+                add(&mut rng, ir, x, y, 15, 60);
+            }
             c.aaa_blue.resize(self.units.len(), false);
             c.aaa_target.resize(self.units.len(), None);
             c.rng = rng;

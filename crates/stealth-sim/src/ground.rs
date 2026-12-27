@@ -559,11 +559,14 @@ impl Sim {
         fielded: bool,
     ) {
         // The era's escorts: a gun it lacks gives way to one it has, else to a truck (the
-        // column keeps its length).
+        // column keeps its length). An infrared missile vehicle gives way to a gun too.
         let fielder = self.fielder(blue);
+        let gun = |k: GroundKind| k.ir_vehicle().then(|| fielder.kind(GroundKind::Zsu)).flatten();
+        let fields =
+            |k| fielder.kind(k).or_else(|| gun(k)).unwrap_or(GroundKind::ArmyTruck);
         let kinds: Vec<GroundKind> = kinds
             .iter()
-            .map(|&k| if fielded { fielder.kind(k).unwrap_or(GroundKind::ArmyTruck) } else { k })
+            .map(|&k| if fielded { fields(k) } else { k })
             .collect();
         let kinds = &kinds[..];
         let Some(mut c) = self.campaign.take() else { return };

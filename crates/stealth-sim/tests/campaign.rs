@@ -1083,6 +1083,28 @@ fn a_drone_that_crashes_short_destroys_nothing() {
     assert_eq!(sim.objects()[to].flags & oflags::DESTROYED, 0);
 }
 
+/// An SA-9 or SA-13 covers an enemy airfield, a forward battery and a column on the road, one
+/// each; in the Vietnam era, which has no SA-13 yet, all are SA-9s.
+#[test]
+fn infrared_missile_vehicles_cover_airfields_batteries_and_columns() {
+    use stealth_mission::Era;
+    for era in [Era::Native, Era::Vietnam] {
+        let mut sim = campaign_in(3, era);
+        quiet(&mut sim);
+        let ir = |sim: &Sim| sim.units().iter().filter(|u| u.kind.ir_vehicle()).count();
+        let o = sim.objects()[find(&sim, 0x001, Some("Tabor"))];
+        sim.place_defences(o.x, o.y, true, false);
+        assert_eq!(ir(&sim), 1, "{era:?}: airfield");
+        sim.place_battery(0x4000, 0x4000);
+        assert_eq!(ir(&sim), 2, "{era:?}: battery");
+        sim.spawn_convoy(2, false, &[GroundKind::Sa13], &[(0x1140, 0x1400), (0x1b40, 0x1400)]);
+        assert_eq!(ir(&sim), 3, "{era:?}: column");
+        if era == Era::Vietnam {
+            assert!(sim.units().iter().all(|u| u.kind != GroundKind::Sa13));
+        }
+    }
+}
+
 #[test]
 fn a_forward_battery_is_enemy_guns_around_its_point() {
     let (_, mut sim) = campaign();
@@ -1090,7 +1112,7 @@ fn a_forward_battery_is_enemy_guns_around_its_point() {
     let (x, y) = (0x4000, 0x4000);
     sim.place_battery(x, y);
     let units = sim.units();
-    assert!((5..=7).contains(&units.len()), "{} units", units.len());
+    assert!((6..=8).contains(&units.len()), "{} units", units.len());
     for (k, u) in units.iter().enumerate() {
         assert!(!sim.aaa_blue(k) && !u.destroyed);
         let d = stealth_sim::math::approx(u.x - x, u.y - y);

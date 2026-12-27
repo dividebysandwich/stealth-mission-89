@@ -711,7 +711,7 @@ impl GroundKind {
     }
 }
 
-/// The infrared missile vehicle by a town at (x, y): an SA-9 or an SA-13, half and half by the
+/// The infrared missile vehicle by a place at (x, y): an SA-9 or an SA-13, half and half by the
 /// spot in its 512 km block (as [`flak_battery`]), the era's ([`crate::era::Fielder::kind`])
 /// where it fields only one of them.
 pub fn ir_sam_vehicle(x: i32, y: i32) -> GroundKind {
@@ -968,7 +968,7 @@ fn blast_radius(kind: GroundKind) -> f64 {
     }
 }
 /// Units and shells at most.
-const MAX_UNITS: usize = 72;
+const MAX_UNITS: usize = 88;
 const MAX_SHELLS: usize = 160;
 
 fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -1152,7 +1152,17 @@ impl Sim {
         let hostile = |o: &GroundObject| o.flags & (oflags::FRIENDLY | oflags::NEUTRAL) == 0;
         // The era's guns and MANPADS (all of them in the theater's own).
         let fielder = self.fielder(false);
-        // Airfields: Shilkas, and in a war an S-60 battery (2 to 4 guns around one spot).
+        // An SA-9 or SA-13 by a place, `chance` times in four, in the eras that field one (no
+        // draw otherwise: their placements stay as they were).
+        let ir_sam = |rng: &mut Rng, units: &mut Vec<GroundUnit>, x: i32, y: i32, chance: i32| {
+            if let Some(kind) = fielder.kind(ir_sam_vehicle(x, y))
+                && rng.random(4) < chance
+            {
+                around(rng, units, x, y, kind, 20, 70);
+            }
+        };
+        // Airfields: Shilkas, an SA-9 or SA-13 (always in a war), and in a war an S-60 battery
+        // (2 to 4 guns around one spot).
         let (from, to) = (m.world.ground_unit_count as usize, self.objects.len() - self.placed);
         for &o in &self.objects[from.min(to)..to] {
             if o.flags & oflags::AIRFIELD == 0 || !hostile(&o) || (o.x, o.y) == (0, 0) {
@@ -1161,6 +1171,7 @@ impl Sim {
             for _ in 0..1 + rng.random(war + 1) {
                 around(&mut rng, &mut units, o.x, o.y, GroundKind::Zsu, 26, 90);
             }
+            ir_sam(&mut rng, &mut units, o.x, o.y, if war > 0 { 4 } else { 2 });
             if war > 0 {
                 let (bx, by) = (o.x + rng.random(120) - 60, o.y + rng.random(120) - 60);
                 let kind = fielder.flak_battery(bx, by);
@@ -1184,6 +1195,7 @@ impl Sim {
             for _ in 0..1 + rng.random(war + 1) {
                 around(&mut rng, &mut units, x, y, GroundKind::Zsu, 20, 70);
             }
+            ir_sam(&mut rng, &mut units, x, y, 1 + war);
             if rng.random(3) < war {
                 let (bx, by) = (x + rng.random(100) - 50, y + rng.random(100) - 50);
                 let kind = fielder.flak_battery(bx, by);
@@ -1193,6 +1205,17 @@ impl Sim {
                 if let Some(radar) = fielder.battery_director(kind) {
                     around(&mut rng, &mut units, bx, by, radar, 11, 16);
                 }
+            }
+        }
+        // SAM sites (not the ships): every fourth has one close by against what comes in under
+        // its radar.
+        for o in self.objects.iter().take(from).skip(3) {
+            if o.unit_type > 0
+                && o.flags & oflags::SHIP == 0
+                && hostile(o)
+                && (o.x, o.y) != (0, 0)
+            {
+                ir_sam(&mut rng, &mut units, o.x, o.y, 1);
             }
         }
         // MANPADS in and around the towns (the other places of the world).
