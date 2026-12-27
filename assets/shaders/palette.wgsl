@@ -2579,12 +2579,13 @@ fn colour_word(in: VertexOutput) -> u32 {
 }
 
 #ifdef LIVERY
-// How the palette has changed a colour since the day: by its greys, the lit, middle and shaded
-// ones together (a single entry's change is too much its own at dusk).
+// How the palette has changed a colour since the day: by its darker greys together, the shades of
+// the dark ramps the models are painted in (a single entry's change is too much its own at dusk,
+// and the lightest greys go all but black there: paint would be darker than the plain models).
 fn paint_tint() -> vec3<f32> {
-    let now = pal(0xE2u) + pal(0xE6u) + pal(0xEAu);
-    let day = globals.recon_palette[0xE2u].rgb + globals.recon_palette[0xE6u].rgb
-        + globals.recon_palette[0xEAu].rgb;
+    let now = pal(0xE6u) + pal(0xEAu) + pal(0xEEu);
+    let day = globals.recon_palette[0xE6u].rgb + globals.recon_palette[0xEAu].rgb
+        + globals.recon_palette[0xEEu].rgb;
     return min(now / max(day, vec3<f32>(0.01)), vec3<f32>(1.5));
 }
 #endif

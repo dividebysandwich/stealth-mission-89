@@ -1972,8 +1972,8 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
 #ifdef LIVERY
     // The aircraft's paint in the place of its face's colour (palette.wgsl).
     if (v_livery.z > 0.0 && !flir_view()) {
-        vec3 now = pal(0xE2u) + pal(0xE6u) + pal(0xEAu);
-        vec3 day = g.recon_palette[0xE2u].rgb + g.recon_palette[0xE6u].rgb + g.recon_palette[0xEAu].rgb;
+        vec3 now = pal(0xE6u) + pal(0xEAu) + pal(0xEEu);
+        vec3 day = g.recon_palette[0xE6u].rgb + g.recon_palette[0xEAu].rgb + g.recon_palette[0xEEu].rgb;
         vec3 tint = min(now / max(day, vec3(0.01)), vec3(1.5));
         float hazed = clamp(v_fog_f / float(max(lo & 15u, 1u)), 0.0, 1.0);
         vec3 paint = mix(livery_paint.rgb * v_livery.z * tint, rgb, hazed);
