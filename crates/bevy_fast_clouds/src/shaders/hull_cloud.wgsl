@@ -1,0 +1,518 @@
+// The clouds one by one: each a box with one of the baked shapes (library.rs) stretched over it,
+// marched from its front to where it turns opaque. The stored distance skips the empty space, the
+// billows are cut into the smooth body's edge by tiling noise, and the light is read from the
+// shape's stored depth towards the sun.
+//
+// MARCH_STEPS: samples in the cloud at most. RELIEF: a second density towards the sun, the
+// billows' own shade. FINE: the noise folded once more near the eye. DITHER: whole ramp colours
+// and screen-door coverage with a 4x4 ordered dither (classic). MULTISAMPLED / WEBGL2: how the
+// scene's depth is read. RES_SCALE > 1 marches one pixel per RES_SCALE x RES_SCALE view pixels.
+
+#import bevy_render::view::View
+
+struct GpuVolume {
+    // The slot's box (world), the cloud's radius and height.
+    box_min: vec3<f32>,
+    radius: f32,
+    box_max: vec3<f32>,
+    height: f32,
+    // Slot, camera inside, storm.
+    misc: vec4<u32>,
+    // Fill, darken, world units per unit of the stored distance, noise offset.
+    fill: vec4<f32>,
+    // The two clouds standing in its sun: centre (world) and strength, half axes.
+    shade: array<vec4<f32>, 4>,
+}
+
+struct CloudGlobals {
+    // Direction to the sun, haze distance.
+    sun: vec4<f32>,
+    // Resolution scale, frame counter, height up to which the haze lies.
+    params: vec4<f32>,
+    // Night vision goggles' circle (render.rs `CloudShading::goggles`; cloud_composite.wgsl).
+    goggles: vec4<f32>,
+    flash: vec4<f32>,
+    // Line light: one end and intensity, the other end and reach, colour.
+    line_a: vec4<f32>,
+    line_b: vec4<f32>,
+    line_color: vec4<f32>,
+    // Fog over the clouds: colour, amount.
+    fog: vec4<f32>,
+    // The sunlit side's colour, how warm it is.
+    sun_color: vec4<f32>,
+    // Shade ramp: 0 sunlit (and the haze colour) .. 15 darkest.
+    ramp: array<vec4<f32>, 16>,
+}
+
+struct FragOut {
+    // Premultiplied colour and coverage.
+    @location(0) color: vec4<f32>,
+#ifndef WEBGL2
+    // View depth (view units) where the cloud turns opaque: what it hides behind it. (WebGL2
+    // can't blend it differently from the colour: left out.)
+    @location(1) distance: f32,
+#endif
+}
+
+// No opaque cloud (the largest half float).
+const NO_CLOUD: f32 = 65504.0;
+
+struct VsOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) @interpolate(flat) volume_index: u32,
+}
+
+#ifdef MULTISAMPLED
+@group(0) @binding(0) var depth_texture: texture_depth_multisampled_2d;
+#else ifdef WEBGL2
+// WebGL2: the depth bound as a float texture, read through a nearest sampler (GLSL can't load
+// from a depth texture, and unsampled, wgpu leaves it filtered: incomplete, reading 0).
+@group(0) @binding(0) var depth_texture: texture_2d<f32>;
+@group(0) @binding(8) var depth_sampler: sampler;
+#else
+@group(0) @binding(0) var depth_texture: texture_depth_2d;
+#endif
+@group(0) @binding(1) var<uniform> view: View;
+@group(0) @binding(2) var<uniform> globals: CloudGlobals;
+@group(0) @binding(4) var shape_atlas: texture_3d<f32>;
+@group(0) @binding(5) var light_atlas: texture_3d<f32>;
+@group(0) @binding(6) var noise: texture_3d<f32>;
+// Repeating, trilinear.
+@group(0) @binding(7) var smooth_sampler: sampler;
+
+fn depth(p: vec2<i32>) -> f32 {
+#ifdef WEBGL2
+    let size = vec2<f32>(textureDimensions(depth_texture));
+    return textureSampleLevel(depth_texture, depth_sampler, (vec2<f32>(p) + 0.5) / size, 0.0).x;
+#else
+    return textureLoad(depth_texture, p, 0);
+#endif
+}
+
+#if AVAILABLE_STORAGE_BUFFER_BINDINGS > 0
+@group(0) @binding(3) var<storage, read> volumes: array<GpuVolume>;
+
+fn volume(i: u32) -> GpuVolume {
+    return volumes[i];
+}
+#else
+// No storage buffers (WebGL2): the volumes, 8 texels each, in one texture CLOUD_DATA_WIDTH
+// texels wide (render.rs `CloudData`).
+@group(0) @binding(3) var cloud_data: texture_2d<u32>;
+
+fn texel(i: u32) -> vec4<u32> {
+    return textureLoad(cloud_data, vec2<u32>(i % #{CLOUD_DATA_WIDTH}u, i / #{CLOUD_DATA_WIDTH}u), 0);
+}
+
+fn texel_f(i: u32) -> vec4<f32> {
+    return bitcast<vec4<f32>>(texel(i));
+}
+
+fn volume(i: u32) -> GpuVolume {
+    let k = 8u * i;
+    let a = texel_f(k);
+    let b = texel_f(k + 1u);
+    return GpuVolume(a.xyz, a.w, b.xyz, b.w, texel(k + 2u), texel_f(k + 3u),
+        array<vec4<f32>, 4>(texel_f(k + 4u), texel_f(k + 5u), texel_f(k + 6u), texel_f(k + 7u)));
+}
+#endif
+
+const MARCH_STEPS: i32 = #{MARCH_STEPS};
+const RES_SCALE: i32 = #{RES_SCALE};
+// The atlas (library.rs `COLUMNS`, `SLOT`) and the noise's texels (layered/noise.rs `SHAPE`).
+const COLUMNS: f32 = #{COLUMNS}.0;
+const SLOT: f32 = #{SLOT}.0;
+const NOISE_SIZE: f32 = #{NOISE_SIZE}.0;
+// The stored light's falloff (library.rs `LIGHT_K`).
+const LIGHT_K: f32 = 3.0;
+
+// --- The clouds' contrast (layered_cloud.wgsl and gl/clouds.glsl follow it) -----------------
+// Brightness of direct sunlight on a lit edge.
+const SUNLIT: f32 = 2.2;
+// Light diffused through the cloud between, and how fast it falls with optical depth.
+const DIFFUSED: f32 = 0.5;
+const DIFFUSED_FALL: f32 = 0.16;
+// How fast the shadow deepens with optical depth, and the sky's light left deep in it.
+const SHADE_FALL: f32 = 0.12;
+const SHADE_FLOOR: f32 = 0.5;
+// Optical depth of one cloud radius of cloud, of a neighbour as thick as it is wide, and of the
+// billow towards the sun.
+const DEPTH_TAU: f32 = 16.0;
+const NEIGHBOUR_TAU: f32 = 9.0;
+const RELIEF_TAU: f32 = 2.6;
+// The shaded sides take the sky's blue.
+// How much less light the creases between the billows get.
+const CREASE: f32 = 0.55;
+const SKY_TINT: vec3<f32> = vec3<f32>(0.68, 0.92, 1.3);
+// --------------------------------------------------------------------------------------------
+
+// Extinction at full density, over the cloud's radius: an edge turns opaque in about a
+// twentieth of it.
+const EXTINCTION: f32 = 48.0;
+// How deep the noise cuts into the body's edge.
+const ERODE: f32 = 0.78;
+// Clear air above the clouds (world units of haze distance).
+const CLEAR_HAZE: f32 = 80000.0;
+
+const CUBE_UNIT: array<vec3<f32>, 36> = array<vec3<f32>, 36>(
+    vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 1.0), vec3(1.0, 1.0, 1.0),
+    vec3(0.0, 0.0, 1.0), vec3(1.0, 1.0, 1.0), vec3(0.0, 1.0, 1.0),
+    vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0),
+    vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(1.0, 1.0, 0.0),
+    vec3(1.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(1.0, 1.0, 0.0),
+    vec3(1.0, 0.0, 1.0), vec3(1.0, 1.0, 0.0), vec3(1.0, 1.0, 1.0),
+    vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 1.0),
+    vec3(0.0, 0.0, 0.0), vec3(0.0, 1.0, 1.0), vec3(0.0, 1.0, 0.0),
+    vec3(0.0, 1.0, 1.0), vec3(1.0, 1.0, 1.0), vec3(1.0, 1.0, 0.0),
+    vec3(0.0, 1.0, 1.0), vec3(1.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0),
+    vec3(0.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(1.0, 0.0, 1.0),
+    vec3(0.0, 0.0, 0.0), vec3(1.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0),
+);
+
+@vertex
+fn vertex(@builtin(vertex_index) vid: u32, @builtin(instance_index) inst: u32) -> VsOut {
+    let vol = volume(inst);
+    let world = mix(vol.box_min, vol.box_max, CUBE_UNIT[vid]);
+    var out: VsOut;
+    out.clip = view.clip_from_world * vec4(world, 1.0);
+    out.world = world;
+    out.volume_index = inst;
+    return out;
+}
+
+fn sat(x: f32) -> f32 {
+    return clamp(x, 0.0, 1.0);
+}
+
+fn ramp(k: f32) -> vec3<f32> {
+    let f = clamp(k, 0.0, 15.0);
+    let i = u32(floor(f));
+    return mix(globals.ramp[i].rgb, globals.ramp[min(i + 1u, 15u)].rgb, fract(f));
+}
+
+fn luminance(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// 4x4 ordered dither threshold.
+fn bayer4(p: vec2<u32>) -> f32 {
+    var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    return (m[(p.y & 3u) * 4u + (p.x & 3u)] + 0.5) / 16.0;
+}
+
+// Interleaved gradient noise, the same every frame: hides the last of the steps' banding.
+fn ign(p: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// Henyey-Greenstein, 1 for isotropic scattering.
+fn hg(c: f32, g: f32) -> f32 {
+    let g2 = g * g;
+    return (1.0 - g2) / max(pow(1.0 + g2 - 2.0 * g * c, 1.5), 1e-3);
+}
+
+fn phase(c: f32, k: f32) -> f32 {
+    return mix(hg(c, 0.75 * k), hg(c, -0.3 * k), 0.5);
+}
+
+// Depth of the scene under a cloud pixel: at reduced resolution the nearest of its block's
+// corners, so clouds never spread over the edges of nearer geometry.
+fn scene_depth_at(pixel: vec2<i32>) -> f32 {
+    if (RES_SCALE == 1) {
+        return depth(pixel);
+    }
+    let last = vec2<i32>(textureDimensions(depth_texture)) - 1;
+    let p = pixel * RES_SCALE;
+    let q = min(p + (RES_SCALE - 1), last);
+    return max(
+        max(depth(min(p, last)), depth(vec2(q.x, p.y))),
+        max(depth(vec2(p.x, q.y)), depth(q)),
+    );
+}
+
+fn ray_box(ro: vec3<f32>, rd: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>) -> vec2<f32> {
+    let inv = 1.0 / rd;
+    let t0 = (bmin - ro) * inv;
+    let t1 = (bmax - ro) * inv;
+    let lo = min(t0, t1);
+    let hi = max(t0, t1);
+    return vec2<f32>(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// Where a point of the box is in the atlas.
+fn atlas_uvw(vol: GpuVolume, p: vec3<f32>) -> vec3<f32> {
+    let uvw = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
+    let slot = f32(vol.misc.x);
+    let corner = vec2<f32>(slot - COLUMNS * floor(slot / COLUMNS), floor(slot / COLUMNS));
+    return vec3<f32>((uvw.xy + corner) / COLUMNS, uvw.z);
+}
+
+// How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
+// in the creases between them. `level`: the noise's mip; `near`: how much of the fold.
+fn erosion(vol: GpuVolume, p: vec3<f32>, level: f32, near: f32) -> f32 {
+    // Billows in proportion to the cloud, from a few hundred metres down to a few dozen.
+    let tile = noise_tile(vol);
+    let n = textureSampleLevel(noise, smooth_sampler, (p - vol.box_min) / tile + vol.fill.w, level);
+    let billow = n.g * 0.55 + n.b * 0.3 + n.a * 0.15;
+    var e = sat((0.72 - billow) / 0.5);
+#ifdef FINE
+    let fold = abs(abs(n.a * 2.0 - 1.0) * 2.0 - 1.0);
+    e = sat(e + near * 0.32 * (fold * fold - 0.4));
+#endif
+    return e;
+}
+
+fn noise_tile(vol: GpuVolume) -> f32 {
+    return select(1.0, 1.7, vol.misc.z != 0u) * sqrt(vol.radius * 900.0);
+}
+
+// The density where the body is `body` and the noise takes `e`, `h` up the cloud.
+fn eroded(vol: GpuVolume, body: f32, e: f32, h: f32) -> f32 {
+    // A cloud building up or thinning out: less body, more holes.
+    let b = body - 0.8 * (1.0 - vol.fill.x);
+    // The base stays flat.
+    let cut = ERODE * select(1.0, 0.7, vol.misc.z != 0u) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    let d = sat((b - cut) / (1.0 - cut));
+    // Firm close behind the edge.
+    return sqrt(sqrt(d) * d);
+}
+
+// Optical depth of the clouds standing between p and the sun (volume.rs `shaders`): the ray's
+// way through their ellipsoids, thinning out softly at their edges.
+fn neighbours(vol: GpuVolume, p: vec3<f32>, sun: vec3<f32>) -> f32 {
+    var tau = 0.0;
+    for (var i = 0; i < 2; i++) {
+        let c = vol.shade[2 * i];
+        if (c.w <= 0.0) { continue; }
+        let r = vol.shade[2 * i + 1].xyz;
+        let o = (p - c.xyz) / r;
+        let d = sun / r;
+        let a = dot(d, d);
+        let b = dot(o, d);
+        let disc = b * b - a * (dot(o, o) - 1.0);
+        if (disc <= 0.0) { continue; }
+        let q = sqrt(disc);
+        // Of the ray's longest way through (2 / sqrt(a)).
+        let chord = max(q - b, 0.0) - max(-q - b, 0.0);
+        tau += c.w * NEIGHBOUR_TAU * 0.5 * chord / sqrt(a);
+    }
+    return tau;
+}
+
+// Light of the line light at p: a bright core around the channel, and the cloud facing it lit out
+// to its reach.
+fn line_glow(p: vec3<f32>, body: f32) -> f32 {
+    let i = globals.line_a.w;
+    if (i <= 0.0) { return 0.0; }
+    let a = globals.line_a.xyz;
+    let ab = globals.line_b.xyz - a;
+    let t = sat(dot(p - a, ab) / max(dot(ab, ab), 1e-3));
+    let d = length(a + ab * t - p);
+    let reach = globals.line_b.w;
+    let core = d / (reach * 0.06);
+    let halo = d / (reach * 0.25);
+    let fade = 1.0 - smoothstep(0.5 * reach, 1.5 * reach, d);
+    let lit = 1.0 - 0.5 * body;
+    return i * fade * (1.6 / (1.0 + core * core) + 2.0 * lit / (1.0 + halo * halo));
+}
+
+// How far a point at distance t has hazed out, 0..1: the weather's visibility on the part of the
+// way under and among the cloud bases, clear air above (tall clouds stand out of the haze).
+fn haze_amount(cam: vec3<f32>, p: vec3<f32>, t: f32) -> f32 {
+    let haze = globals.sun.w;
+    if (haze <= 0.0) { return 0.0; }
+    let lo = min(cam.y, p.y);
+    let hi = max(cam.y, p.y);
+    let low = sat((globals.params.z - lo) / max(hi - lo, 1.0));
+    return sat(t / 1.5 * mix(1.0 / max(haze, CLEAR_HAZE), 1.0 / haze, low));
+}
+
+// What distant clouds haze into: the sunlit cloud colour, at sunset warmer towards the sun.
+fn haze_color(cos_t: f32) -> vec3<f32> {
+    let towards = sat(cos_t);
+    let w = globals.sun_color.w * (0.5 + 0.5 * towards);
+    return mix(globals.ramp[0].rgb, globals.sun_color.rgb * (0.8 + 0.6 * towards * towards), w);
+}
+
+// Colour of a sample: `tau` optical depth to the sun, `sky` how much of the sky it sees, `crease`
+// how far down between the billows, `h` how high in the cloud.
+fn shade(vol: GpuVolume, tau: f32, sky: f32, crease: f32, h: f32, cos_t: f32) -> vec3<f32> {
+    // Three multiple scattering octaves of a two-lobe phase, and light diffused through the
+    // cloud between, gone deep in it.
+    let scatter = exp(-tau) * phase(cos_t, 1.0) + 0.5 * exp(-0.4 * tau) * phase(cos_t, 0.5)
+        + 0.25 * exp(-0.16 * tau) * phase(cos_t, 0.25);
+    let energy = SUNLIT * scatter + DIFFUSED * exp(-DIFFUSED_FALL * tau) * (1.0 - CREASE * crease);
+    // Soft saturation: lit billows keep their gradients.
+    let sunlit = 1.0 - exp(-energy);
+    // How deep in shadow it is: 0 at the lit edge. Dark clouds (storms) only darken there, their
+    // lit edges stay as bright as any cloud's.
+    let deep = 1.0 - exp(-SHADE_FALL * tau);
+    let warm = 0.6 * globals.sun_color.w;
+    let above = mix(ramp(3.0) * SKY_TINT, globals.sun_color.rgb * 0.5, warm);
+    let below = mix(ramp(15.0) * SKY_TINT, globals.sun_color.rgb * 0.3, warm);
+    var ambient = mix(below, above, sat(1.3 * h) * mix(0.15, 1.0, sky));
+    ambient *= mix(1.0, SHADE_FLOOR, deep) * (1.0 - vol.fill.y * deep) * (1.0 - CREASE * crease);
+    // What comes through the cloud has turned to the shade's colour.
+    let through = globals.sun_color.rgb * mix(vec3<f32>(1.0), SKY_TINT, deep * (1.0 - globals.sun_color.w));
+    var light = mix(ambient, through, sunlit);
+    // Rims towards the sun flare up.
+    light += globals.sun_color.rgb * min(max(energy - 2.2, 0.0), 1.0) * 0.4;
+    // A warm (sunset) colour past 1 would clip channel by channel into white: scaled as a whole.
+    if (globals.sun_color.w > 0.0) {
+        light /= max(max(light.r, max(light.g, light.b)), 1.0);
+    }
+    return light;
+}
+
+@fragment
+fn fragment(in: VsOut) -> FragOut {
+    let vol = volume(in.volume_index);
+    let cam = view.world_position;
+    let to_hull = in.world - cam;
+    let rd = to_hull / max(length(to_hull), 1e-5);
+
+    // Distance to the opaque scene along the ray (reverse infinite z: depth = near / view z).
+    // The view may be scaled (an XR rig scaled to the cockpit): view units are `scale` world
+    // units.
+    let scene_depth = scene_depth_at(vec2<i32>(in.clip.xy));
+    let near = view.clip_from_view[3][2];
+    let scale = length(view.world_from_view[2].xyz);
+    let forward = -view.world_from_view[2].xyz / scale;
+    let t_scene =
+        select(1e9, near / scene_depth * scale / max(dot(rd, forward), 1e-4), scene_depth > 0.0);
+
+    let hull = ray_box(cam, rd, vol.box_min, vol.box_max);
+    let t1 = min(hull.y, t_scene);
+    var t = max(hull.x, 0.0);
+    if (t1 <= t) { discard; }
+
+    let p_px = vec2<u32>(in.clip.xy);
+#ifdef DITHER
+    let jitter = bayer4(p_px + vec2<u32>(1u, 2u));
+#else
+    let jitter = ign(in.clip.xy);
+#endif
+    // Width of a marched pixel at distance 1.
+    let pixel = 2.0 * f32(RES_SCALE) / (view.clip_from_view[1][1] * view.viewport.w);
+    let sun = globals.sun.xyz;
+    let cos_t = dot(rd, sun);
+    let tile = noise_tile(vol);
+    let sigma = EXTINCTION / vol.radius;
+#ifdef FINE
+    let fine_step = 0.016 * vol.radius;
+#else
+    let fine_step = 0.022 * vol.radius;
+#endif
+    // Far off nothing smaller than a pixel matters.
+    let least = max(fine_step, 1.5 * pixel * t);
+
+    var transmittance = 1.0;
+    var t_opaque = NO_CLOUD;
+    var light = vec3<f32>(0.0);
+    var weight = 0.0;
+    var t_sum = 0.0;
+    var started = false;
+    var taken = 0;
+    // Short steps left after backing up to an edge; the last step's length if it found nothing.
+    var close_in = 0;
+    var empty = 0.0;
+    for (var s = 0; s < 3 * MARCH_STEPS; s++) {
+        if (t >= t1 || transmittance < 0.03 || taken >= MARCH_STEPS) { break; }
+        let p = cam + rd * t;
+        let uvw = atlas_uvw(vol, p);
+        let shape = textureSampleLevel(shape_atlas, smooth_sampler, uvw, 0.0);
+        if (shape.r <= 0.002) {
+            // Outside the body: as far as the stored distance says there is nothing.
+            t += max(shape.g * vol.fill.z, least);
+            started = false;
+            empty = 0.0;
+            continue;
+        }
+        if (!started) {
+            // The steps start a little apart from pixel to pixel.
+            started = true;
+            t += (jitter - 0.5) * least;
+        }
+        taken += 1;
+        // Short steps through the edge, longer ones in the solid inside, longer the more of them
+        // were needed (a ray along the edge).
+        var ds = least * (1.0 + 2.0 * shape.r) * (1.0 + 2.0 * f32(taken) / f32(MARCH_STEPS));
+        if (close_in > 0) {
+            close_in -= 1;
+            ds = 0.25 * ds;
+        }
+        let h = sat((p.y - vol.box_min.y) / (vol.box_max.y - vol.box_min.y));
+        let level = log2(max(max(pixel * t, 0.35 * ds) * NOISE_SIZE / tile, 1.0));
+        var dens = 1.0;
+        var crease = 0.0;
+        if (shape.r < 0.98 || vol.fill.x < 1.0) {
+            let close = 1.0 - smoothstep(0.004, 0.014, pixel * t / tile);
+            crease = erosion(vol, p, level, close);
+            dens = eroded(vol, shape.r, crease, h);
+        }
+        if (dens <= 0.004) {
+            t += ds;
+            empty = ds;
+            continue;
+        }
+#ifdef RELIEF
+        // Stepped into a billow: back up and feel for its edge, or every pixel would find it
+        // at another depth (grain).
+        if (empty > 0.0 && close_in == 0 && transmittance > 0.3) {
+            t -= 0.8 * empty;
+            empty = 0.0;
+            close_in = 5;
+            continue;
+        }
+#endif
+        empty = 0.0;
+        let a = 1.0 - exp(-sigma * dens * ds);
+        let w = transmittance * a;
+        // Cloud towards the sun: stored for the smooth body, plus the neighbours'.
+        let stored = textureSampleLevel(light_atlas, smooth_sampler, uvw, 0.0).r;
+        var tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
+#ifdef RELIEF
+        // The billow in front of the sample.
+        let q = p + sun * 0.07 * vol.radius;
+        let body = textureSampleLevel(shape_atlas, smooth_sampler, atlas_uvw(vol, q), 0.0).r;
+        tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, level + 0.5, 0.0), h);
+#endif
+        var c = shade(vol, tau, shape.b, crease, h, cos_t);
+        c += globals.line_color.rgb * line_glow(p, shape.r);
+        light += c * w;
+        weight += w;
+        t_sum += t * w;
+        transmittance *= 1.0 - a;
+        if (transmittance < 0.5 && t_opaque == NO_CLOUD) {
+            t_opaque = t;
+        }
+        t += ds;
+    }
+
+    var alpha = 1.0 - transmittance;
+    if (alpha <= 0.004) { discard; }
+    var rgb = light / weight;
+    // Nearly opaque is opaque: nothing bright behind shows through thick cloud.
+    if (transmittance < 0.03) {
+        alpha = 1.0;
+    }
+#ifdef DITHER
+    // Screen door coverage and whole ramp entries, as classic mode draws its dithered fills.
+    if (alpha < bayer4(p_px)) { discard; }
+    let k = 12.0 * sat(1.1 - 1.1 * luminance(rgb) / max(luminance(globals.sun_color.rgb), 1e-3));
+    rgb = globals.ramp[u32(clamp(floor(k + bayer4(p_px + vec2<u32>(2u, 3u))), 0.0, 15.0))].rgb;
+    alpha = 1.0;
+#endif
+    let t_mean = t_sum / weight;
+    rgb += globals.flash.rgb;
+    rgb = mix(rgb, haze_color(cos_t), haze_amount(cam, cam + rd * t_mean, t_mean));
+    rgb = mix(rgb, globals.fog.rgb, globals.fog.a);
+    var out: FragOut;
+#ifndef WEBGL2
+    let z = min(t_opaque * dot(rd, forward) / scale, NO_CLOUD);
+    out.distance = select(z, NO_CLOUD, t_opaque >= NO_CLOUD);
+#endif
+    out.color = vec4<f32>(rgb * alpha, alpha);
+    return out;
+}

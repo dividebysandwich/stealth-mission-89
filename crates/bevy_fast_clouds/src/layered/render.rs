@@ -107,8 +107,7 @@ pub(crate) fn build_render(app: &mut App) {
 fn clear_hulls(layered: Res<LayeredFrame>, mut frame: ResMut<crate::render::CloudFrame>) {
     if layered.on {
         frame.volumes.clear();
-        frame.spheres.clear();
-        frame.batches = [UVec2::ZERO; 8];
+        frame.batches = [UVec2::ZERO; 2];
     }
 }
 

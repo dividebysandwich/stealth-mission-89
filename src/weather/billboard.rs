@@ -1,5 +1,5 @@
 //! Billboard clouds (`CloudQuality::Billboard`, the Steam Frame's default): the cumulus and
-//! cumulonimbus drawn as camera-facing puffs, two for each sphere of their volumes, in one
+//! cumulonimbus drawn as camera-facing puffs, two for each of a few spheres filling them, in one
 //! particle batch (particle.wgsl / gl/effects.glsl in cloud mode) instead of being ray-marched.
 //! The streamed clouds stay as they are (their shadows, fading and the whiteout use them); the
 //! volumetric renderer only skips them, hidden.
@@ -15,7 +15,7 @@ use bevy::camera::visibility::NoFrustumCulling;
 use bevy::math::DVec3;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
-use bevy_fast_clouds::{CloudShading, CloudVolume, WaveletVolume};
+use bevy_fast_clouds::{CloudShading, CloudVolume};
 
 use super::{CloudEntity, CloudShade, Eyes, WeatherState, eye_position};
 use crate::explosions::{ATTRIBUTE_COLOUR, ATTRIBUTE_CORNER, ATTRIBUTE_LOOK, ParticleMaterial};
@@ -66,7 +66,6 @@ pub(super) fn draw_billboards(
     state: Res<WeatherState>,
     shading: Res<CloudShading>,
     clouds: Query<(Entity, &WorldPos, &CloudVolume), With<CloudShade>>,
-    volumes: Res<Assets<WaveletVolume>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ParticleMaterial>>,
     mut b: ResMut<Billboards>,
@@ -135,11 +134,11 @@ pub(super) fn draw_billboards(
     let mut puffs: Vec<(DVec3, f32, Vec3, f32, f32)> = Vec::new();
     for &(e, fill, darken) in &b.clouds {
         let Ok((_, pos, v)) = clouds.get(e) else { continue };
-        let Some(vol) = volumes.get(&v.volume) else { continue };
+        let spheres = cloud_spheres(v);
         let fill = fill.min(1.0);
-        let top = vol.aabb_max.y.max(1.0);
-        let mid = (vol.aabb_min + vol.aabb_max) * 0.5;
-        for (i, s) in vol.spheres.iter().enumerate() {
+        let top = spheres.iter().map(|s| s.center.y + s.radius).fold(1.0, f32::max);
+        let mid = Vec3::Y * 0.5 * top;
+        for (i, s) in spheres.iter().enumerate() {
             // Lit from above and from the sun's side, grey underneath.
             let up = ((s.center.y + 0.5 * s.radius) / top).clamp(0.0, 1.0);
             let side = (s.center - mid).normalize_or_zero().dot(sun);
@@ -227,6 +226,79 @@ pub(super) fn draw_billboards(
             b.batch = Some((e, mesh));
         }
     }
+}
+
+/// A round part of a cloud: its centre from the middle of the cloud's base, metres.
+struct Sphere {
+    center: Vec3,
+    radius: f32,
+}
+
+fn cloud_spheres(v: &CloudVolume) -> Vec<Sphere> {
+    let make = if v.storm { tower_spheres } else { cumulus_spheres };
+    make(v.radius, v.height, v.seed as u64)
+}
+
+/// The spheres of a cumulus filling the simulation's cylinder (radius `r`, height `h`,
+/// metres, base centre at the origin): a ring of puffs around a few inner ones and a crown.
+fn cumulus_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
+    let s = (0.6 * h).clamp(0.3 * r, 0.55 * r);
+    let mut out = Vec::new();
+    let mut k = 0u64;
+    let mut jitter = || {
+        k += 1;
+        hash(seed ^ k.wrapping_mul(0x9E37_79B9))
+    };
+    // (count, distance from the axis, height of the centre, radius), all over s or r.
+    for (n, dist, y, rad) in [(6, 0.68, 0.5, 0.85), (4, 0.3, 0.75, 1.0), (2, 0.12, 1.0, 1.05)] {
+        let turn = jitter() * std::f32::consts::TAU;
+        for i in 0..n {
+            let a = turn + (i as f32 + 0.35 * (jitter() - 0.5)) / n as f32 * std::f32::consts::TAU;
+            let d = dist * r * (0.85 + 0.3 * jitter());
+            let top = (h - s * rad).max(0.0);
+            let cy = if y >= 1.0 { top.max(0.6 * s) } else { y * s + 0.25 * s * jitter() };
+            out.push(Sphere {
+                center: Vec3::new(a.cos() * d, cy, a.sin() * d),
+                radius: s * rad * (0.85 + 0.3 * jitter()),
+            });
+        }
+    }
+    out
+}
+
+/// The spheres of a cumulonimbus (radius `r`, height `h`): a massive column of big overlapping
+/// puffs, staggered around the axis, under an anvil of big puffs spreading past the column.
+fn tower_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
+    let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let col = 0.95 * r;
+    let anvil = 0.6 * r;
+    let anvil_y = (h - 0.7 * anvil).max(col);
+    // Puffs every half radius up the column (up to 5), narrowing a little with height.
+    let stack = (((anvil_y - 0.4 * col) / (0.5 * col)).ceil() as usize).clamp(1, 5);
+    let mut out = Vec::new();
+    let turn = jitter(1) * std::f32::consts::TAU;
+    for i in 0..stack {
+        let f = i as f32 / (stack - 1).max(1) as f32;
+        let rad = col * (1.0 - 0.2 * f) * (0.9 + 0.2 * jitter(10 + i as u64));
+        let a = turn + i as f32 * 2.4;
+        let off = 0.3 * r * (0.5 + 0.5 * jitter(20 + i as u64));
+        let y = 0.6 * col + f * (anvil_y - 0.6 * col - 0.3 * anvil);
+        out.push(Sphere { center: Vec3::new(a.cos() * off, y, a.sin() * off), radius: rad });
+    }
+    // Anvil: one over the column and a ring spreading out to about 1.5 r.
+    out.push(Sphere { center: Vec3::new(0.0, anvil_y, 0.0), radius: anvil * 1.25 });
+    let ring = 12 - out.len();
+    for i in 0..ring {
+        let a = turn
+            + (i as f32 + 0.3 * (jitter(30 + i as u64) - 0.5)) / ring as f32
+                * std::f32::consts::TAU;
+        let d = 0.85 * r * (0.85 + 0.3 * jitter(40 + i as u64));
+        out.push(Sphere {
+            center: Vec3::new(a.cos() * d, anvil_y + 0.15 * anvil, a.sin() * d),
+            radius: anvil * (0.85 + 0.3 * jitter(50 + i as u64)),
+        });
+    }
+    out
 }
 
 /// Forgets the batch (the flight's end despawns it with the other cloud entities).

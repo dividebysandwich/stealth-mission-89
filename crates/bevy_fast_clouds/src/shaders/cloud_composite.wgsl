@@ -6,10 +6,8 @@
 
 struct CloudGlobals {
     sun: vec4<f32>,
-    params0: vec4<f32>,
-    params1: vec4<f32>,
-    // Resolution scale (view pixels per cloud pixel).
-    params2: vec4<f32>,
+    // Resolution scale (view pixels per cloud pixel); w: whether to even out the jitter.
+    params: vec4<f32>,
     // Night vision goggles' circle (render.rs `CloudShading::goggles`).
     goggles: vec4<f32>,
 }
@@ -30,7 +28,7 @@ struct DepthOut {
 // Reverse infinite z: depth = near / view z. Colour is not written.
 @fragment
 fn depth(in: FullscreenVertexOutput) -> DepthOut {
-    let texel = vec2<i32>((in.position.xy - view.viewport.xy) / globals.params2.x);
+    let texel = vec2<i32>((in.position.xy - view.viewport.xy) / globals.params.x);
     let z = textureLoad(distance, texel, 0).r;
     if (z >= NO_CLOUD) { discard; }
     let near = view.clip_from_view[3][2];
@@ -43,9 +41,18 @@ fn depth(in: FullscreenVertexOutput) -> DepthOut {
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // The cloud texture is rounded up: only part of it covers the view.
-    let used = view.viewport.zw / globals.params2.x;
-    let uv = in.uv * used / vec2<f32>(textureDimensions(clouds));
-    let c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
+    let used = view.viewport.zw / globals.params.x;
+    let size = vec2<f32>(textureDimensions(clouds));
+    let uv = in.uv * used / size;
+    var c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
+    // The march's jitter evens out over 3x3 pixels: averaged over about as many.
+    if (globals.params.w > 0.0) {
+        let d = 0.6 / size;
+        c = 0.25 * (textureSampleLevel(clouds, clouds_sampler, uv + d, 0.0)
+            + textureSampleLevel(clouds, clouds_sampler, uv - d, 0.0)
+            + textureSampleLevel(clouds, clouds_sampler, uv + vec2<f32>(d.x, -d.y), 0.0)
+            + textureSampleLevel(clouds, clouds_sampler, uv + vec2<f32>(-d.x, d.y), 0.0));
+    }
     if (c.a <= 0.0) { discard; }
     return goggles(c, in.position.xy, globals.goggles, view.viewport);
 }

@@ -1,32 +1,28 @@
-#![doc = concat!(include_str!("../docs/crate.md"), "\n\n", include_str!("../docs/ridge_march.svg"))]
+#![doc = include_str!("../docs/crate.md")]
 
 pub mod layered;
+pub mod library;
 pub mod lod;
 pub mod render;
 pub mod volume;
-pub mod wavelet;
 
 use bevy::{prelude::*, render::render_resource::TextureUsages};
 
 pub use layered::{CloudDeck, ConvectiveCloud, LayeredClouds};
-pub use lod::{CloudMode, CloudRenderSettings, LodPolicy, lod_bands};
-pub use render::{CloudCamera, CloudShading, CloudVolume};
-pub use volume::{CloudSphere, WaveletVolume, anvil_spheres, cumulus_spheres};
-pub use wavelet::steering_set;
+pub use lod::{CloudMode, CloudRenderSettings};
+pub use render::{CloudCamera, CloudShading};
+pub use volume::CloudVolume;
 
 pub struct FastCloudsPlugin;
 
-/// Picks the volumes' LOD and gathers them and [`CloudShading`] for drawing (`PostUpdate`,
-/// after transform propagation).
+/// Gathers the volumes and [`CloudShading`] for drawing (`PostUpdate`, after transform
+/// propagation).
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CloudSystems;
 
 impl Plugin for FastCloudsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_asset::<WaveletVolume>()
-            .init_resource::<LodPolicy>()
-            .init_resource::<CloudRenderSettings>()
-            .add_systems(PostUpdate, enable_depth_sampling);
+        app.init_resource::<CloudRenderSettings>().add_systems(PostUpdate, enable_depth_sampling);
         render::build_render(app);
     }
 }

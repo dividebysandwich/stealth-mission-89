@@ -1041,53 +1041,11 @@ struct Lit<'a> {
     flags: u32,
 }
 
-/// The clouds' frame packed for the shader (clouds.glsl), when it has volumes.
-fn clouds(world: &World) -> Option<Clouds> {
-    let f = world.get_resource::<bevy_fast_clouds::render::CloudFrame>()?;
-    if f.volumes.is_empty() {
-        return None;
-    }
-    let g = &f.globals;
-    let mut globals: Vec<f32> =
-        [g.sun, g.params0, g.params1, g.params2, g.flash, g.line_a, g.line_b, g.line_color, g.fog]
-            .iter()
-            .flat_map(|v| v.to_array())
-            .collect();
-    globals.extend(g.ramp.iter().flat_map(|v| v.to_array()));
-    let volumes = f
-        .volumes
-        .iter()
-        .flat_map(|v| {
-            let mut w = [0u32; 16];
-            for (i, x) in v.aabb_min.to_array().into_iter().chain([v.j_max]).enumerate() {
-                w[i] = x.to_bits();
-            }
-            for (i, x) in v.aabb_max.to_array().into_iter().chain([v.h_max]).enumerate() {
-                w[4 + i] = x.to_bits();
-            }
-            w[8..12].copy_from_slice(&v.misc.to_array());
-            for (i, x) in v.fill.to_array().into_iter().enumerate() {
-                w[12 + i] = x.to_bits();
-            }
-            w
-        })
-        .collect();
-    // (Never empty: the shader indexes it.)
-    let mut spheres: Vec<f32> = f.spheres.iter().flat_map(|s| s.to_array()).collect();
-    if spheres.is_empty() {
-        spheres.extend([0.0; 4]);
-    }
-    Some(Clouds {
-        globals,
-        volumes,
-        spheres,
-        batches: f.batches.map(|b| (b.x, b.y)),
-        steps: f.steps,
-        dither: f.dither,
-        sun_shadow: f.sun_shadow,
-        scale: f.resolution_scale.max(1),
-        goggles: g.goggles,
-    })
+/// The clouds' frame packed for the shader (clouds.glsl): not yet, clouds.glsl still marches the
+/// shapes from before the baked ones, so the billboards draw the clouds here
+/// (`CloudQuality::billboard`).
+fn clouds(_world: &World) -> Option<Clouds> {
+    None
 }
 
 /// A vec4 uniform as its bytes.

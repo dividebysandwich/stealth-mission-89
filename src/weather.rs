@@ -16,8 +16,8 @@ use bevy::math::DVec3;
 use bevy::mesh::MeshTag;
 use bevy::prelude::*;
 use bevy_fast_clouds::{
-    CloudDeck, CloudMode, CloudRenderSettings, CloudShading, CloudSphere, CloudSystems,
-    CloudVolume, ConvectiveCloud, FastCloudsPlugin, LayeredClouds, LodPolicy, WaveletVolume,
+    CloudDeck, CloudMode, CloudRenderSettings, CloudShading, CloudSystems, CloudVolume,
+    ConvectiveCloud, FastCloudsPlugin, LayeredClouds,
 };
 use stealth_campaign::weather::{FADE, Forecast, Now, cloud_fade};
 use stealth_mission::Weather;
@@ -45,7 +45,6 @@ impl Plugin for WeatherPlugin {
         ))
         .init_resource::<WeatherState>()
         .init_resource::<billboard::Billboards>()
-        .insert_resource(lod_policy())
         .add_systems(OnEnter(AppState::Flight), setup_weather.in_set(SetupSet::Spawn))
         .add_systems(OnExit(AppState::Flight), (teardown_weather, billboard::reset))
         // The menu's scenes show a weather of theirs (`SceneWeather`).
@@ -377,83 +376,8 @@ fn hash(mut z: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// Unit 0..1 from a hash.
-fn unit(h: u64) -> f32 {
-    (h & 0xFFFF) as f32 / 65535.0
-}
-
-/// The spheres of a cumulus filling the simulation's cylinder (radius `r`, height `h`,
-/// metres, base centre at the origin): a ring of puffs around a few inner ones and a crown.
-/// The volume is cut flat at the base.
-fn cumulus_spheres(r: f32, h: f32, seed: u64) -> Vec<CloudSphere> {
-    let s = (0.6 * h).clamp(0.3 * r, 0.55 * r);
-    let mut out = Vec::new();
-    let mut k = 0u64;
-    let mut jitter = || {
-        k += 1;
-        unit(hash(seed ^ k.wrapping_mul(0x9E37_79B9)))
-    };
-    // (count, distance from the axis, height of the centre, radius), all over s or r.
-    for (n, dist, y, rad) in [(6, 0.68, 0.5, 0.85), (4, 0.3, 0.75, 1.0), (2, 0.12, 1.0, 1.05)] {
-        let turn = jitter() * std::f32::consts::TAU;
-        for i in 0..n {
-            let a = turn + (i as f32 + 0.35 * (jitter() - 0.5)) / n as f32 * std::f32::consts::TAU;
-            let d = dist * r * (0.85 + 0.3 * jitter());
-            let top = (h - s * rad).max(0.0);
-            let cy = if y >= 1.0 { top.max(0.6 * s) } else { y * s + 0.25 * s * jitter() };
-            out.push(CloudSphere {
-                center: Vec3::new(a.cos() * d, cy, a.sin() * d),
-                radius: s * rad * (0.85 + 0.3 * jitter()),
-            });
-        }
-    }
-    out
-}
-
-/// The spheres of a cumulonimbus (radius `r`, height `h`): a massive column of big overlapping
-/// puffs, staggered around the axis, under an anvil of big puffs spreading past the column.
-fn tower_spheres(r: f32, h: f32, seed: u64) -> Vec<CloudSphere> {
-    let jitter = |i: u64| unit(hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
-    let col = 0.95 * r;
-    let anvil = 0.6 * r;
-    let anvil_y = (h - 0.7 * anvil).max(col);
-    // Puffs every half radius up the column (up to 5), narrowing a little with height.
-    let stack = (((anvil_y - 0.4 * col) / (0.5 * col)).ceil() as usize).clamp(1, 5);
-    let mut out = Vec::new();
-    let turn = jitter(1) * std::f32::consts::TAU;
-    for i in 0..stack {
-        let f = i as f32 / (stack - 1).max(1) as f32;
-        let rad = col * (1.0 - 0.2 * f) * (0.9 + 0.2 * jitter(10 + i as u64));
-        let a = turn + i as f32 * 2.4;
-        let off = 0.3 * r * (0.5 + 0.5 * jitter(20 + i as u64));
-        let y = 0.6 * col + f * (anvil_y - 0.6 * col - 0.3 * anvil);
-        out.push(CloudSphere { center: Vec3::new(a.cos() * off, y, a.sin() * off), radius: rad });
-    }
-    // Anvil: one over the column and a ring spreading out to about 1.5 r.
-    out.push(CloudSphere { center: Vec3::new(0.0, anvil_y, 0.0), radius: anvil * 1.25 });
-    let ring = 12 - out.len();
-    for i in 0..ring {
-        let a = turn
-            + (i as f32 + 0.3 * (jitter(30 + i as u64) - 0.5)) / ring as f32
-                * std::f32::consts::TAU;
-        let d = 0.85 * r * (0.85 + 0.3 * jitter(40 + i as u64));
-        out.push(CloudSphere {
-            center: Vec3::new(a.cos() * d, anvil_y + 0.15 * anvil, a.sin() * d),
-            radius: anvil * (0.85 + 0.3 * jitter(50 + i as u64)),
-        });
-    }
-    out
-}
-
 /// How much darker storm cells are drawn (fraction of their brightness taken away).
 const STORM_DARKEN: f32 = 0.5;
-
-/// LOD by the size clouds appear on screen (`SM89_CLOUD_LOD_PX`: pixels a cloud must cover
-/// for full detail).
-fn lod_policy() -> LodPolicy {
-    let px = std::env::var("SM89_CLOUD_LOD_PX").ok().and_then(|v| v.parse().ok());
-    LodPolicy { use_projected_size: true, pixel_ref: px.unwrap_or(500.0), ..default() }
-}
 
 #[allow(clippy::too_many_arguments)]
 fn setup_weather(
@@ -712,7 +636,6 @@ fn follow_deck(
 fn stream_clouds(
     mut commands: Commands,
     origin: Res<FloatingOrigin>,
-    mut volumes: ResMut<Assets<WaveletVolume>>,
     mut state: ResMut<WeatherState>,
 ) {
     if !clouds_enabled() {
@@ -760,20 +683,19 @@ fn stream_clouds(
         let r_m = c.r as f32 * 32.0 * WU as f32;
         let pos = wu_to_bevy(c.x as f64 * 32.0, (0x8000 - c.y) as f64 * 32.0, c.base_ft as f64);
         let h_m = (c.top_ft - c.base_ft) as f32 * WU as f32;
-        let spheres = match c.kind {
-            CloudKind::Cumulonimbus => tower_spheres(r_m, h_m, h),
-            _ => cumulus_spheres(r_m, h_m, h),
-        };
-        let volume = WaveletVolume::from_spheres(spheres, h as u32, 3, 4, 0.72).with_floor(0.0);
         let tf = Transform::from_translation((pos - origin.origin).as_vec3());
         let e = commands
             .spawn((
                 CloudEntity,
                 CloudShade { r: r_m, h: h_m, storm: c.kind == CloudKind::Cumulonimbus },
-                CloudVolume::new(volumes.add(volume))
-                    .with_core(1.0)
-                    .with_fill(state.fade(c.kind, c.rank))
-                    .with_darken(darken(&state, c.kind)),
+                CloudVolume {
+                    radius: r_m,
+                    height: h_m,
+                    storm: c.kind == CloudKind::Cumulonimbus,
+                    seed: h as u32,
+                    fill: state.fade(c.kind, c.rank),
+                    darken: darken(&state, c.kind),
+                },
                 WorldPos(pos),
                 tf,
                 // Drawn this frame: transforms were already propagated.
@@ -950,8 +872,8 @@ const NIGHT_SKY: u8 = 0x8B;
 /// The volumetric clouds' light and colours, from the same globals as the palette shader:
 /// the live palette's cloud ramp (it changes with the time of day), the sun, the haze, the
 /// lightning; in classic mode whole ramp colours, dithered. For measuring: `SM89_CLOUD_STEPS`
-/// (march steps), `SM89_CLOUD_JCAP` (finest wavelet scale 0..3), `SM89_CLOUD_SHADOW=0|1`,
-/// `SM89_CLOUD_SCALE` (view pixels per marched pixel).
+/// (march steps), `SM89_CLOUD_RELIEF=0|1` (the billows' own shade), `SM89_CLOUD_SCALE` (view
+/// pixels per marched pixel).
 #[allow(clippy::too_many_arguments)]
 fn shade_clouds(
     palette: Res<Palette>,
@@ -998,6 +920,14 @@ fn shade_clouds(
     let sky = sky.lerp(Vec3::splat(sky.dot(Vec3::new(0.2126, 0.7152, 0.0722))), 0.5);
     let moonlit = |k: f32| (sky * (1.8 - 1.3 * k) + Vec3::splat(0.004 * (1.0 - k))) * night;
     let moonlit_top = moonlit(0.0);
+    // The haze lies up to a little over the lowest cloud bases.
+    let w = &state.weather;
+    let base_ft = [w.cumulus, w.stratus, w.cumulonimbus]
+        .iter()
+        .filter(|l| l.present())
+        .map(|l| l.base_ft)
+        .min()
+        .unwrap_or(0);
     *shading = CloudShading {
         sun_dir: lighting.sun.truncate(),
         ramp: std::array::from_fn(|i| {
@@ -1007,14 +937,19 @@ fn shade_clouds(
             tint(c).extend(1.0)
         }),
         haze_distance: (state.vis_km * 1000.0).max(4000.0),
+        haze_top: (base_ft as f64 * WU - origin.origin.y) as f32 + HAZE_OVER_BASE,
         flash: BOLT_COLOR * state.flash * flash_scale,
         line_a,
         line_b,
         line_color,
         // Inside a cloud everything fades into it (`whiteout` in palette.wgsl).
         fog: tint(linear(CLOUD_RAMP + 2) * lit).extend(state.whiteout),
-        sun_color: tint(sun_color.max(moonlit_top) * (1.0 - 0.3 * state.gloom) * lit)
-            .extend(warmth),
+        sun_color: tint(
+            sun_color.max(moonlit_top * (1.0 + (MOONLIT_GAIN - 1.0) * smoothstep(0.7, 1.0, night)))
+                * (1.0 - 0.3 * state.gloom)
+                * lit,
+        )
+        .extend(warmth),
         goggles: if tube {
             Vec4::new(
                 crate::goggles::TUBE_R,
@@ -1033,22 +968,26 @@ fn shade_clouds(
     let (steps, scale) =
         if layered { (LAYERED_STEPS, LAYERED_SCALE) } else { (q.step_count, q.resolution_scale) };
     let want = CloudRenderSettings {
-        mode: if layered { CloudMode::Layered } else { CloudMode::Wavelet },
-        j_cap: env("SM89_CLOUD_JCAP").unwrap_or(q.j_cap),
-        h_cap: q.h_cap,
+        mode: if layered { CloudMode::Layered } else { CloudMode::Hulls },
         step_count: env("SM89_CLOUD_STEPS").unwrap_or(steps),
-        max_march_span: 30_000.0,
-        interior_span: 3_000.0,
-        sigma_t: 0.02,
+        relief: env("SM89_CLOUD_RELIEF").map_or(q.relief, |v| v != 0),
+        fine: q.fine,
         dither: !settings.modern_shading,
-        sun_shadow: env("SM89_CLOUD_SHADOW").map_or(q.sun_shadow, |v| v != 0),
         resolution_scale: env("SM89_CLOUD_SCALE").unwrap_or(scale),
-        ..default()
     };
     if *render != want {
         *render = want;
     }
 }
+
+/// How far the haze reaches over the lowest cloud bases (metres).
+const HAZE_OVER_BASE: f32 = 1200.0;
+/// The sunlit side over the palette's brightest cloud grey by day (up to white): the grey is
+/// what whole clouds are drawn in elsewhere, their lit edges are brighter.
+const SUNLIT_GAIN: f32 = 1.45;
+
+/// The moonlit side over the night clouds' brightest grey.
+const MOONLIT_GAIN: f32 = 2.5;
 
 /// Brightest channel of the sunset colour on the clouds (`sun_lit_color`).
 const WARM_MAX: f32 = 1.0;
@@ -1059,9 +998,10 @@ const WARM_MAX: f32 = 1.0;
 /// it is well below. `h` is the sun's true elevation (sine; the light's is clamped); `on`: continuous time of day (the classic
 /// palettes have no sunset). Also returns the warmth 0..1.
 fn sun_lit_color(sunlit: Vec3, h: f32, on: bool) -> (Vec3, f32) {
+    let day = sunlit * SUNLIT_GAIN.min(1.0 / sunlit.max_element().max(1e-3)).max(1.0);
     let w = if on { (1.0 - smoothstep(0.12, 0.45, h)) * smoothstep(-0.2, -0.11, h) } else { 0.0 };
     if w <= 0.0 {
-        return (sunlit, 0.0);
+        return (day, 0.0);
     }
     let lum = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
     // Below the horizon the afterglow on the clouds' undersides turns pink.
@@ -1078,7 +1018,7 @@ fn sun_lit_color(sunlit: Vec3, h: f32, on: bool) -> (Vec3, f32) {
     // Past 1 the channels clip one by one and the colour washes out to white: scale it down
     // as a whole instead (a bright palette's grey times the boost is well past 1).
     let warm = warm * (WARM_MAX / warm.max_element().max(WARM_MAX));
-    (sunlit.lerp(warm, w), w)
+    (day.lerp(warm, w), w)
 }
 
 /// Ultra's layered clouds: most primary march steps and view pixels per marched pixel.
@@ -1185,13 +1125,12 @@ impl Default for CloudQuality {
     }
 }
 
-/// A cloud quality's march: finest wavelet scales, march steps, the self shadow and view pixels
-/// per marched pixel.
+/// A cloud quality's march: steps, the billows' own shade, the finest grain and view pixels per
+/// marched pixel.
 pub struct CloudLevel {
-    pub j_cap: u32,
-    pub h_cap: u32,
     pub step_count: u32,
-    pub sun_shadow: bool,
+    pub relief: bool,
+    pub fine: bool,
     pub resolution_scale: u32,
 }
 
@@ -1212,7 +1151,7 @@ impl CloudQuality {
 
     /// Billboard puffs instead of the volumetric clouds.
     pub fn billboard(self) -> bool {
-        self == CloudQuality::Billboard
+        self == CloudQuality::Billboard || gl_vr()
     }
 
     fn id(self) -> &'static str {
@@ -1235,34 +1174,21 @@ impl CloudQuality {
     }
 
     /// Low (VR's default: two large eye views on a mobile GPU) marches a third of the
-    /// resolution, coarse scales only, fewer steps, no second occupancy sample for the self
-    /// shadow; medium half the resolution.
+    /// resolution in fewer steps, without the billows' own shade; medium and high half of it.
     pub fn level(self, vr: bool) -> CloudLevel {
         match self {
             CloudQuality::Auto => {
                 (if vr { CloudQuality::Low } else { CloudQuality::High }).level(vr)
             }
-            CloudQuality::Low | CloudQuality::Billboard => CloudLevel {
-                j_cap: 1,
-                h_cap: 2,
-                step_count: 6,
-                sun_shadow: false,
-                resolution_scale: 3,
-            },
-            CloudQuality::Medium => CloudLevel {
-                j_cap: 2,
-                h_cap: 3,
-                step_count: 10,
-                sun_shadow: false,
-                resolution_scale: 2,
-            },
-            CloudQuality::High | CloudQuality::Ultra => CloudLevel {
-                j_cap: 3,
-                h_cap: 4,
-                step_count: 16,
-                sun_shadow: true,
-                resolution_scale: 1,
-            },
+            CloudQuality::Low | CloudQuality::Billboard => {
+                CloudLevel { step_count: 16, relief: false, fine: false, resolution_scale: 3 }
+            }
+            CloudQuality::Medium => {
+                CloudLevel { step_count: 28, relief: true, fine: false, resolution_scale: 2 }
+            }
+            CloudQuality::High | CloudQuality::Ultra => {
+                CloudLevel { step_count: 48, relief: true, fine: true, resolution_scale: 2 }
+            }
         }
     }
 }

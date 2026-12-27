@@ -1,226 +1,142 @@
-//! Sphere-union occupancy and baked ridge packets.
+//! The clouds drawn one by one ([`CloudVolume`]), and which of them stand in each other's sun.
 
 use bevy::prelude::*;
 
-use crate::wavelet::{cell_hash, ridge_packet_value, steering_set};
-
-/// Spheres read per volume (the shader's occupancy loop is unrolled to this many).
-pub const MAX_SPHERES_PER_VOLUME: usize = 12;
+/// Most clouds drawn at once.
 pub const MAX_VOLUMES: usize = 512;
-pub const MAX_SPHERES: usize = MAX_VOLUMES * MAX_SPHERES_PER_VOLUME;
 
-#[derive(Clone, Copy, Debug)]
-pub struct CloudSphere {
-    pub center: Vec3,
+/// A cumulus or a storm cell, its base's middle at the entity: one of the baked shapes
+/// ([`crate::library`]) stretched to its size.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct CloudVolume {
+    /// Radius and height (world units).
     pub radius: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct RidgePacket {
-    pub orient: u32,
-    pub j: u32,
-    pub k: i32,
-}
-
-/// Sphere-union occupancy plus a baked packet list.
-#[derive(Asset, TypePath, Clone, Debug)]
-pub struct WaveletVolume {
-    pub spheres: Vec<CloudSphere>,
-    pub packets: Vec<RidgePacket>,
-    pub aabb_min: Vec3,
-    pub aabb_max: Vec3,
-    pub j_cap: u32,
-    pub h_cap: u32,
+    pub height: f32,
+    pub storm: bool,
     pub seed: u32,
-    pub keep_alpha: f32,
+    /// 0..1: how built up it is (0: not drawn).
+    pub fill: f32,
+    /// 0..1: how much darker it is drawn in its own shadow (storm cells).
+    pub darken: f32,
 }
 
-impl WaveletVolume {
-    pub fn from_spheres(
-        spheres: Vec<CloudSphere>,
-        seed: u32,
-        j_cap: u32,
-        h_cap: u32,
-        keep_alpha: f32,
-    ) -> Self {
-        let spheres: Vec<_> = spheres.into_iter().take(MAX_SPHERES_PER_VOLUME).collect();
-        let (aabb_min, aabb_max) = aabb_from_spheres(&spheres);
-        let mut volume = Self {
-            spheres,
-            packets: Vec::new(),
-            aabb_min,
-            aabb_max,
-            j_cap,
-            h_cap: h_cap.clamp(1, 4),
-            seed,
-            keep_alpha: keep_alpha.clamp(0.05, 1.0),
+/// An ellipsoid standing in a cloud's sun: its centre from the shaded cloud's base and how much
+/// it shades (0..1), and its half axes.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Shade {
+    pub centre: Vec3,
+    pub strength: f32,
+    pub radii: Vec3,
+}
+
+/// How many clouds shade one at most.
+pub const SHADERS: usize = 2;
+/// Clouds farther than this along the sun's ray shade no more (world units), fading out from
+/// half of it: with a low sun the shadows would reach on for ever.
+const SHADE_REACH: f32 = 30_000.0;
+
+/// A cloud as the shadows see it.
+#[derive(Clone, Copy, Debug)]
+pub struct Shading {
+    pub base: Vec3,
+    pub radius: f32,
+    pub height: f32,
+    pub storm: bool,
+    pub fill: f32,
+}
+
+impl Shading {
+    /// Its body (a storm cell's tower, then its anvil).
+    fn ellipsoids(&self) -> impl Iterator<Item = (Vec3, Vec3)> {
+        let up = |f: f32| self.base + Vec3::Y * self.height * f;
+        let body = if self.storm {
+            (up(0.45), Vec3::new(1.0 * self.radius, 0.52 * self.height, 1.0 * self.radius))
+        } else {
+            (up(0.4), Vec3::new(0.85 * self.radius, 0.55 * self.height, 0.85 * self.radius))
         };
-        volume.bake_packets();
-        volume
+        let anvil = (up(0.9), Vec3::new(1.7 * self.radius, 0.09 * self.height, 1.7 * self.radius));
+        std::iter::once(body).chain(self.storm.then_some(anvil))
     }
+}
 
-    /// Cuts the volume off flat at height `y` (local units): a cumulus base.
-    pub fn with_floor(mut self, y: f32) -> Self {
-        self.aabb_min.y = self.aabb_min.y.max(y).min(self.aabb_max.y - 0.001);
-        self
-    }
-
-    pub fn extent(&self) -> Vec3 {
-        (self.aabb_max - self.aabb_min).max(Vec3::splat(0.001))
-    }
-
-    pub fn world_to_uv(&self, p: Vec3) -> Vec3 {
-        (p - self.aabb_min) / self.extent()
-    }
-
-    fn bake_packets(&mut self) {
-        self.packets.clear();
-        let nset = steering_set();
-        let center = (self.aabb_min + self.aabb_max) * 0.5;
-        for (orient, n) in nset.iter().enumerate() {
-            for j in 0..=self.j_cap {
-                let cells = 1i32 << j;
-                for k in 0..cells {
-                    if j >= 2 && cell_hash(j, k, orient as u32, self.seed) > self.keep_alpha {
-                        continue;
-                    }
-                    let along = ((k as f32 + 0.5) / cells as f32 - 0.5)
-                        * self.extent().dot(*n).abs().max(self.extent().length());
-                    let probe = center + *n * along * 0.35;
-                    if occupancy(&self.spheres, probe) < 0.04 {
-                        continue;
-                    }
-                    self.packets.push(RidgePacket { orient: orient as u32, j, k });
-                }
-            }
-        }
-    }
-
-    pub fn density_at(&self, p: Vec3, j_max: u32, h_max: u32, ray_dir: Vec3) -> f32 {
-        let occ = occupancy(&self.spheres, p);
-        if occ <= 0.0 {
-            return 0.0;
-        }
-        let uv = self.world_to_uv(p);
-        if uv.min_element() < 0.0 || uv.max_element() > 1.0 {
-            return 0.0;
-        }
-        let j_max = j_max.min(self.j_cap);
-        let h_max = h_max.min(self.h_cap).max(1);
-        let mut rho = 0.0;
-        for (orient, n) in steering_set().iter().enumerate() {
-            for j in 0..=j_max {
-                if j >= 2 && cell_hash(j, 0, orient as u32, self.seed) > self.keep_alpha + 0.35 {
+/// The clouds shading each cloud most with the light from `sun`.
+pub fn shaders(clouds: &[Shading], sun: Vec3) -> Vec<[Shade; SHADERS]> {
+    clouds
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let mut best = [(0.0f32, Shade::default()); SHADERS];
+            let middle = c.base + Vec3::Y * 0.5 * c.height;
+            let size = c.radius.max(0.5 * c.height);
+            for (j, o) in clouds.iter().enumerate() {
+                if i == j || o.fill <= 0.0 {
                     continue;
                 }
-                rho += ridge_packet_value(uv, *n, j, self.seed, orient as u32, occ, h_max, ray_dir);
+                // Cheap first: is it up the sun's ray at all, and near it?
+                let to = o.base + Vec3::Y * 0.5 * o.height - middle;
+                let along = to.dot(sun);
+                if along <= 0.0 || along > SHADE_REACH {
+                    continue;
+                }
+                let reach = o.radius * if o.storm { 1.7 } else { 1.0 };
+                let off = (to - sun * along).length();
+                if off > size + reach.max(0.5 * o.height) {
+                    continue;
+                }
+                let fade = 1.0 - ((2.0 * along / SHADE_REACH) - 1.0).clamp(0.0, 1.0);
+                for (centre, radii) in o.ellipsoids() {
+                    let to = centre - middle;
+                    let along = to.dot(sun);
+                    if along <= 0.0 {
+                        continue;
+                    }
+                    // How wide it is across the ray, about; how much of the cloud it covers.
+                    let across = to - sun * along;
+                    let wide = 1.0 / (across.normalize_or(Vec3::X) / radii).length();
+                    let cover = ((wide + size - across.length()) / size).clamp(0.0, 1.0);
+                    let strength = fade * o.fill.min(1.0);
+                    // Storm towers count first.
+                    let score = cover * strength * radii.min_element().max(1.0).sqrt();
+                    if score > best[SHADERS - 1].0 {
+                        let s = Shade { centre: centre - c.base, strength, radii };
+                        best[SHADERS - 1] = (score, s);
+                        best.sort_by(|a, b| b.0.total_cmp(&a.0));
+                    }
+                }
             }
-        }
-        (rho * (0.35 + 0.65 * occ)).max(0.0)
-    }
-
-    pub fn packet_count_for_lod(&self, j_max: u32, h_max: u32) -> usize {
-        let _ = h_max;
-        self.packets.iter().filter(|p| p.j <= j_max).count()
-    }
-}
-
-pub fn occupancy(spheres: &[CloudSphere], p: Vec3) -> f32 {
-    let mut d: f32 = 0.0;
-    for sphere in spheres {
-        let x = 1.0 - (p - sphere.center).length() / sphere.radius.max(0.001);
-        d = d.max(smoothstep(0.0, 1.0, x));
-    }
-    d
-}
-
-fn aabb_from_spheres(spheres: &[CloudSphere]) -> (Vec3, Vec3) {
-    let mut min = Vec3::splat(f32::MAX);
-    let mut max = Vec3::splat(f32::MIN);
-    for sphere in spheres {
-        min = min.min(sphere.center - Vec3::splat(sphere.radius));
-        max = max.max(sphere.center + Vec3::splat(sphere.radius));
-    }
-    if spheres.is_empty() {
-        (Vec3::ZERO, Vec3::ONE)
-    } else {
-        // Room for the density's soft edge (5% of the largest sphere).
-        let pad = spheres.iter().map(|s| s.radius).fold(0.0, f32::max) * 0.05;
-        (min - Vec3::splat(pad), max + Vec3::splat(pad))
-    }
-}
-
-#[inline]
-fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-pub fn cumulus_spheres(origin: Vec3, scale: f32, seed: u32) -> Vec<CloudSphere> {
-    let mut spheres = Vec::new();
-    let bases = [
-        (Vec3::new(0.0, 0.15, 0.0), 1.35),
-        (Vec3::new(0.9, 0.25, 0.2), 0.95),
-        (Vec3::new(-0.85, 0.2, -0.15), 0.9),
-        (Vec3::new(0.15, 0.55, 0.7), 0.8),
-        (Vec3::new(-0.2, 0.45, -0.75), 0.85),
-        (Vec3::new(0.55, 0.7, -0.35), 0.7),
-        (Vec3::new(-0.6, 0.65, 0.4), 0.72),
-        (Vec3::new(0.1, 1.05, 0.05), 0.75),
-        (Vec3::new(1.4, 0.35, -0.5), 0.55),
-        (Vec3::new(-1.35, 0.3, 0.55), 0.58),
-        (Vec3::new(0.4, 0.15, 1.15), 0.5),
-        (Vec3::new(-0.35, 0.2, -1.2), 0.52),
-    ];
-    for (i, (offset, radius)) in bases.iter().enumerate() {
-        let jitter = Vec3::new(
-            (seed.wrapping_add(i as u32 * 13) as f32).sin() * 0.08,
-            (seed.wrapping_add(i as u32 * 29) as f32).cos() * 0.05,
-            ((seed >> 3).wrapping_add(i as u32 * 7) as f32).sin() * 0.08,
-        );
-        spheres.push(CloudSphere {
-            center: origin + (*offset + jitter) * scale,
-            radius: radius * scale,
-        });
-    }
-    spheres
-}
-
-pub fn anvil_spheres(origin: Vec3, scale: f32) -> Vec<CloudSphere> {
-    vec![
-        CloudSphere { center: origin + Vec3::new(0.0, 0.2, 0.0) * scale, radius: 1.6 * scale },
-        CloudSphere { center: origin + Vec3::new(1.6, 0.35, 0.1) * scale, radius: 1.1 * scale },
-        CloudSphere { center: origin + Vec3::new(-1.5, 0.3, -0.2) * scale, radius: 1.05 * scale },
-        CloudSphere { center: origin + Vec3::new(0.2, 0.85, 0.0) * scale, radius: 0.9 * scale },
-        CloudSphere { center: origin + Vec3::new(2.4, 0.55, -0.4) * scale, radius: 0.7 * scale },
-        CloudSphere { center: origin + Vec3::new(-2.2, 0.5, 0.3) * scale, radius: 0.65 * scale },
-        CloudSphere { center: origin + Vec3::new(0.6, 0.15, 1.3) * scale, radius: 0.8 * scale },
-        CloudSphere { center: origin + Vec3::new(-0.5, 0.1, -1.2) * scale, radius: 0.75 * scale },
-    ]
+            best.map(|b| b.1)
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn occupancy_inside_sphere() {
-        let spheres = [CloudSphere { center: Vec3::ZERO, radius: 1.0 }];
-        assert!(occupancy(&spheres, Vec3::ZERO) > 0.9);
-        assert_eq!(occupancy(&spheres, Vec3::new(3.0, 0.0, 0.0)), 0.0);
+    fn cloud(x: f32, storm: bool) -> Shading {
+        let (radius, height) = if storm { (4000.0, 10_000.0) } else { (900.0, 900.0) };
+        Shading { base: Vec3::new(x, 1000.0, 0.0), radius, height, storm, fill: 1.0 }
     }
 
     #[test]
-    fn bake_keeps_coarse_packets() {
-        let volume = WaveletVolume::from_spheres(cumulus_spheres(Vec3::ZERO, 1.0, 1), 1, 3, 4, 0.7);
-        assert!(!volume.packets.is_empty());
-        assert!(volume.packet_count_for_lod(0, 1) < volume.packet_count_for_lod(3, 4));
+    fn a_tower_shades_the_cloud_down_sun_only() {
+        let sun = Vec3::new(1.0, 0.35, 0.0).normalize();
+        let clouds = [cloud(0.0, true), cloud(-9000.0, false), cloud(9000.0, false)];
+        let s = shaders(&clouds, sun);
+        assert!(s[1][0].strength > 0.5, "down-sun: {:?}", s[1]);
+        assert!(s[1][0].centre.x > 0.0);
+        assert_eq!(s[2][0].strength, 0.0, "up-sun: {:?}", s[2]);
+        // The sun overhead: nothing beside it is shaded.
+        assert_eq!(shaders(&clouds, Vec3::Y)[1][0].strength, 0.0);
     }
 
     #[test]
-    fn density_nonzero_inside() {
-        let volume = WaveletVolume::from_spheres(cumulus_spheres(Vec3::ZERO, 1.0, 3), 3, 2, 2, 1.0);
-        let rho = volume.density_at(Vec3::new(0.0, 0.2, 0.0), 2, 2, Vec3::Y);
-        assert!(rho >= 0.0);
+    fn far_and_faded_clouds_shade_nothing() {
+        let sun = Vec3::new(1.0, 0.1, 0.0).normalize();
+        let far = [cloud(0.0, false), cloud(40_000.0, true)];
+        assert_eq!(shaders(&far, sun)[0][0].strength, 0.0);
+        let mut faded = [cloud(0.0, false), cloud(6_000.0, true)];
+        faded[1].fill = 0.0;
+        assert_eq!(shaders(&faded, sun)[0][0].strength, 0.0);
     }
 }

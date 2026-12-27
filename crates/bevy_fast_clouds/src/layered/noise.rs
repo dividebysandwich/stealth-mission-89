@@ -199,6 +199,36 @@ fn bake(n: usize, texel: fn([f32; 3]) -> [f32; 4]) -> Vec<u8> {
     out
 }
 
+/// The smaller levels of an RGBA8 texture `n` texels a side, each half the one before.
+pub fn mips(data: &[u8], n: usize) -> Vec<Vec<u8>> {
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut n = n;
+    while n > 4 {
+        let from = out.last().map_or(data, |v| v.as_slice());
+        let half = n / 2;
+        let mut next = Vec::with_capacity(half * half * half * 4);
+        for z in 0..half {
+            for y in 0..half {
+                for x in 0..half {
+                    for c in 0..4 {
+                        let sum: u32 = (0..8)
+                            .map(|k| {
+                                let (i, j, l) =
+                                    (2 * x + (k & 1), 2 * y + (k >> 1 & 1), 2 * z + (k >> 2));
+                                from[((l * n + j) * n + i) * 4 + c] as u32
+                            })
+                            .sum();
+                        next.push((sum / 8) as u8);
+                    }
+                }
+            }
+        }
+        out.push(next);
+        n = half;
+    }
+    out
+}
+
 /// Makes both textures.
 pub fn generate() -> NoiseSet {
     NoiseSet { shape: bake(SHAPE, shape), detail: bake(DETAIL, detail) }
