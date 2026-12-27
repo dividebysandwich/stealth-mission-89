@@ -120,6 +120,9 @@ struct Programs {
     /// The objects' variants with the reflections (`REFLECT`, `Globals.reflections`), in
     /// `object`'s order: compiled when a reflection is first switched on.
     reflect: Option<[Program; 4]>,
+    /// The aircraft in a livery (`LIVERY`), without and with the reflections: compiled when the
+    /// first one is drawn.
+    livery: [Option<[Program; 4]>; 2],
     background: [Program; 4],
     cloud: [Program; 2],
     dot: Program,
@@ -144,6 +147,7 @@ impl Programs {
         Ok(Programs {
             object: four(gl, single, "")?,
             reflect: None,
+            livery: [None, None],
             background: four(gl, single, "#define BACKGROUND")?,
             cloud: both("#define CLOUD")?,
             dot: compile(gl, PALETTE_SHADER, &format!("{one}#define DOT"))?,
@@ -156,6 +160,16 @@ impl Programs {
     fn want_reflect(&mut self, gl: &glow::Context) -> Result<(), String> {
         if self.reflect.is_none() {
             self.reflect = Some(four(gl, self.single, "#define REFLECT")?);
+        }
+        Ok(())
+    }
+
+    /// Compiles the liveries' variants, if not yet.
+    fn want_livery(&mut self, gl: &glow::Context, reflect: bool) -> Result<(), String> {
+        let of = &mut self.livery[reflect as usize];
+        if of.is_none() {
+            let more = if reflect { "\n#define REFLECT" } else { "" };
+            *of = Some(four(gl, self.single, &format!("#define LIVERY{more}"))?);
         }
         Ok(())
     }
@@ -174,6 +188,7 @@ impl Programs {
         self.object
             .iter()
             .chain(self.reflect.iter().flatten())
+            .chain(self.livery.iter().flatten().flatten())
             .chain(&self.background)
             .chain(&self.cloud)
             .chain([&self.dot])
@@ -345,6 +360,7 @@ struct Group {
     mesh: AssetId<Mesh>,
     word: u32,
     flags: u32,
+    livery: Option<AssetId<Image>>,
     first: usize,
     count: usize,
 }
@@ -352,15 +368,26 @@ struct Group {
 /// `items` grouped by mesh and material, their instances appended to `instances`.
 fn groups<'a>(items: impl Iterator<Item = &'a Item>, instances: &mut Vec<u32>) -> Vec<Group> {
     let mut items: Vec<&Item> = items.collect();
-    items.sort_unstable_by_key(|i| (i.mesh, i.word, i.flags));
+    items.sort_unstable_by_key(|i| (i.livery, i.mesh, i.word, i.flags));
     let mut out: Vec<Group> = Vec::new();
     for i in items {
         let first = instances.len() / INSTANCE_WORDS;
         instances.extend(i.model.to_cols_array().map(f32::to_bits));
         instances.push(i.tag);
         match out.last_mut() {
-            Some(g) if (g.mesh, g.word, g.flags) == (i.mesh, i.word, i.flags) => g.count += 1,
-            _ => out.push(Group { mesh: i.mesh, word: i.word, flags: i.flags, first, count: 1 }),
+            Some(g)
+                if (g.livery, g.mesh, g.word, g.flags) == (i.livery, i.mesh, i.word, i.flags) =>
+            {
+                g.count += 1
+            }
+            _ => out.push(Group {
+                mesh: i.mesh,
+                word: i.word,
+                flags: i.flags,
+                livery: i.livery,
+                first,
+                count: 1,
+            }),
         }
     }
     out
@@ -467,6 +494,7 @@ pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result
         gl.use_program(Some(program));
         gl.uniform_1_i32(at("u_base_tex").as_ref(), 0);
         gl.uniform_1_i32(at("u_emissive_tex").as_ref(), 1);
+        gl.uniform_1_i32(at("u_livery").as_ref(), 0);
         gl.uniform_1_i32(at("u_video_tex").as_ref(), 1);
         gl.uniform_1_i32(at("u_stars").as_ref(), STAR_UNIT as i32);
         for (name, unit) in
@@ -1077,9 +1105,17 @@ impl Renderer {
             // (The offscreen images are sRGB.)
             gl.enable(glow::FRAMEBUFFER_SRGB);
         }
-        if reflections_on(&list.globals) {
+        let reflect = reflections_on(&list.globals);
+        if reflect {
             self.eyes.want_reflect(&self.gl)?;
             self.single.want_reflect(&self.gl)?;
+        }
+        let liveried = |l: &DrawList| l.items.iter().any(|i| i.livery.is_some());
+        if liveried(list) {
+            self.eyes.want_livery(&self.gl, reflect)?;
+        }
+        for off in list.offscreen.iter().filter(|o| liveried(&o.list)) {
+            self.single.want_livery(&self.gl, reflections_on(&off.list.globals))?;
         }
         let mut stats = Stats { culled: list.culled, ..default() };
         for view in &list.egui {
@@ -1553,8 +1589,11 @@ impl Renderer {
         let reflect = reflections_on(&list.globals);
         // The palette meshes, instanced by mesh and material.
         let mut instances = Vec::new();
-        let world =
-            groups(list.items.iter().filter(|i| i.flags & FLAG_BACKGROUND == 0), &mut instances);
+        // (A livery still on its way: the plain model.)
+        let liveried = |i: &&Item| i.livery.is_some_and(|l| self.textures.contains_key(&l));
+        let objects = || list.items.iter().filter(|i| i.flags & FLAG_BACKGROUND == 0);
+        let world = groups(objects().filter(|i| !liveried(i)), &mut instances);
+        let painted = groups(objects().filter(liveried), &mut instances);
         let background =
             groups(list.items.iter().filter(|i| i.flags & FLAG_BACKGROUND != 0), &mut instances);
         let dots = groups(list.dots.iter(), &mut instances);
@@ -1603,6 +1642,22 @@ impl Renderer {
                     self.gl.disable(glow::SAMPLE_ALPHA_TO_COVERAGE);
                     self.gl.disable(glow::SAMPLE_ALPHA_TO_ONE);
                 };
+            }
+        }
+        // The aircraft in their liveries, on texture unit 0.
+        if let Some(p) = programs.livery[reflect as usize].as_ref().map(|p| &p[lit + 2 * detail])
+            && !painted.is_empty()
+        {
+            self.use_program(p);
+            for g in &painted {
+                let texture = g.livery.and_then(|l| self.textures.get(&l)).map(|t| t.0);
+                // SAFETY: the context is current; the texture is this renderer's.
+                unsafe {
+                    self.gl.active_texture(glow::TEXTURE0);
+                    self.gl.bind_texture(glow::TEXTURE_2D, texture);
+                }
+                self.draw_group(p, g);
+                stats.draws += 1;
             }
         }
         if volumetric {

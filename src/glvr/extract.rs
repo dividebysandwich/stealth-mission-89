@@ -45,6 +45,8 @@ pub struct Item {
     pub tag: u32,
     pub word: u32,
     pub flags: u32,
+    /// An aircraft's livery (`PaletteMaterial::livery`).
+    pub livery: Option<AssetId<Image>>,
 }
 
 /// `LitItem::flags` bit of what is drawn over everything (the tooltip's screen), last.
@@ -770,6 +772,7 @@ impl Extractor {
     fn world_into(&mut self, q: &mut Queries, world: &World, cull: &Cull, list: &mut DrawList) {
         let meshes = world.resource::<Assets<Mesh>>();
         let materials = world.resource::<Assets<PaletteMaterial>>();
+        let images = world.resource::<Assets<Image>>();
         for (common, material, tag) in q.palette.iter(world) {
             match cull.seen(&common) {
                 None => continue,
@@ -782,8 +785,17 @@ impl Extractor {
             let Some(m) = materials.get(&material.0) else { continue };
             let flags = m.params.flags;
             let id = common.0.0.id();
-            if !self.send_mesh(meshes, id) {
+            let livery = m.livery.as_ref().map(Handle::id);
+            let extra: &[_] = if livery.is_some() {
+                &[(10, crate::palette_material::ATTRIBUTE_LIVERY)]
+            } else {
+                &[]
+            };
+            if !self.send_mesh_with(meshes, id, extra) {
                 continue;
+            }
+            if let Some(l) = livery {
+                self.send_image(images, l);
             }
             let item = Item {
                 mesh: id,
@@ -791,6 +803,7 @@ impl Extractor {
                 tag: tag.map_or(0, |t| t.0),
                 word: m.params.word,
                 flags,
+                livery,
             };
             if flags & FLAG_CLOUD != 0 {
                 list.clouds.push(item);

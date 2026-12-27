@@ -163,6 +163,12 @@ layout(location = 4) in mat4 a_model;
 layout(location = 8) in uint a_tag;
 // The colour word of each vertex, with u_word WORD_PER_VERTEX (a mesh of several colours).
 layout(location = 9) in uint a_word;
+#ifdef LIVERY
+// An aircraft's face on its livery's texture (xy), the light baked into its colour (z; 0: the
+// face takes no paint).
+layout(location = 10) in vec3 a_livery;
+out vec3 v_livery;
+#endif
 flat out uint v_word;
 out vec3 v_world;
 // The waves' mesh (palette.wgsl `VertexOutput::ocean`).
@@ -295,6 +301,9 @@ void main() {
     if ((u_flags & FLAG_OCEAN) != 0u) {
         world = ocean_vertex(a_position);
     }
+#ifdef LIVERY
+    v_livery = a_livery;
+#endif
     v_world = world.xyz;
     gl_Position = u_view_proj[VIEW] * world;
     gl_Position.z *= 1.0 + min(priority, PRIORITY_KNEE) * PRIORITY_STEP
@@ -411,6 +420,12 @@ in vec3 v_dot_uv;
 flat in uint v_word;
 in vec3 v_world;
 in vec4 v_ocean;
+#ifdef LIVERY
+in vec3 v_livery;
+uniform sampler2D u_livery;
+// The livery's paint here (a: 0 where the model keeps its own colour), read in `main`.
+vec4 livery_paint;
+#endif
 flat in uint v_fog;
 flat in float v_fog_f;
 flat in uint v_warm;
@@ -1954,6 +1969,17 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     } else {
         rgb = modern ? (pal(lo) + pal(hi)) * 0.5 : pal(((px.x + px.y) & 1u) == 1u ? hi : lo);
     }
+#ifdef LIVERY
+    // The aircraft's paint in the place of its face's colour (palette.wgsl).
+    if (v_livery.z > 0.0 && !flir_view()) {
+        vec3 now = pal(0xE2u) + pal(0xE6u) + pal(0xEAu);
+        vec3 day = g.recon_palette[0xE2u].rgb + g.recon_palette[0xE6u].rgb + g.recon_palette[0xEAu].rgb;
+        vec3 tint = min(now / max(day, vec3(0.01)), vec3(1.5));
+        float hazed = clamp(v_fog_f / float(max(lo & 15u, 1u)), 0.0, 1.0);
+        vec3 paint = mix(livery_paint.rgb * v_livery.z * tint, rgb, hazed);
+        rgb = mix(rgb, paint, livery_paint.a);
+    }
+#endif
     // The water's dots, the low-power stand-in for its reflections (`REFLECT`).
     if ((u_flags & FLAG_WATER) != 0u && g.reflections.y == 0.0) {
         rgb = water_dots(rgb, v_world, face, foot, gdx, gdy, modern);
@@ -2040,6 +2066,9 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
 
 void main() {
     nvg_px = nvg_seen(gl_FragCoord.xy);
+#ifdef LIVERY
+    livery_paint = texture(u_livery, v_livery.xy);
+#endif
     vec3 face = (v_warm & 16u) != 0u ? vec3(0.0, 1.0, 0.0) : cross(dFdx(v_world), dFdy(v_world));
     float sky_px = max(length(fwidth(normalize(v_world - eye_pos()))), 1e-5);
     float foot = length(fwidth(v_world));
