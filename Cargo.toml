@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/bevy_fast_clouds", "crates/stealth-android", "crates/stealth-campaign", "crates/stealth-formats", "crates/stealth-host", "crates/stealth-i18n", "crates/stealth-master", "crates/stealth-master-proto", "crates/stealth-mission", "crates/stealth-net", "crates/stealth-sim"]
+members = [".", "crates/bevy_fast_clouds", "crates/stealth-android", "crates/stealth-campaign", "crates/stealth-formats", "crates/stealth-host", "crates/stealth-i18n", "crates/stealth-livery", "crates/stealth-master", "crates/stealth-master-proto", "crates/stealth-mission", "crates/stealth-net", "crates/stealth-sim"]
 resolver = "3"
 exclude = ["vendor"]
 
@@ -11,6 +11,7 @@ license = "GPL-3.0-only"
 [workspace.dependencies]
 stealth-formats = { path = "crates/stealth-formats" }
 stealth-i18n = { path = "crates/stealth-i18n" }
+stealth-livery = { path = "crates/stealth-livery" }
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
 anyhow = "1"
@@ -54,6 +55,7 @@ stealth-campaign = { path = "crates/stealth-campaign" }
 stealth-host = { path = "crates/stealth-host" }
 stealth-net = { path = "crates/stealth-net" }
 stealth-i18n.workspace = true
+stealth-livery.workspace = true
 stealth-master-proto = { path = "crates/stealth-master-proto" }
 bevy_fast_clouds = { path = "crates/bevy_fast_clouds" }
 anyhow.workspace = true
@@ -178,6 +180,10 @@ opt-level = 3
 
 # The layered clouds' noise textures are made at start (a few seconds unoptimized).
 [profile.dev.package.bevy_fast_clouds]
+opt-level = 3
+
+# The aircraft's liveries are unwrapped and baked at run time.
+[profile.dev.package.stealth-livery]
 opt-level = 3
 
 # The browser build (Trunk.toml). Quick to build for now; for a smaller download (about a third

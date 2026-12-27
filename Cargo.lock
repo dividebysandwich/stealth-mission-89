@@ -6725,6 +6725,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "stealth-livery"
+version = "0.28.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "stealth-master"
 version = "0.28.0"
 dependencies = [
@@ -6795,6 +6805,7 @@ dependencies = [
  "stealth-formats",
  "stealth-host",
  "stealth-i18n",
+ "stealth-livery",
  "stealth-master-proto",
  "stealth-mission",
  "stealth-net",
