@@ -184,6 +184,9 @@ pub struct Palette {
     pub remap: usize,
     /// Polygon material per model colour byte.
     pub materials: Vec<Handle<PaletteMaterial>>,
+    /// `materials` without the water's look, for what stands up from the ground (a blue tent or
+    /// roof is no water).
+    dry_materials: Vec<Handle<PaletteMaterial>>,
     /// Line/dot material per model colour byte (always solid, with haze).
     pub line_materials: Vec<Handle<PaletteMaterial>>,
     /// Polygons of several colours, each vertex with its colour word
@@ -200,6 +203,11 @@ pub struct Palette {
 impl Palette {
     pub fn material(&self, c: u8) -> Handle<PaletteMaterial> {
         self.materials[c as usize].clone()
+    }
+
+    /// [`Self::material`] for a face that is not part of the ground: a blue one is not water.
+    pub fn dry_material(&self, c: u8) -> Handle<PaletteMaterial> {
+        self.dry_materials[c as usize].clone()
     }
 
     /// Flags of the line material for model colour `c`: lights keep their brightness in the
@@ -341,6 +349,7 @@ impl Palette {
             remaps,
             remap: REMAP_DETAIL_HIGH,
             materials: vec![],
+            dry_materials: vec![],
             line_materials: vec![],
             per_vertex: Handle::default(),
             background: Handle::default(),
@@ -354,6 +363,20 @@ impl Palette {
         };
         palette.materials = (0..=255u8)
             .map(|c| materials.add(mk(palette.word(c), palette.polygon_flags(c))))
+            .collect();
+        // The same material where no detail level draws the colour as water.
+        palette.dry_materials = (0..=255u8)
+            .map(|c| {
+                let water = [REMAP_DETAIL_LOW, REMAP_DETAIL_HIGH]
+                    .iter()
+                    .filter_map(|&r| palette.remaps.get(r))
+                    .any(|t| is_water(t.entries[c as usize], &palette.theater.day));
+                if water {
+                    materials.add(mk(palette.word(c), 0))
+                } else {
+                    palette.materials[c as usize].clone()
+                }
+            })
             .collect();
         palette.line_materials = (0..=255u8)
             .map(|c| materials.add(mk(0xFF00 | (palette.word(c) & 0xFF), palette.line_flags(c))))
@@ -439,6 +462,13 @@ fn apply_remap_changes(palette: Res<Palette>, mut materials: ResMut<Assets<Palet
         {
             m.params.word = word;
             m.params.flags = polygon;
+        }
+        let dry = &palette.dry_materials[c as usize];
+        if *dry != palette.materials[c as usize]
+            && let Some(mut m) = materials.get_mut(dry)
+            && m.params.word != word
+        {
+            m.params.word = word;
         }
         let (line, flags) = (0xFF00 | (word & 0xFF), palette.line_flags(c));
         if let Some(mut m) = materials.get_mut(&palette.line_materials[c as usize])

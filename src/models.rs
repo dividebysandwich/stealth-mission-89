@@ -861,12 +861,14 @@ impl ModelAssets<'_> {
                         .and_then(|m| material_names.get(&m.id()))
                         .and_then(|n| index_from_name(n));
                     let color = node_color.or(prim_color).unwrap_or(15);
+                    let (flat, warm) = self.shape_class(&prim.mesh, tag.0 & 7);
                     let material = if name.contains("_lines_pal_") {
                         self.palette.line_material(color)
-                    } else {
+                    } else if flat {
                         self.palette.material(color)
+                    } else {
+                        self.palette.dry_material(color)
                     };
-                    let (flat, warm) = self.shape_class(&prim.mesh, tag.0 & 7);
                     // Units (and the SAM sites' vehicles) are hot in the FLIR picture, but not
                     // their `_cold` parts (the sandbag wall round a defensive position).
                     let hot = tag.0 & 7 == LEVEL_AIRCRAFT || hot_tile_mesh(name);
