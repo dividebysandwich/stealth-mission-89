@@ -6671,7 +6671,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stealth-android"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "bevy",
  "stealth-mission-89",
@@ -6679,7 +6679,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-campaign"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -6690,14 +6690,14 @@ dependencies = [
 
 [[package]]
 name = "stealth-formats"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "stealth-host"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -6716,7 +6716,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-i18n"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "fluent-bundle",
  "fluent-pseudo",
@@ -6728,7 +6728,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-livery"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6741,7 +6741,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-master"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6752,14 +6752,14 @@ dependencies = [
 
 [[package]]
 name = "stealth-master-proto"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "stealth-mission"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "ron",
@@ -6771,7 +6771,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-mission-89"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -6830,7 +6830,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-net"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "ciborium",
@@ -6858,7 +6858,7 @@ dependencies = [
 
 [[package]]
 name = "stealth-sim"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "anyhow",
  "ron",
