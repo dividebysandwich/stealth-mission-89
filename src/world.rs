@@ -86,6 +86,15 @@ impl Theater {
     }
 }
 
+/// The ballistic missile launcher of special_targets.glb, and the same in the desert theaters'
+/// sand paint (tools/models/ss_missile.py).
+const SS_MISSILE: (u8, u16) = (35, 36);
+
+/// The special_targets.glb model drawn for a mission target's `special_model`.
+fn special_model(special: u8, desert: bool) -> u16 {
+    if special == SS_MISSILE.0 && desert { SS_MISSILE.1 } else { special as u16 }
+}
+
 /// Model file and index for each tile shape (the shape handle table): theater models, then the
 /// mission's special target models (special_targets.glb) appended after them, plus Desert Storm's two
 /// fixed PHOTO substitutions. A theater model that refers to another file's (`models::model_ref`:
@@ -158,10 +167,16 @@ impl ShapeHandles {
             }
         }
         if let Some(m) = mission {
+            let library = crate::models::library_of(&theater.id);
             for t in [&m.primary, &m.secondary] {
                 let Some(special) = t.special_model.filter(|&s| s > 0) else { continue };
+                // A SAM launcher keeps its site's own model (its system's, below).
+                if crate::sam_models::is_tile(library, t.shape) {
+                    continue;
+                }
+                let special = special_model(special, crate::sam_models::desert(library));
                 let shape = models.len();
-                models.push(("special_targets".into(), special as u16));
+                models.push(("special_targets".into(), special));
                 // The target's tile object is replaced by the special model.
                 if let Some((lod, col, row, idx)) =
                     theater.find_tile_object(t.position.x, t.position.y)

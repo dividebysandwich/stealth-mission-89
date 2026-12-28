@@ -435,14 +435,15 @@ const REAL_SCALE: &[(&str, &[(u16, f32)])] = &[
     ("vietnam", &[(18, 0.32), (26, 0.5), (53, 0.32)]),
 ];
 
-/// Whether a tile model's mesh node (`<theater>_<shape>_lod<k>_s1v0...`) is a SAM site's intact
-/// vehicle (hot in the FLIR picture).
+/// Whether a tile model's mesh node (`<theater>_<shape>_lod<k>_s1v0...`) is a SAM site's or a
+/// ballistic missile launcher's intact vehicle (hot in the FLIR picture).
 fn hot_tile_mesh(name: &str) -> bool {
     let Some((model, rest)) = name.split_once("_lod") else { return false };
     if !rest.contains("_s1v0") {
         return false;
     }
     stealth_livery::ramps::sam_site(model)
+        || matches!(model, "special_targets_035" | "special_targets_036")
 }
 
 /// The classic model library a theater's tile models come from (tools/theater/regions).
@@ -1253,6 +1254,8 @@ mod tests {
         assert!(hot_tile_mesh("ukraine_033_lod0_s1v0"));
         assert!(hot_tile_mesh("central_europe_038_lod1_s1v0_part1"));
         assert!(hot_tile_mesh("persian_gulf_052_lod0_s1v0_lines_pal_239"));
+        assert!(hot_tile_mesh("special_targets_036_lod0_s1v0"));
+        assert!(!hot_tile_mesh("special_targets_035_lod0_s1v1"));
         // The revetment, the wreck, other libraries' shapes and other models stay warm.
         assert!(!hot_tile_mesh("cuba_033_lod0"));
         assert!(!hot_tile_mesh("cuba_033_lod0_s1v1"));
