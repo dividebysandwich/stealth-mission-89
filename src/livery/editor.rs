@@ -529,11 +529,7 @@ impl LiveryEditor {
         let mut pool = self.insignia(liveries);
         pool.append(&mut work.pool);
         work.pool = pool;
-        if !work.pool.contains_key(&self.kit.mark)
-            && !liveries.catalogue.marks.0.contains_key(&self.kit.mark)
-        {
-            self.kit.mark = Kit::default().mark;
-        }
+        self.kit.mark = liveries.first_mark(aircraft, &work.livery.layers);
         self.view.reset();
         // (The last aircraft's camouflage does not show on this one unasked.)
         if self.kit.tool == Tool::Camo {
@@ -555,7 +551,22 @@ impl LiveryEditor {
     }
 }
 
+/// The first insignia of a livery's layers.
+fn mark_in(layers: &[Layer]) -> Option<String> {
+    layers.iter().find_map(|l| if let Layer::Mark(m) = l { Some(m.id.clone()) } else { None })
+}
+
 impl Liveries {
+    /// The insignia to begin with on a type painted with `layers`: theirs, else its air force's
+    /// (not the last aircraft's, nor the US one on a European jet).
+    fn first_mark(&self, aircraft: &str, layers: &[Layer]) -> String {
+        let of = |e| mark_in(&self.catalogue.livery(e, aircraft).layers);
+        mark_in(layers)
+            .or_else(|| self.standard(aircraft).and_then(of))
+            .or_else(|| self.catalogue.of(aircraft).find_map(of))
+            .unwrap_or_else(|| Kit::default().mark)
+    }
+
     /// A name no livery of the type has yet: `name`, else with a number.
     fn free_name(&self, aircraft: &str, name: Option<&str>) -> String {
         let name = name.unwrap_or(stealth_i18n::t!("livery-new-name"));
@@ -749,6 +760,19 @@ mod tests {
         assert_eq!(w.livery.images.len(), 1);
         w.replace(vec![]);
         assert!(w.livery.images.is_empty() && w.pool.len() == 1);
+    }
+
+    #[test]
+    fn the_insignia_offered_first_is_the_aircrafts_own() {
+        let liveries = Liveries::from_world(&mut World::new());
+        let first = |aircraft| liveries.first_mark(aircraft, &[]);
+        let first = ["typhoon", "rafale", "tornado", "f16"].map(first);
+        assert!(first.iter().all(|m| liveries.catalogue.marks.0.contains_key(m)));
+        assert_eq!(first.map(|m| m.starts_with("us")), [false, false, false, true]);
+        // A livery's own goes first.
+        let kit = Kit { tool: Tool::Mark, mark: "raf".into(), ..default() };
+        let layers = [kit.layer_at(spot(1.0)).unwrap()];
+        assert_eq!(liveries.first_mark("f16", &layers), "raf");
     }
 
     #[test]

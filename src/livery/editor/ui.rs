@@ -402,6 +402,7 @@ fn obey(
         Act::StartFrom(pick) => {
             let paint = liveries.paint_of(&s.aircraft, &pick);
             s.work.replace(paint.map_or(vec![], |p| p.livery.layers.clone()));
+            kit.mark = liveries.first_mark(&s.aircraft, &s.work.livery.layers);
         }
     }
     false
