@@ -1066,8 +1066,8 @@ fn cloud_ramp(shade: f32, dist: f32, modern: bool) -> vec3<f32> {
 }
 
 // --- Cirrus ------------------------------------------------------------------------------------
-// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): long fibres combed by
-// the wind, gathered in banks with clear sky between them.
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): soft streaks combed
+// by the wind and patches of small ripples, in banks with clear sky between them.
 
 // The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
 const CIRRUS_PERIOD: f32 = 655360.0;
@@ -1103,21 +1103,26 @@ fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
     // are 2.24 times too long).
     var p = vec2<f32>(2.0 * at.x + at.y, 2.0 * at.y - at.x);
     let foot = vec2<f32>(0.0035 * d / slope);
-    let swing = cirrus_noise(p, vec2<f32>(81920.0), foot, 201u) - 0.5;
-    let curl = cirrus_noise(p, vec2<f32>(20480.0), foot, 202u) - 0.5;
-    p.y += 60000.0 * swing + 9000.0 * curl;
+    let swing = cirrus_noise(p, vec2<f32>(163840.0), foot, 201u) - 0.5;
+    let curl = cirrus_noise(p, vec2<f32>(40960.0), foot, 202u) - 0.5;
+    p.y += 50000.0 * swing + 9000.0 * curl;
     // The banks.
-    let bank = 0.65 * cirrus_noise(p, vec2<f32>(163840.0, 81920.0), foot, 203u)
-        + 0.35 * cirrus_noise(p, vec2<f32>(81920.0, 32768.0), foot, 204u);
+    let bank = 0.6 * cirrus_noise(p, vec2<f32>(163840.0, 81920.0), foot, 203u)
+        + 0.4 * cirrus_noise(p, vec2<f32>(81920.0, 20480.0), foot, 204u);
     let want = 0.78 - 0.55 * globals.cirrus.x;
-    let there = smoothstep(want - 0.12, want + 0.22, bank);
+    let there = smoothstep(want - 0.22, want + 0.3, bank);
     if (there <= 0.0) { return 0.0; }
-    // The fibres.
-    let f = 0.42 * cirrus_noise(p, vec2<f32>(40960.0, 5120.0), foot, 205u)
-        + 0.32 * cirrus_noise(p + vec2<f32>(0.0, 5000.0 * curl), vec2<f32>(20480.0, 2048.0), foot, 206u)
-        + 0.26 * cirrus_noise(p + vec2<f32>(0.0, 7000.0 * curl), vec2<f32>(10240.0, 1024.0), foot, 207u);
-    let wisps = smoothstep(0.32, 0.78, f + 0.18 * (there - 0.5));
-    return there * (0.12 + 0.88 * wisps) * edge;
+    // The streaks: broad and soft, finer ones look like wood grain.
+    let f = 0.6 * cirrus_noise(p, vec2<f32>(40960.0, 10240.0), foot, 205u)
+        + 0.4 * cirrus_noise(p + vec2<f32>(0.0, 4000.0 * curl), vec2<f32>(20480.0, 4096.0), foot, 206u);
+    let streaks = smoothstep(0.1, 1.0, f + 0.3 * (there - 0.5));
+    // The ripples, faint but for some patches.
+    let q = vec2<f32>(p.x + p.y, p.y - p.x);
+    let ripple = 0.55 * cirrus_noise(q, vec2<f32>(4096.0, 2560.0), foot, 207u)
+        + 0.45 * cirrus_noise(q + vec2<f32>(3000.0 * curl, 0.0), vec2<f32>(2048.0, 1280.0), foot, 208u);
+    let rippled = 0.15 + 0.85 * smoothstep(-0.02, 0.3, curl);
+    let grain = 1.0 + 0.75 * rippled * (1.3 * ripple - 0.8);
+    return min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge;
 }
 
 // The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
