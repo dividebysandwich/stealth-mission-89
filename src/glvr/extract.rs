@@ -15,7 +15,7 @@ use crate::explosions::ParticleMaterial;
 use crate::landing_lights::BeamMaterial;
 use crate::lightning::BoltMaterial;
 use crate::palette::Palette;
-use crate::palette_material::{FLAG_CLOUD, FLAG_DOT, PaletteMaterial};
+use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD, FLAG_DOT, PaletteMaterial};
 use crate::rotor_blur::RotorMaterial;
 use crate::trails::TrailMaterial;
 use crate::vapour_cone::ConeMaterial;
@@ -785,6 +785,11 @@ impl Extractor {
             }
             let Some(m) = materials.get(&material.0) else { continue };
             let flags = m.params.flags;
+            // The sky's twins only keep Bevy's pipelines compiled (camera.rs
+            // `spawn_background`): no pixels, but 8000 triangles each.
+            if flags & FLAG_BACKGROUND != 0 && common.1.scale().x < 0.01 {
+                continue;
+            }
             let id = common.0.0.id();
             let livery = m.livery.as_ref().map(Handle::id);
             let extra: &[_] = if livery.is_some() {
