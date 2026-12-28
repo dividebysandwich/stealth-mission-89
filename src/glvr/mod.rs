@@ -167,6 +167,7 @@ fn run(app: &mut App) -> Result<AppExit, String> {
     let mut extractor = Extractor::new(mesh_tx);
     let mut eyes = None;
     let mut last_log = Instant::now();
+    let mut last_tick = Instant::now();
     let (mut updates, mut update_time, mut extract_time) = (0u32, Duration::ZERO, Duration::ZERO);
     let stop = |exit: AppExit| {
         quit.store(true, Ordering::Relaxed);
@@ -191,10 +192,13 @@ fn run(app: &mut App) -> Result<AppExit, String> {
                 set_head(app.world_mut(), &heads);
                 app.world_mut().resource_mut::<crate::camera::HeadPoses>().0 = heads;
                 eyes = Some(e);
+                last_tick = Instant::now();
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return stop(AppExit::Success),
         }
+        app.world_mut().resource_mut::<crate::scenery::budget::NothingDrawn>().0 =
+            last_tick.elapsed() > Duration::from_millis(500);
         // Images read back (recon.rs's photos) arrive as Bevy's readbacks do.
         while let Ok((entity, data)) = read_rx.try_recv() {
             app.world_mut().trigger(bevy::render::gpu_readback::ReadbackComplete { entity, data });

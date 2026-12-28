@@ -7,6 +7,10 @@
 //! The rate is learnt from the frames (the best two-second average, at least `MIN_HZ`):
 //! SteamVR on the Steam Frame reports a 90 Hz display period while it runs the app at 72 Hz.
 //!
+//! Scenery only gives way while that helps: a step down is a trial. If the frames got hardly any
+//! shorter a few levels down (`GAIN`), something else is slow; the scenery comes back and stays
+//! for minutes, unless the frames get much longer still.
+//!
 //! Against oscillation: short dips don't count (it takes two bad two-second windows, or one
 //! very bad one, which steps down two levels), frames that build scenery or settle a change are left out, raising detail
 //! waits for 5 good seconds, the next raise 7, then 10, 15 and 20 (back to 5 after a step
@@ -174,6 +178,24 @@ const FAILED_WITHIN: f32 = 20.0;
 const COOLDOWN: f32 = 60.0;
 const COOLDOWN_MAX: f32 = 600.0;
 
+/// What each level down must have taken off the average frame, as a share of it, to go on with
+/// less scenery: judged `JUDGED_AFTER` levels down, or at `MAX`.
+const GAIN: f32 = 0.02;
+const JUDGED_AFTER: u8 = 4;
+/// Seconds without another trial after one that was no use, doubled each time, at most
+/// `COOLDOWN_MAX`; but not once the frames are this much longer than when it began (a city
+/// ahead).
+const NO_USE: f32 = 120.0;
+const WORSE: f32 = 1.25;
+
+/// Levels being tried out: what is to be beaten.
+#[derive(Debug, Clone, Copy)]
+struct Trial {
+    from: u8,
+    /// The average frame (seconds) at that level.
+    period: f32,
+}
+
 /// The level stepping (independent of Bevy, for the tests).
 #[derive(Debug)]
 pub struct Governor {
@@ -194,6 +216,11 @@ pub struct Governor {
     /// Seconds each level must still wait before it may be raised to, and its next cooldown.
     cooldown: [f32; MAX as usize + 1],
     penalty: [f32; MAX as usize + 1],
+    trial: Option<Trial>,
+    /// After a trial that was no use: seconds until the next, the average frame then, and how
+    /// long the next wait will be.
+    no_use: (f32, f32),
+    next_no_use: f32,
 }
 
 impl Default for Governor {
@@ -211,11 +238,20 @@ impl Default for Governor {
             since_raise: None,
             cooldown: [0.0; MAX as usize + 1],
             penalty: [COOLDOWN / 2.0; MAX as usize + 1],
+            trial: None,
+            no_use: (0.0, 0.0),
+            next_no_use: NO_USE,
         }
     }
 }
 
 impl Governor {
+    /// As at the start of a flight, the level kept: nothing measured so far counts.
+    fn restart(&mut self) {
+        (self.frames, self.late, self.measured) = (0, 0, 0.0);
+        (self.settle, self.prev_bad, self.trial) = (START_SETTLE, false, None);
+    }
+
     /// One frame of `dt` seconds; `skip`: a frame not to judge (it built scenery). The new
     /// level, when it changes.
     pub fn frame(&mut self, dt: f32, skip: bool) -> Option<u8> {
@@ -225,6 +261,7 @@ impl Governor {
         for c in &mut self.cooldown {
             *c = (*c - dt).max(0.0);
         }
+        self.no_use.0 = (self.no_use.0 - dt).max(0.0);
         if dt > HITCH {
             self.settle = self.settle.max(SETTLE);
             return None;
@@ -249,6 +286,7 @@ impl Governor {
             let level = self.change(self.level - 1);
             self.raises += 1;
             self.since_raise = Some(0.0);
+            self.trial = None;
             return Some(level);
         }
         if self.measured < WINDOW {
@@ -256,12 +294,32 @@ impl Governor {
         }
         let share = self.late as f32 / self.frames as f32;
         let window = self.measured;
-        self.pace = self.pace.min(window / self.frames as f32).clamp(1.0 / MAX_HZ, 1.0 / MIN_HZ);
+        let period = window / self.frames as f32;
+        self.pace = self.pace.min(period).clamp(1.0 / MAX_HZ, 1.0 / MIN_HZ);
         (self.frames, self.late, self.measured) = (0, 0, 0.0);
         let bad = share > BAD;
-        let drop = (share > VERY_BAD || (bad && self.prev_bad)) && self.level < MAX;
+        if !bad {
+            // Less scenery did it.
+            self.trial = None;
+        } else if let Some(t) = self.trial {
+            let down = self.level - t.from;
+            if down >= JUDGED_AFTER || self.level == MAX {
+                if period > t.period * (1.0 - GAIN * down as f32) {
+                    self.trial = None;
+                    self.no_use = (self.next_no_use, t.period);
+                    self.next_no_use = (self.next_no_use * 2.0).min(COOLDOWN_MAX);
+                    return Some(self.change(t.from));
+                }
+                if self.level == MAX {
+                    self.trial = None;
+                }
+            }
+        }
+        let allowed = self.no_use.0 <= 0.0 || period > self.no_use.1 * WORSE;
+        let drop = (share > VERY_BAD || (bad && self.prev_bad)) && self.level < MAX && allowed;
         self.prev_bad = bad;
         if drop {
+            self.trial.get_or_insert(Trial { from: self.level, period });
             let failed = self.level as usize;
             if self.since_raise.is_some_and(|t| t < FAILED_WITHIN) {
                 self.penalty[failed] = (self.penalty[failed] * 2.0).min(COOLDOWN_MAX);
@@ -300,12 +358,18 @@ fn env_override() -> Option<u8> {
     v.strip_prefix("fixed:").and_then(|n| n.parse().ok()).map(|n: u8| n.min(MAX))
 }
 
+/// The headset draws no frames (glvr compiles its shaders, the headset is off): the game's own
+/// are no measure then, and the first ones after it are slow.
+#[derive(Resource, Default)]
+pub struct NothingDrawn(pub bool);
+
 pub struct BudgetPlugin;
 
 impl Plugin for BudgetPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SceneryBudget>()
             .init_resource::<BlocksBuilt>()
+            .init_resource::<NothingDrawn>()
             .add_systems(OnEnter(AppState::Flight), reset)
             .add_systems(Last, govern.run_if(in_state(AppState::Flight)));
     }
@@ -322,7 +386,7 @@ struct GovernorState(Governor);
 fn govern(
     time: Res<Time<Real>>,
     settings: Res<Settings>,
-    built: Res<BlocksBuilt>,
+    (built, nothing_drawn): (Res<BlocksBuilt>, Res<NothingDrawn>),
     mut last_built: Local<bool>,
     governor: Option<ResMut<GovernorState>>,
     mut budget: ResMut<SceneryBudget>,
@@ -337,6 +401,10 @@ fn govern(
             budget.level = 0;
             governor.0 = Governor::default();
         }
+        return;
+    }
+    if nothing_drawn.0 {
+        governor.0.restart();
         return;
     }
     // A build's frame and the next one (pipelined rendering) don't count.
@@ -437,6 +505,10 @@ mod tests {
     fn slow_start_doesnt_count() {
         let mut g = Governor::default();
         assert!(run(&mut g, START_SETTLE - 0.5, 1.0).is_empty());
+        // Nor after the headset stood still for a while.
+        run(&mut g, 5.0, 0.0);
+        g.restart();
+        assert!(run(&mut g, START_SETTLE - 0.5, 1.0).is_empty());
     }
 
     #[test]
@@ -454,9 +526,46 @@ mod tests {
         run(&mut g, 10.0, 0.25);
         assert!(g.level >= 1);
         let mut g = governor();
-        // Halved frame rate: down a level about every 3.5 s.
-        run(&mut g, 10.0, 1.0);
-        assert!(g.level >= 2);
+        // Halved frame rate: down a level about every 3.5 s, as long as it may help.
+        let levels = run(&mut g, 10.0, 1.0);
+        assert!(levels.iter().any(|l| *l >= 2), "{levels:?}");
+    }
+
+    /// Runs `g` for `seconds` of frames as long as `period` says for the level. The levels seen.
+    fn paced(g: &mut Governor, seconds: f32, period: impl Fn(u8) -> f32) -> Vec<u8> {
+        let (mut t, mut levels) = (0.0, Vec::new());
+        while t < seconds {
+            let dt = period(g.level);
+            t += dt;
+            levels.extend(g.frame(dt, false));
+        }
+        levels
+    }
+
+    #[test]
+    fn scenery_comes_back_if_less_was_no_use() {
+        // Something else halves the frame rate: the least scenery is worth 5%.
+        let slow = |level: u8| 2.0 * P * (1.0 - 0.05 * level as f32 / MAX as f32);
+        let mut g = governor();
+        let levels = paced(&mut g, 30.0, slow);
+        assert_eq!(levels.last(), Some(&0), "{levels:?}");
+        assert!(levels.iter().all(|l| *l <= JUDGED_AFTER), "{levels:?}");
+        // And stays, two minutes at least.
+        assert!(paced(&mut g, 80.0, slow).is_empty());
+        // Much slower: tried again at once.
+        assert!(!paced(&mut g, 10.0, |_| 3.0 * P).is_empty());
+    }
+
+    #[test]
+    fn less_scenery_stays_where_it_helps() {
+        // In time from level 3 on.
+        let mut g = governor();
+        paced(&mut g, 12.0, |l| if l >= 3 { P } else { 2.0 * P });
+        assert!(g.level >= 3);
+        // Never quite in time, but a good deal faster with the least.
+        let mut g = governor();
+        paced(&mut g, 60.0, |l| P * (2.4 - 0.1 * l as f32));
+        assert_eq!(g.level, MAX);
     }
 
     #[test]
