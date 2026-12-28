@@ -17,6 +17,7 @@ const FLAG_CLOUD: u32 = 8u;
 // The stratus sheet's halves (palette_material.rs).
 const FLAG_DECK_SOLID: u32 = 4096u;
 const FLAG_DECK_THIN: u32 = 8192u;
+const FLAG_CIRRUS: u32 = 16384u;
 // Coverage from which the sheet is solid.
 const DECK_SOLID: f32 = 0.97;
 // Smoke plume volume (fires.rs), optionally lit by a fire at its base.
@@ -160,6 +161,9 @@ struct Globals {
     downwash: array<vec4<f32>, 2>,
     // Their velocity (xyz, m/s; w 1 for a rotor).
     wash_vel: array<vec4<f32>, 2>,
+    // The cirrus (`cirrus_cover`): how much 0..1 (x, 0: none), its height (y, metres), where
+    // its pattern starts (zw).
+    cirrus: vec4<f32>,
     // World lighting (`PALETTE_WORLD_LIGHT`): the ambient light's colour from the sky above
     // (rgb, w 1 while on) and from the ground below (rgb), as factors of `ambient`.
     world_sky: vec4<f32>,
@@ -1059,6 +1063,72 @@ fn cloud_ramp(shade: f32, dist: f32, modern: bool) -> vec3<f32> {
         return mix(pal(CLOUD_RAMP + u32(floor(f))), pal(CLOUD_RAMP + u32(floor(f)) + 1u), fract(f));
     }
     return pal(CLOUD_RAMP + u32(round(f)));
+}
+
+// --- Cirrus ------------------------------------------------------------------------------------
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): long fibres combed by
+// the wind, gathered in banks with clear sky between them.
+
+// The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
+const CIRRUS_PERIOD: f32 = 655360.0;
+// The sheet at its thickest hides this much of what is behind it.
+const CIRRUS_ALPHA: f32 = 0.62;
+
+// Smooth noise 0..1 on a lattice of `cell` metres (it divides CIRRUS_PERIOD), its average where
+// `foot`, a pixel's size there, takes in whole cells.
+fn cirrus_noise(p: vec2<f32>, cell: vec2<f32>, foot: vec2<f32>, seed: u32) -> f32 {
+    let k = 1.0 - smoothstep(0.3, 0.9, max(foot.x / cell.x, foot.y / cell.y));
+    if (k <= 0.0) { return 0.5; }
+    let q = p / cell;
+    let fl = floor(q);
+    let t = q - fl;
+    let u = t * t * (3.0 - 2.0 * t);
+    let n = vec2<i32>(CIRRUS_PERIOD / cell);
+    let a = ((vec2<i32>(fl) % n) + n) % n;
+    let b = (a + 1) % n;
+    let v = mix(mix(value_hash(a.x, a.y, seed), value_hash(b.x, a.y, seed), u.x),
+        mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
+    return mix(0.5, v, k);
+}
+
+// How much of the sky the cirrus covers where a ray from the eye along `nd` meets the sheet
+// after `d` metres, at `hit`: 0..1.
+fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
+    // A ray along the sheet sees no pattern, only haze; near the sheet it thins out round the eye.
+    let slope = abs(nd.y);
+    let edge = smoothstep(0.015, 0.11, slope) * smoothstep(300.0, 4000.0, d);
+    if (edge <= 0.0) { return 0.0; }
+    let at = hit.xz + globals.cirrus.zw;
+    // Along the wind and across it (whole multiples of x and z keep the pattern's period; both
+    // are 2.24 times too long).
+    var p = vec2<f32>(2.0 * at.x + at.y, 2.0 * at.y - at.x);
+    let foot = vec2<f32>(0.0035 * d / slope);
+    let swing = cirrus_noise(p, vec2<f32>(81920.0), foot, 201u) - 0.5;
+    let curl = cirrus_noise(p, vec2<f32>(20480.0), foot, 202u) - 0.5;
+    p.y += 60000.0 * swing + 9000.0 * curl;
+    // The banks.
+    let bank = 0.65 * cirrus_noise(p, vec2<f32>(163840.0, 81920.0), foot, 203u)
+        + 0.35 * cirrus_noise(p, vec2<f32>(81920.0, 32768.0), foot, 204u);
+    let want = 0.78 - 0.55 * globals.cirrus.x;
+    let there = smoothstep(want - 0.12, want + 0.22, bank);
+    if (there <= 0.0) { return 0.0; }
+    // The fibres.
+    let f = 0.42 * cirrus_noise(p, vec2<f32>(40960.0, 5120.0), foot, 205u)
+        + 0.32 * cirrus_noise(p + vec2<f32>(0.0, 5000.0 * curl), vec2<f32>(20480.0, 2048.0), foot, 206u)
+        + 0.26 * cirrus_noise(p + vec2<f32>(0.0, 7000.0 * curl), vec2<f32>(10240.0, 1024.0), foot, 207u);
+    let wisps = smoothstep(0.32, 0.78, f + 0.18 * (there - 0.5));
+    return there * (0.12 + 0.88 * wisps) * edge;
+}
+
+// The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
+// colours at dusk, dark at night.
+fn cirrus_colour(nd: vec3<f32>) -> vec3<f32> {
+    let h = sun_height();
+    let sun = select(globals.sun.xyz, normalize(globals.sky_sun.xyz), globals.sky_sun.w > 0.0);
+    let low = (1.0 - smoothstep(0.02, 0.3, h)) * smoothstep(-0.14, -0.03, h);
+    let through = pow(max(dot(nd, sun), 0.0), 8.0) * smoothstep(-0.05, 0.1, h);
+    let c = pal(CLOUD_RAMP) * mix(vec3<f32>(1.5), 1.9 * sun_colour(h), 0.75 * low);
+    return min(c * (1.0 + 0.5 * through) * (1.0 - night_dark()), vec3<f32>(1.0));
 }
 
 // 4x4 ordered dither threshold (classic mode's soft cloud edges).
@@ -2805,6 +2875,12 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         if (in.puff_eye.w > 0.0) {
             return smoke_volume(in, dir, modern);
         }
+        if ((material.flags & FLAG_CIRRUS) != 0u) {
+            let nd = dir / d;
+            let a = CIRRUS_ALPHA * cirrus_cover(in.world_position, nd, d);
+            if (!modern || a <= 0.004) { discard; }
+            return vec4<f32>(flash(whiteout(cirrus_colour(nd), d), in.world_position), a);
+        }
         // Stratus sheet: only where the layer's coverage field says so.
         var cover = stratus_cover(in.world_position);
         if (modern) {
@@ -2879,6 +2955,13 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         }
         if (globals.sky_sun.w > 0.0 && dir.y > 0.0) {
             bg = night_sky(bg, normalize(dir), deriv.sky_px);
+        }
+        // The cirrus over the eye, behind all other clouds.
+        if (modern && globals.cirrus.x > 0.0 && dir.y > 0.0 && globals.cirrus.y > eye.y) {
+            let nd = normalize(dir);
+            let d = (globals.cirrus.y - eye.y) / nd.y;
+            let a = CIRRUS_ALPHA * cirrus_cover(eye + nd * d, nd, d);
+            bg = mix(bg, max(bg, cirrus_colour(nd)), a);
         }
         // Stratus layer beyond its planes: its underside over the sky below it, its top over
         // the ground above it, where the layer's coverage field has cloud. Only in the variant

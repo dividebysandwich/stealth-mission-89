@@ -658,6 +658,7 @@ fn update_globals(
     (g.clouds, g.weather, g.noise, g.stratus) = weather.globals(origin.origin);
     (g.bolt_a, g.bolt_b) = weather.bolt_light(origin.origin);
     g.storm_haze = weather.storm_haze();
+    g.cirrus = weather.cirrus(origin.origin, settings.modern_shading);
     // An air defence console's camera (Gepard, NASAMS, Patriot) shows aircraft as dots far out.
     if console.is_some() && manning.is_some_and(|m| !m.drones() && !m.gunner()) {
         g.storm_haze.w = crate::station::SPOT_RANGE;

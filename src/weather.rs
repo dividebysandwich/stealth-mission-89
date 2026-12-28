@@ -7,6 +7,10 @@
 //!   carved by wavelet noise) streamed around the viewpoint from the shared cloud field, so
 //!   what is drawn is what blocks the simulation's lines of sight. They are shaded down the
 //!   palette's grey cloud ramp, so they follow the time of day; classic mode dithers them.
+//! - Cirrus: a thin sheet high over all weathers, more or less of it by the mission. The
+//!   background draws it from below (palette.wgsl `cirrus`), so that all other clouds stand in
+//!   front of it; from above it is a plane following the viewpoint. Only a picture: the
+//!   simulation sees through it. Modern shading only.
 //! - The deck is shaded by the palette shader (`FLAG_CLOUD`): the grey ramp by face
 //!   orientation, hazed per pixel with the weather's visibility.
 
@@ -28,7 +32,8 @@ use crate::camera::OffscreenCamera;
 use crate::mission::ActiveMission;
 use crate::palette::Palette;
 use crate::palette_material::{
-    FLAG_CLOUD, FLAG_DECK_SOLID, FLAG_DECK_THIN, PaletteMaterial, PaletteParams, mesh_tag,
+    FLAG_CIRRUS, FLAG_CLOUD, FLAG_DECK_SOLID, FLAG_DECK_THIN, PaletteMaterial, PaletteParams,
+    mesh_tag,
 };
 use crate::settings::{AppState, SetupSet};
 use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
@@ -69,6 +74,7 @@ impl Plugin for WeatherPlugin {
                 update_weather,
                 track_eye,
                 follow_deck,
+                follow_cirrus,
                 stream_clouds,
                 fade_clouds,
                 cloud_shadows,
@@ -98,6 +104,10 @@ const DRAW_RADIUS: i32 = 40 * 64;
 const DECK_HALF: f32 = 280_000.0;
 /// Horizontal period of the cloud texture (metres, `NOISE_PERIOD` in palette.wgsl).
 const NOISE_PERIOD: f64 = 81920.0;
+/// Horizontal period of the cirrus' pattern (metres, `CIRRUS_PERIOD` in palette.wgsl).
+pub const CIRRUS_PERIOD: f64 = 655_360.0;
+/// The lowest and highest cirrus (feet).
+const CIRRUS_FT: (f32, f32) = (34_000.0, 41_000.0);
 
 #[derive(Resource, Default)]
 pub struct WeatherState {
@@ -222,19 +232,15 @@ impl WeatherState {
         if !settings.modern_shading {
             return Vec4::ZERO;
         }
-        let roll = |k: u64| {
-            ((self.weather.seed as u64 ^ k).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as f32
-                / (1u64 << 24) as f32
-        };
         let dry = dry_theater(theater);
         let mist = if settings.effects.mist {
             let time = ((MIST_DAYLIGHT - daylight) / 0.5).clamp(0.0, 1.0);
             let air = if dry { 0.25 } else { 1.0 };
-            MIST_MAX * air * time * (0.3 + 0.7 * roll(0x6D15)) * (1.0 - self.storm)
+            MIST_MAX * air * time * (0.3 + 0.7 * self.roll(0x6D15)) * (1.0 - self.storm)
         } else {
             0.0
         };
-        let top = MIST_TOP.0 + (MIST_TOP.1 - MIST_TOP.0) * roll(0x7019);
+        let top = MIST_TOP.0 + (MIST_TOP.1 - MIST_TOP.0) * self.roll(0x7019);
         let shadows = if settings.effects.cloud_shadows {
             CLOUD_SHADOW * daylight.max(moonlit).clamp(0.0, 1.0)
         } else {
@@ -288,6 +294,39 @@ impl WeatherState {
             ),
             _ => (Vec4::ZERO, Vec4::ZERO),
         }
+    }
+
+    /// A number 0..1 of the weather's own.
+    fn roll(&self, k: u64) -> f32 {
+        ((self.weather.seed as u64 ^ k).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as f32
+            / (1u64 << 24) as f32
+    }
+
+    /// Height of the cirrus (feet).
+    fn cirrus_ft(&self) -> f32 {
+        CIRRUS_FT.0 + (CIRRUS_FT.1 - CIRRUS_FT.0) * self.roll(0xC122)
+    }
+
+    /// `Globals::cirrus`: the least of it under a clear sky, the most round storms.
+    pub fn cirrus(&self, origin: DVec3, modern: bool) -> Vec4 {
+        use stealth_mission::Sky;
+        if !modern {
+            return Vec4::ZERO;
+        }
+        let (least, most) = match self.weather.sky {
+            Sky::Clear => (0.15, 0.6),
+            Sky::Scattered | Sky::Broken => (0.3, 0.85),
+            Sky::Overcast | Sky::Storm => (0.55, 0.95),
+        };
+        let at = |v: f64, k: u64| {
+            (v + self.roll(k) as f64 * CIRRUS_PERIOD).rem_euclid(CIRRUS_PERIOD) as f32
+        };
+        Vec4::new(
+            least + (most - least) * self.roll(0xC111),
+            (self.cirrus_ft() as f64 * WU - origin.y) as f32,
+            at(origin.x, 0xC133),
+            at(origin.z, 0xC144),
+        )
     }
 
     /// Shader globals: (stratus base and top in render metres, stratus present, whiteout),
@@ -355,6 +394,10 @@ struct CloudEntity;
 type CloudKey = (CloudKind, u32, i32, i32, u8);
 /// A streamed cloud: its entity, centre (map units) and rank.
 type Streamed = (Entity, (i32, i32), u8);
+
+/// The cirrus seen from above.
+#[derive(Component)]
+struct CirrusPlane;
 
 /// Stratus plane at the layer's base or top: offset from the viewpoint is kept at zero
 /// horizontally.
@@ -492,6 +535,28 @@ fn start(
         "wind: {:.0} kt from {:.0}, gusts {:.0}, sea state {:.1}",
         wind.kt, wind.from_deg, wind.gust_kt, state.sea
     );
+    // The cirrus from above.
+    let plane = Plane3d::new(Vec3::Y, Vec2::splat(DECK_HALF)).mesh().build();
+    commands.spawn((
+        CloudEntity,
+        CirrusPlane,
+        Mesh3d(meshes.add(positions_only(plane))),
+        MeshMaterial3d(materials.add(PaletteMaterial {
+            params: PaletteParams {
+                word: 0xFFE0,
+                flags: FLAG_CLOUD | FLAG_DECK_THIN | FLAG_CIRRUS,
+                ..default()
+            },
+            globals: palette.globals.clone(),
+            ..default()
+        })),
+        MeshTag(mesh_tag(1, 0, true)),
+        WorldPos(DVec3::new(0.0, state.cirrus_ft() as f64 * WU, 0.0)),
+        Transform::default(),
+        Visibility::Hidden,
+        bevy::camera::visibility::NoFrustumCulling,
+        bevy::light::NotShadowCaster,
+    ));
     if !l.present() && state.forecast.is_none() {
         info!("weather: {}", weather.describe());
         return;
@@ -613,6 +678,25 @@ fn track_eye(
     let overcast = if ft < w.stratus.top_ft as f32 { state.cover[1] / 100.0 } else { 0.0 };
     let gloom = (0.8 * overcast * overcast + 0.6 * state.storm).min(1.0);
     state.gloom += (gloom - state.gloom) * (dt * 0.3).min(1.0);
+}
+
+/// The cirrus plane under the viewpoint, only while that is over it (modern shading).
+fn follow_cirrus(
+    origin: Res<FloatingOrigin>,
+    eyes: Eyes,
+    state: Res<WeatherState>,
+    settings: Res<crate::settings::Settings>,
+    mut planes: Query<(&mut WorldPos, &mut Visibility), With<CirrusPlane>>,
+) {
+    let Some(p) = eye_position(&eyes, &origin) else { return };
+    let height = state.cirrus_ft() as f64 * WU;
+    let above = settings.modern_shading && p.y > height;
+    for (mut pos, mut vis) in &mut planes {
+        vis.set_if_neq(if above { Visibility::Inherited } else { Visibility::Hidden });
+        if above {
+            pos.0 = DVec3::new(p.x.round(), height, p.z.round());
+        }
+    }
 }
 
 fn follow_deck(

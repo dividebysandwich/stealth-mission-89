@@ -60,6 +60,9 @@ pub const FLAG_DECK_SOLID: u32 = 4096;
 /// With `FLAG_CLOUD`: its thin parts, blended over whatever is behind them, the volumetric
 /// clouds too, after those are drawn.
 pub const FLAG_DECK_THIN: u32 = 8192;
+/// With `FLAG_CLOUD` and `FLAG_DECK_THIN`: the cirrus sheet seen from above it (from below the
+/// background draws it, behind all other clouds).
+pub const FLAG_CIRRUS: u32 = 16384;
 /// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
 /// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;
@@ -569,6 +572,10 @@ pub struct Globals {
     /// none), and its velocity (xyz, m/s; w 1 for a rotor).
     pub downwash: [Vec4; 2],
     pub wash_vel: [Vec4; 2],
+    /// The cirrus (`weather::WeatherState::cirrus`): how much of it 0..1 (x, 0: none), its
+    /// height (y, render metres), where its pattern starts (zw: the floating origin, the
+    /// weather's own shift added, modulo `weather::CIRRUS_PERIOD`).
+    pub cirrus: Vec4,
     /// World lighting (`FX_WORLD_LIGHT`): the ambient light's colour from the sky above (rgb;
     /// w 1 while on) and from the ground below (rgb), linear, their mean over the sphere about
     /// the ambient light's brightness (lighting.rs `hemisphere`).
@@ -776,6 +783,7 @@ impl Default for Globals {
             ocean_levels: [Vec4::ZERO; 4],
             downwash: [Vec4::ZERO; 2],
             wash_vel: [Vec4::ZERO; 2],
+            cirrus: Vec4::ZERO,
             world_sky: Vec4::ZERO,
             world_ground: Vec4::ZERO,
             city: Vec4::ZERO,

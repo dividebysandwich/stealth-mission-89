@@ -56,6 +56,8 @@ layout(std140) uniform Globals {
     // Aircraft stirring the water (palette.wgsl `downwash`, `wash_vel`).
     vec4 downwash[2];
     vec4 wash_vel[2];
+    // The cirrus (palette.wgsl `cirrus`).
+    vec4 cirrus;
     // World lighting (palette.wgsl `world_sky`, `world_ground`; unused here).
     vec4 world_sky;
     vec4 world_ground;
@@ -74,6 +76,7 @@ uniform uint u_word;
 // The stratus sheet's halves (palette_material.rs), and the coverage from which it is solid.
 const uint FLAG_DECK_SOLID = 4096u;
 const uint FLAG_DECK_THIN = 8192u;
+const uint FLAG_CIRRUS = 16384u;
 const float DECK_SOLID = 0.97;
 uniform uint u_flags;
 // The image's size in pixels, each eye's projection y scale, whether a dot batch carries a
@@ -1052,6 +1055,72 @@ float night_dark() {
     return g.sky_night.x;
 }
 
+// --- Cirrus (palette.wgsl) ----------------------------------------------------------------------
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): long fibres combed by
+// the wind, gathered in banks with clear sky between them.
+
+// The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
+const float CIRRUS_PERIOD = 655360.0;
+// The sheet at its thickest hides this much of what is behind it.
+const float CIRRUS_ALPHA = 0.62;
+
+// Smooth noise 0..1 on a lattice of `cell` metres (it divides CIRRUS_PERIOD), its average where
+// `foot`, a pixel's size there, takes in whole cells.
+float cirrus_noise(vec2 p, vec2 cell, vec2 foot, uint seed) {
+    float k = 1.0 - smoothstep(0.3, 0.9, max(foot.x / cell.x, foot.y / cell.y));
+    if (k <= 0.0) { return 0.5; }
+    vec2 q = p / cell;
+    vec2 fl = floor(q);
+    vec2 t = q - fl;
+    vec2 u = t * t * (3.0 - 2.0 * t);
+    ivec2 n = ivec2(CIRRUS_PERIOD / cell);
+    ivec2 a = ((ivec2(fl) % n) + n) % n;
+    ivec2 b = (a + 1) % n;
+    float v = mix(mix(value_hash(a.x, a.y, seed), value_hash(b.x, a.y, seed), u.x),
+        mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
+    return mix(0.5, v, k);
+}
+
+// How much of the sky the cirrus covers where a ray from the eye along `nd` meets the sheet
+// after `d` metres, at `hit`: 0..1.
+float cirrus_cover(vec3 hit, vec3 nd, float d) {
+    // A ray along the sheet sees no pattern, only haze; near the sheet it thins out round the eye.
+    float slope = abs(nd.y);
+    float edge = smoothstep(0.015, 0.11, slope) * smoothstep(300.0, 4000.0, d);
+    if (edge <= 0.0) { return 0.0; }
+    vec2 at = hit.xz + g.cirrus.zw;
+    // Along the wind and across it (whole multiples of x and z keep the pattern's period; both
+    // are 2.24 times too long).
+    vec2 p = vec2(2.0 * at.x + at.y, 2.0 * at.y - at.x);
+    vec2 foot = vec2(0.0035 * d / slope);
+    float swing = cirrus_noise(p, vec2(81920.0), foot, 201u) - 0.5;
+    float curl = cirrus_noise(p, vec2(20480.0), foot, 202u) - 0.5;
+    p.y += 60000.0 * swing + 9000.0 * curl;
+    // The banks.
+    float bank = 0.65 * cirrus_noise(p, vec2(163840.0, 81920.0), foot, 203u)
+        + 0.35 * cirrus_noise(p, vec2(81920.0, 32768.0), foot, 204u);
+    float want = 0.78 - 0.55 * g.cirrus.x;
+    float there = smoothstep(want - 0.12, want + 0.22, bank);
+    if (there <= 0.0) { return 0.0; }
+    // The fibres.
+    float f = 0.42 * cirrus_noise(p, vec2(40960.0, 5120.0), foot, 205u)
+        + 0.32 * cirrus_noise(p + vec2(0.0, 5000.0 * curl), vec2(20480.0, 2048.0), foot, 206u)
+        + 0.26 * cirrus_noise(p + vec2(0.0, 7000.0 * curl), vec2(10240.0, 1024.0), foot, 207u);
+    float wisps = smoothstep(0.32, 0.78, f + 0.18 * (there - 0.5));
+    return there * (0.12 + 0.88 * wisps) * edge;
+}
+
+// The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
+// colours at dusk, dark at night.
+vec3 cirrus_colour(vec3 nd) {
+    vec3 sun = g.sky_sun.w > 0.0 ? normalize(g.sky_sun.xyz) : g.sun.xyz;
+    float h = sun.y;
+    float low = (1.0 - smoothstep(0.02, 0.3, h)) * smoothstep(-0.14, -0.03, h);
+    float through = pow(max(dot(nd, sun), 0.0), 8.0) * smoothstep(-0.05, 0.1, h);
+    vec3 c = pal(CLOUD_RAMP) * mix(vec3(1.5), 1.9 * sun_colour(h), 0.75 * low);
+    return min(c * (1.0 + 0.5 * through) * (1.0 - night_dark()), vec3(1.0));
+}
+
 vec3 night_red(uint k) {
     const float red[10] = float[10](64.0, 48.0, 36.0, 28.0, 24.0, 16.0, 12.0, 8.0, 6.0, 3.0);
     if (k >= 10u) { return vec3(0.0); }
@@ -1941,6 +2010,12 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     if (v_puff_eye.w > 0.0) {
         return smoke_volume(dir, modern);
     }
+    if ((u_flags & FLAG_CIRRUS) != 0u) {
+        vec3 nd = dir / d;
+        float a = CIRRUS_ALPHA * cirrus_cover(v_world, nd, d);
+        if (!modern || a <= 0.004) { discard; }
+        return vec4(flash(whiteout(cirrus_colour(nd), d), v_world), a);
+    }
     // Stratus sheet: only where the layer's coverage field says so.
     float cover = stratus_cover(v_world);
     if (modern) {
@@ -2002,6 +2077,13 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
     if (g.sky_sun.w > 0.0 && dir.y > 0.0) {
         bg = night_sky(bg, normalize(dir), sky_px);
+    }
+    // The cirrus over the eye, behind all other clouds.
+    if (modern && g.cirrus.x > 0.0 && dir.y > 0.0 && g.cirrus.y > eye.y) {
+        vec3 nd = normalize(dir);
+        float d = (g.cirrus.y - eye.y) / nd.y;
+        float a = CIRRUS_ALPHA * cirrus_cover(eye + nd * d, nd, d);
+        bg = mix(bg, max(bg, cirrus_colour(nd)), a);
     }
     // Stratus beyond its planes: its underside over the sky below it, its top over the
     // ground above it.
