@@ -3,7 +3,8 @@
 //! all at night. The brightest burst as seen from the eye is the one lit: a point light in the
 //! world shader (`Globals::burst`, palette.wgsl `burst_glow`), the volumetric clouds' line light
 //! while lightning leaves it free (weather.rs), and the cockpit's ambient light (lighting.rs).
-//! The gun's muzzle flash lights nothing.
+//! The gun's muzzle flash lights nothing. A big blast's fireball lights its surroundings as
+//! long as it burns (blast_cloud.rs), white first, then orange.
 //!
 //! `--flak <m>` (testing): a flak burst every 1.5 s that far ahead of the aircraft.
 
@@ -21,7 +22,7 @@ impl Plugin for FlashesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Bursts>()
             .add_systems(OnExit(AppState::Flight), clear)
-            .add_systems(Update, update.after(CombatSystems).run_if(in_state(AppState::Flight)));
+            .add_systems(Update, update.after(CombatSystems).run_if(crate::settings::world_shown));
     }
 }
 
@@ -83,6 +84,20 @@ const TEST_OFFSETS: [Vec3; 4] = [
     Vec3::new(-0.25, -0.05, -1.0),
 ];
 
+/// The light of a big blast's fireball now: where, as a burst just gone off. By night less of it
+/// does (the shader shows a flash three times as bright then).
+fn fireball(c: &crate::blast_cloud::BlastCloud, daylight: f32) -> (DVec3, Look, f32) {
+    let fire = c.fire();
+    let big = (c.size / 28.0).clamp(0.2, 1.4);
+    let look = Look {
+        peak: (0.6 + 0.9 * daylight) * fire,
+        life: 1.0,
+        reach: (800.0 + 500.0 * daylight) * big.sqrt(),
+        colour: Vec3::new(1.0, 0.36, 0.06).lerp(Vec3::new(1.0, 0.66, 0.3), fire.min(1.0).powi(2)),
+    };
+    (c.pos + DVec3::Y * (c.size * 0.6) as f64, look, 0.0)
+}
+
 /// A burst's intensity `age` seconds in: a sharp flash dying away.
 fn intensity(look: &Look, age: f32) -> f32 {
     let k = (1.0 - age / look.life).max(0.0);
@@ -107,6 +122,12 @@ fn update(
     time: Res<Time>,
     settings: Res<Settings>,
     combat: Option<Res<Combat>>,
+    particles: Res<crate::explosions::Particles>,
+    (lighting, origin, cams): (
+        Res<crate::lighting::LightingState>,
+        Res<crate::world::FloatingOrigin>,
+        Query<&GlobalTransform, With<bevy_fast_clouds::CloudCamera>>,
+    ),
     player: Query<(&Aircraft, &WorldPos), With<Player>>,
 ) {
     let b = &mut *bursts;
@@ -160,7 +181,10 @@ fn update(
             b.live.push((p, FLAK, 0.0));
         }
     }
-    let eye = player.single().map(|(_, p)| p.0).unwrap_or_default();
+    let eye = player.single().map(|(_, p)| p.0).unwrap_or_else(|_| {
+        let cam = cams.iter().next().map_or(Vec3::ZERO, |t| t.translation());
+        origin.origin + cam.as_dvec3()
+    });
 
     // The brightest as seen from the eye: its light where the eye is, but distant ones still
     // count for the clouds and the ground they light.
@@ -168,10 +192,14 @@ fn update(
         let i = intensity(look, *age);
         i / (1.0 + (p.distance(eye) as f32 / (look.reach * 4.0)).powi(2))
     };
-    let best = b.live.iter().max_by(|x, y| seen(x).total_cmp(&seen(y)));
-    b.light = best.map(|&(p, look, age)| (p, intensity(&look, age), look.colour, look.reach));
+    let fires = particles
+        .fires()
+        .filter(|_| settings.effects.flashes)
+        .map(|c| fireball(c, lighting.daylight));
+    let best = b.live.iter().copied().chain(fires).max_by(|x, y| seen(x).total_cmp(&seen(y)));
+    b.light = best.map(|(p, look, age)| (p, intensity(&look, age), look.colour, look.reach));
     b.cockpit =
-        best.map_or(0.0, |(p, look, age)| light_at(look, intensity(look, *age), p.distance(eye)));
+        best.map_or(0.0, |(p, look, age)| light_at(&look, intensity(&look, age), p.distance(eye)));
 }
 
 #[cfg(test)]

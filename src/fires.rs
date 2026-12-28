@@ -53,6 +53,9 @@ const SMOKE_RANGE: f64 = 45_000.0;
 const FIRE_RANGE: f64 = 5_000.0;
 /// Seconds for a new plume to reach its full height.
 const GROW_SECS: f32 = 75.0;
+/// Seconds a new wreck's plume waits (a vehicle's half) for the smoke of its explosion to lift
+/// off (blast_cloud.rs); its flames don't.
+const PLUME_WAITS: f32 = 16.0;
 /// A kill this close to a burning site (metres) feeds that fire instead of starting one.
 const MERGE_M: f64 = 40.0;
 /// Front line: metres of line per fire where the fighting is heaviest (intensity 1), and how
@@ -108,7 +111,7 @@ struct Site {
     size: Size,
     /// Plume scale variation.
     scale: f32,
-    /// Seconds burning (the plume grows meanwhile).
+    /// Seconds burning (the plume grows meanwhile); below 0: the plume is still to come.
     age: f32,
     seed: u32,
     /// Offset of its downwind direction from the wind's (radians).
@@ -292,7 +295,9 @@ fn teardown(mut commands: Commands, mut fires: ResMut<Fires>) {
 fn ignite(combat: Res<Combat>, mut fires: ResMut<Fires>) {
     for k in &combat.kills {
         let pos = crate::sim_render::map_point(k.x as f64 + 0.5, k.y as f64 + 0.5, 0.0);
-        fires.add(pos, if k.vehicle { Size::Small } else { Size::Big }, 0.0);
+        let (size, waits) =
+            if k.vehicle { (Size::Small, 0.5 * PLUME_WAITS) } else { (Size::Big, PLUME_WAITS) };
+        fires.add(pos, size, -waits);
     }
 }
 
@@ -548,6 +553,8 @@ fn plume_transform(s: &Site, wind: f32) -> Transform {
     let g = (s.age / GROW_SECS).clamp(0.0, 1.0);
     let g = g * (2.0 - g);
     let (w, h) = (w * s.scale * (0.35 + 0.65 * g), h * s.scale * g.max(0.02));
+    // (Not yet there: too small to see.)
+    let (w, h) = if s.age < 0.0 { (0.01, 0.01) } else { (w, h) };
     Transform::from_rotation(Quat::from_rotation_y(wind + s.yaw)).with_scale(Vec3::new(w, h, w))
 }
 
@@ -611,7 +618,7 @@ fn animate_fires(
         let Some((root, flames)) = &s.fire else { continue };
         let (_, _, height, size) = s.size.flames();
         // Grows in with the plume (a fresh fire flares up first).
-        let strength = (s.age / 3.0).clamp(0.0, 1.0);
+        let strength = ((s.age + PLUME_WAITS) / 3.0).clamp(0.0, 1.0);
         for f in flames {
             let k = ((t / f.life + f.phase) % 1.0).abs();
             let rise = k * height * (0.7 + 0.3 * f.phase);

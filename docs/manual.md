@@ -2931,6 +2931,9 @@ still hide what is behind them. GMT and SAR exclude each other: switching one on
   a weapon may leave the target standing (*Ineffective*). The HARM only kills radars, the
   Durandal and the mines runways; the Maverick and the Hellfire are best against armour,
   launchers and radars; the GBU-12 and the CBU-72 do well against nearly everything.
+- **Secondary explosions:** factories, power plants, headquarters, depots, refineries, oil rigs and
+  ships go on blowing up for some ten seconds after the hit: smaller blasts here and there in the
+  wreck. They do no further damage, but tell you from afar that the target is gone.
 - **Guns on the ground:** gun rounds never bring down a building, a runway, a bridge or a
   shelter. Against vehicles, launchers, radars, parked aircraft and boats each round that strikes
   wears the target down: a truck takes about three 20 mm hits, an infantry fighting vehicle about

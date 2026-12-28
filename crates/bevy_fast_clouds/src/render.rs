@@ -213,6 +213,8 @@ fn shaders_from_disk(app: &mut App) {
 pub(crate) fn build_render(app: &mut App) {
     embedded_asset!(app, "shaders/hull_cloud.wgsl");
     embedded_asset!(app, "shaders/cloud_composite.wgsl");
+    embedded_asset!(app, "shaders/blast.wgsl");
+    embedded_asset!(app, "shaders/blast_composite.wgsl");
     embedded_asset!(app, "shaders/layered_common.wgsl");
     embedded_asset!(app, "shaders/layered_maps.wgsl");
     embedded_asset!(app, "shaders/layered_cloud.wgsl");
@@ -249,6 +251,7 @@ pub(crate) fn build_render(app: &mut App) {
     render_app.add_systems(
         Core3d,
         draw_cloud_hulls
+            .in_set(crate::CloudPass)
             .after(main_opaque_pass_3d)
             .before(main_transparent_pass_3d)
             .in_set(Core3dSystems::MainPass),

@@ -1,5 +1,6 @@
 #![doc = include_str!("../docs/crate.md")]
 
+pub mod blast;
 pub mod layered;
 pub mod library;
 pub mod lod;
@@ -8,6 +9,7 @@ pub mod volume;
 
 use bevy::{prelude::*, render::render_resource::TextureUsages};
 
+pub use blast::{BlastCamera, BlastLevel, Blasts};
 pub use layered::{CloudDeck, ConvectiveCloud, LayeredClouds};
 pub use lod::{CloudMode, CloudRenderSettings};
 pub use render::{CloudCamera, CloudShading};
@@ -20,10 +22,15 @@ pub struct FastCloudsPlugin;
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CloudSystems;
 
+/// The clouds' passes in the render world (the blasts are drawn after them).
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct CloudPass;
+
 impl Plugin for FastCloudsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CloudRenderSettings>().add_systems(PostUpdate, enable_depth_sampling);
         render::build_render(app);
+        blast::build(app);
     }
 }
 

@@ -24,6 +24,7 @@ mod avionics;
 mod awacs;
 mod barrage;
 mod birds;
+mod blast_cloud;
 mod blast_deflectors;
 mod bomb_run;
 mod boss_key;

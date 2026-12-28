@@ -1264,6 +1264,21 @@ impl CloudQuality {
         stealth_i18n::t_lines!(&format!("{}.facts", self.id()))
     }
 
+    /// How the big blasts (blast_cloud.rs) are marched with it; None: drawn as puffs.
+    pub fn blast_level(self, vr: bool) -> Option<bevy_fast_clouds::BlastLevel> {
+        let (steps, scale, lobes, blasts, relief, fine) = match self {
+            CloudQuality::Auto => {
+                return (if vr { CloudQuality::Low } else { CloudQuality::High }).blast_level(vr);
+            }
+            CloudQuality::Billboard => return None,
+            CloudQuality::Low => (14, 3, 6, 4, false, false),
+            CloudQuality::Medium => (24, 2, 9, 8, true, false),
+            CloudQuality::High => (40, 2, 12, 12, true, true),
+            CloudQuality::Ultra => (60, 2, 12, 12, true, true),
+        };
+        Some(bevy_fast_clouds::BlastLevel { steps, scale, lobes, blasts, relief, fine })
+    }
+
     /// Low (VR's default: two large eye views on a mobile GPU) marches a third of the
     /// resolution in fewer steps, without the billows' own shade; medium and high half of it.
     pub fn level(self, vr: bool) -> CloudLevel {

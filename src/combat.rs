@@ -27,6 +27,7 @@ use stealth_sim::{
 };
 
 use crate::camera::{View, ViewState};
+use crate::explosions::Wreck;
 use crate::flight::{
     Aircraft, FlightConstants, FlightDamage, FlightEnd, FlightSystems, Player, bam, to_bam,
 };
@@ -3296,6 +3297,13 @@ fn take_event(combat: &mut Combat, e: SimEvent, a: &mut Aircraft, fx: &mut Fx) {
         SimEvent::Explosion { x, y, alt, kind } => {
             // A ground target's kill: as big as what it was.
             let wreck = combat.wrecks.iter().find(|w| (w.0, w.1) == (x, y)).map(|w| w.2);
+            // A strategic facility's building, a ship: a unit of the simulation.
+            let wreck = wreck.or_else(|| {
+                let unit = combat.sim.units().iter().find(|u| {
+                    u.destroyed && (u.x, u.y) == (x, y) && Wreck::of_unit(u.kind).is_some()
+                })?;
+                Wreck::of_unit(unit.kind)
+            });
             let kind = wreck.filter(|_| kind == 0x10).map_or(kind, |w| w.kind());
             combat.explosions.push((x, y, alt, kind));
             // Crashed aircraft leave a burning wreck.

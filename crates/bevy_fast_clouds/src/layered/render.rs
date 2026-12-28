@@ -97,6 +97,7 @@ pub(crate) fn build_render(app: &mut App) {
         .add_systems(
             Core3d,
             draw_layered_clouds
+                .in_set(crate::CloudPass)
                 .after(main_opaque_pass_3d)
                 .before(main_transparent_pass_3d)
                 .in_set(Core3dSystems::MainPass),

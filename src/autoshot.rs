@@ -13,7 +13,8 @@ pub struct AutoShotPlugin {
     pub path: String,
     pub frames: u32,
     pub time: Option<f32>,
-    /// `--shots t1,t2,..`: several screenshots at these flight times (`<path>_NN.png`).
+    /// `--shots t1,t2,..`: several screenshots at these flight times, with `--freecam` seconds
+    /// after the first `--blast` (`<path>_NN.png`).
     pub times: Vec<f32>,
 }
 
@@ -111,6 +112,7 @@ fn shoot_series(
     mut s: ResMut<Series>,
     mut frame: Local<u32>,
     aircraft: Query<&Aircraft, With<Player>>,
+    (blast, time): (Res<crate::explosions::TestBlast>, Res<Time>),
     panels: Query<(Entity, &PanelWindow)>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -121,8 +123,9 @@ fn shoot_series(
         }
         return;
     }
-    let Ok(a) = aircraft.single() else { return };
-    if a.time >= s.times[s.next] {
+    // (`--freecam`: seconds after the test blast.)
+    let t = aircraft.single().map(|a| a.time).ok().or(blast.0.map(|at| time.elapsed_secs() - at));
+    if t.is_some_and(|t| t >= s.times[s.next]) {
         let stem = s.path.trim_end_matches(".png");
         save(&mut commands, &format!("{stem}_{:02}.png", s.next + 1), &panels);
         s.next += 1;

@@ -171,6 +171,9 @@ Testing and screenshots
   --damage <bits,hits>         start damaged
   --strike <ground|cloud>      a frozen lightning strike early in the flight
   --flak <m>                   a flak burst that far ahead every 1.5 s
+  --blast <kind[,m]>           a test blast that far ahead every 20 s: bomb, water, air, kill,
+                               crash, shell, vehicle, site, structure, ammo, fuel, ship,
+                               industry
   --tod-seed <n>               the palette's time of day fade (0..15)
   --sky-golden <base[,intensity[,warmth]]>, --sky-hours <h>, --sky-phase <0..1>
                                sky test looks
