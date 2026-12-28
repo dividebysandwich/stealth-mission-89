@@ -47,8 +47,8 @@ acceleration.
 
 Press Escape or close this window to quit.";
 
-/// Shows the message and exits when there is no GPU. `WGPU_BACKEND` picks the backend by hand,
-/// so it skips the check.
+/// Shows the message (`--window-hidden`: only prints it) and exits when there is no GPU.
+/// `WGPU_BACKEND` picks the backend by hand, so it skips the check.
 pub fn exit_if_missing() {
     if std::env::var_os("WGPU_BACKEND").is_some() {
         return;
@@ -64,7 +64,9 @@ pub fn exit_if_missing() {
         return;
     }
     eprintln!("{TITLE}\n\n{MESSAGE}");
-    if let Ok(event_loop) = EventLoop::new() {
+    if !crate::fullscreen::hidden()
+        && let Ok(event_loop) = EventLoop::new()
+    {
         let _ = event_loop.run_app(&mut Message::default());
     }
     std::process::exit(1);

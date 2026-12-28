@@ -22,7 +22,7 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::time::TimeUpdateStrategy;
 
-/// The video's size unless `--window-size` gives another.
+/// The size of the video, and of a hidden window, unless `--window-size` gives another.
 pub const SIZE: (u32, u32) = (1920, 1080);
 const SECONDS: f32 = 30.0;
 const FPS: u32 = 30;
@@ -46,14 +46,14 @@ pub fn asked() -> bool {
     path().is_some()
 }
 
-/// `--window-size WxH`, else the video's size when recording one.
+/// `--window-size WxH`, else `SIZE` for a video or a hidden window.
 pub fn window_size() -> Option<(u32, u32)> {
     arg("--window-size")
         .and_then(|v| {
             let (a, b) = v.split_once('x')?;
             Some((a.parse().ok()?, b.parse().ok()?))
         })
-        .or(asked().then_some(SIZE))
+        .or((asked() || crate::fullscreen::hidden()).then_some(SIZE))
 }
 
 pub struct MenuVideoPlugin;

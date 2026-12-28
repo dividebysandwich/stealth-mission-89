@@ -55,11 +55,14 @@ fn toggle(
         if std::mem::take(&mut boss.blocked) {
             block.0 = false;
         }
-        for mut s in &mut sinks {
-            s.unmute();
-        }
-        for mut s in &mut spatial {
-            s.unmute();
+        // (`--window-hidden` keeps them muted: `sound::mute`.)
+        if !crate::fullscreen::hidden() {
+            for mut s in &mut sinks {
+                s.unmute();
+            }
+            for mut s in &mut spatial {
+                s.unmute();
+            }
         }
         return;
     }

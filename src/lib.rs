@@ -312,9 +312,10 @@ pub fn run() {
                 name: Some("stealth-mission-89".into()),
                 // Fullscreen unless the player chose a window (Alt Enter / F11).
                 mode: fullscreen::start_mode(),
-                // `--window-size WxH` (screenshots; `--menu-video` 1920x1080). Otherwise
-                // 1280x768: the single mission screen needs about 760 logical pixels (Bevy's
-                // 1280x720 cut its bottom).
+                visible: !fullscreen::hidden(),
+                // `--window-size WxH` (screenshots; `--menu-video` and `--window-hidden`
+                // 1920x1080). Otherwise 1280x768: the single mission screen needs about 760
+                // logical pixels (Bevy's 1280x720 cut its bottom).
                 resolution: menu_video::window_size().map_or_else(
                     || bevy::window::WindowResolution::new(1280, 768),
                     |(w, h)| bevy::window::WindowResolution::new(w, h),

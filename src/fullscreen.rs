@@ -1,8 +1,9 @@
 //! The display: fullscreen (Alt Enter, F11 or OPTIONS > GRAPHICS): the window goes borderless
 //! fullscreen and back, in any screen. The choice is remembered (`window.json`); new players
 //! start in fullscreen. The browser build keeps its canvas, and `--window-size` (screenshots)
-//! keeps a window of that size. Also the vertical sync, the frame rate limit and the menus' size
-//! of OPTIONS > GRAPHICS (`Settings::vsync`, `fps_cap`, `ui_scale`).
+//! keeps a window of that size; `--window-hidden` (tests in the background) shows none. Also the
+//! vertical sync, the frame rate limit and the menus' size of OPTIONS > GRAPHICS
+//! (`Settings::vsync`, `fps_cap`, `ui_scale`).
 
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, WindowMode};
@@ -39,11 +40,19 @@ impl Default for WindowPrefs {
 }
 
 fn mode(fullscreen: bool) -> WindowMode {
-    if fullscreen {
+    // (Never with `--window-hidden`: on Windows winit gives a fullscreen window the keyboard,
+    // shown or not.)
+    if fullscreen && !hidden() {
         WindowMode::BorderlessFullscreen(MonitorSelection::Current)
     } else {
         WindowMode::Windowed
     }
+}
+
+/// `--window-hidden`: the game runs and draws as usual, but none of its windows is shown (Wayland
+/// can't hide one) and its sounds are muted.
+pub fn hidden() -> bool {
+    std::env::args().any(|a| a == "--window-hidden")
 }
 
 /// The primary window's mode at startup.
@@ -55,6 +64,7 @@ pub fn start_mode() -> WindowMode {
 pub fn starts_fullscreen() -> bool {
     if cfg!(target_arch = "wasm32")
         || std::env::args().any(|a| a == "--window-size")
+        || hidden()
         || crate::menu_video::asked()
     {
         return false;

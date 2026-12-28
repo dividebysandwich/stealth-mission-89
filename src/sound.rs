@@ -26,6 +26,7 @@
 //! - Volumes (the OPTIONS menus): a master volume times the channel's, engine (the flown
 //!   aircraft's and the others'), warnings (alarms, the fire siren, the Sidewinder tones) or
 //!   effects (everything else) (`Channel`); the main menu's music under its own (`music`).
+//!   `--window-hidden` mutes them all (`mute`).
 //! - Inside the aircraft (the cockpit views) the engine sounds (the jet's engine and wind, the
 //!   helicopter's rotor and turbines), the other aircraft, SAM launches, vehicles' guns
 //!   (`tank_gun`, `autocannon` and their `_far` variants), explosions, thunder
@@ -147,6 +148,17 @@ impl Plugin for SoundPlugin {
                     .run_if(in_state(AppState::Flight)),
             )
             .add_systems(OnExit(AppState::Flight), (stop_all, reset_duck));
+        if crate::fullscreen::hidden() {
+            app.add_observer(mute);
+        }
+    }
+}
+
+/// `--window-hidden`: every sound starts muted, whatever its volume. It still plays, so what waits
+/// for its end goes on as usual.
+fn mute(sound: On<Insert, PlaybackSettings>, mut playback: Query<&mut PlaybackSettings>) {
+    if let Ok(mut p) = playback.get_mut(sound.entity) {
+        p.muted = true;
     }
 }
 
@@ -2001,6 +2013,18 @@ fn stop_all(mut commands: Commands, q: Query<Entity, FlightSound>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whatever a hidden game plays is muted before it is heard.
+    #[test]
+    fn a_hidden_games_sounds_are_muted() {
+        let mut app = App::new();
+        app.add_observer(mute);
+        let loud = PlaybackSettings::LOOP.with_volume(Volume::Linear(1.0));
+        for playback in [loud, PlaybackSettings::DESPAWN] {
+            let sound = app.world_mut().spawn(playback).id();
+            assert!(app.world().get::<PlaybackSettings>(sound).unwrap().muted);
+        }
+    }
 
     /// An explosion 3.4 km off is heard 10 s later; one beyond the reach not at all.
     #[test]

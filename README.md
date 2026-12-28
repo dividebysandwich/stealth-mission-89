@@ -249,8 +249,15 @@ cargo test --workspace
 cargo run -q -- --mission 1234 --script "0:ThrottleMax,7:pitch=0.35,13:pitch=0,14:Gear" \
     --log-flight --shot-frames 600 --screenshot screenshots/test.png
 ```
-Test runs can use a private headless compositor (such as sway) so test windows don't appear on
-the desktop. `--script` replays timed actions, `--log-flight` / `--log-sim`
+`--window-hidden` runs the game without showing a window or making a sound, so tests (an LLM's,
+say) can run in the background while you work: nothing covers the desktop or takes the keyboard,
+and your clicks don't end up in the test. It draws at 1920x1080 unless `--window-size` is given,
+never in fullscreen. The mouse and the keyboard don't reach it and a capture of the screen doesn't
+show it: such a test uses `--script` (or messages posted to the window) and `--screenshot`, which
+saves the MFD panels' screens too (`test_mfd1.png`). Wayland can't hide a window: there test runs
+can use a private headless compositor (such as sway).
+
+`--script` replays timed actions, `--log-flight` / `--log-sim`
 print the state, `--time-scale` speeds runs up, and `--diag --novsync` shows the frame rate.
 Script steps `yaw=`, `throttle=` and `press=Gear` drive the rudder, an absolute throttle and the
 3D cockpit's controls; `--head-look yaw,pitch` turns the 3D cockpit view (degrees). The step
