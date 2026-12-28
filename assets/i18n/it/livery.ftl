@@ -48,6 +48,11 @@ livery-pattern-bands = Bande
 livery-size = Dimensione
 livery-thickness = Spessore
 livery-angle = Angolo
+livery-smooth = Levigatura
+livery-smooth-note =
+    Leviga i tratti che dipingi
+    0%: esattamente come li tracci
+    100%: una linea retta da dove premi a dove rilasci
 livery-turned = Rotazione
 livery-cover = Copertura
 livery-colour = Colore

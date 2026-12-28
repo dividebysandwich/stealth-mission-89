@@ -48,6 +48,11 @@ livery-pattern-bands = Bänder
 livery-size = Größe
 livery-thickness = Dicke
 livery-angle = Winkel
+livery-smooth = Glättung
+livery-smooth-note =
+    Glättet die gemalten Striche
+    0 %: genau wie gemalt
+    100 %: eine gerade Linie vom Drücken bis zum Loslassen
 livery-turned = Gedreht
 livery-cover = Deckung
 livery-colour = Farbe

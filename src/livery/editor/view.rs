@@ -11,7 +11,7 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use bevy_egui::egui;
 use stealth_livery::format::Layer;
-use stealth_livery::{Canvas, Colour, Images, Picture, Texels, Tools};
+use stealth_livery::{Atlas, Canvas, Colour, Images, Picture, Texels, Tools};
 
 use super::{LiveryEditor, Spot};
 use crate::aircraft::AircraftKind;
@@ -41,6 +41,8 @@ const ZOOM: (f32, f32) = (0.7, 16.0);
 const START: (f32, f32) = (-0.7, 0.35);
 /// How much of the picture the aircraft fills at first and from the sides' buttons.
 const FILLS: f32 = 0.88;
+/// The columns of the picture `Seen` keeps apart.
+const COLUMNS: usize = 64;
 
 #[derive(Component)]
 pub struct EditorCamera;
@@ -73,7 +75,7 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    fn of(body: &Body) -> Self {
+    pub fn of(body: &Body) -> Self {
         let points = || body.atlas.faces.iter().flat_map(|f| f.p);
         let lo = points().reduce(Vec3::min).unwrap_or(Vec3::ZERO);
         let hi = points().reduce(Vec3::max).unwrap_or(Vec3::ONE);
@@ -166,13 +168,7 @@ impl Look {
 
     /// Where a point of the aircraft is in the picture (0..1 from its top left).
     pub fn project(&self, frame: &Frame, p: Vec3) -> Option<egui::Vec2> {
-        let tf = self.camera(frame);
-        let v = tf.rotation.inverse() * (p - tf.translation);
-        let tan = (FOV.to_radians() / 2.0).tan();
-        let aspect = W as f32 / H as f32;
-        (v.z < 0.0).then(|| {
-            egui::vec2((v.x / -v.z / tan / aspect + 1.0) / 2.0, (1.0 - v.y / -v.z / tan) / 2.0)
-        })
+        project(&self.camera(frame), p)
     }
 
     /// How large a share of the picture's height is at a spot (metres).
@@ -180,6 +176,16 @@ impl Look {
         let far = self.camera(frame).translation.distance(spot);
         far * 2.0 * (FOV.to_radians() / 2.0).tan()
     }
+}
+
+/// Where a point is in the picture of a camera (`Look::project`); None behind it.
+fn project(camera: &Transform, p: Vec3) -> Option<egui::Vec2> {
+    let v = camera.rotation.inverse() * (p - camera.translation);
+    let tan = (FOV.to_radians() / 2.0).tan();
+    let aspect = W as f32 / H as f32;
+    (v.z < 0.0).then(|| {
+        egui::vec2((v.x / -v.z / tan / aspect + 1.0) / 2.0, (1.0 - v.y / -v.z / tan) / 2.0)
+    })
 }
 
 /// What a painting task hands back: what the next one goes on from, and the picture.
@@ -240,8 +246,31 @@ impl View {
     /// The aircraft's surface at a point of the picture (0..1 from its top left).
     pub fn spot(&self, body: &Body, at: egui::Vec2) -> Option<(Spot, usize)> {
         let (from, dir) = self.look.ray(self.frame.as_ref()?, at);
-        let (at, face) = body.atlas.hit(from, dir, &self.shown)?;
+        let (at, face) = body.atlas.hit(from, dir, body.atlas.finest(&self.shown))?;
         Some((Spot { at, normal: body.atlas.faces[face].normal() }, face))
+    }
+
+    /// The aircraft's surface for many looks at it (`Seen::spot`).
+    pub fn seen<'a>(&self, body: &'a Body) -> Option<Seen<'a>> {
+        let (look, frame, atlas) = (self.look, self.frame?, &body.atlas);
+        let camera = look.camera(&frame);
+        let mut columns = vec![Vec::new(); COLUMNS];
+        for i in atlas.finest(&self.shown) {
+            let f = &atlas.faces[i];
+            if f.area().dot(f.p[0] - camera.translation) >= 0.0 {
+                continue;
+            }
+            let across = match f.p.map(|p| project(&camera, p).map(|at| at.x)) {
+                // (A little wider, for a ray along its edge.)
+                [Some(a), Some(b), Some(c)] => {
+                    column(a.min(b).min(c) - 1e-4)..=column(a.max(b).max(c) + 1e-4)
+                }
+                // Reaching behind the camera it may be in any.
+                _ => 0..=COLUMNS - 1,
+            };
+            columns[across].iter_mut().for_each(|c| c.push(i));
+        }
+        Some(Seen { look, frame, atlas, columns })
     }
 
     /// The paint there; None where the model's own colour shows.
@@ -256,6 +285,39 @@ impl View {
         let (x, y) = (q.x.max(0.0) as usize, q.y.max(0.0) as usize);
         let px = self.painter.pixels.get((y * TEXTURE as usize + x) * 4..)?.first_chunk::<4>()?;
         (px[3] >= 128).then_some(Colour([px[0], px[1], px[2]]))
+    }
+}
+
+/// The faces towards the camera, by the columns of the picture they reach across: a ray is only
+/// tried against those of its own. (A smoothed stroke's end is looked for at hundreds of places
+/// every frame, and a model has up to 20 000 faces.)
+pub(super) struct Seen<'a> {
+    look: Look,
+    frame: Frame,
+    atlas: &'a Atlas,
+    columns: Vec<Vec<usize>>,
+}
+
+/// The column a point of the picture is in (0..1 from its left; beside it the outermost).
+fn column(x: f32) -> usize {
+    ((x * COLUMNS as f32) as usize).min(COLUMNS - 1)
+}
+
+impl Seen<'_> {
+    /// The aircraft's surface at a point of the picture, as `View::spot` finds it.
+    pub fn spot(&self, at: egui::Vec2) -> Option<Spot> {
+        let (from, dir) = self.look.ray(&self.frame, at);
+        let faces = self.columns[column(at.x)].iter().copied();
+        let (at, face) = self.atlas.hit(from, dir, faces)?;
+        Some(Spot { at, normal: self.atlas.faces[face].normal() })
+    }
+
+    /// What is at a point of the picture: the aircraft's surface, beside it a point as far away
+    /// as its middle.
+    pub fn point(&self, at: egui::Vec2) -> Vec3 {
+        let (from, dir) = self.look.ray(&self.frame, at);
+        let beside = from + dir * self.look.distance(&self.frame);
+        self.spot(at).map_or(beside, |spot| spot.at)
     }
 }
 
@@ -291,15 +353,15 @@ fn paint(
         canvas = Canvas::new(&texels);
         0
     };
-    canvas.paint(&texels, tools, &layers[from..]);
+    canvas.paint(&texels, tools, &layers, from);
+    let shown = [&layers[..], &live[..]].concat();
     let picture = if live.is_empty() {
         canvas.picture(&texels)
     } else {
         let mut over = canvas.clone();
-        over.paint(&texels, tools, &live);
+        over.paint(&texels, tools, &shown, layers.len());
         over.picture(&texels)
     };
-    let shown = [&layers[..], &live[..]].concat();
     Done { texels, base: canvas, layers, shown, picture }
 }
 
@@ -422,7 +484,10 @@ pub(in crate::livery) fn update(
             }
         }
         v.painter.age = v.painter.age.saturating_add(1);
-        let live: Vec<Layer> = session.work.live().or(session.ghost.clone()).into_iter().collect();
+        let mut live = session.work.live();
+        if live.is_empty() {
+            live.extend(session.ghost.clone());
+        }
         let layers = &session.work.livery.layers;
         let current = v.painter.shown.as_ref().is_some_and(|s| {
             s.len() == layers.len() + live.len()
@@ -503,6 +568,10 @@ pub(in crate::livery) fn update(
 
 #[cfg(test)]
 pub(super) mod tests {
+    use stealth_livery::Face;
+    use stealth_livery::format::{Fill, Stroke};
+
+    use super::super::tests::wing;
     use super::*;
 
     pub fn frame() -> Frame {
@@ -530,5 +599,82 @@ pub(super) mod tests {
         let at = |p: Vec3| look.project(&frame, p).unwrap();
         assert!(at(Vec3::NEG_Z * 5.0).y < at(Vec3::Z * 5.0).y);
         assert!(at(Vec3::NEG_X * 5.0).x < at(Vec3::X * 5.0).x);
+    }
+
+    /// Under the eraser the camouflage shows again, while the pointer is down and after.
+    #[test]
+    fn the_eraser_gives_the_coat_back() {
+        let (body, marks) = (wing(), default());
+        let picture = |base: Option<Done>, layers: &[Layer], live: &[Layer]| {
+            let base = base.map(|d| (d.texels, d.base, d.layers));
+            paint(&body, &marks, &default(), base, layers.to_vec(), live.to_vec())
+        };
+        let stroke = |color, radius| Stroke {
+            color,
+            radius,
+            points: vec![[-2.0, 0.0, 0.0], [2.0, 0.0, 1.0]],
+            normals: vec![],
+            mirror: true,
+        };
+        let color = Colour([116, 126, 132]);
+        let coat = Layer::Fill(Fill { color, facing: None, panel: None, mirror: false });
+        let red = Layer::Brush(stroke(Some(Colour([176, 40, 46])), 1.0));
+        // (A little wider: its own soft edge right on the stroke's would leave a trace.)
+        let layers = [coat, red, Layer::Erase(stroke(None, 1.1))];
+        let plain = picture(None, &layers[..1], &[]);
+        let clean = plain.picture.clone();
+        let painted = picture(Some(plain), &layers[..2], &[]);
+        assert!(painted.picture != clean);
+        let erasing = picture(Some(painted), &layers[..2], &layers[2..]);
+        assert!(erasing.picture == clean);
+        assert!(picture(Some(erasing), &layers, &[]).picture == clean);
+    }
+
+    /// Among the faces of its column a ray meets what it meets among all of them, also beside
+    /// the picture and so near that faces reach behind the camera.
+    #[test]
+    fn seen_finds_the_same_surface() {
+        // A tube narrowing to the nose, through a wing.
+        let on = |r: usize, k: usize| {
+            let (a, z) = (k as f32 / 16.0 * std::f32::consts::TAU, r as f32);
+            Vec3::new(a.cos(), a.sin(), 0.0) * (0.3 + z * 0.1) + Vec3::Z * (z - 6.0)
+        };
+        let mut quads: Vec<[Vec3; 4]> = (0..12 * 16)
+            .map(|i| (i / 16, i % 16))
+            .map(|(r, k)| [on(r, k), on(r, k + 1), on(r + 1, k + 1), on(r + 1, k)])
+            .collect();
+        let tip = |x: f32, z: f32| Vec3::new(x, 0.1, z);
+        quads.push([tip(-7.0, 2.0), tip(-7.0, 3.0), tip(7.0, 3.0), tip(7.0, 2.0)]);
+        quads.push([tip(-7.0, 2.0), tip(7.0, 2.0), tip(7.0, 3.0), tip(-7.0, 3.0)]);
+        let faces: Vec<Face> = quads
+            .iter()
+            .flat_map(|q| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]])
+            .map(|p| Face { p, paint: true, weight: 1.0, shown: true })
+            .collect();
+        let body = Body::new((faces, default()));
+        let frame = Frame::of(&body);
+        let mut view = View { frame: Some(frame), ..default() };
+        view.shown = (0..body.atlas.faces.len()).map(|i| i % 9 != 4).collect();
+        let (mut on_it, mut beside, mut behind) = (0, 0, 0);
+        for (yaw, pitch, zoom) in
+            [(30.0, 20.0, 1.0), (-90.0, 0.0, 4.0), (0.0, 89.0, 16.0), (215.0, -25.0, 16.0)]
+        {
+            view.look.from_side(yaw, pitch);
+            view.look.zoom_by(zoom, &frame, Some(tip(1.5, 2.5)));
+            let seen = view.seen(&body).unwrap();
+            for k in 0..1500 {
+                // (Evenly over the picture and a little round it.)
+                let at =
+                    [0.754_877_7, 0.569_840_3].map(|v: f32| (v * k as f32).fract() * 1.2 - 0.1);
+                let at = egui::vec2(at[0], at[1]);
+                let spot = seen.spot(at);
+                assert_eq!(spot, view.spot(&body, at).map(|s| s.0), "{yaw} {pitch} {zoom}: {at:?}");
+                *(if spot.is_some() { &mut on_it } else { &mut beside }) += 1;
+            }
+            let camera = view.look.camera(&frame);
+            let far = |p: Vec3| project(&camera, p).is_none();
+            behind += body.atlas.faces.iter().filter(|f| f.p.into_iter().any(far)).count();
+        }
+        assert!(on_it > 500 && beside > 500 && behind > 0, "{on_it} {beside} {behind}");
     }
 }

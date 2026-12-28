@@ -48,6 +48,11 @@ livery-pattern-bands = Banden
 livery-size = Grootte
 livery-thickness = Dikte
 livery-angle = Hoek
+livery-smooth = Afvlakking
+livery-smooth-note =
+    Maakt de streken die je verft vloeiender
+    0%: precies zoals je ze trekt
+    100%: een rechte lijn van waar je drukt tot waar je loslaat
 livery-turned = Gedraaid
 livery-cover = Dekking
 livery-colour = Kleur

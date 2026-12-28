@@ -48,6 +48,11 @@ livery-pattern-bands = Joslas
 livery-size = Izmērs
 livery-thickness = Biezums
 livery-angle = Leņķis
+livery-smooth = Izlīdzināšana
+livery-smooth-note =
+    Izlīdzina jūsu krāsotos triepienus
+    0%: tieši tā, kā jūs tos velkat
+    100%: taisna līnija no vietas, kur nospiežat, līdz vietai, kur atlaižat
 livery-turned = Pagriezts
 livery-cover = Pārklājums
 livery-colour = Krāsa

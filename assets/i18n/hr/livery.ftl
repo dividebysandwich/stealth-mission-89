@@ -48,6 +48,11 @@ livery-pattern-bands = Trake
 livery-size = Veličina
 livery-thickness = Debljina
 livery-angle = Kut
+livery-smooth = Zaglađivanje
+livery-smooth-note =
+    Zaglađuje poteze koje bojite
+    0 %: točno kako ih povučete
+    100 %: ravna crta od mjesta pritiska do mjesta puštanja
 livery-turned = Okrenuto
 livery-cover = Pokrivenost
 livery-colour = Boja

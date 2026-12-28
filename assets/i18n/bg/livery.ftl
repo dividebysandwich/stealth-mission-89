@@ -48,6 +48,11 @@ livery-pattern-bands = Ленти
 livery-size = Размер
 livery-thickness = Дебелина
 livery-angle = Ъгъл
+livery-smooth = Изглаждане
+livery-smooth-note =
+    Изглажда щрихите, които рисувате
+    0%: точно както ги рисувате
+    100%: права линия от мястото, където натиснете, до мястото, където пуснете
 livery-turned = Завъртане
 livery-cover = Покритие
 livery-colour = Цвят

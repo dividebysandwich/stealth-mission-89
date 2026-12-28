@@ -48,6 +48,11 @@ livery-pattern-bands = Vöödid
 livery-size = Suurus
 livery-thickness = Paksus
 livery-angle = Nurk
+livery-smooth = Silumine
+livery-smooth-note =
+    Silub sinu maalitud tõmbeid
+    0%: täpselt nii, nagu maalid
+    100%: sirgjoon vajutamise kohast vabastamise kohani
 livery-turned = Pööratud
 livery-cover = Katvus
 livery-colour = Värv

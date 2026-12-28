@@ -48,6 +48,11 @@ livery-pattern-bands = Sávok
 livery-size = Méret
 livery-thickness = Vastagság
 livery-angle = Szög
+livery-smooth = Simítás
+livery-smooth-note =
+    Kisimítja a festett vonásokat
+    0%: pontosan úgy, ahogy húzod őket
+    100%: egyenes vonal a lenyomás helyétől az elengedés helyéig
 livery-turned = Elforgatva
 livery-cover = Fedés
 livery-colour = Szín

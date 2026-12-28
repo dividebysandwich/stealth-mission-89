@@ -48,6 +48,11 @@ livery-pattern-bands = Pásy
 livery-size = Velikost
 livery-thickness = Tloušťka
 livery-angle = Úhel
+livery-smooth = Vyhlazení
+livery-smooth-note =
+    Vyhlazuje tahy, které malujete
+    0 %: přesně tak, jak je malujete
+    100 %: rovná čára od místa stisknutí k místu puštění
 livery-turned = Otočení
 livery-cover = Pokrytí
 livery-colour = Barva

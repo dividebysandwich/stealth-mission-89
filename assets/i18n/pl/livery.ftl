@@ -48,6 +48,11 @@ livery-pattern-bands = Pasy
 livery-size = Rozmiar
 livery-thickness = Grubość
 livery-angle = Kąt
+livery-smooth = Wygładzanie
+livery-smooth-note =
+    Wygładza malowane pociągnięcia
+    0%: dokładnie tak, jak je prowadzisz
+    100%: prosta linia od miejsca naciśnięcia do miejsca puszczenia
 livery-turned = Obrót
 livery-cover = Pokrycie
 livery-colour = Kolor

@@ -48,6 +48,11 @@ livery-pattern-bands = 帯
 livery-size = 大きさ
 livery-thickness = 太さ
 livery-angle = 角度
+livery-smooth = 滑らかさ
+livery-smooth-note =
+    描いた線を滑らかにする
+    0%：描いたまま
+    100%：押した所から離した所までの直線
 livery-turned = 回転
 livery-cover = 割合
 livery-colour = 色

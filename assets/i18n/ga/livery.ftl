@@ -48,6 +48,11 @@ livery-pattern-bands = Bandaí
 livery-size = Méid
 livery-thickness = Tiús
 livery-angle = Uillinn
+livery-smooth = Slíomadh
+livery-smooth-note =
+    Slíomann sé na stríoca a phéinteálann tú
+    0%: díreach mar a tharraingíonn tú iad
+    100%: líne dhíreach ón áit a mbrúnn tú go dtí an áit a scaoileann tú
 livery-turned = Casta
 livery-cover = Clúdach
 livery-colour = Dath

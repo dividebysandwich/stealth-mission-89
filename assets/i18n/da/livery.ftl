@@ -48,6 +48,11 @@ livery-pattern-bands = Bånd
 livery-size = Størrelse
 livery-thickness = Tykkelse
 livery-angle = Vinkel
+livery-smooth = Udjævning
+livery-smooth-note =
+    Udjævner de strøg, du maler
+    0 %: præcis som du maler dem
+    100 %: en lige linje fra hvor du trykker, til hvor du slipper
 livery-turned = Drejet
 livery-cover = Dækning
 livery-colour = Farve

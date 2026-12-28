@@ -48,6 +48,11 @@ livery-pattern-bands = Ленты
 livery-size = Размер
 livery-thickness = Толщина
 livery-angle = Угол
+livery-smooth = Сглаживание
+livery-smooth-note =
+    Сглаживает нарисованные мазки
+    0%: точно так, как вы их ведёте
+    100%: прямая линия от места нажатия до места отпускания
 livery-turned = Поворот
 livery-cover = Покрытие
 livery-colour = Цвет

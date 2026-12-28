@@ -48,6 +48,11 @@ livery-pattern-bands = Ζώνες
 livery-size = Μέγεθος
 livery-thickness = Πάχος
 livery-angle = Γωνία
+livery-smooth = Εξομάλυνση
+livery-smooth-note =
+    Εξομαλύνει τις πινελιές σας
+    0%: ακριβώς όπως τις σχεδιάζετε
+    100%: ευθεία γραμμή από εκεί που πατάτε ως εκεί που αφήνετε
 livery-turned = Στροφή
 livery-cover = Κάλυψη
 livery-colour = Χρώμα

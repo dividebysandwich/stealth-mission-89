@@ -48,6 +48,11 @@ livery-pattern-bands = Pasovi
 livery-size = Velikost
 livery-thickness = Debelina
 livery-angle = Kot
+livery-smooth = Glajenje
+livery-smooth-note =
+    Zgladi poteze, ki jih barvate
+    0 %: natanko tako, kot jih potegnete
+    100 %: ravna črta od mesta pritiska do mesta spusta
 livery-turned = Zasuk
 livery-cover = Pokritost
 livery-colour = Barva

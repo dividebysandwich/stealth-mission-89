@@ -48,6 +48,11 @@ livery-pattern-bands = Faixas
 livery-size = Tamanho
 livery-thickness = Espessura
 livery-angle = Ângulo
+livery-smooth = Suavização
+livery-smooth-note =
+    Suaviza os traços que você pinta
+    0%: exatamente como você os traça
+    100%: uma linha reta de onde você aperta até onde solta
 livery-turned = Giro
 livery-cover = Cobertura
 livery-colour = Cor
