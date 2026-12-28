@@ -539,7 +539,9 @@ without it as the AIM-174B (`aircraft_099` and `098`, `sm6.blend`) the R-77 (`ai
 `r77.blend`, drawn in flight) and the ALARM (`aircraft_042`, `alarm.blend`, the Tornado's store) in
 `stores.py`; the Arleigh
 Burke (`burke.blend`) and the Krivak (`krivak.blend`: `ships_002`, which `north_cape_077` and
-`placed_002` are drawn from) in `ships.py`. Where the simulation needs a model's pivots and mounts (the
+`placed_002` are drawn from) in `ships.py`. The theaters' own ships end just under the waterline:
+`keels.py` gives them the rest of their hulls, which shows when they rock in a high sea. It changes only
+the ships in the theater files and can be run again; run `placed.py` after it. Where the simulation needs a model's pivots and mounts (the
 Chaparral's launch station and rails, the Burke's launch cells) the builder prints them, and
 `CHAPARRAL_*` in `crates/stealth-sim/src/aaa.rs` and `BURKE_VLS` in `naval.rs` repeat them.
 

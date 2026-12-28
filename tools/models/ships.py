@@ -24,7 +24,7 @@ class's 153.9 m here, at its true size (the classic ships are shrunk to theirs,
 a custom mission's frigate (tools/models/placed.py): a contributed model too
 (assets-src/blend/krivak.blend, by JustMob), the bow towards +y, scaled to the class's 123.5 m.
 
-Each model has one detail level drawn at every distance: the ship above the waterline, the
+Each model has one detail level drawn at every distance: the ship with its keel, the
 wake behind the stern (`_lines_pal_057`), the red masthead light, `_s10v1` its lights at night.
 The collision hull (`planes`) is the convex hull of the ship up to its weather decks. Its
 missiles rise from the middle of the fore and aft launch cells: `BURKE_VLS` in
@@ -96,22 +96,22 @@ def burke_metres(p):
 
 
 def burke():
-    """The ship above the waterline (model units), its masthead."""
+    """The ship (model units), with its hull under water: that shows as it rocks."""
     faces = mklib.contributed(BURKE_BLEND, ["Burke", "5in Gun", "Cube.004", "Phalanx Starboard", "Cube.005",
                                             "Phalanx Aft", "Cube.006"])
-    above = [f for n in faces for f in faces[n] if max(p.z for p in f[0]) > 0.001]
-    return mklib.painted(above, BURKE_PAINTS, lambda p: burke_metres(p) * U)
+    hull = [f for n in faces for f in faces[n]]
+    return mklib.painted(hull, BURKE_PAINTS, lambda p: burke_metres(p) * U)
 
 
 def krivak():
-    """The frigate above the waterline (model units)."""
+    """The frigate (model units), with its hull under water."""
     faces = mklib.contributed(KRIVAK_BLEND, KRIVAK_PARTS + [KRIVAK_WINDOWS])
     # The bridge windows in the classic window colour: dark by day, lit at night.
     faces[KRIVAK_WINDOWS] = [(pts, 150) for pts, _ in faces[KRIVAK_WINDOWS]]
-    above = [f for n in faces for f in faces[n] if max(p.z for p in f[0]) > 0.001]
+    hull = [f for n in faces for f in faces[n]]
     k = KRIVAK_LENGTH_M / (KRIVAK_BOW - KRIVAK_STERN) * U
     mid = (KRIVAK_BOW + KRIVAK_STERN) / 2
-    return mklib.painted(above, {**KRIVAK_PAINTS, 150: 150}, lambda p: Vector((p[0], p[1] - mid, p[2])) * k)
+    return mklib.painted(hull, {**KRIVAK_PAINTS, 150: 150}, lambda p: Vector((p[0], p[1] - mid, p[2])) * k)
 
 
 def model(name, attr, ship, deck, bridge, quarter):
