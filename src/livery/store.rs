@@ -14,6 +14,9 @@ use crate::custom_mission::store::slug_or;
 const DIR: &str = "liveries";
 /// The exports folder's subfolder of the liveries.
 pub const EXPORTS: &str = "liveries";
+/// And the one images for insignia are imported from.
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+pub const INSIGNIA: &str = "insignia";
 
 fn key(slug: &str) -> String {
     format!("{DIR}/{slug}.json")

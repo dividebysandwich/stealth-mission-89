@@ -3964,6 +3964,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -6729,7 +6731,9 @@ name = "stealth-livery"
 version = "0.28.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "glam",
+ "png",
  "serde",
  "serde_json",
  "ttf-parser",

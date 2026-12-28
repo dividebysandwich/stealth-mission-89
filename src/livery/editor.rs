@@ -10,7 +10,7 @@ use stealth_livery::font::{Font, lettering};
 use stealth_livery::format::{
     Camo, Facing, Fill, Layer, MAX_NAME, Mark, Pattern, Place, Stripe, Stroke, Text,
 };
-use stealth_livery::{Catalogue, Colour, Livery};
+use stealth_livery::{Catalogue, Colour, Images, Insignia, Livery};
 
 use super::body::Body;
 use super::store;
@@ -133,6 +133,8 @@ pub(super) struct Work {
     redo: Vec<Vec<Layer>>,
     /// The stroke being painted, and the layers before it began.
     stroke: Option<(Stroke, Vec<Layer>)>,
+    /// The player's own insignia there are to paint with (the livery has those it uses).
+    pub pool: Images,
     /// The last thing painted did not fit (`Livery::check`).
     pub full: bool,
 }
@@ -153,6 +155,7 @@ impl Work {
     pub fn new(livery: Livery, file: Option<String>) -> Self {
         Self {
             saved: livery.clone(),
+            pool: livery.images.clone(),
             livery,
             file,
             undo: vec![],
@@ -172,14 +175,26 @@ impl Work {
         self.file = Some(file);
     }
 
+    /// The livery's insignia: those its layers use.
+    fn take_images(&mut self) {
+        let used = |id: &str| {
+            let is = |l: &Layer| matches!(l, Layer::Mark(m) if m.id == id);
+            self.livery.layers.iter().any(is)
+        };
+        let images = self.pool.iter().filter(|(id, _)| used(id));
+        self.livery.images = images.map(|(id, i)| (id.clone(), i.clone())).collect();
+    }
+
     /// Ends a step: `before` it the layers were these. Taken back if it doesn't fit.
     fn step(&mut self, before: Vec<Layer>) {
         if self.livery.layers == before {
             return;
         }
+        self.take_images();
         self.full = self.livery.check().is_err();
         if self.full {
             self.livery.layers = before;
+            self.take_images();
             return;
         }
         self.undo.push(before);
@@ -232,6 +247,7 @@ impl Work {
             && let Some(l) = self.undo.pop()
         {
             self.redo.push(std::mem::replace(&mut self.livery.layers, l));
+            self.take_images();
         }
     }
 
@@ -240,6 +256,7 @@ impl Work {
             && let Some(l) = self.redo.pop()
         {
             self.undo.push(std::mem::replace(&mut self.livery.layers, l));
+            self.take_images();
         }
     }
 
@@ -441,8 +458,8 @@ pub(super) struct Session {
     pub next: Option<AircraftKind>,
     /// The last thing said, and whether it is an error.
     pub message: Option<(String, bool)>,
-    /// The files an import can be picked from (desktop).
-    pub importing: Option<Vec<(String, std::path::PathBuf)>>,
+    /// The files an import can be picked from (desktop), and whether they are insignia.
+    pub importing: Option<(Vec<(String, std::path::PathBuf)>, bool)>,
     /// The text pasted for an import (Android).
     pub pasted: Option<String>,
 }
@@ -483,12 +500,22 @@ impl LiveryEditor {
         }
     }
 
+    /// All the player's own insignia: those of his liveries, and those imported since the editor
+    /// was opened.
+    fn insignia(&self, liveries: &Liveries) -> Images {
+        let mut all = self.session.as_ref().map_or(Images::new(), |s| s.work.pool.clone());
+        for p in liveries.own.values() {
+            all.extend(p.livery.images.iter().map(|(id, i)| (id.clone(), i.clone())));
+        }
+        all
+    }
+
     /// Opens on what aircraft `kind` wears: the player's own livery, or a copy of the game's.
     pub(super) fn start(&mut self, liveries: &Liveries, kind: AircraftKind) {
         let Some(aircraft) = liveries.catalogue.type_of(kind.spec().model) else { return };
         let pick = liveries.pick(aircraft);
         let paint = liveries.paint_of(aircraft, &pick);
-        let work = match (&pick, paint) {
+        let mut work = match (&pick, paint) {
             (Pick::Own(slug), Some(p)) => Work::new(p.livery.clone(), Some(slug.clone())),
             (_, p) => {
                 let (name, layers) = p.map_or((None, vec![]), |p| {
@@ -498,6 +525,15 @@ impl LiveryEditor {
                 Work::new(Livery::new(&name, aircraft, layers), None)
             }
         };
+        // (A livery's own come first: its file may name its pictures as it likes.)
+        let mut pool = self.insignia(liveries);
+        pool.append(&mut work.pool);
+        work.pool = pool;
+        if !work.pool.contains_key(&self.kit.mark)
+            && !liveries.catalogue.marks.0.contains_key(&self.kit.mark)
+        {
+            self.kit.mark = Kit::default().mark;
+        }
         self.view.reset();
         // (The last aircraft's camouflage does not show on this one unasked.)
         if self.kit.tool == Tool::Camo {
@@ -563,6 +599,23 @@ impl Liveries {
         let slug = self.save_own(&l, None)?;
         Ok((l, slug))
     }
+}
+
+/// An insignia of an image file's content (PNG, JPEG).
+fn insignia_of(data: &[u8]) -> anyhow::Result<Insignia> {
+    use image::ImageDecoder;
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    (limits.max_image_width, limits.max_image_height) = (Some(8192), Some(8192));
+    limits.max_alloc = Some(256 << 20);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder()?;
+    let turned = decoder.orientation()?;
+    let mut picture = image::DynamicImage::from_decoder(decoder)?;
+    picture.apply_orientation(turned);
+    let picture = picture.into_rgba8();
+    let (w, h) = picture.dimensions();
+    Insignia::from_pixels(w as usize, h as usize, picture.as_raw().as_chunks::<4>().0)
 }
 
 /// The aircraft the player flies of a type.
@@ -671,6 +724,31 @@ mod tests {
         w.livery.layers = vec![mark; stealth_livery::format::MAX_LAYERS];
         kit.tool = Tool::Camo;
         assert!(!w.paint_shown(&mut kit));
+    }
+
+    /// The livery has the insignia painted on it, the others stay to be used.
+    #[test]
+    fn own_insignia_go_with_what_is_painted() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        let red = image::RgbaImage::from_pixel(600, 300, image::Rgba([200, 0, 0, 255]));
+        red.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let red = insignia_of(png.get_ref()).unwrap();
+        assert_eq!((red.width, red.height), (256, 128));
+        assert!(insignia_of(b"no picture").is_err());
+        let mut w = work();
+        w.pool.insert(red.id(), red.clone());
+        assert!(w.livery.images.is_empty());
+        let kit = Kit { tool: Tool::Mark, mark: red.id(), ..default() };
+        w.paint(kit.layer_at(spot(1.0)).unwrap());
+        assert!(w.livery.images[&red.id()] == red);
+        let read = Livery::from_json(&w.livery.to_json()).unwrap();
+        assert!(read == w.livery);
+        w.undo();
+        assert!(w.livery.images.is_empty() && !w.unsaved());
+        w.redo();
+        assert_eq!(w.livery.images.len(), 1);
+        w.replace(vec![]);
+        assert!(w.livery.images.is_empty() && w.pool.len() == 1);
     }
 
     #[test]

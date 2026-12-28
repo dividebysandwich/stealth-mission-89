@@ -11,7 +11,7 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use bevy_egui::egui;
 use stealth_livery::format::Layer;
-use stealth_livery::{Canvas, Colour, Picture, Texels, Tools};
+use stealth_livery::{Canvas, Colour, Images, Picture, Texels, Tools};
 
 use super::{LiveryEditor, Spot};
 use crate::aircraft::AircraftKind;
@@ -274,11 +274,12 @@ fn despawn(commands: &mut Commands, v: &mut View) {
 fn paint(
     body: &Body,
     marks: &stealth_livery::Marks,
+    images: &Images,
     base: Option<(Arc<Texels>, Canvas, Vec<Layer>)>,
     layers: Vec<Layer>,
     live: Vec<Layer>,
 ) -> Done {
-    let tools = Tools { atlas: &body.atlas, anchors: &body.anchors, marks };
+    let tools = Tools { atlas: &body.atlas, anchors: &body.anchors, marks, images };
     let (texels, mut canvas, has) = base.unwrap_or_else(|| {
         let texels = Arc::new(Texels::new(&body.atlas, TEXTURE));
         let canvas = Canvas::new(&texels);
@@ -431,7 +432,8 @@ pub(in crate::livery) fn update(
         if v.painter.task.is_none() && !current {
             let (body, all) = (body.clone(), liveries.catalogue.clone());
             let (base, layers) = (v.painter.base.take(), layers.clone());
-            let task = async move { paint(&body, &all.marks, base, layers, live) };
+            let images = session.work.pool.clone();
+            let task = async move { paint(&body, &all.marks, &images, base, layers, live) };
             v.painter.task = Some(AsyncComputeTaskPool::get().spawn(task));
         }
     }

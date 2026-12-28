@@ -7,12 +7,12 @@ use bevy_egui::{EguiContexts, EguiTextureHandle, egui};
 use stealth_i18n::{t, t_lines};
 use stealth_livery::font::{Font, lettering};
 use stealth_livery::format::{Facing, Layer, MAX_COLOURS, MAX_NAME, MAX_TEXT, Pattern, Stripe};
-use stealth_livery::{Colour, Marks};
+use stealth_livery::{Colour, Images, Insignia, Marks};
 
 use super::super::store;
 use super::super::wardrobe::{Liveries, Pick};
 use super::view::{self, View};
-use super::{Ask, Kit, LiveryEditor, Session, Spot, Tool, Work, kind_of};
+use super::{Ask, Kit, LiveryEditor, Session, Spot, Tool, Work, insignia_of, kind_of};
 use crate::aircraft::AircraftKind;
 use crate::exchange;
 use crate::layout::{Split, screen_filling, screen_window};
@@ -123,6 +123,17 @@ fn pattern(p: Pattern) -> &'static str {
 pub struct MarkPictures(BTreeMap<String, egui::TextureHandle>);
 
 impl MarkPictures {
+    /// The player's own.
+    fn own(&mut self, ctx: &egui::Context, id: &str, i: &Insignia) -> egui::TextureId {
+        let texture = self.0.entry(id.into()).or_insert_with(|| {
+            let px = i.pixels.iter();
+            let px = px.map(|&[r, g, b, a]| egui::Color32::from_rgba_unmultiplied(r, g, b, a));
+            let image = egui::ColorImage::new([i.width as usize, i.height as usize], px.collect());
+            ctx.load_texture(format!("mark {id}"), image, default())
+        });
+        texture.id()
+    }
+
     fn get(&mut self, ctx: &egui::Context, marks: &Marks, id: &str) -> Option<egui::TextureId> {
         const N: usize = 48;
         if !self.0.contains_key(id) {
@@ -187,6 +198,9 @@ enum Act {
     Export,
     StartImport,
     Import(anyhow::Result<String>),
+    /// Pick an insignia's image; it was picked.
+    StartPicture,
+    Picture(anyhow::Result<Vec<u8>>),
     StartFrom(Pick),
 }
 
@@ -210,6 +224,9 @@ pub(in crate::livery) fn window(
     }
     let LiveryEditor { session: Some(s), kit, view, .. } = &mut *editor else { return Ok(()) };
     let mut act = exchange::take_incoming().pop().map(|(_, text)| Act::Import(text));
+    if let Some(image) = exchange::take_pictures().pop() {
+        act = Some(Act::Picture(image));
+    }
     let typing = ctx.egui_wants_keyboard_input();
     if !typing {
         keys(ctx, s, kit);
@@ -350,6 +367,19 @@ fn obey(
             });
         }
         Act::StartImport => start_import(s),
+        Act::StartPicture => start_picture(s),
+        Act::Picture(image) => match image.and_then(|data| insignia_of(&data)) {
+            Ok(i) => {
+                s.message = None;
+                // (Ready to be painted.)
+                s.work.paint_shown(kit);
+                (kit.tool, kit.mark) = (Tool::Mark, i.id());
+                s.work.pool.insert(i.id(), i);
+            }
+            Err(e) => {
+                s.message = Some((t!("cust-import-failed", error = format!("{e:#}")), true));
+            }
+        },
         Act::Import(text) => {
             let done = text.and_then(|t| liveries.import(&t, &s.aircraft));
             s.message = Some(match done {
@@ -357,9 +387,13 @@ fn obey(
                     let kind = kind_of(&liveries.catalogue, &l.aircraft);
                     let aircraft = kind.map_or("", |k| k.name());
                     let said = t!("livery-imported", name = l.name.as_str(), aircraft = aircraft);
+                    let images = l.images.clone();
                     if l.aircraft == s.aircraft && !s.unsaved(kit) {
+                        let pool = std::mem::take(&mut s.work.pool);
                         s.work = Work::new(l, Some(slug));
+                        s.work.pool = pool;
                     }
+                    s.work.pool.extend(images);
                     (said, false)
                 }
                 Err(e) => (t!("cust-import-failed", error = format!("{e:#}")), true),
@@ -392,7 +426,30 @@ fn start_import(s: &mut Session) {
             let dir = dir.map_or(String::new(), |d| d.display().to_string());
             s.message = Some((t!("cust-import-none", path = dir), true));
         } else {
-            s.importing = Some(files);
+            s.importing = Some((files, false));
+        }
+    }
+}
+
+/// IMPORT IMAGE: the browser's file dialog, the desktop's insignia folder.
+fn start_picture(s: &mut Session) {
+    s.message = None;
+    #[cfg(target_arch = "wasm32")]
+    if let Err(e) = exchange::web::upload_picture() {
+        s.message = Some((format!("{e:#}"), true));
+    }
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+    {
+        let files = exchange::pictures(store::INSIGNIA);
+        if files.is_empty() {
+            let dir = exchange::export_dir(store::INSIGNIA);
+            if let Some(d) = &dir {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let dir = dir.map_or(String::new(), |d| d.display().to_string());
+            s.message = Some((t!("livery-insignia-none", path = dir), true));
+        } else {
+            s.importing = Some((files, true));
         }
     }
 }
@@ -408,13 +465,17 @@ fn import_list(ui: &mut egui::Ui, s: &mut Session) -> Option<Act> {
             act = Some(Act::Import(Ok(std::mem::take(text))));
             done = true;
         }
-    } else if let Some(files) = &s.importing {
+    } else if let Some((files, pictures)) = &s.importing {
         ui.label(egui::RichText::new(t!("cust-import-pick")).color(DIM));
         egui::ScrollArea::vertical().id_salt("livery imports").max_height(120.0).show(ui, |ui| {
             for (name, path) in files {
                 let name = egui::RichText::new(name).color(GREEN);
                 if ui.selectable_label(false, name).clicked() {
-                    act = Some(Act::Import(std::fs::read_to_string(path).map_err(Into::into)));
+                    act = Some(if *pictures {
+                        Act::Picture(exchange::read_picture(path))
+                    } else {
+                        Act::Import(std::fs::read_to_string(path).map_err(Into::into))
+                    });
                     done = true;
                 }
             }
@@ -524,7 +585,7 @@ fn tools(
             }
         });
         ui.add_space(6.0);
-        options(ui, s, kit, marks, pictures, vr);
+        act = options(ui, s, kit, marks, pictures, vr).or(act.take());
     });
     act
 }
@@ -594,7 +655,8 @@ fn options(
     marks: &Marks,
     pictures: &mut (MarkPictures, FontPictures),
     vr: bool,
-) {
+) -> Option<Act> {
+    let mut act = None;
     ui.spacing_mut().slider_width = (ui.available_width() - 190.0).max(60.0);
     match kit.tool {
         Tool::Brush | Tool::Eraser => {
@@ -647,6 +709,14 @@ fn options(
         Tool::Mark => {
             slider(ui, &mut kit.mark_size, (0.05, 5.0), t!("livery-size"), " m");
             slider(ui, &mut kit.turn, (-180.0, 180.0), t!("livery-turned"), "°");
+            // (On Android a file is out of reach: only those of an imported livery.)
+            if !cfg!(target_os = "android") {
+                let import = big_button(t!("livery-insignia-import")).icon(icon::LOAD);
+                if facts(ui.add(import), t_lines!("livery-insignia-note")).clicked() {
+                    act = Some(Act::StartPicture);
+                }
+            }
+            own_marks(ui, kit, &s.work.pool, &mut pictures.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
                 for id in marks.0.keys() {
@@ -678,6 +748,28 @@ fn options(
         section(ui, t!("livery-colour"));
         swatches(ui, &mut kit.colour);
     }
+    act
+}
+
+/// The player's own insignia.
+fn own_marks(ui: &mut egui::Ui, kit: &mut Kit, own: &Images, pictures: &mut MarkPictures) {
+    if own.is_empty() {
+        return;
+    }
+    section(ui, t!("livery-yours"));
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+        for (id, i) in own {
+            let size = egui::vec2(i.width as f32, i.height as f32);
+            let size = size * (36.0 / size.max_elem());
+            let image = egui::Image::new((pictures.own(ui.ctx(), id, i), size));
+            let button = chosen(image, kit.mark == *id).min_size(egui::vec2(44.0, 44.0));
+            if ui.add(button).clicked() {
+                kit.mark = id.clone();
+            }
+        }
+    });
+    section(ui, t!("livery-game"));
 }
 
 /// The paints, and a free choice.

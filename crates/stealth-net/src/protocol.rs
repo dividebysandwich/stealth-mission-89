@@ -408,7 +408,7 @@ mod tests {
             note("../f16", LiveryChoice::Unpainted),
             note("f16", LiveryChoice::Game("x".repeat(40))),
             note("f16", LiveryChoice::Own("{}".into())),
-            note("f16", LiveryChoice::Own(own.replace("Mine", &"x".repeat(200_000)))),
+            note("f16", LiveryChoice::Own(own.replace("Mine", &"x".repeat(300_000)))),
         ] {
             assert!(!bad.check());
         }

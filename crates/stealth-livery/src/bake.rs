@@ -6,6 +6,7 @@ use glam::{IVec3, Vec2, Vec3};
 use crate::anchor::{Anchor, Anchors, opposite};
 use crate::font::{Lettering, lettering};
 use crate::format::{Camo, Colour, Facing, Fill, Layer, Livery, Pattern, Place, Stroke};
+use crate::insignia::{Images, Insignia};
 use crate::marks::{Marks, Shape};
 use crate::stripe::Band;
 use crate::unwrap::{Atlas, closest};
@@ -142,6 +143,8 @@ pub struct Tools<'a> {
     pub atlas: &'a Atlas,
     pub anchors: &'a Anchors,
     pub marks: &'a Marks,
+    /// The livery's own.
+    pub images: &'a Images,
 }
 
 /// A layer made ready to ask for its colour at a point.
@@ -155,6 +158,7 @@ enum Ready<'a> {
 
 enum What<'a> {
     Shapes(&'a [Shape]),
+    Image(&'a Insignia),
     Letters(Lettering, Colour),
 }
 
@@ -243,11 +247,17 @@ impl<'a> Ready<'a> {
             }
             Layer::Camo(c) => Ready::Camo(c),
             Layer::Mark(m) => {
-                let shapes = tools.marks.0.get(&m.id)?;
-                let half = Vec2::new(tools.marks.half_width(&m.id)?, 1.0);
+                let (what, wide) = match tools.images.get(&m.id) {
+                    Some(i) => (What::Image(i), i.half_width()),
+                    None => {
+                        let shapes = tools.marks.0.get(&m.id)?;
+                        (What::Shapes(shapes), tools.marks.half_width(&m.id)?)
+                    }
+                };
+                let half = Vec2::new(wide, 1.0);
                 let unit = m.size / 2.0;
                 let places = decals(tools, &m.at, m.facing, unit, half, m.turn, [0.0; 2], m.mirror);
-                Ready::Decal { places, what: What::Shapes(shapes) }
+                Ready::Decal { places, what }
             }
             Layer::Text(t) => {
                 let letters = lettering(&t.text, t.font);
@@ -279,6 +289,7 @@ impl<'a> Ready<'a> {
                     What::Shapes(s) => {
                         s.iter().map(|s| s.form.distance(Vec2::ZERO)).fold(2.0, f32::max)
                     }
+                    What::Image(i) => i.half_width() + 1.0,
                     What::Letters(l, _) => l.reach(),
                 };
                 let r = Vec3::splat(d.unit * (half + 1.0) + d.reach);
@@ -333,6 +344,10 @@ impl<'a> Ready<'a> {
                             for s in *shapes {
                                 put(Some(s.color), cover(s.form.distance(q), edge));
                             }
+                        }
+                        What::Image(i) => {
+                            let (colour, much) = i.sample(q, edge);
+                            put(Some(colour), much);
                         }
                         What::Letters(l, colour) => {
                             put(Some(*colour), l.cover(q, edge));
@@ -628,7 +643,7 @@ pub fn bake(livery: &Livery, texels: &Texels, tools: Tools) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::format::Text;
+    use crate::format::{Mark, Text};
     use crate::unwrap::{tests::block, unwrap};
 
     fn body() -> Atlas {
@@ -640,8 +655,11 @@ mod tests {
         let marks =
             Marks::from_json(r##"{"spot": [{"color": "#ff0000", "disc": [0, 0, 1]}]}"##).unwrap();
         let anchors = Anchors::default();
+        let flag = crate::insignia::tests::flag(40, 20);
+        let images = [("own_flag".to_string(), flag)].into();
         let mut c = Canvas::new(&texels);
-        c.paint(&texels, Tools { atlas, anchors: &anchors, marks: &marks }, layers);
+        let tools = Tools { atlas, anchors: &anchors, marks: &marks, images: &images };
+        c.paint(&texels, tools, layers);
         (texels, c)
     }
 
@@ -735,6 +753,27 @@ mod tests {
             assert!(ink(-0.19, 0.2) > 0.9, "the upright at {x}");
             assert!(ink(0.19, 0.2) < 0.1, "nothing opposite at {x}");
             assert!(ink(0.15, -0.33) > 0.9, "the foot at {x}");
+        }
+    }
+
+    /// The player's own insignia: red at the left as it is seen, on either side.
+    #[test]
+    fn an_own_insignia_is_painted() {
+        let atlas = body();
+        let mark = Mark {
+            id: "own_flag".into(),
+            at: Place::Point([-1.0, 0.5, 0.0]),
+            facing: Some(Facing::Left),
+            size: 0.6,
+            turn: 0.0,
+            mirror: true,
+        };
+        let (t, c) = painted(&atlas, &[Layer::Mark(mark)]);
+        for (x, right) in [(-1.0, 1.0), (1.0, -1.0)] {
+            let look = |r: f32| at(&t, &c, Vec3::new(x, 0.5, r * right), Vec3::X * x);
+            assert_eq!(look(-0.4), [255.0, 0.0, 0.0, 1.0]);
+            assert_eq!(look(0.4), [0.0, 0.0, 255.0, 1.0]);
+            assert_eq!((look(-0.7)[3], look(0.7)[3]), (0.0, 0.0));
         }
     }
 

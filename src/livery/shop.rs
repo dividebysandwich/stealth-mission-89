@@ -161,7 +161,12 @@ impl Paintshop {
             let (body, paint, all, size) = (body.clone(), paint.clone(), catalogue.clone(), key.2);
             let task = AsyncComputeTaskPool::get().spawn(async move {
                 let texels = Texels::new(&body.atlas, size);
-                let tools = Tools { atlas: &body.atlas, anchors: &body.anchors, marks: &all.marks };
+                let tools = Tools {
+                    atlas: &body.atlas,
+                    anchors: &body.anchors,
+                    marks: &all.marks,
+                    images: &paint.livery.images,
+                };
                 bake(&paint.livery, &texels, tools)
             });
             (Coat::Wet(task), now)

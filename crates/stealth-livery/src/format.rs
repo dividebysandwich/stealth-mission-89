@@ -4,12 +4,13 @@ use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::font::Font;
+use crate::insignia::{Images, MAX_IMAGES};
 
 /// The `format` of every livery file, and the version written.
 pub const FORMAT: &str = "sm89-livery";
 pub const VERSION: u32 = 1;
 /// Limits of a livery (files, imports and the network's alike).
-pub const MAX_BYTES: usize = 128 << 10;
+pub const MAX_BYTES: usize = 256 << 10;
 pub const MAX_LAYERS: usize = 2000;
 pub const MAX_POINTS: usize = 20_000;
 pub const MAX_COLOURS: usize = 6;
@@ -64,6 +65,9 @@ pub struct Livery {
     /// The aircraft it is for (`f16`), empty for any.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub aircraft: String,
+    /// The player's own insignia its marks use.
+    #[serde(default, skip_serializing_if = "Images::is_empty")]
+    pub images: Images,
     /// Painted one over the other; what none covers keeps the model's own colour.
     pub layers: Vec<Layer>,
 }
@@ -75,7 +79,8 @@ pub enum Layer {
     Fill(Fill),
     /// A camouflage pattern's colours over what is there.
     Camo(Camo),
-    /// An insignia or flag (`marks.json`).
+    /// An insignia or flag: one of the livery's own (`Livery::images`), else the game's
+    /// (`marks.json`).
     Mark(Mark),
     /// Letters and numbers.
     Text(Text),
@@ -280,6 +285,7 @@ impl Livery {
             version: VERSION,
             name: name.into(),
             aircraft: aircraft.into(),
+            images: Images::new(),
             layers,
         }
     }
@@ -302,6 +308,8 @@ impl Livery {
         ensure!(self.version <= VERSION, "made by a newer version of the game");
         check_text(&self.name, MAX_NAME)?;
         check_id(&self.aircraft)?;
+        ensure!(self.images.len() <= MAX_IMAGES, "more than {MAX_IMAGES} insignia");
+        self.images.keys().try_for_each(|id| check_id(id))?;
         ensure!(self.layers.len() <= MAX_LAYERS, "more than {MAX_LAYERS} layers");
         let mut points = 0;
         for l in &self.layers {
@@ -374,6 +382,24 @@ mod tests {
         assert_eq!(Livery::from_json(&l.to_json()).unwrap(), l);
     }
 
+    /// The player's own insignia are in the file, whole.
+    #[test]
+    fn insignia_travel_with_the_livery() {
+        let mut l = Livery::from_json(SAMPLE).unwrap();
+        assert!(!l.to_json().contains("images"));
+        let flag = crate::insignia::tests::flag(60, 40);
+        l.images.insert(flag.id(), flag.clone());
+        l.check().unwrap();
+        let back = Livery::from_json(&l.to_json()).unwrap();
+        assert!(back == l && back.images[&flag.id()].pixels == flag.pixels);
+        for i in 0..MAX_IMAGES {
+            l.images.insert(format!("own_{i}"), flag.clone());
+        }
+        assert!(l.check().is_err(), "too many");
+        l.images = [("../flag".into(), flag)].into();
+        assert!(l.check().is_err(), "no name");
+    }
+
     #[test]
     fn bad_liveries_are_refused() {
         for (from, to) in [
@@ -408,7 +434,7 @@ mod tests {
         let dots = Stroke {
             color: Some(Colour([1, 2, 3])),
             radius: 0.123,
-            points: vec![[1.234, 5.678, -9.012]; 9000],
+            points: vec![[1.234, 5.678, -9.012]; 18_000],
             normals: vec![],
             mirror: false,
         };

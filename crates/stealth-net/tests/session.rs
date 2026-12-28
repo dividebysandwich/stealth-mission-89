@@ -1409,7 +1409,7 @@ fn liveries_reach_the_others_and_late_joiners() {
     assert_eq!(got, Some((ids[0], own("No. 1"))));
 }
 
-/// A livery painted up to the limits of the format, in brush strokes that hardly compress.
+/// A livery up to the limits of the format, in brush strokes and pictures that hardly compress.
 #[test]
 fn the_largest_livery_arrives_whole() {
     use stealth_livery::format::{Colour, Layer, MAX_BYTES, Stroke};
@@ -1420,6 +1420,15 @@ fn the_largest_livery_arrives_whole() {
         n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (n >> 8) as f32 / (1 << 24) as f32 * 20.0 - 10.0
     };
+    // With insignia of the player's own, as large as they get.
+    for _ in 0..stealth_livery::insignia::MAX_IMAGES / 2 {
+        let noise: Vec<[u8; 4]> = (0..300 * 300)
+            .map(|_| [roll(), roll(), roll(), 9.0].map(|v| (v * 28.0) as u8))
+            .collect();
+        let own = stealth_livery::Insignia::from_pixels(300, 300, &noise).unwrap();
+        livery.images.insert(own.id(), own);
+    }
+    assert_eq!(livery.images.len(), stealth_livery::insignia::MAX_IMAGES / 2);
     while livery.to_json().len() < MAX_BYTES - 4096 {
         livery.layers.push(Layer::Brush(Stroke {
             color: Some(Colour([200, 0, 200])),

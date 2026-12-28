@@ -143,7 +143,11 @@ fn main() {
         let anchors = Anchors::of(&faces);
         let atlas = unwrap(faces);
         let texels = Texels::new(&atlas, 1024);
-        let pic = bake(&livery, &texels, Tools { atlas: &atlas, anchors: &anchors, marks: &marks });
+        let pic = bake(
+            &livery,
+            &texels,
+            Tools { atlas: &atlas, anchors: &anchors, marks: &marks, images: &livery.images },
+        );
         let points = || atlas.faces.iter().filter(|f| f.weight >= 1.0).flat_map(|f| f.p);
         let (lo, hi) = (points().reduce(Vec3::min).unwrap(), points().reduce(Vec3::max).unwrap());
         let size = hi - lo;

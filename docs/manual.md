@@ -237,13 +237,21 @@ right button turns it, the wheel zooms and the middle button moves it; *Left*, *
 | Stripe | A straight stripe in the picture as you see it, with its *Thickness* and *Angle* (0 is level, more turns it to the right). Click for one right across the aircraft, or drag for one from there to there; its outline shows first. **Projected from the view** paints it on everything you see from there, so it stays straight in the picture and stretches on surfaces seen at a slant. **Follows the hull** keeps it as thick everywhere on the surface; one right across the aircraft then goes all the way round it. |
 | Fill panel / Fill all | One part of the aircraft in the colour, or all of it, or all that faces one way (the underside, say). |
 | Camouflage | Blotches, splinter, digital, stripes or bands in up to six colours, with their size and the share they cover. *ANOTHER PATTERN* rolls new shapes. |
-| Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. Texts come in eight fonts, from block and stencil letters to script and blackletter; the block letters are capitals only. |
+| Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. Texts come in eight fonts, from block and stencil letters to script and blackletter; the block letters are capitals only. **IMPORT IMAGE** adds an insignia of your own (below). |
 | Pick colour | Takes the colour under the pointer. |
 
 **MIRROR** (key M, on at first) paints everything you do on one side on the other side, too; texts and
 insignia stay readable there. Switch it off to paint one side alone. The paints are those of real
 military aircraft, with their Federal Standard numbers, and you can mix any other colour. *UNDO* and
 *REDO* are Ctrl Z and Ctrl Y.
+
+**Your own insignia**: with *Insignia*, **IMPORT IMAGE** takes a PNG or JPEG file from the `exports/insignia`
+folder in the game's folder (the first click makes it and shows where it is), or from a file dialog in
+the browser; on the desktop you can also drop the file on the window. A PNG's transparent parts stay
+transparent and its empty border is cut off; large images are made smaller (256 pixels at most). It then
+stands under *YOURS* with the insignia of all your liveries. A livery holds up to eight and keeps them in
+its file, so they go with it when you export it, and other players see them in multiplayer. On Android
+there is no image import, but liveries with such insignia work there, too.
 
 **SAVE** keeps the livery with your own and puts it on the aircraft. **EXPORT** writes it to a small
 JSON file to share (`exports/liveries` in the game's folder, a download in the browser, the clipboard on

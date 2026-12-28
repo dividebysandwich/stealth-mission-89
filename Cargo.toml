@@ -60,7 +60,7 @@ stealth-master-proto = { path = "crates/stealth-master-proto" }
 bevy_fast_clouds = { path = "crates/bevy_fast_clouds" }
 anyhow.workspace = true
 rand = "0.9"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # GIF recording (src/gif_recorder.rs).
 gif = "0.14"
 png = "0.18"
