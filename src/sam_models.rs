@@ -85,6 +85,12 @@ const TILES: &[(&str, &[(u8, Role, System)])] = &[
     ("vietnam", &[(33, Role::Launcher, System::Sa2), (38, Role::Radar, System::Sa2)]),
 ];
 
+/// The tile model `shape` of library `library` is a SAM site's, which may stand there as
+/// another system's model (`swaps`).
+pub(crate) fn is_tile(library: &str, shape: u8) -> bool {
+    TILES.iter().any(|t| t.0 == library && t.1.iter().any(|s| s.0 == shape))
+}
+
 /// The desert theaters' sites wear the sand paint.
 const DESERT: &[&str] = &["desert_storm", "libya", "middle_east", "persian_gulf"];
 

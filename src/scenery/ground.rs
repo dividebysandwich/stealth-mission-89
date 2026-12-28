@@ -103,6 +103,8 @@ struct FlatTri {
     colour: u8,
     /// Its height in its model (metres, the painter's order lift among the model's overlays).
     y: f32,
+    /// Only its object draws it, the hills don't (`ShapeGeom::own_pad`).
+    own: bool,
 }
 
 /// A flat ground polygon of the theater (metres), its drawing key, model colour and height in
@@ -164,6 +166,9 @@ struct ShapeGeom {
     runway: Vec<u8>,
     /// An apron its model puts over the runways (`models::GroundDecl::above_runways`).
     above_runways: bool,
+    /// A SAM site's: its object brings its own walls and pad, which are another system's in many
+    /// a mission (`sam_models::swaps`), so the hills must not show this model's.
+    own_pad: bool,
     /// Footprint of the raised geometry.
     raised: Option<Rect>,
     /// Flat lines in the road greys.
@@ -214,6 +219,7 @@ impl GroundSource {
         day: &VgaPalette,
     ) -> Self {
         let mut src = GroundSource { shapes: HashMap::new(), objects: vec![] };
+        let library = crate::models::library_of(&theater.id);
         for lod in 1..=4usize {
             let unit = LEVEL_UNIT[lod];
             let scale = (unit * WU) as f32;
@@ -228,7 +234,7 @@ impl GroundSource {
                     let centre = |c: i32| (c as f64 * 4096.0 + 2048.0) * unit;
                     for (k, o) in objects.iter().enumerate() {
                         src.shapes.entry(o.shape).or_insert_with(|| {
-                            handles
+                            let mut geom = handles
                                 .model(o.shape as usize)
                                 .and_then(|(file, name)| {
                                     Some(extract(
@@ -239,7 +245,9 @@ impl GroundSource {
                                         day,
                                     ))
                                 })
-                                .unwrap_or_default()
+                                .unwrap_or_default();
+                            geom.own_pad = crate::sam_models::is_tile(library, o.shape);
+                            geom
                         });
                         let origin = Vec2::new(
                             ((centre(col) + o.x as f64 * unit) * WU) as f32,
@@ -438,7 +446,8 @@ impl Ground {
         })
     }
 
-    /// The flat ground polygons over a rectangle but water (metres), in painter's order.
+    /// The flat ground polygons over a rectangle but water and what only its object draws
+    /// (metres), in painter's order.
     pub fn overlays(&self, min: DVec2, max: DVec2) -> Vec<Overlay> {
         let (lo, hi) = (min.as_vec2(), max.as_vec2());
         let mut ids: Vec<u32> = self.tri_index.around(min, max).collect();
@@ -447,7 +456,7 @@ impl Ground {
         let mut tris: Vec<&FlatTri> = ids
             .into_iter()
             .map(|i| &self.tris[i as usize])
-            .filter(|t| t.surface != Surface::Water && t.overlaps(lo, hi))
+            .filter(|t| t.surface != Surface::Water && !t.own && t.overlaps(lo, hi))
             .collect();
         tris.sort_by_key(|t| t.order);
         tris.into_iter().map(|t| Overlay { p: t.p, key: t.key, colour: t.colour, y: t.y }).collect()
@@ -502,7 +511,15 @@ impl Ground {
                 g.tri_index.insert(min.as_dvec2(), max.as_dvec2(), id);
                 let order =
                     ((4 - lod as u32) << 28) | ((k as u32 & 0xFFF) << 16) | (j as u32 & 0xFFFF);
-                g.tris.push(FlatTri { p, order, key, surface: *s, colour: *colour, y: y * scale });
+                g.tris.push(FlatTri {
+                    p,
+                    order,
+                    key,
+                    surface: *s,
+                    colour: *colour,
+                    y: y * scale,
+                    own: geom.own_pad,
+                });
                 if *s == Surface::Solid {
                     g.add_box(Rect::from_corners(min, max).inflate(SOLID_MARGIN), false);
                 }

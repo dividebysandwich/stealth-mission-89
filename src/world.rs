@@ -739,7 +739,7 @@ fn stream_tiles(
     mut overrides: ResMut<TileOverrides>,
     mut handles: ResMut<ShapeHandles>,
     mut sites: ResMut<StreamSites>,
-    mut raised: Local<HashMap<(bool, usize), Option<f32>>>,
+    mut raised: Local<HashMap<String, Option<f32>>>,
 ) {
     let Ok(anchor) = anchor.single() else { return };
     let photo = library.load(&server, "special_targets");
@@ -870,10 +870,16 @@ fn stream_tiles(
             // the scenery's `skin`); mountains rise from the flat world.
             // Flat ground overlays stay in the flat world, hidden where the skin covers them.
             if !theater.hills.is_flat() {
-                let special = model_file == "special_targets";
-                let size = *raised
-                    .entry((special, drawn))
-                    .or_insert_with(|| assets.raised_size(gltf, &name));
+                // (By the model's name: the shape numbers are other models in another theater or
+                // mission, and this outlives them.)
+                let size = match raised.get(&name) {
+                    Some(&s) => s,
+                    None => {
+                        let s = assets.raised_size(gltf, &name);
+                        raised.insert(name.clone(), s);
+                        s
+                    }
+                };
                 let unit_m = (unit * WU) as f32 * crate::models::tile_model_scale(&name, unit);
                 if lod <= 2 && size.is_some_and(|s| s * unit_m < HILLS_RIGID_MAX_M) {
                     let (east, north, _) = bevy_to_wu(pos);
