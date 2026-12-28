@@ -45,6 +45,11 @@ livery-pattern-digital = Digital
 livery-pattern-stripes = Rayas
 livery-pattern-bands = Bandas
 livery-size = Tamaño
+livery-smooth = Suavizado
+livery-smooth-note =
+    Suaviza los trazos que pintas
+    0 %: tal como los pintas
+    100 %: una línea recta desde donde pulsas hasta donde sueltas
 livery-turned = Giro
 livery-cover = Cobertura
 livery-colour = Color

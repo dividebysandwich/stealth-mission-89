@@ -77,8 +77,16 @@ pub enum Layer {
     Text(Text),
     /// A stroke of the brush.
     Brush(Stroke),
-    /// A stroke that takes the paint off.
+    /// A stroke that takes off what is painted on the coats (`is_coat`).
     Erase(Stroke),
+}
+
+impl Layer {
+    /// Whether it is a coat: a colour or a camouflage over all of the aircraft or a side of it.
+    /// The eraser leaves them.
+    pub fn is_coat(&self) -> bool {
+        matches!(self, Layer::Camo(_) | Layer::Fill(Fill { panel: None, .. }))
+    }
 }
 
 /// A side of the aircraft.

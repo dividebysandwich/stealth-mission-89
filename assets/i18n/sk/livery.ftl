@@ -45,6 +45,11 @@ livery-pattern-digital = Digitálna
 livery-pattern-stripes = Pruhy
 livery-pattern-bands = Pásy
 livery-size = Veľkosť
+livery-smooth = Vyhladenie
+livery-smooth-note =
+    Vyhladzuje ťahy, ktoré maľujete
+    0 %: presne tak, ako ich maľujete
+    100 %: rovná čiara od miesta stlačenia po miesto pustenia
 livery-turned = Otočenie
 livery-cover = Pokrytie
 livery-colour = Farba

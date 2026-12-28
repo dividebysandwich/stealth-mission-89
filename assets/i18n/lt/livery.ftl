@@ -45,6 +45,11 @@ livery-pattern-digital = Skaitmeninis
 livery-pattern-stripes = Dryžiai
 livery-pattern-bands = Juostos
 livery-size = Dydis
+livery-smooth = Glotninimas
+livery-smooth-note =
+    Išlygina jūsų dažomus potėpius
+    0 %: tiksliai taip, kaip vedate
+    100 %: tiesi linija nuo paspaudimo iki atleidimo vietos
 livery-turned = Pasukta
 livery-cover = Dengimas
 livery-colour = Spalva

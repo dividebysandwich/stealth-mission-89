@@ -45,6 +45,11 @@ livery-pattern-digital = Digital
 livery-pattern-stripes = Garis
 livery-pattern-bands = Pita
 livery-size = Ukuran
+livery-smooth = Penghalusan
+livery-smooth-note =
+    Menghaluskan goresan yang Anda buat
+    0%: persis seperti yang Anda gambar
+    100%: garis lurus dari tempat Anda menekan hingga tempat Anda melepas
 livery-turned = Putaran
 livery-cover = Cakupan
 livery-colour = Warna

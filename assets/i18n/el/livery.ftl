@@ -45,6 +45,11 @@ livery-pattern-digital = Ψηφιακή
 livery-pattern-stripes = Ρίγες
 livery-pattern-bands = Ζώνες
 livery-size = Μέγεθος
+livery-smooth = Εξομάλυνση
+livery-smooth-note =
+    Εξομαλύνει τις πινελιές σας
+    0%: ακριβώς όπως τις σχεδιάζετε
+    100%: ευθεία γραμμή από εκεί που πατάτε ως εκεί που αφήνετε
 livery-turned = Στροφή
 livery-cover = Κάλυψη
 livery-colour = Χρώμα

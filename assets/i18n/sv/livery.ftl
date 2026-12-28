@@ -45,6 +45,11 @@ livery-pattern-digital = Digital
 livery-pattern-stripes = Ränder
 livery-pattern-bands = Band
 livery-size = Storlek
+livery-smooth = Utjämning
+livery-smooth-note =
+    Jämnar ut dragen du målar
+    0 %: precis som du drar dem
+    100 %: en rak linje från där du trycker till där du släpper
 livery-turned = Vriden
 livery-cover = Täckning
 livery-colour = Färg

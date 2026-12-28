@@ -45,6 +45,11 @@ livery-pattern-digital = Digitale
 livery-pattern-stripes = Strisce
 livery-pattern-bands = Bande
 livery-size = Dimensione
+livery-smooth = Levigatura
+livery-smooth-note =
+    Leviga i tratti che dipingi
+    0%: esattamente come li tracci
+    100%: una linea retta da dove premi a dove rilasci
 livery-turned = Rotazione
 livery-cover = Copertura
 livery-colour = Colore

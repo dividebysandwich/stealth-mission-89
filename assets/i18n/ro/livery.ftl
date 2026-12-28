@@ -45,6 +45,11 @@ livery-pattern-digital = Digital
 livery-pattern-stripes = Dungi
 livery-pattern-bands = Benzi
 livery-size = Mărime
+livery-smooth = Netezire
+livery-smooth-note =
+    Netezește liniile pe care le pictezi
+    0%: exact cum le tragi
+    100%: o linie dreaptă de unde apeși până unde eliberezi
 livery-turned = Rotire
 livery-cover = Acoperire
 livery-colour = Culoare

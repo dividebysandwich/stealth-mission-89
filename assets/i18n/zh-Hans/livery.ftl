@@ -45,6 +45,11 @@ livery-pattern-digital = 数码
 livery-pattern-stripes = 条纹
 livery-pattern-bands = 色带
 livery-size = 大小
+livery-smooth = 平滑
+livery-smooth-note =
+    使您绘制的线条更平滑
+    0%：与您所画完全一致
+    100%：从按下处到松开处的直线
 livery-turned = 旋转
 livery-cover = 覆盖
 livery-colour = 颜色

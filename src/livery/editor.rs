@@ -17,6 +17,7 @@ use crate::aircraft::AircraftKind;
 
 pub(super) mod ui;
 pub(super) mod view;
+mod way;
 
 pub use view::EditorCamera;
 
@@ -68,6 +69,8 @@ pub(super) struct Kit {
     pub mirror: bool,
     /// The brush's and the eraser's radius (metres).
     pub radius: f32,
+    /// How far their strokes are smoothed (percent): from not at all to a straight line.
+    pub smooth: f32,
     /// What `Fill` and `Camo` cover.
     pub facing: Option<Facing>,
     pub camo: Camo,
@@ -87,6 +90,7 @@ impl Default for Kit {
             colour: [0x5b, 0x65, 0x4a],
             mirror: true,
             radius: 0.25,
+            smooth: 0.0,
             facing: None,
             camo: Camo {
                 pattern: Pattern::Blotch,
@@ -115,10 +119,21 @@ pub(super) struct Work {
     saved: Livery,
     undo: Vec<Vec<Layer>>,
     redo: Vec<Vec<Layer>>,
-    /// The stroke being painted, and the layers before it began.
-    stroke: Option<(Stroke, Vec<Layer>)>,
+    /// The stroke being painted.
+    stroke: Option<Painting>,
     /// The last thing painted did not fit (`Livery::check`).
     pub full: bool,
+}
+
+/// A stroke while it is painted.
+struct Painting {
+    /// Its last layer so far (the ones before are in the livery).
+    now: Stroke,
+    /// The spots it goes on at from there to the pointer, and whether each is apart from the one
+    /// before: while the pointer goes on they change (`way::Way`).
+    loose: Vec<(Spot, bool)>,
+    /// The layers before it began.
+    before: Vec<Layer>,
 }
 
 /// A point of the aircraft's surface: where, and which way it faces.
@@ -131,6 +146,11 @@ pub(super) struct Spot {
 /// To the millimetre, which keeps the files short.
 fn point(p: Vec3) -> [f32; 3] {
     p.to_array().map(|v| (v * 1000.0).round() / 1000.0)
+}
+
+/// A surface's direction as a stroke has it (`Stroke::normals`).
+fn facing(normal: Vec3) -> [i8; 3] {
+    (normal * 100.0).round().to_array().map(|v| v as i8)
 }
 
 impl Work {
@@ -241,47 +261,86 @@ impl Work {
         mirror: bool,
         apart: bool,
     ) {
-        let before = self.livery.layers.clone();
-        let (s, _) = self.stroke.get_or_insert_with(|| {
-            let s = Stroke { color, radius, points: vec![], normals: vec![], mirror };
-            (s, before)
-        });
-        let (at, normal) = (point(spot.at), (spot.normal * 100.0).round().to_array());
-        let normal = normal.map(|v| v as i8);
-        if let Some(&last) = s.points.last() {
-            let moved = Vec3::from(last).distance(spot.at) >= s.radius * SPACING;
-            if !moved && !apart && s.normals.last().is_none_or(|n| *n == normal) {
-                return;
-            }
-            // On as a new layer, from where this one ends unless it is apart.
-            if apart || s.points.len() >= STROKE_POINTS {
-                let end = (last, s.normals.last().copied());
-                let mut next = Stroke { points: vec![], normals: vec![], ..s.clone() };
-                if !apart {
-                    next.points.push(end.0);
-                    next.normals.extend(end.1);
-                }
-                let done = std::mem::replace(s, next);
-                self.livery.layers.push(layer_of(thinned(done)));
-            }
+        let s = self.painting(color, radius, mirror);
+        let done = go_on(&mut s.now, spot, apart);
+        self.livery.layers.extend(done);
+    }
+
+    /// From there the stroke goes on at these spots (each `apart` or not) to the pointer, until
+    /// it is given others: they are its own once the pointer is let go.
+    pub fn loose(
+        &mut self,
+        spots: Vec<(Spot, bool)>,
+        color: Option<Colour>,
+        radius: f32,
+        mirror: bool,
+    ) {
+        if self.stroking() || !spots.is_empty() {
+            self.painting(color, radius, mirror).loose = spots;
         }
-        s.points.push(at);
-        s.normals.push(normal);
+    }
+
+    /// The stroke being painted, begun if there is none.
+    fn painting(&mut self, color: Option<Colour>, radius: f32, mirror: bool) -> &mut Painting {
+        self.stroke.get_or_insert_with(|| Painting {
+            now: Stroke { color, radius, points: vec![], normals: vec![], mirror },
+            loose: vec![],
+            before: self.livery.layers.clone(),
+        })
     }
 
     /// The pointer is let go: the stroke is one step.
     pub fn end_stroke(&mut self) {
-        let Some((s, before)) = self.stroke.take() else { return };
-        if !s.points.is_empty() {
-            self.livery.layers.push(layer_of(thinned(s)));
-        }
-        self.step(before);
+        let rest = self.live();
+        let Some(s) = self.stroke.take() else { return };
+        self.livery.layers.extend(rest);
+        self.step(s.before);
     }
 
-    /// The stroke being painted, as a layer.
-    pub fn live(&self) -> Option<Layer> {
-        self.stroke.as_ref().map(|(s, _)| layer_of(s.clone()))
+    /// The layers of the stroke being painted that aren't in the livery yet, up to the pointer.
+    pub fn live(&self) -> Vec<Layer> {
+        let Some(Painting { now, loose, .. }) = &self.stroke else { return vec![] };
+        let mut now = now.clone();
+        let mut layers: Vec<Layer> =
+            loose.iter().filter_map(|&(spot, apart)| go_on(&mut now, spot, apart)).collect();
+        // (To the pointer itself, however near the point before is.)
+        if let Some((end, _)) = loose.last()
+            && now.points.last() != Some(&point(end.at))
+        {
+            now.points.push(point(end.at));
+            now.normals.push(facing(end.normal));
+        }
+        if !now.points.is_empty() {
+            layers.push(layer_of(thinned(now)));
+        }
+        layers
     }
+}
+
+/// A stroke goes on to a spot, or `apart` from where it was. Returns the layer it leaves behind
+/// if it goes on as a new one.
+fn go_on(s: &mut Stroke, spot: Spot, apart: bool) -> Option<Layer> {
+    let (at, normal) = (point(spot.at), facing(spot.normal));
+    let mut done = None;
+    if let Some(&last) = s.points.last() {
+        let moved = Vec3::from(last).distance(spot.at) >= s.radius * SPACING;
+        if !moved && !apart && s.normals.last().is_none_or(|n| *n == normal) {
+            return None;
+        }
+        // On as a new layer, from where this one ends unless it is apart.
+        if apart || s.points.len() >= STROKE_POINTS {
+            let end = (last, s.normals.last().copied());
+            let mut next = Stroke { points: vec![], normals: vec![], ..s.clone() };
+            if !apart {
+                next.points.push(end.0);
+                next.normals.extend(end.1);
+            }
+            done = Some(layer_of(thinned(std::mem::replace(s, next))));
+        }
+    }
+    s.points.push(at);
+    s.normals.push(normal);
+    done
 }
 
 fn layer_of(s: Stroke) -> Layer {
@@ -295,11 +354,17 @@ fn thinned(mut s: Stroke) -> Stroke {
     let mut keep = vec![true; n];
     let mut last = 0;
     for i in 1..n.saturating_sub(1) {
-        let [a, p, b] = [last, i, i + 1].map(|k| Vec3::from(s.points[k]));
+        let [a, b] = [last, i + 1].map(|k| Vec3::from(s.points[k]));
         let d = b - a;
-        let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
         let same = s.normals[last] == s.normals[i] && s.normals[i] == s.normals[i + 1];
-        if same && p.distance(a + d * t) < s.radius * 0.03 {
+        // (Every point left out since the last one kept: on a gentle curve each is on the line
+        // between its neighbours.)
+        let straight = same
+            && s.points[last + 1..=i].iter().map(|p| Vec3::from(*p)).all(|p| {
+                let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                p.distance(a + d * t) < s.radius * 0.03
+            });
+        if straight {
             keep[i] = false;
         } else {
             last = i;
@@ -386,6 +451,8 @@ pub(super) struct Session {
     /// Its type (`f16`).
     pub aircraft: String,
     pub work: Work,
+    /// The pointer's way while the brush is down.
+    pub way: way::Way,
     /// The layer under the pointer, or the camouflage being chosen: shown, not yet painted.
     pub ghost: Option<Layer>,
     pub body: Option<Arc<Body>>,
@@ -460,6 +527,7 @@ impl LiveryEditor {
             kind,
             aircraft: aircraft.into(),
             work,
+            way: default(),
             ghost: None,
             body: None,
             ask: None,
@@ -524,6 +592,8 @@ fn kind_of(catalogue: &Catalogue, aircraft: &str) -> Option<AircraftKind> {
 
 #[cfg(test)]
 mod tests {
+    use stealth_livery::Face;
+
     use super::*;
 
     fn spot(x: f32) -> Spot {
@@ -535,6 +605,26 @@ mod tests {
     }
 
     const RED: Option<Colour> = Some(Colour([200, 0, 0]));
+
+    /// A square wing, 8 m across.
+    pub fn wing() -> Arc<Body> {
+        let [a, b, c, d] =
+            [(-4.0, -4.0), (-4.0, 4.0), (4.0, 4.0), (4.0, -4.0)].map(|(x, z)| Vec3::new(x, 0.0, z));
+        let faces = [[a, b, c], [a, c, d]].map(|p| Face { p, paint: true, weight: 1.0 });
+        Body::new((faces.into(), default()))
+    }
+
+    /// How far a point is from the line through these.
+    pub fn off(p: [f32; 3], line: &[[f32; 3]]) -> f32 {
+        let p = Vec3::from(p);
+        line.windows(2)
+            .map(|w| {
+                let (a, d) = (Vec3::from(w[0]), Vec3::from(w[1]) - Vec3::from(w[0]));
+                let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                p.distance(a + d * t)
+            })
+            .fold(f32::MAX, f32::min)
+    }
 
     #[test]
     fn a_mark_in_the_middle_is_there_once() {
@@ -558,7 +648,7 @@ mod tests {
         for k in 0..200 {
             w.stroke(spot(k as f32 * 0.05), RED, 0.1, true, false);
         }
-        assert!(w.live().is_some() && !w.can_undo());
+        assert!(!w.live().is_empty() && !w.can_undo());
         w.end_stroke();
         // Several layers, each a straight line now: its two ends.
         assert!(w.livery.layers.len() > 1);
@@ -586,6 +676,52 @@ mod tests {
             w.livery.layers.iter().all(|l| matches!(l, Layer::Erase(s) if s.points.len() == 1))
         );
         w.livery.check().unwrap();
+    }
+
+    /// What shows while the pointer is down is what is painted when it is let go, one step.
+    #[test]
+    fn the_loose_end_is_painted_as_it_shows() {
+        let mut w = work();
+        // Nothing yet: not even a stroke (the pointer is beside the aircraft).
+        w.loose(vec![], RED, 0.1, true);
+        assert!(!w.stroking());
+        // The end from the pointer's last place gives way to the one to this place.
+        w.stroke(spot(0.0), RED, 0.1, true, false);
+        for to in [-0.8f32, 1.23] {
+            w.loose(
+                (1..=20).map(|k| (spot(to * k as f32 / 20.0), k == 11)).collect(),
+                RED,
+                0.1,
+                true,
+            );
+        }
+        let shown = w.live();
+        w.end_stroke();
+        assert_eq!(w.livery.layers, shown);
+        let [Layer::Brush(a), Layer::Brush(b)] = &shown[..] else { panic!("{shown:?}") };
+        assert!(a.points.iter().chain(&b.points).all(|p| p[0] >= 0.0));
+        assert_eq!(a.points[0][0], 0.0);
+        assert_eq!(b.points.last().unwrap()[0], 1.23, "right to the pointer");
+        w.undo();
+        assert!(w.livery.layers.is_empty() && !w.can_undo());
+        // It never came on the aircraft: no step.
+        w.loose(vec![(spot(1.0), false)], RED, 0.1, true);
+        w.loose(vec![], RED, 0.1, true);
+        w.end_stroke();
+        assert!(w.livery.layers.is_empty() && !w.can_undo());
+    }
+
+    /// The points left out of a gentle curve don't add up to a visible corner.
+    #[test]
+    fn a_curve_keeps_its_shape_with_fewer_points() {
+        let points: Vec<[f32; 3]> =
+            (0..STROKE_POINTS).map(|k| k as f32 * 0.1).map(|z| [z * z / 60.0, 0.0, z]).collect();
+        let normals = vec![[0, 100, 0]; points.len()];
+        let s = Stroke { color: RED, radius: 0.25, points, normals, mirror: false };
+        let thin = thinned(s.clone());
+        assert!(thin.points.len() < s.points.len() / 2);
+        let worst = s.points.iter().map(|p| off(*p, &thin.points)).fold(0.0, f32::max);
+        assert!(worst < s.radius * 0.031, "{worst} m off, a brush of {} m", s.radius);
     }
 
     #[test]

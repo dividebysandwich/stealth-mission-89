@@ -45,6 +45,11 @@ livery-pattern-digital = Digital
 livery-pattern-stripes = Stripes
 livery-pattern-bands = Bands
 livery-size = Size
+livery-smooth = Smoothing
+livery-smooth-note =
+    Evens out the strokes you draw
+    0%: just as you draw them
+    100%: a straight line from where you press to where you let go
 livery-turned = Turned
 livery-cover = Cover
 livery-colour = Colour

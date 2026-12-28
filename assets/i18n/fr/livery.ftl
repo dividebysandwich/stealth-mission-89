@@ -45,6 +45,11 @@ livery-pattern-digital = Numérique
 livery-pattern-stripes = Rayures
 livery-pattern-bands = Bandes
 livery-size = Taille
+livery-smooth = Lissage
+livery-smooth-note =
+    Adoucit les traits que vous peignez
+    0 % : tels que vous les tracez
+    100 % : une ligne droite de l'endroit où vous appuyez à celui où vous relâchez
 livery-turned = Rotation
 livery-cover = Couverture
 livery-colour = Couleur

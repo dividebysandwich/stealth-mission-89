@@ -45,6 +45,11 @@ livery-pattern-digital = 디지털
 livery-pattern-stripes = 줄무늬
 livery-pattern-bands = 띠
 livery-size = 크기
+livery-smooth = 매끄러움
+livery-smooth-note =
+    그린 선을 매끄럽게 한다
+    0%: 그린 그대로
+    100%: 누른 곳에서 놓은 곳까지 직선
 livery-turned = 회전
 livery-cover = 비율
 livery-colour = 색

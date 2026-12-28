@@ -141,12 +141,13 @@ pub struct Tools<'a> {
     pub marks: &'a Marks,
 }
 
-/// A layer made ready to ask for its colour at a point.
+/// A layer made ready to ask for its colour at a point. (`coats`: those before the eraser, which
+/// leaves them; a brush has none, it covers them.)
 enum Ready<'a> {
     Fill { fill: &'a Fill, charts: Option<[u32; 2]> },
     Camo(&'a Camo),
     Decal { places: Vec<Decal>, what: What<'a> },
-    Stroke { s: &'a Stroke, lo: Vec3, hi: Vec3 },
+    Stroke { s: &'a Stroke, lo: Vec3, hi: Vec3, coats: Vec<Ready<'a>> },
 }
 
 enum What<'a> {
@@ -224,7 +225,8 @@ fn decals(
 }
 
 impl<'a> Ready<'a> {
-    fn new(layer: &'a Layer, tools: Tools<'a>) -> Option<Self> {
+    /// `before`: the layers it goes over.
+    fn new(layer: &'a Layer, before: &'a [Layer], tools: Tools<'a>) -> Option<Self> {
         Some(match layer {
             Layer::Fill(fill) => {
                 let charts = match fill.panel {
@@ -257,10 +259,12 @@ impl<'a> Ready<'a> {
             Layer::Brush(s) | Layer::Erase(s) => {
                 let points = || s.points.iter().map(|&p| Vec3::from(p));
                 let r = Vec3::splat(s.radius);
+                let coats = before.iter().filter(|l| s.color.is_none() && l.is_coat());
                 Ready::Stroke {
                     s,
                     lo: points().reduce(Vec3::min)? - r,
                     hi: points().reduce(Vec3::max)? + r,
+                    coats: coats.filter_map(|l| Ready::new(l, &[], tools)).collect(),
                 }
             }
         })
@@ -281,7 +285,7 @@ impl<'a> Ready<'a> {
                 let r = Vec3::splat(d.unit * (half + 1.0) + d.reach);
                 meets(d.at - r, d.at + r)
             }),
-            Ready::Stroke { s, lo: a, hi: b } => {
+            Ready::Stroke { s, lo: a, hi: b, .. } => {
                 let flip = |v: Vec3| v * Vec3::new(-1.0, 1.0, 1.0);
                 meets(*a, *b)
                     || s.mirror && {
@@ -292,20 +296,13 @@ impl<'a> Ready<'a> {
         }
     }
 
-    /// Its paint at a point facing `n`, a texel `grain` metres across: the colour and how much of
-    /// it. Handed to `put` (several one over the other).
-    fn paint(
-        &self,
-        p: Vec3,
-        n: Vec3,
-        chart: u32,
-        grain: f32,
-        put: &mut impl FnMut(Option<Colour>, f32),
-    ) {
+    /// Its paint at a point facing `n`, a texel `grain` metres across (as `Canvas` has it), and how
+    /// much of the texel it covers. Handed to `put` (several one over the other).
+    fn paint(&self, p: Vec3, n: Vec3, chart: u32, grain: f32, put: &mut impl FnMut([f32; 4], f32)) {
         match self {
             Ready::Fill { fill, charts } => {
                 if faces(fill.facing, n) && charts.is_none_or(|c| c.contains(&chart)) {
-                    put(Some(fill.color), 1.0);
+                    put(full(fill.color), 1.0);
                 }
             }
             Ready::Camo(c) => {
@@ -325,27 +322,45 @@ impl<'a> Ready<'a> {
                     match what {
                         What::Shapes(shapes) => {
                             for s in *shapes {
-                                put(Some(s.color), cover(s.form.distance(q), edge));
+                                put(full(s.color), cover(s.form.distance(q), edge));
                             }
                         }
                         What::Letters(l, colour) => {
                             if q.y.abs() < 0.6 && q.x.abs() < l.width / 2.0 + 0.1 {
-                                put(Some(*colour), cover(l.distance(q), edge));
+                                put(full(*colour), cover(l.distance(q), edge));
                             }
                         }
                     }
                 }
             }
-            Ready::Stroke { s, .. } => {
+            Ready::Stroke { s, coats, .. } => {
                 let mut near = stroke(s, p, n);
                 if s.mirror {
                     let flip = Vec3::new(-1.0, 1.0, 1.0);
                     near = near.min(stroke(s, p * flip, n * flip));
                 }
-                put(s.color, cover(near - s.radius, grain));
+                let much = cover(near - s.radius, grain);
+                if much > 0.0 {
+                    put(s.color.map_or_else(|| bare(coats, p, n, chart, grain), full), much);
+                }
             }
         }
     }
+}
+
+/// The paint there of `coats` alone.
+fn bare(coats: &[Ready], p: Vec3, n: Vec3, chart: u32, grain: f32) -> [f32; 4] {
+    let mut paint = [0.0; 4];
+    for c in coats {
+        c.paint(p, n, chart, grain, &mut |c, much| over(&mut paint, c, much));
+    }
+    paint
+}
+
+/// A colour's paint.
+fn full(c: Colour) -> [f32; 4] {
+    let [r, g, b] = c.0.map(f32::from);
+    [r, g, b, 1.0]
 }
 
 /// How much of a texel is inside an edge `d` away (inside negative), a texel `grain` across.
@@ -415,7 +430,7 @@ fn noise(p: Vec3, seed: u32) -> f32 {
 }
 
 /// The camouflage's colours at `p`.
-fn camo(c: &Camo, p: Vec3, put: &mut impl FnMut(Option<Colour>, f32)) {
+fn camo(c: &Camo, p: Vec3, put: &mut impl FnMut([f32; 4], f32)) {
     // Patches are longer up the sides than they are apart, so the pattern reads on them too.
     let q = p * Vec3::new(1.0, 0.7, 1.0) / c.scale;
     for (k, &colour) in c.colors.iter().enumerate() {
@@ -465,26 +480,23 @@ fn camo(c: &Camo, p: Vec3, put: &mut impl FnMut(Option<Colour>, f32)) {
             }
         };
         if much > 0.0 {
-            put(Some(colour), much);
+            put(full(colour), much);
         }
     }
 }
 
-/// Lays paint `c` over `under` (None: takes `much` of it off).
-fn over(under: &mut [f32; 4], c: Option<Colour>, much: f32) {
+/// Lays `paint` over `much` of what is `under` it.
+fn over(under: &mut [f32; 4], paint: [f32; 4], much: f32) {
     if much <= 0.0 {
         return;
     }
-    let Some(Colour(c)) = c else {
-        under[3] *= 1.0 - much;
-        return;
-    };
-    let a = under[3] * (1.0 - much);
-    let sum = a + much;
-    for k in 0..3 {
-        under[k] = (under[k] * a + c[k] as f32 * much) / sum;
+    let (a, b) = (under[3] * (1.0 - much), paint[3] * much);
+    under[3] = a + b;
+    if under[3] > 0.0 {
+        for k in 0..3 {
+            under[k] = (under[k] * a + paint[k] * b) / (a + b);
+        }
     }
-    under[3] = sum;
 }
 
 impl Canvas {
@@ -492,9 +504,11 @@ impl Canvas {
         Self { paint: vec![[0.0; 4]; texels.len()] }
     }
 
-    /// Paints `layers` over what is there.
-    pub fn paint(&mut self, texels: &Texels, tools: Tools, layers: &[Layer]) {
-        let ready: Vec<Ready> = layers.iter().filter_map(|l| Ready::new(l, tools)).collect();
+    /// Paints `layers` from number `from` on over what is there: the ones before it.
+    pub fn paint(&mut self, texels: &Texels, tools: Tools, layers: &[Layer], from: usize) {
+        let ready: Vec<Ready> = (from..layers.len())
+            .filter_map(|i| Ready::new(&layers[i], &layers[..i], tools))
+            .collect();
         if ready.is_empty() {
             return;
         }
@@ -611,14 +625,14 @@ pub struct Picture {
 /// The texture of a livery.
 pub fn bake(livery: &Livery, texels: &Texels, tools: Tools) -> Picture {
     let mut c = Canvas::new(texels);
-    c.paint(texels, tools, &livery.layers);
+    c.paint(texels, tools, &livery.layers, 0);
     c.picture(texels)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::format::Text;
+    use crate::format::{Mark, Text};
     use crate::unwrap::{tests::block, unwrap};
 
     fn body() -> Atlas {
@@ -630,8 +644,15 @@ mod tests {
         let marks =
             Marks::from_json(r##"{"spot": [{"color": "#ff0000", "disc": [0, 0, 1]}]}"##).unwrap();
         let anchors = Anchors::default();
+        let tools = Tools { atlas, anchors: &anchors, marks: &marks };
         let mut c = Canvas::new(&texels);
-        c.paint(&texels, Tools { atlas, anchors: &anchors, marks: &marks }, layers);
+        c.paint(&texels, tools, layers, 0);
+        // The same one after the other, as in the editor.
+        let mut one_by_one = Canvas::new(&texels);
+        for i in 0..layers.len() {
+            one_by_one.paint(&texels, tools, &layers[..=i], i);
+        }
+        assert!(c.paint == one_by_one.paint);
         (texels, c)
     }
 
@@ -700,6 +721,64 @@ mod tests {
         };
         let (_, c) = painted(&atlas, &[stroke(true), Layer::Erase(erase)]);
         assert!(c.paint.iter().all(|p| p[3] < 0.01));
+    }
+
+    /// The eraser gives back the camouflage it was painted on, not what else was under a stroke.
+    #[test]
+    fn the_eraser_leaves_the_coats() {
+        let atlas = body();
+        let fill =
+            |c, facing, panel| Layer::Fill(Fill { color: Colour(c), facing, panel, mirror: false });
+        let stroke = |color, radius| Stroke {
+            color,
+            radius,
+            points: vec![[0.0, 1.0, 0.0]],
+            normals: vec![],
+            mirror: false,
+        };
+        let coats = [
+            fill([120, 126, 132], None, None),
+            Layer::Camo(Camo {
+                pattern: Pattern::Blotch,
+                colors: vec![Colour([70, 80, 60]), Colour([20, 40, 90])],
+                scale: 1.0,
+                cover: 0.4,
+                seed: 3,
+                facing: None,
+                mirror: false,
+            }),
+            fill([200, 200, 210], Some(Facing::Down), None),
+        ];
+        let on_them = [
+            Layer::Mark(Mark {
+                id: "spot".into(),
+                at: Place::Point([0.0, 1.0, 2.0]),
+                facing: Some(Facing::Up),
+                size: 1.0,
+                turn: 0.0,
+                mirror: false,
+            }),
+            fill([255, 0, 0], None, Some([1.0, 0.5, 0.0])),
+            Layer::Brush(stroke(Some(RED), 1.5)),
+        ];
+        let picture = |layers: &[&[Layer]]| {
+            let (t, c) = painted(&atlas, &layers.concat());
+            c.picture(&t)
+        };
+        let erase = |radius| [Layer::Erase(stroke(None, radius))];
+        let plain = picture(&[&coats]);
+        assert!(picture(&[&coats, &on_them]) != plain);
+        assert!(picture(&[&coats, &on_them, &erase(20.0)]) == plain, "nothing else is left");
+        // Only where it was.
+        let (t, c) = painted(&atlas, &[&coats[..], &on_them, &erase(0.5)].concat());
+        let up = |z| at(&t, &c, Vec3::new(0.0, 1.0, z), Vec3::Y);
+        assert_ne!(up(0.0)[..3], [255.0, 0.0, 0.0]);
+        assert_eq!(up(1.0), [255.0, 0.0, 0.0, 1.0]);
+        // A coat put on later covers what was erased, and is what the eraser then leaves.
+        let new = [fill([90, 90, 90], None, None)];
+        let grey = picture(&[&new]);
+        assert!(picture(&[&coats, &on_them, &erase(1.0), &new]) == grey);
+        assert!(picture(&[&coats, &on_them, &new, &on_them, &erase(20.0)]) == grey);
     }
 
     /// Text on either side reads from left to right seen from there.

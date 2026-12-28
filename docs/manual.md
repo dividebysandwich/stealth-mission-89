@@ -233,7 +233,7 @@ right button turns it, the wheel zooms and the middle button moves it; *Left*, *
 | Tool | What it does |
 |---|---|
 | Turn | The left button turns the aircraft, too. |
-| Brush / Eraser | Paints, or takes the paint off, in the chosen *Size* (keys `[` and `]`). The brush stays on the surface you paint: a wing's top does not colour its underside. |
+| Brush / Eraser | Paints, or takes strokes, panels, texts and insignia off again, in the chosen *Size* (keys `[` and `]`). The eraser leaves what covers the whole aircraft or a side of it: what *Camouflage* and *Fill all* painted. The brush stays on the surface you paint: a wing's top does not colour its underside. *Smoothing* evens out your strokes: at 0 % they are just as you draw them, the higher it is the smoother they get, and at 100 % each is a straight line from where you press to where you let go. |
 | Fill panel / Fill all | One part of the aircraft in the colour, or all of it, or all that faces one way (the underside, say). |
 | Camouflage | Blotches, splinter, digital, stripes or bands in up to six colours, with their size and the share they cover. *ANOTHER PATTERN* rolls new shapes. |
 | Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. |

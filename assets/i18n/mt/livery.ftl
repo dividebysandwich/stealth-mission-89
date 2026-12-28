@@ -45,6 +45,11 @@ livery-pattern-digital = Diġitali
 livery-pattern-stripes = Strixxi
 livery-pattern-bands = Faxex
 livery-size = Daqs
+livery-smooth = Illixxar
+livery-smooth-note =
+    Jillixxa l-pinzellati li tiżbogħ
+    0%: eżatt kif tpinġihom
+    100%: linja dritta minn fejn tagħfas sa fejn titlaq
 livery-turned = Imdawwar
 livery-cover = Kopertura
 livery-colour = Kulur

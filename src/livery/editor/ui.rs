@@ -24,9 +24,6 @@ use crate::text_entry::{Charset, text_entry};
 /// The tools' column, and the window width under which it stands over the picture.
 const TOOLS: f32 = 330.0;
 const NARROW: f32 = 760.0;
-/// Pixels between the places looked for along the pointer's way, and how many a frame.
-const STEP: f32 = 5.0;
-const STEPS: usize = 32;
 
 /// Paints of military aircraft: US Federal Standard 595 (its nearest for other countries').
 const PAINTS: [(&str, u32); 40] = [
@@ -535,10 +532,16 @@ fn start_from(ui: &mut egui::Ui, s: &Session, liveries: &Liveries) -> Option<Act
     act
 }
 
-fn slider(ui: &mut egui::Ui, v: &mut f32, range: (f32, f32), text: &str, unit: &str) {
+fn slider(
+    ui: &mut egui::Ui,
+    v: &mut f32,
+    range: (f32, f32),
+    text: &str,
+    unit: &str,
+) -> egui::Response {
     let s = egui::Slider::new(v, range.0..=range.1).text(text).suffix(unit);
     let s = if unit == " m" { s.logarithmic(true).max_decimals(2) } else { s.max_decimals(0) };
-    ui.add(s);
+    ui.add(s)
 }
 
 /// The chosen tool's own settings.
@@ -554,6 +557,8 @@ fn options(
     match kit.tool {
         Tool::Brush | Tool::Eraser => {
             slider(ui, &mut kit.radius, BRUSH, t!("livery-size"), " m");
+            let smooth = slider(ui, &mut kit.smooth, (0.0, 100.0), t!("livery-smooth"), "%");
+            facts(smooth, t_lines!("livery-smooth-note"));
         }
         Tool::Fill | Tool::Camo => {
             egui::ComboBox::from_id_salt("livery side")
@@ -706,7 +711,15 @@ fn picture(
             let scroll = ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta).y);
             let factor = (scroll * 0.004).exp() * ui.input(|i| i.zoom_delta());
             if factor != 1.0 {
+                let (was, seen) = (view.look.zoom, s.way.start().and_then(|_| view.seen(&body)));
                 view.look.zoom_by(factor, &frame, under.map(|u| u.0.at));
+                // (A stroke being painted stays as it is on the aircraft.)
+                if let Some(seen) = seen {
+                    s.way.zoom_by(view.look.zoom / was, |p| {
+                        let at = view.look.project(&frame, seen.point(share(p)));
+                        at.map_or(p, |at| rect.min + at * rect.size())
+                    });
+                }
             }
         }
         let down = on && held(egui::PointerButton::Primary) && !turning && !moving;
@@ -714,11 +727,13 @@ fn picture(
         let pressed = down && last.is_none();
         match kit.tool {
             Tool::Brush | Tool::Eraser => {
-                if down && let Some(to) = pointer {
-                    let from = last.unwrap_or(to);
-                    brush(s, kit, view, &frame, rect, from, to);
-                } else if !down && s.work.stroking() {
+                // (Not with the click that took a colour, which gave the brush back.)
+                let painting = pressed || down && s.way.start().is_some();
+                if painting && let Some(to) = pointer {
+                    brush(s, kit, view, &frame, rect, to);
+                } else if !down {
                     s.work.end_stroke();
+                    s.way = default();
                 }
                 if let Some((spot, _)) = under {
                     ring(ui, view, &frame, rect, spot, kit.radius);
@@ -787,33 +802,40 @@ fn picture(
     ui.label(egui::RichText::new(t!("livery-hint")).small().color(DIM));
 }
 
-/// The brush along the pointer's way.
+/// The brush along the pointer's way, on to `to`.
 fn brush(
     s: &mut Session,
     kit: &Kit,
     view: &View,
     frame: &view::Frame,
     rect: egui::Rect,
-    from: egui::Pos2,
     to: egui::Pos2,
 ) {
+    let start = s.way.start();
+    let Some(places) = s.way.go(to, kit.smooth) else { return };
     let Some(body) = s.body.clone() else { return };
+    let Some(seen) = view.seen(&body) else { return };
+    let find = |p: egui::Pos2| seen.spot((p - rect.min) / rect.size());
+    let mut last: Option<Spot> = start.and_then(find);
     let color = (kit.tool == Tool::Brush).then_some(Colour(kit.colour));
-    let steps = ((from.distance(to) / STEP).ceil() as usize).clamp(1, STEPS);
-    let step = from.distance(to) / steps as f32 / rect.height();
-    let find = |p: egui::Pos2| view.spot(&body, (p - rect.min) / rect.size()).map(|h| h.0);
-    let mut last: Option<Spot> = if s.work.stroking() { find(from) } else { None };
-    for k in 1..=steps {
-        let Some(spot) = find(from + (to - from) * (k as f32 / steps as f32)) else {
+    let mut loose = Vec::new();
+    for (k, p) in places.at.into_iter().enumerate() {
+        let Some(spot) = find(p) else {
             last = None;
             continue;
         };
         // Beyond an edge, or from the background: apart from the stroke so far.
+        let step = places.step / rect.height();
         let near = view.look.metres(frame, spot.at) * step * 8.0 + kit.radius;
         let apart = last.is_none_or(|l| l.at.distance(spot.at) > near);
-        s.work.stroke(spot, color, kit.radius, kit.mirror, apart && s.work.stroking());
+        if k < places.settled {
+            s.work.stroke(spot, color, kit.radius, kit.mirror, apart);
+        } else {
+            loose.push((spot, apart));
+        }
         last = Some(spot);
     }
+    s.work.loose(loose, color, kit.radius, kit.mirror);
 }
 
 /// The brush's size on the surface under the pointer.
@@ -836,4 +858,121 @@ fn ring(
     let painter = ui.painter().with_clip_rect(rect);
     painter.line(points.clone(), egui::Stroke::new(3.0, egui::Color32::from_black_alpha(120)));
     painter.line(points, egui::Stroke::new(1.0, egui::Color32::WHITE));
+}
+
+#[cfg(test)]
+mod tests {
+    use stealth_livery::Livery;
+    use stealth_livery::format::Layer;
+
+    use super::super::tests::{off, wing};
+    use super::*;
+
+    /// The picture of a wing seen from above, and the mouse on it.
+    struct Easel {
+        ctx: egui::Context,
+        s: Session,
+        kit: Kit,
+        view: View,
+        last: Option<egui::Pos2>,
+    }
+
+    impl Easel {
+        fn new(kit: Kit) -> Self {
+            let body = wing();
+            let mut view = View::default();
+            view.frame = Some(view::Frame::of(&body));
+            view.look.from_side(0.0, 90.0);
+            let s = Session {
+                kind: AircraftKind::ALL[0],
+                aircraft: String::new(),
+                work: Work::new(Livery::new("Test", "f16", vec![]), None),
+                way: default(),
+                ghost: None,
+                body: Some(body),
+                ask: None,
+                next: None,
+                message: None,
+                importing: None,
+                pasted: None,
+            };
+            let mut easel = Self { ctx: default(), s, kit, view, last: None };
+            // (A frame for egui to know where the picture is.)
+            easel.frame(vec![]);
+            easel
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 700.0));
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..default() };
+            let Self { ctx, s, kit, view, last } = self;
+            let mut out = ctx.run_ui(input, |ui| picture(ui, s, kit, view, last, 600.0));
+            out.textures_delta.clear();
+        }
+
+        /// The mouse goes to a point, its left button goes down or up there.
+        fn mouse(&mut self, x: f32, y: f32, pressed: Option<bool>) {
+            let (pos, button) = (egui::pos2(x, y), egui::PointerButton::Primary);
+            let press =
+                |pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: default() };
+            let go = std::iter::once(egui::Event::PointerMoved(pos));
+            self.frame(go.chain(pressed.map(press)).collect());
+        }
+
+        /// The points of the one layer there is.
+        fn points(layers: &[Layer]) -> Vec<[f32; 3]> {
+            let [Layer::Brush(s)] = layers else { panic!("{layers:?}") };
+            s.points.clone()
+        }
+    }
+
+    /// The click that takes a colour gives the brush back, but isn't one of the brush's.
+    #[test]
+    fn taking_a_colour_paints_nothing() {
+        let mut e = Easel::new(Kit { tool: Tool::Pick, ..default() });
+        e.mouse(400.0, 250.0, Some(true));
+        assert_eq!(e.kit.tool, Tool::Brush);
+        e.mouse(410.0, 250.0, None);
+        assert!(!e.s.work.stroking());
+        e.mouse(410.0, 250.0, Some(false));
+        assert!(e.s.work.livery.layers.is_empty());
+        // The next one is.
+        e.mouse(410.0, 250.0, Some(true));
+        e.mouse(410.0, 250.0, Some(false));
+        assert_eq!(Easel::points(&e.s.work.livery.layers).len(), 1);
+    }
+
+    #[test]
+    fn smoothed_all_the_way_a_shaky_stroke_is_a_straight_line() {
+        let mut e = Easel::new(Kit { smooth: 100.0, ..default() });
+        e.mouse(250.0, 200.0, Some(true));
+        for k in 1..=20 {
+            let k = k as f32;
+            e.mouse(250.0 + k * 10.0, 200.0 + k * 5.0 + 9.0 * (k * 1.3).sin(), None);
+        }
+        let shown = e.s.work.live();
+        e.mouse(450.0, 300.0, Some(false));
+        assert_eq!(e.s.work.livery.layers, shown);
+        assert_eq!(Easel::points(&shown).len(), 2, "its ends");
+    }
+
+    /// Zoomed under the brush, a stroke stays as it is on the aircraft, its loose end too.
+    #[test]
+    fn a_zoom_does_not_move_the_stroke() {
+        let mut e = Easel::new(Kit { smooth: 80.0, ..default() });
+        e.mouse(250.0, 250.0, Some(true));
+        for k in 1..=30 {
+            let (sin, cos) = (k as f32 / 30.0 * std::f32::consts::PI).sin_cos();
+            e.mouse(350.0 - 100.0 * cos, 250.0 - 100.0 * sin, None);
+        }
+        let before = Easel::points(&e.s.work.live());
+        assert!(before.len() > 4, "a curve");
+        e.frame(vec![egui::Event::Zoom(1.5)]);
+        let after = Easel::points(&e.s.work.live());
+        assert_eq!(e.view.look.zoom, 1.5);
+        let worst = after.iter().map(|p| off(*p, &before)).fold(0.0, f32::max);
+        assert!(worst < 0.02, "{worst} m");
+        assert_eq!(after[0], before[0]);
+        assert!(off(before[before.len() - 1], &after[after.len() - 2..]) < 0.02, "to the pointer");
+    }
 }

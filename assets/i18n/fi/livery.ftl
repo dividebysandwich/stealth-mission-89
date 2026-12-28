@@ -45,6 +45,11 @@ livery-pattern-digital = Digitaalinen
 livery-pattern-stripes = Raidat
 livery-pattern-bands = Vyöt
 livery-size = Koko
+livery-smooth = Tasoitus
+livery-smooth-note =
+    Tasoittaa maalatut vedot
+    0 %: juuri niin kuin ne maalataan
+    100 %: suora viiva painamiskohdasta vapautuskohtaan
 livery-turned = Käännetty
 livery-cover = Peitto
 livery-colour = Väri
