@@ -48,7 +48,7 @@ pub(crate) fn insert_theater(
     }
     streamed.cells.clear();
     *overrides = TileOverrides::default();
-    let handles = ShapeHandles::new(&theater, mission, overrides, true);
+    let handles = ShapeHandles::new(&theater, mission, true);
     commands.insert_resource(handles);
     commands.insert_resource(Ships(theater.ships()));
     commands.insert_resource(theater);
@@ -86,13 +86,41 @@ impl Theater {
     }
 }
 
-/// The ballistic missile launcher of special_targets.glb, and the same in the desert theaters'
-/// sand paint (tools/models/ss_missile.py).
-const SS_MISSILE: (u8, u16) = (35, 36);
+/// Models of special_targets.glb with a twin in the desert theaters' sand paint: the training
+/// camp (tools/models/special_targets.py) and the ballistic missile launcher (ss_missile.py).
+const SAND_TWINS: [(u8, u16); 2] = [(11, 12), (35, 36)];
 
-/// The special_targets.glb model drawn for a mission target's `special_model`.
-fn special_model(special: u8, desert: bool) -> u16 {
-    if special == SS_MISSILE.0 && desert { SS_MISSILE.1 } else { special as u16 }
+/// The special_targets.glb model drawn for a mission target's `special_model` in a theater
+/// drawn from `library`.
+fn special_model(special: u8, library: &str) -> u16 {
+    // Libya's oil rigs stand in the desert: a drilling site, not a platform.
+    if special == 8 && library == "libya" {
+        return 14;
+    }
+    let desert = crate::sam_models::desert(library);
+    let twin = SAND_TWINS.iter().find(|t| desert && t.0 == special);
+    twin.map_or(special as u16, |t| t.1)
+}
+
+/// The clearing round a mission target drawn as a special model on land (metres): the yard of
+/// the model, level and without the scenery's houses and trees. None for the ships.
+fn special_clearing(special: u8) -> Option<f64> {
+    match special {
+        2 => Some(115.0),
+        4 => Some(52.0),
+        5 | 6 | 35 => Some(35.0),
+        8 => Some(52.0),
+        9 => Some(122.0),
+        11 => Some(95.0),
+        _ => None,
+    }
+}
+
+/// The clearings round a mission's special targets: map point and radius (metres).
+pub fn special_clearings(m: &stealth_mission::Mission) -> impl Iterator<Item = (i32, i32, f64)> {
+    [&m.primary, &m.secondary]
+        .into_iter()
+        .filter_map(|t| Some((t.position.x, t.position.y, special_clearing(t.special_model?)?)))
 }
 
 /// Model file and index for each tile shape (the shape handle table): theater models, then the
@@ -104,8 +132,12 @@ pub struct ShapeHandles {
     pub models: Vec<(String, u16)>,
     followed: bool,
     /// Tile objects drawn with another model than their shape's (SAM sites drawn as the system
-    /// their radar type is: `sam_models`): (lod, col, row, index) -> index into `models`.
+    /// their radar type is: `sam_models`; the mission's special targets): (lod, col, row, index)
+    /// -> index into `models`.
     swaps: HashMap<(usize, i32, i32, u16), usize>,
+    /// The special targets among them: destroyed, each shows its own model's wreck, not the
+    /// theater's rubble.
+    specials: Vec<(usize, i32, i32, u16)>,
 }
 
 impl ShapeHandles {
@@ -116,7 +148,7 @@ impl ShapeHandles {
         assets: &ModelAssets,
         files: &HashMap<String, Handle<Gltf>>,
     ) -> Self {
-        let mut handles = Self::new(theater, None, &mut TileOverrides::default(), false);
+        let mut handles = Self::new(theater, None, false);
         handles.follow(&theater.id, assets, files);
         handles
     }
@@ -149,12 +181,7 @@ impl ShapeHandles {
         self.followed
     }
 
-    fn new(
-        theater: &Theater,
-        mission: Option<&stealth_mission::Mission>,
-        overrides: &mut TileOverrides,
-        sam_sites: bool,
-    ) -> Self {
+    fn new(theater: &Theater, mission: Option<&stealth_mission::Mission>, sam_sites: bool) -> Self {
         let count = theater.model_count();
         let mut models: Vec<(String, u16)> =
             (0..count as u16).map(|i| (theater.id.clone(), i)).collect();
@@ -166,6 +193,7 @@ impl ShapeHandles {
                 }
             }
         }
+        let mut specials = vec![];
         if let Some(m) = mission {
             let library = crate::models::library_of(&theater.id);
             for t in [&m.primary, &m.secondary] {
@@ -174,19 +202,18 @@ impl ShapeHandles {
                 if crate::sam_models::is_tile(library, t.shape) {
                     continue;
                 }
-                let special = special_model(special, crate::sam_models::desert(library));
+                let special = special_model(special, library);
                 let shape = models.len();
                 models.push(("special_targets".into(), special));
                 // The target's tile object is replaced by the special model.
                 if let Some((lod, col, row, idx)) =
                     theater.find_tile_object(t.position.x, t.position.y)
                 {
-                    overrides.set(lod, col, row, idx, shape as i32);
+                    specials.push(((lod, col, row, idx), shape));
                 }
             }
         }
-        // The SAM sites by the mission's radar types (an era's), else the theater's (after the
-        // special targets: `TileOverrides` keeps a shape in a byte).
+        // The SAM sites by the mission's radar types (an era's), else the theater's.
         let mut swaps = HashMap::new();
         if sam_sites {
             let library = crate::models::library_of(&theater.id);
@@ -236,11 +263,13 @@ impl ShapeHandles {
                 swaps.insert(key, shape);
             }
         }
-        Self { models, followed: false, swaps }
+        swaps.extend(specials.iter().copied());
+        let specials = specials.into_iter().map(|s| s.0).collect();
+        Self { models, followed: false, swaps, specials }
     }
 
     /// The shape drawn for tile object `key` of shape `shape` (its own, or a SAM site's
-    /// system's model).
+    /// system's model, or a special target's).
     fn drawn(&self, key: (usize, i32, i32, u16), shape: u8) -> usize {
         self.swaps.get(&key).copied().unwrap_or(shape as usize)
     }
@@ -854,11 +883,13 @@ fn stream_tiles(
             // Destroyed tile objects: the same model in its wreck state, or a rubble model.
             let key = (lod, col, row, k as u16);
             let (shape, wrecked) = match overrides.shapes.get(&key) {
+                Some(_) if handles.specials.contains(&key) => (o.shape, true),
                 Some(&s) if (s & 0xFF) as u8 == o.shape && s & 0x100 != 0 => (o.shape, true),
                 Some(&s) => ((s & 0xFF) as u8, false),
                 None => (o.shape, false),
             };
-            // (A SAM site's own system's model, intact or wrecked; its rubble is the theater's.)
+            // (A SAM site's own system's model, intact or wrecked; its rubble is the theater's. A
+            // special target's wreck is its own.)
             let drawn = if shape == o.shape { handles.drawn(key, shape) } else { shape as usize };
             let Some((model_file, name)) = handles.model(drawn) else { continue };
             let Some(gltf) = library.files.get(model_file) else { continue };
@@ -966,6 +997,41 @@ pub struct TileObject {
     pub order: u16,
     /// Drawn as wreck or rubble (lights off).
     pub destroyed: bool,
+}
+
+#[cfg(test)]
+mod special_target_tests {
+    use super::*;
+
+    /// A mission's special target is drawn for its tile object, which stays whole (a tile
+    /// object with an override is a destroyed one: no lights).
+    #[test]
+    fn special_targets_stand_in_for_their_tile_object() {
+        let data = crate::mission::MissionData::load().unwrap().0;
+        let theater = Theater::load("libya");
+        let settings = stealth_mission::MissionSettings {
+            theater: theater.index,
+            roe: 1,
+            opponents: 1,
+            ..Default::default()
+        };
+        let mut drawn = std::collections::BTreeSet::new();
+        for seed in 0..60 {
+            let seed = stealth_mission::Seed::Srand(seed * 37);
+            let Ok(m) = stealth_mission::generate(&data, &settings, seed) else { continue };
+            let handles = ShapeHandles::new(&theater, Some(&m), false);
+            for &key in &handles.specials {
+                let (file, name) = handles.model(handles.drawn(key, 0)).unwrap();
+                assert_eq!(file, "special_targets");
+                drawn.insert(name);
+            }
+            // The rigs in Libya's desert are drilling sites, the camps sand.
+            for not in ["special_targets_008", "special_targets_011", "special_targets_035"] {
+                assert!(!drawn.contains(not));
+            }
+        }
+        assert!(drawn.len() > 3, "{drawn:?}");
+    }
 }
 
 #[cfg(test)]

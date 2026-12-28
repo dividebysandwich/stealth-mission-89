@@ -189,7 +189,8 @@ pub struct Scenery {
     /// The rolling hills the scenery stands on.
     hills: stealth_sim::hills::Hills,
     /// The theater's small raised objects the hills are level under (metres east, north,
-    /// radius), and the strategic facilities' grounds besides them (`level_structures`).
+    /// radius), and besides them the grounds of the strategic facilities (`level_structures`) and
+    /// of the mission's special targets.
     pads: Arc<Vec<(f64, f64, f64)>>,
     structures: Vec<(f64, f64, f64)>,
     /// Counts the changes of `hills` (the skin's chunks are built again).
@@ -1560,10 +1561,12 @@ pub fn map_metres(x: i32, y: i32) -> DVec2 {
     DVec2::new((x as f64 + 0.5) * m, (0x8000 as f64 - y as f64 - 0.5) * m)
 }
 
-/// The friendly air defence and the helipads of its new sites stand in clearings: the trees and
+/// The friendly air defence, the helipads of its new sites and the mission's special targets
+/// (`world::special_clearings`) stand in clearings: the trees and
 /// buildings there go (the tree blocks are built again when the clearings change, at the start
 /// and when units or sites come or move; the town blocks a changed clearing touches too). The
-/// strategic facilities' grounds are level, as the simulation's (`Sim::level_structures`).
+/// strategic facilities' grounds are level, as the simulation's (`Sim::level_structures`), and
+/// the special targets' yards, in the drawn ground only.
 #[allow(clippy::too_many_arguments)]
 fn clear_air_defence(
     mut commands: Commands,
@@ -1572,11 +1575,18 @@ fn clear_air_defence(
     mut lifted: Query<&mut WorldPos, With<crate::world::OnHills>>,
     combat: Option<Res<crate::combat::Combat>>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
+    mission: Option<Res<crate::mission::ActiveMission>>,
     mut blocks: ResMut<Blocks>,
 ) {
     let (Some(combat), Some(mut theater)) = (combat, theater) else { return };
     let sim = &combat.sim;
-    let grounds = sim.structure_grounds();
+    let targets: Vec<(DVec2, f64)> = mission
+        .iter()
+        .flat_map(|m| crate::world::special_clearings(&m.0))
+        .map(|(x, y, r)| (map_metres(x, y), r))
+        .collect();
+    let mut grounds = sim.structure_grounds();
+    grounds.extend(targets.iter().map(|&(p, r)| (p.x, p.y, r)));
     if grounds != scenery.structures {
         let pads: Vec<(f64, f64, f64)> =
             scenery.pads.iter().chain(&grounds).chain(&scenery.structures).copied().collect();
@@ -1621,6 +1631,7 @@ fn clear_air_defence(
             (p, u.kind.grounds_m().or(site).unwrap_or(AIR_DEFENCE_CLEARING))
         })
         .chain(pads)
+        .chain(targets)
         .collect();
     if want == scenery.clearings {
         return;

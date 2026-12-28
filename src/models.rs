@@ -398,10 +398,14 @@ fn update_camera_distance(
 /// level's), with the rotor on the antenna slot 16 instead of the rotor slot 17.
 pub const TILE_HELICOPTERS: [&str; 2] = ["vietnam_066", "vietnam_077"];
 
-/// Model scale (metres per model unit) of a tile object at a level of `unit` world units.
+/// Model scale (metres per model unit) of a tile object at a level of `unit` world units. The
+/// missions' special targets are in world units whatever level the tile they stand in for is on
+/// (tools/models/special_targets.py).
 pub fn tile_model_scale(name: &str, unit: f64) -> f32 {
     if TILE_HELICOPTERS.contains(&name) {
         crate::player::AIRCRAFT_MODEL_SCALE as f32
+    } else if name.starts_with("special_targets_") {
+        crate::world::WU as f32
     } else {
         (unit * crate::world::WU) as f32 * real_scale(name)
     }
@@ -1246,6 +1250,9 @@ mod tests {
         assert_eq!(real_scale("central_europe_039"), 1.0);
         assert_eq!(real_scale("ukraine_110"), 1.0);
         assert_eq!(real_scale("special_targets_013"), 1.0);
+        // A special target is as big in place of a level 2 tile object as of a level 1 one.
+        let special = |unit| super::tile_model_scale("special_targets_009", unit);
+        assert_eq!(special(4.0), special(1.0));
     }
 
     #[test]
