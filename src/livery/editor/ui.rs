@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, EguiTextureHandle, egui};
 use stealth_i18n::{t, t_lines};
-use stealth_livery::format::{Facing, MAX_COLOURS, MAX_NAME, MAX_TEXT, Pattern};
+use stealth_livery::format::{Facing, Layer, MAX_COLOURS, MAX_NAME, MAX_TEXT, Pattern, Stripe};
 use stealth_livery::{Colour, Marks};
 
 use super::super::store;
@@ -85,6 +85,7 @@ fn title(tool: Tool) -> &'static str {
         Tool::Turn => t!("livery-tool-turn"),
         Tool::Brush => t!("livery-tool-brush"),
         Tool::Eraser => t!("livery-tool-eraser"),
+        Tool::Stripe => t!("livery-tool-stripe"),
         Tool::Panel => t!("livery-tool-panel"),
         Tool::Fill => t!("livery-tool-fill"),
         Tool::Camo => t!("livery-tool-camo"),
@@ -264,6 +265,10 @@ fn keys(ctx: &egui::Context, s: &mut Session, kit: &mut Kit) {
 
 /// The brush's radius (metres).
 const BRUSH: (f32, f32) = (0.02, 2.0);
+/// The stripes' thickness (metres), and how far the pointer goes (pixels) to draw one from there
+/// on: else it was a click.
+const STRIPE: (f32, f32) = (0.02, 4.0);
+const DRAWN: f32 = 6.0;
 
 /// Does what was asked. Whether the editor closes.
 fn obey(
@@ -555,6 +560,20 @@ fn options(
         Tool::Brush | Tool::Eraser => {
             slider(ui, &mut kit.radius, BRUSH, t!("livery-size"), " m");
         }
+        Tool::Stripe => {
+            slider(ui, &mut kit.stripe_width, STRIPE, t!("livery-thickness"), " m");
+            slider(ui, &mut kit.stripe_angle, (-90.0, 90.0), t!("livery-angle"), "°");
+            let way = |ui: &mut egui::Ui, on, text: &str| ui.radio(on, text);
+            let projected = way(ui, !kit.stripe_hull, t!("livery-stripe-projected"));
+            if facts(projected, t_lines!("livery-stripe-projected-note")).clicked() {
+                kit.stripe_hull = false;
+            }
+            let hull = way(ui, kit.stripe_hull, t!("livery-stripe-hull"));
+            if facts(hull, t_lines!("livery-stripe-hull-note")).clicked() {
+                kit.stripe_hull = true;
+            }
+            ui.label(egui::RichText::new(t!("livery-stripe-hint")).small().color(DIM));
+        }
         Tool::Fill | Tool::Camo => {
             egui::ComboBox::from_id_salt("livery side")
                 .selected_text(side(kit.facing))
@@ -608,7 +627,7 @@ fn options(
             }
         }
     }
-    let coloured = [Tool::Brush, Tool::Panel, Tool::Fill, Tool::Text, Tool::Pick];
+    let coloured = [Tool::Brush, Tool::Stripe, Tool::Panel, Tool::Fill, Tool::Text, Tool::Pick];
     if coloured.contains(&kit.tool) {
         section(ui, t!("livery-colour"));
         swatches(ui, &mut kit.colour);
@@ -712,6 +731,7 @@ fn picture(
         let down = on && held(egui::PointerButton::Primary) && !turning && !moving;
         // The press itself, for the tools that work once a click.
         let pressed = down && last.is_none();
+        let mut stripe = None;
         match kit.tool {
             Tool::Brush | Tool::Eraser => {
                 if down && let Some(to) = pointer {
@@ -722,6 +742,33 @@ fn picture(
                 }
                 if let Some((spot, _)) = under {
                     ring(ui, view, &frame, rect, spot, kit.radius);
+                }
+            }
+            Tool::Stripe => {
+                let to = if down { ui.input(|i| i.pointer.interact_pos()) } else { at };
+                if pressed {
+                    s.stripe = to.map(share);
+                }
+                let from = s.stripe.filter(|_| down);
+                stripe = to.map(|to| {
+                    let from = from.unwrap_or(share(to));
+                    let drawn = ((share(to) - from) * rect.size()).length() > DRAWN;
+                    // As thick as set on the surface where it begins, or ends.
+                    let depth = [from, share(to)].into_iter().find_map(|p| view.spot(&body, p));
+                    let depth = depth.map_or(frame.centre, |(spot, _)| spot.at);
+                    let to = drawn.then_some(share(to));
+                    kit.stripe(&view.look, &frame, from, to, depth)
+                });
+                if !down
+                    && s.stripe.take().is_some()
+                    && !turning
+                    && !moving
+                    && let Some(l) = s.ghost.take()
+                {
+                    s.work.paint(l);
+                }
+                if let Some(Layer::Stripe(l)) = &stripe {
+                    edges(ui, view, &frame, rect, l);
                 }
             }
             Tool::Pick => {
@@ -745,6 +792,7 @@ fn picture(
         s.ghost = match kit.tool {
             Tool::Text | Tool::Mark if !down => under.and_then(|(spot, _)| kit.layer_at(spot)),
             Tool::Camo => kit.coat(),
+            Tool::Stripe if !turning && !moving => stripe,
             _ => None,
         };
         *last = if down { pointer.or(*last) } else { None };
@@ -813,6 +861,23 @@ fn brush(
         let apart = last.is_none_or(|l| l.at.distance(spot.at) > near);
         s.work.stroke(spot, color, kit.radius, kit.mirror, apart && s.work.stroking());
         last = Some(spot);
+    }
+}
+
+/// The edges of the stripe being drawn, before the aircraft is painted with it.
+fn edges(ui: &egui::Ui, view: &View, frame: &view::Frame, rect: egui::Rect, s: &Stripe) {
+    let (mut a, mut b) = (Vec3::from(s.from), Vec3::from(s.to));
+    let along = (b - a).normalize_or_zero();
+    let side = (Vec3::from(s.eye) - a).cross(along).normalize_or_zero() * s.width / 2.0;
+    if s.whole {
+        (a, b) = (a - along * 100.0, a + along * 100.0);
+    }
+    let points = [a + side, b + side, b - side, a - side]
+        .map(|p| view.look.project(frame, p).map(|p| rect.min + p * rect.size()));
+    let [Some(p), Some(q), Some(r), Some(t)] = points else { return };
+    let painter = ui.painter().with_clip_rect(rect);
+    for (width, c) in [(3.0, egui::Color32::from_black_alpha(120)), (1.0, egui::Color32::WHITE)] {
+        painter.add(egui::Shape::closed_line(vec![p, q, r, t], egui::Stroke::new(width, c)));
     }
 }
 

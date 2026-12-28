@@ -13,6 +13,7 @@ pub mod font;
 pub mod format;
 pub mod marks;
 pub mod ramps;
+pub mod stripe;
 pub mod unwrap;
 
 pub use anchor::Anchors;

@@ -5,8 +5,9 @@
 use std::sync::Arc;
 
 use bevy::prelude::*;
+use bevy_egui::egui;
 use stealth_livery::format::{
-    Camo, Facing, Fill, Layer, MAX_NAME, Mark, Pattern, Place, Stroke, Text,
+    Camo, Facing, Fill, Layer, MAX_NAME, Mark, Pattern, Place, Stripe, Stroke, Text,
 };
 use stealth_livery::{Catalogue, Colour, Livery};
 
@@ -33,6 +34,8 @@ pub(super) enum Tool {
     Turn,
     Brush,
     Eraser,
+    /// Draws straight stripes.
+    Stripe,
     /// Fills the panel clicked.
     Panel,
     /// Fills the whole aircraft or a side of it.
@@ -45,9 +48,10 @@ pub(super) enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 9] = [
+    pub const ALL: [Tool; 10] = [
         Tool::Brush,
         Tool::Eraser,
+        Tool::Stripe,
         Tool::Panel,
         Tool::Fill,
         Tool::Camo,
@@ -68,6 +72,12 @@ pub(super) struct Kit {
     pub mirror: bool,
     /// The brush's and the eraser's radius (metres).
     pub radius: f32,
+    /// The stripes' thickness (metres) and their angle in the picture: from level, turned to the
+    /// right (degrees).
+    pub stripe_width: f32,
+    pub stripe_angle: f32,
+    /// They follow the hull; else they are projected on it.
+    pub stripe_hull: bool,
     /// What `Fill` and `Camo` cover.
     pub facing: Option<Facing>,
     pub camo: Camo,
@@ -87,6 +97,9 @@ impl Default for Kit {
             colour: [0x5b, 0x65, 0x4a],
             mirror: true,
             radius: 0.25,
+            stripe_width: 0.3,
+            stripe_angle: 0.0,
+            stripe_hull: false,
             facing: None,
             camo: Camo {
                 pattern: Pattern::Blotch,
@@ -356,6 +369,34 @@ impl Kit {
         })
     }
 
+    /// The stripe drawn from `from` to `to` in the picture (0..1 from its top left), as thick as
+    /// wanted at `depth`: at the angle set as far as `to` is along it, or without `to` right
+    /// across the aircraft.
+    fn stripe(
+        &self,
+        look: &view::Look,
+        frame: &view::Frame,
+        from: egui::Vec2,
+        to: Option<egui::Vec2>,
+        depth: Vec3,
+    ) -> Layer {
+        let (eye, right, up) = look.eye(frame);
+        let (s, c) = self.stripe_angle.to_radians().sin_cos();
+        let along = right * c - up * s;
+        let at = look.across(frame, from, depth);
+        let by = to.map(|to| (look.across(frame, to, depth) - at).dot(along));
+        Layer::Stripe(Stripe {
+            color: Colour(self.colour),
+            width: self.stripe_width,
+            from: point(at),
+            to: point(at + along * by.unwrap_or(5.0)),
+            eye: point(eye),
+            whole: by.is_none(),
+            hull: self.stripe_hull,
+            mirror: self.mirror,
+        })
+    }
+
     /// What `Fill` and `Camo` paint on the whole aircraft.
     pub fn coat(&self) -> Option<Layer> {
         match self.tool {
@@ -388,6 +429,8 @@ pub(super) struct Session {
     pub work: Work,
     /// The layer under the pointer, or the camouflage being chosen: shown, not yet painted.
     pub ghost: Option<Layer>,
+    /// Where the stripe being drawn began (0..1 of the picture from its top left).
+    pub stripe: Option<egui::Vec2>,
     pub body: Option<Arc<Body>>,
     pub ask: Option<Ask>,
     /// The aircraft the player goes on to when this one is left.
@@ -461,6 +504,7 @@ impl LiveryEditor {
             aircraft: aircraft.into(),
             work,
             ghost: None,
+            stripe: None,
             body: None,
             ask: None,
             next: None,
@@ -550,6 +594,29 @@ mod tests {
         assert_eq!(placed(&kit, 0.2), (Place::Point([0.0, 0.5, 0.0]), false));
         kit.mirror = false;
         assert_eq!(placed(&kit, 0.2), (Place::Point([0.2, 0.5, 0.0]), false));
+    }
+
+    #[test]
+    fn a_stripe_is_as_thick_and_turned_as_set() {
+        let mut kit = Kit { stripe_angle: 30.0, stripe_width: 0.5, ..Kit::default() };
+        let (look, frame) = (view::Look::default(), view::tests::frame());
+        let depth = Vec3::new(0.0, 1.5, 1.0);
+        let from = look.project(&frame, depth).unwrap();
+        let Layer::Stripe(s) = kit.stripe(&look, &frame, from, None, depth) else { panic!() };
+        assert!(s.whole && s.width == 0.5 && Vec3::from(s.from).distance(depth) < 0.01);
+        // In the picture it goes down to the right.
+        let turned = |s: &Stripe| {
+            let [a, b] = [s.from, s.to].map(|p| look.project(&frame, Vec3::from(p)).unwrap());
+            let d = b - a;
+            (d.y * view::H as f32).atan2(d.x * view::W as f32).to_degrees()
+        };
+        assert!((turned(&s) - 30.0).abs() < 0.1, "{}", turned(&s));
+        // Drawn, it goes as far as the pointer does along it.
+        kit.stripe_angle = 0.0;
+        let to = from + egui::vec2(-0.1, 0.2);
+        let Layer::Stripe(s) = kit.stripe(&look, &frame, from, Some(to), depth) else { panic!() };
+        let end = look.project(&frame, Vec3::from(s.to)).unwrap();
+        assert!(!s.whole && (end - from - egui::vec2(-0.1, 0.0)).length() < 1e-3, "{end:?}");
     }
 
     #[test]

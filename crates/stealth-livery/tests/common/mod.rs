@@ -34,7 +34,16 @@ impl Glb {
         (&self.bin[at(v) + at(a)..], count, a["componentType"].as_u64().unwrap())
     }
 
-    fn faces(&self, node: usize, at: Affine3A, weight: f32, model: &str, out: &mut Vec<Face>) {
+    #[allow(clippy::too_many_arguments)]
+    fn faces(
+        &self,
+        node: usize,
+        at: Affine3A,
+        weight: f32,
+        shown: bool,
+        model: &str,
+        out: &mut Vec<Face>,
+    ) {
         let n = &self.json["nodes"][node];
         let name = n["name"].as_str().unwrap();
         let list = |k: &str| -> Option<Vec<f32>> {
@@ -45,6 +54,7 @@ impl Glb {
         let s = list("scale").map_or(Vec3::ONE, |v| Vec3::from_slice(&v));
         let at = at * Affine3A::from_scale_rotation_translation(s, r, t);
         let weight = if name.contains("_lod1") || name.contains("_lod2") { 0.25 } else { weight };
+        let shown = shown && ramps::in_flight(name);
         let rotor = name.contains("_part") && n["extras"]["state_slot"].as_u64() == Some(17);
         if let Some(m) = n["mesh"].as_u64()
             && ramps::node_takes_paint(name, rotor)
@@ -84,12 +94,13 @@ impl Glb {
                     p: [points[t[0]], points[t[1]], points[t[2]]],
                     paint: false,
                     weight,
+                    shown,
                 }));
                 ramps::find_paint(model, colour, &mut out[start..]);
             }
         }
         for c in n["children"].as_array().into_iter().flatten() {
-            self.faces(c.as_u64().unwrap() as usize, at, weight, model, out);
+            self.faces(c.as_u64().unwrap() as usize, at, weight, shown, model, out);
         }
     }
 }
@@ -97,7 +108,7 @@ impl Glb {
 fn root(g: &Glb, model: &str) -> Option<Vec<Face>> {
     let i = g.json["nodes"].as_array().unwrap().iter().position(|n| n["name"] == model)?;
     let mut out = Vec::new();
-    g.faces(i, Affine3A::IDENTITY, 1.0, model, &mut out);
+    g.faces(i, Affine3A::IDENTITY, 1.0, true, model, &mut out);
     Some(out)
 }
 

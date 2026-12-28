@@ -68,7 +68,7 @@ impl Default for Look {
 /// The aircraft's middle and how far it reaches from it.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Frame {
-    centre: Vec3,
+    pub centre: Vec3,
     radius: f32,
 }
 
@@ -149,6 +149,19 @@ impl Look {
         let d = Vec3::new((at.x * 2.0 - 1.0) * tan * aspect, (1.0 - at.y * 2.0) * tan, -1.0);
         let tf = self.camera(frame);
         (tf.translation, (tf.rotation * d).normalize())
+    }
+
+    /// The camera's place, its right and its up, in the aircraft's space.
+    pub fn eye(&self, frame: &Frame) -> (Vec3, Vec3, Vec3) {
+        let tf = self.camera(frame);
+        (tf.translation, *tf.right(), *tf.up())
+    }
+
+    /// The point under a place of the picture (0..1 from its top left), as far away as `depth`.
+    pub fn across(&self, frame: &Frame, at: egui::Vec2, depth: Vec3) -> Vec3 {
+        let (from, dir) = self.ray(frame, at);
+        let back = *self.camera(frame).back();
+        from + dir * ((depth - from).dot(back) / dir.dot(back))
     }
 
     /// Where a point of the aircraft is in the picture (0..1 from its top left).
@@ -487,12 +500,16 @@ pub(in crate::livery) fn update(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    pub fn frame() -> Frame {
+        Frame { centre: Vec3::new(0.0, 1.0, -0.5), radius: 9.0 }
+    }
 
     #[test]
     fn the_ray_meets_what_the_picture_shows() {
-        let frame = Frame { centre: Vec3::new(0.0, 1.0, -0.5), radius: 9.0 };
+        let frame = frame();
         let mut look = Look::default();
         for (yaw, pitch) in [(0.0, 0.0), (-90.0, 0.0), (0.0, 90.0), (0.0, -90.0), (200.0, 30.0)] {
             look.from_side(yaw, pitch);

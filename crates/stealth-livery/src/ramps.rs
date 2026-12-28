@@ -235,9 +235,30 @@ pub fn node_takes_paint(name: &str, rotor: bool) -> bool {
         && !["_exhaust", "_s13v1", "_s14v1", "_s30v1", "_s31v1"].iter().any(|s| name.contains(s))
 }
 
+/// Whether a node (`.._s12v1`: only with 1 in the model's state slot 12) is there on an aircraft in
+/// flight, as the editor shows it: the gear up, the bays shut.
+pub fn in_flight(name: &str) -> bool {
+    name.split("_s").skip(1).all(|part| {
+        let Some((slot, rest)) = part.split_once('v') else { return true };
+        let Ok(slot) = slot.parse::<u8>() else { return true };
+        let value: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        value == if slot == 12 { "1" } else { "0" }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_node_is_there_in_flight() {
+        for n in ["aircraft_024", "aircraft_024_part3", "a_s12v1", "a_s5v0_lod1", "a_s5v0_s12v1"] {
+            assert!(in_flight(n), "{n}");
+        }
+        for n in ["a_s12v0", "a_s5v1", "a_s12v1_s8v2", "a_s5v0_s8v1_pal_3"] {
+            assert!(!in_flight(n), "{n}");
+        }
+    }
 
     /// A warped quad in its mean direction's shade is paint, both halves of it; in another
     /// shade it is not.
@@ -246,7 +267,7 @@ mod tests {
         let ramps = [(225, 235)];
         let q =
             [[0.0, 0.0, 0.0], [0.0, 0.7, 1.0], [1.0, 0.0, 1.0], [1.0, 0.7, 0.0]].map(Vec3::from);
-        let face = |p| Face { p, paint: false, weight: 1.0 };
+        let face = |p| Face { p, paint: false, weight: 1.0, shown: true };
         let faces = [face([q[0], q[1], q[2]]), face([q[0], q[2], q[3]])];
         let n = (faces[0].area() + faces[1].area()).normalize();
         let colour = (225.0 + turned(n) * 10.0).round() as u8;

@@ -15,6 +15,8 @@ pub const MAX_TEXT: usize = 24;
 pub const MAX_NAME: usize = 40;
 /// Coordinates and sizes (metres).
 const REACH: f32 = 60.0;
+/// The place a stripe was drawn from.
+const EYE: f32 = 1000.0;
 
 /// A colour, `"#rrggbb"` in the JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -79,6 +81,8 @@ pub enum Layer {
     Brush(Stroke),
     /// A stroke that takes the paint off.
     Erase(Stroke),
+    /// A straight stripe.
+    Stripe(Stripe),
 }
 
 /// A side of the aircraft.
@@ -198,6 +202,27 @@ pub struct Stroke {
     pub mirror: bool,
 }
 
+/// A straight stripe as it was drawn in the editor, seen from `eye`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stripe {
+    pub color: Colour,
+    /// Its thickness (metres), measured where `from` is.
+    pub width: f32,
+    /// The ends of its middle line, in a plane across the view.
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub eye: [f32; 3],
+    /// Past both ends right across the aircraft.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub whole: bool,
+    /// As thick everywhere on the hull, and a `whole` one right round it; else projected from the
+    /// eye on what is seen from there.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hull: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mirror: bool,
+}
+
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -305,6 +330,12 @@ impl Livery {
                     );
                     points += s.points.len();
                 }
+                Layer::Stripe(s) => {
+                    within("width", s.width, 0.005, 10.0)?;
+                    point(&s.from)?;
+                    point(&s.to)?;
+                    s.eye.iter().try_for_each(|&v| within("eye", v, -EYE, EYE))?;
+                }
             }
         }
         ensure!(points <= MAX_POINTS, "more than {MAX_POINTS} brush points");
@@ -325,12 +356,13 @@ mod tests {
         { "mark": { "id": "us", "at": "wing_top_left", "size": 1.1 } },
         { "text": { "text": "AF 89", "at": [0.0, 2.9, 5.6], "facing": "left", "height": 0.45, "color": "#20242a" } },
         { "brush": { "color": "#4d5a3c", "radius": 0.3, "points": [[1.2, 0.3, -2.0]], "mirror": true } },
-        { "erase": { "radius": 0.3, "points": [[1.2, 0.3, -2.0]], "normals": [[0, 100, 0]] } } ] }"##;
+        { "erase": { "radius": 0.3, "points": [[1.2, 0.3, -2.0]], "normals": [[0, 100, 0]] } },
+        { "stripe": { "color": "#ffffff", "width": 0.25, "from": [0, 1, 0], "to": [0, 1, 2], "eye": [-30, 5, 0], "hull": true } } ] }"##;
 
     #[test]
     fn a_livery_reads_back() {
         let l = Livery::from_json(SAMPLE).unwrap();
-        assert_eq!(l.layers.len(), 7);
+        assert_eq!(l.layers.len(), 8);
         assert_eq!(Livery::from_json(&l.to_json()).unwrap(), l);
     }
 
@@ -350,6 +382,8 @@ mod tests {
             ("[[0, 100, 0]]", "[[0, 100, 0], [0, 100, 0]]"),
             ("\"color\": \"#4d5a3c\", ", ""),
             ("\"blotch\"", "\"spots\""),
+            ("\"width\": 0.25", "\"width\": 0"),
+            ("[-30, 5, 0]", "[-3000, 5, 0]"),
         ] {
             let text = SAMPLE.replacen(from, to, 1);
             assert_ne!(text, SAMPLE);

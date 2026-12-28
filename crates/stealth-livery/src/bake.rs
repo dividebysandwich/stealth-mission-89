@@ -7,11 +7,14 @@ use crate::anchor::{Anchor, Anchors, opposite};
 use crate::font::{Lettering, lettering};
 use crate::format::{Camo, Colour, Facing, Fill, Layer, Livery, Pattern, Place, Stroke};
 use crate::marks::{Marks, Shape};
+use crate::stripe::Band;
 use crate::unwrap::{Atlas, closest};
 
 /// Texels painted together (skipped where a layer doesn't reach them).
 const BLOCK: usize = 256;
 const NONE: u32 = u32::MAX;
+/// To the other side of the aircraft.
+const FLIP: Vec3 = Vec3::new(-1.0, 1.0, 1.0);
 
 struct Block {
     start: usize,
@@ -147,6 +150,7 @@ enum Ready<'a> {
     Camo(&'a Camo),
     Decal { places: Vec<Decal>, what: What<'a> },
     Stroke { s: &'a Stroke, lo: Vec3, hi: Vec3 },
+    Stripe { band: Band<'a>, color: Colour },
 }
 
 enum What<'a> {
@@ -195,11 +199,9 @@ fn decals(
     if mirror {
         let other = match place {
             Place::Anchor(name) => tools.anchors.get(&opposite(name)),
-            Place::Point(_) => find(place).map(|a| Anchor {
-                at: a.at * Vec3::new(-1.0, 1.0, 1.0),
-                facing: a.facing.mirrored(),
-                ..a
-            }),
+            Place::Point(_) => {
+                find(place).map(|a| Anchor { at: a.at * FLIP, facing: a.facing.mirrored(), ..a })
+            }
         };
         // (On the other side, not once more in the middle of the back.)
         places.extend(
@@ -231,7 +233,7 @@ impl<'a> Ready<'a> {
                     Some(p) => {
                         let p = Vec3::from(p);
                         let a = tools.atlas.chart_at(p)?;
-                        let q = p * Vec3::new(-1.0, 1.0, 1.0);
+                        let q = p * FLIP;
                         let b = fill.mirror.then(|| tools.atlas.chart_at(q)).flatten();
                         Some([a, b.unwrap_or(a)])
                     }
@@ -263,6 +265,7 @@ impl<'a> Ready<'a> {
                     hi: points().reduce(Vec3::max)? + r,
                 }
             }
+            Layer::Stripe(s) => Ready::Stripe { band: Band::new(s, tools.atlas)?, color: s.color },
         })
     }
 
@@ -282,12 +285,15 @@ impl<'a> Ready<'a> {
                 meets(d.at - r, d.at + r)
             }),
             Ready::Stroke { s, lo: a, hi: b } => {
-                let flip = |v: Vec3| v * Vec3::new(-1.0, 1.0, 1.0);
                 meets(*a, *b)
                     || s.mirror && {
-                        let (c, d) = (flip(*a), flip(*b));
+                        let (c, d) = (*a * FLIP, *b * FLIP);
                         meets(c.min(d), c.max(d))
                     }
+            }
+            Ready::Stripe { band, .. } => {
+                let (c, r) = ((lo + hi) / 2.0, lo.distance(hi) / 2.0);
+                band.reaches(c, r) || band.mirror && band.reaches(c * FLIP, r)
             }
         }
     }
@@ -339,10 +345,16 @@ impl<'a> Ready<'a> {
             Ready::Stroke { s, .. } => {
                 let mut near = stroke(s, p, n);
                 if s.mirror {
-                    let flip = Vec3::new(-1.0, 1.0, 1.0);
-                    near = near.min(stroke(s, p * flip, n * flip));
+                    near = near.min(stroke(s, p * FLIP, n * FLIP));
                 }
                 put(s.color, cover(near - s.radius, grain));
+            }
+            Ready::Stripe { band, color } => {
+                let mut much = band.much(p, n, chart, grain);
+                if band.mirror {
+                    much = much.max(band.much(p * FLIP, n * FLIP, chart, grain));
+                }
+                put(Some(*color), much);
             }
         }
     }

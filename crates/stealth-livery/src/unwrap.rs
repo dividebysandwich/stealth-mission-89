@@ -13,6 +13,8 @@ pub struct Face {
     pub paint: bool,
     /// Its share of a texel's density: 1, less for a coarser detail level's.
     pub weight: f32,
+    /// There in flight (`ramps::in_flight`), not an open bay's door.
+    pub shown: bool,
 }
 
 impl Face {
@@ -292,7 +294,7 @@ pub(crate) mod tests {
                     if (p[1] - p[0]).cross(p[2] - p[0]).dot(n) < 0.0 {
                         p.swap(1, 2);
                     }
-                    out.push(Face { p, paint: true, weight: 1.0 });
+                    out.push(Face { p, paint: true, weight: 1.0, shown: true });
                 }
             }
         }

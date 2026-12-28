@@ -38,14 +38,15 @@ impl ModelAssets<'_> {
         let materials: HashMap<AssetId<GltfMaterial>, &str> =
             g.named_materials.iter().map(|(n, h)| (h.id(), n.as_ref())).collect();
         let (mut faces, mut parts) = (Vec::new(), Parts::new());
-        let mut todo = vec![(root.clone(), Transform::IDENTITY, 1.0)];
-        while let Some((h, parent, weight)) = todo.pop() {
+        let mut todo = vec![(root.clone(), Transform::IDENTITY, 1.0, true)];
+        while let Some((h, parent, weight, shown)) = todo.pop() {
             let Some(node) = self.nodes.get(&h) else { continue };
             let name = node.name.as_str();
             let at = parent.mul_transform(node.transform);
             // The coarser detail levels take less of the texture.
             let weight =
                 if name.contains("_lod1") || name.contains("_lod2") { 0.25 } else { weight };
+            let shown = shown && ramps::in_flight(name);
             if ramps::node_takes_paint(name, turns(node))
                 && let Some(mesh) = node.mesh.as_ref().and_then(|m| self.meshes.get(m))
             {
@@ -62,13 +63,13 @@ impl ModelAssets<'_> {
                     let start = faces.len();
                     faces.extend(self.triangles(&prim.mesh).into_iter().map(|t| {
                         let p = t.map(|v| at.transform_point(v) * scale);
-                        Face { p, paint: false, weight }
+                        Face { p, paint: false, weight, shown }
                     }));
                     ramps::find_paint(model, colour, &mut faces[start..]);
                     parts.insert(prim.mesh.id(), start..faces.len());
                 }
             }
-            todo.extend(node.children.iter().map(|c| (c.clone(), at, weight)));
+            todo.extend(node.children.iter().map(|c| (c.clone(), at, weight, shown)));
         }
         Some((faces, parts))
     }
