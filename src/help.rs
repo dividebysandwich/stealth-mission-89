@@ -209,6 +209,9 @@ Testing and screenshots
                                a friendly NASAMS launcher, an enemy strategic facility, an
                                enemy KS-19 or its Fire Can radar, a friendly I-Hawk launcher,
                                M163 or Chaparral (eras)
+  --campaign-watch facility=<kind>
+                               an enemy dronefactory, tankfactory, headquarters, ammodepot,
+                               powerplant or fueldepot
   --campaign-watch sam[=<i>]   watch the first enemy SAM site (or world object i)
   --watch-orbit <yaw>,<pitch>,<m>
                                the watching camera's place (radians from behind, above)

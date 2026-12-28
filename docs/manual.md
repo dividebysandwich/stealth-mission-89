@@ -4376,14 +4376,14 @@ Behind the front each side keeps the buildings its war runs on. They are on the 
 **Strategic facilities** layer as installation symbols (blue: yours, red: the enemy's; crossed
 out while destroyed, with the minutes until they are rebuilt):
 
-| Facility | Where | Destroyed |
-|---|---|---|
-| **Drone factory** (one a side) | in the rear | No drones are made for 3 days: the drone command centers' Storks, FP-2s, interceptors and X-12s (and the enemy's Gerans) are not replaced, nor shipped to the airbases. What the bases and centers hold is used up. |
-| **Tank factory** (one a side) | in the rear | No tanks or infantry fighting vehicles join the armour reserve for 3 days. Convoys wait for their six vehicles, garrisons for their losses to be replaced. |
-| **Headquarters** (one a side) | far from the front | For 2 days the side's operations come half as often, its fighters scramble 2 minutes late and its materiel comes in at half the rate. |
-| **Ammo storage** (one at each airfield) | beside the runway | The airfield's munitions are gone; for 1 day it keeps none, gets no cargo, and aircraft rearming there get only what never runs out. |
-| **Power plant** (two or three a side) | outside a town | For 2 days its region is dark: its towns' lights go out, repairs, launches and munitions production there take half as long again, and fighters scramble a minute late. |
-| **Fuel depot** (at the cities) | outside a city | For 1 day the side's tanks and trucks around it (16 km) stand still, and no convoy sets off from there. |
+| | Facility | Where | What its destruction does |
+|---|---|---|---|
+| <img src="images/units/fac_drone_factory.png" width="240" alt="Drone factory"> | **Drone factory**<br>A saw-tooth roofed assembly hall and a vaulted hangar, with a launch rail for test flights. One a side. | In the rear | **Out for 3 days. No new drones.** The Geran waves stop once the enemy's bases have used up what they hold. Lose yours, and the Storks, FP-2s, interceptors and X-12s of your drone command centers are not replaced, nor shipped to the airbases. |
+| <img src="images/units/fac_tank_factory.png" width="240" alt="Tank factory"> | **Tank factory**<br>A long saw-tooth roofed hall with an oval test track, and rows of new tanks beside it. One a side. | In the rear | **Out for 3 days. No new armour.** No tanks or infantry fighting vehicles join the side's reserve: convoys wait until they have their six vehicles, garrisons for their losses to be replaced. |
+| <img src="images/units/fac_headquarters.png" width="240" alt="Headquarters"> | **Headquarters**<br>A four-storey office block with an antenna mast, a bunker and a vehicle park. One a side. | Far from the front | **Out for 2 days. The whole war effort slows down.** The side's operations come half as often, its fighters scramble 2 minutes late and its materiel comes in at half the rate. |
+| <img src="images/units/fac_ammo_storage.png" width="240" alt="Ammo storage"> | **Ammo storage**<br>Three earth-covered bunkers with steel doors. One at each airfield. | Beside the runway | **Out for 1 day. The airfield has no munitions.** All it held are gone at once; it keeps none and gets no cargo until the storage is rebuilt, and aircraft rearming there get only what never runs out. |
+| <img src="images/units/fac_power_plant.png" width="240" alt="Power plant"> | **Power plant**<br>A cooling tower, two tall chimneys and a switchyard: the easiest to see from afar. Two or three a side. | Outside a town | **Out for 2 days. Its region is dark.** The lights of its towns go out; repairs, launches and munitions production there take half as long again, and fighters scramble a minute late. Half of what it takes to switch off the air defences (below). |
+| <img src="images/units/fac_fuel_depot.png" width="240" alt="Fuel depot"> | **Fuel depot**<br>Four storage tanks, each inside a ring of earth, with a pump house and a loading gantry. Up to six a side. | Outside a city | **Out for 1 day. Vehicles stand still.** The side's tanks and trucks within 16 km don't move, and no convoy sets off from there. The other half of what it takes to switch off the air defences. |
 
 The days are the sky's: at the usual sky clock (a day an hour) the factories are out for 3 hours.
 Every air defence site (not the drone command centers) runs on its side's nearest power plant and

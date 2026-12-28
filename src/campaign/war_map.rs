@@ -647,11 +647,16 @@ fn test_watch(
                 None => return,
             }
         }
-        // The first enemy strategic facility's building.
-        Some("facility") => {
+        // The first enemy strategic facility's building, `facility=<kind>` (powerplant ..) one
+        // of that kind.
+        Some(w) if w == "facility" || w.starts_with("facility=") => {
+            let only = w.strip_prefix("facility=");
             let k = (0..sim.units().len()).find(|&k| {
                 let u = &sim.units()[k];
-                u.kind.structure() && !u.destroyed && !sim.aaa_blue(k)
+                u.kind.structure()
+                    && !u.destroyed
+                    && !sim.aaa_blue(k)
+                    && only.is_none_or(|o| format!("{:?}", u.kind).eq_ignore_ascii_case(o))
             });
             match k {
                 Some(k) => (UnitRef::Aaa(k), sim.units()[k].kind.name().to_string(), true),
