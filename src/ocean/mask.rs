@@ -22,6 +22,8 @@ pub struct Mask {
     /// RGBA8: rows of increasing Bevy z (southwards), columns of increasing x (eastwards), the
     /// first texel at the (min x, min z) corner.
     pub rgba: Vec<u8>,
+    /// There is open water within the mask.
+    pub wet: bool,
 }
 
 impl Mask {
@@ -90,7 +92,7 @@ impl Mask {
             let rise = rise * rise * (3.0 - 2.0 * rise);
             rgba.extend_from_slice(&[if wet[k] { 255 } else { 0 }, (rise * 255.0) as u8, 0, 255]);
         }
-        Self { centre, rgba }
+        Self { centre, rgba, wet: wet.contains(&true) }
     }
 
     /// Water (0..1) and the waves' rise (0..1) at a world point (Bevy x, z), bilinear; none

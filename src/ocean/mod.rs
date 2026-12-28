@@ -281,7 +281,6 @@ fn drive(
     let eye = anchor.single().map_or(origin.origin, |p| sites.eye(p.0));
     ocean.eye = DVec2::new(eye.x, eye.z);
     let height = eye.y;
-    ocean.grid_on = height < GRID_TOP;
     ocean.amp = (1.0 - ((height - GRID_FULL) / (GRID_TOP - GRID_FULL)).clamp(0.0, 1.0)) as f32;
     if let Some(job) = ocean.mask_job.as_mut()
         && let Ok(m) = job.get_mut().map_err(|_| ()).and_then(|rx| rx.try_recv().map_err(|_| ()))
@@ -291,6 +290,8 @@ fn drive(
         ocean.mask = Some(m);
         ocean.mask_job = None;
     }
+    // Inland no pixel of the mesh shows, but each would still be shaded to find that out.
+    ocean.grid_on = height < GRID_TOP && ocean.mask.as_ref().is_some_and(|m| m.wet);
     // East, north (metres).
     let here = DVec2::new(eye.x, -eye.z);
     let stale =
