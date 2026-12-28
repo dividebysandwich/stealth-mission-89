@@ -59,6 +59,7 @@ livery-stripe-hull-note = Všude na povrchu stejně tlustý. Pruh přes celý le
 livery-stripe-hint = Klepnutí: přes celý letoun. Tažení: odtud až tam
 livery-paint = NATŘÍT
 livery-text-hint = Číslo nebo text
+livery-font = Písmo
 livery-hint = Levé tlačítko maluje, pravé otáčí, kolečko přibližuje, prostřední posouvá
 livery-imported = Importováno „{ $name }“ pro { $aircraft }
 livery-others = Vlastní zbarvení ostatních hráčů

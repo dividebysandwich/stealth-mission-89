@@ -59,6 +59,7 @@ livery-stripe-hull-note = Overal op het oppervlak even dik. Een streep over het 
 livery-stripe-hint = Klik: over het hele vliegtuig. Sleep: van daar tot daar
 livery-paint = VERVEN
 livery-text-hint = Nummer of tekst
+livery-font = Lettertype
 livery-hint = Linkerknop verft, rechterknop draait, wiel zoomt, middelste knop verschuift
 livery-imported = "{ $name }" geïmporteerd voor { $aircraft }
 livery-others = Eigen beschilderingen van andere spelers

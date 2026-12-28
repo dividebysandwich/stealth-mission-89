@@ -59,6 +59,7 @@ livery-stripe-hull-note = 기체 어디서나 같은 두께. 전체를 가로지
 livery-stripe-hint = 클릭: 항공기 전체를 가로질러. 드래그: 거기서 거기까지
 livery-paint = 칠하기
 livery-text-hint = 번호 또는 글자
+livery-font = 글꼴
 livery-hint = 왼쪽 버튼 칠하기, 오른쪽 회전, 휠 확대, 가운데 이동
 livery-imported = { $aircraft }용 "{ $name }" 가져옴
 livery-others = 다른 플레이어의 도색

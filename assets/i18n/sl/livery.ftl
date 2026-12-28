@@ -59,6 +59,7 @@ livery-stripe-hull-note = Povsod na površini enako debela. Proga čez celo leta
 livery-stripe-hint = Klik: čez celo letalo. Vlečenje: od tam do tam
 livery-paint = POBARVAJ
 livery-text-hint = Številka ali besedilo
+livery-font = Pisava
 livery-hint = Levi gumb barva, desni suče, kolesce približa, srednji premika
 livery-imported = Uvoženo »{ $name }« za { $aircraft }
 livery-others = Lastne barvne sheme drugih igralcev

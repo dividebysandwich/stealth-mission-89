@@ -59,6 +59,7 @@ livery-stripe-hull-note = As thick everywhere on the hull. One right across the 
 livery-stripe-hint = Click: right across the aircraft. Drag: from there to there
 livery-paint = PAINT
 livery-text-hint = Number or text
+livery-font = Font
 livery-hint = Left button paints, right button turns, wheel zooms, middle button moves
 livery-imported = Imported "{ $name }" for the { $aircraft }
 livery-others = Other players' own liveries

@@ -59,6 +59,7 @@ livery-stripe-hull-note = Jednako debela svuda po površini. Pruga preko cijelog
 livery-stripe-hint = Klik: preko cijelog zrakoplova. Povlačenje: odande donde
 livery-paint = OBOJI
 livery-text-hint = Broj ili tekst
+livery-font = Font
 livery-hint = Lijeva tipka boji, desna okreće, kotačić zumira, srednja pomiče
 livery-imported = Uvezeno „{ $name }” za { $aircraft }
 livery-others = Vlastita bojenja drugih igrača

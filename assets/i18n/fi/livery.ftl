@@ -59,6 +59,7 @@ livery-stripe-hull-note = Yhtä paksu kaikkialla pinnalla. Koko koneen yli kulke
 livery-stripe-hint = Napsautus: koko koneen yli. Veto: tuosta tuohon
 livery-paint = MAALAA
 livery-text-hint = Numero tai teksti
+livery-font = Fontti
 livery-hint = Vasen painike maalaa, oikea kääntää, rulla zoomaa, keskimmäinen siirtää
 livery-imported = Tuotu ”{ $name }” koneelle { $aircraft }
 livery-others = Muiden pelaajien omat maalaukset

@@ -59,6 +59,7 @@ livery-stripe-hull-note = Wszędzie na powierzchni tej samej grubości. Pas prze
 livery-stripe-hint = Kliknięcie: przez cały samolot. Przeciągnięcie: stąd dotąd
 livery-paint = MALUJ
 livery-text-hint = Numer lub tekst
+livery-font = Czcionka
 livery-hint = Lewy przycisk maluje, prawy obraca, kółko przybliża, środkowy przesuwa
 livery-imported = Zaimportowano „{ $name }” dla { $aircraft }
 livery-others = Własne malowania innych graczy

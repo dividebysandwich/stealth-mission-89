@@ -27,6 +27,7 @@ These are not covered by either licence above:
 | --- | --- | --- |
 | `assets/fonts/lucide.ttf`, `assets-src/fonts/lucide-backup.ttf` | Lucide icons | ISC and MIT, see `assets/fonts/LICENSE-lucide.txt` |
 | `assets/fonts/NotoSans*-Subset.otf` | Noto Sans CJK, Adobe | SIL Open Font License 1.1, see `assets/fonts/README.md` |
+| `assets/liveries/fonts/*.ttf` (also compiled into the program) | Parts of Saira Stencil One, Oswald, Russo One, Alfa Slab One, Lobster, UnifrakturCook and Permanent Marker | SIL Open Font License 1.1, Permanent Marker Apache License 2.0, see `assets/liveries/fonts/README.md` |
 | `assets-src/cmudict/cmudict.dict` (compiled into the program) | CMU Pronouncing Dictionary | BSD-2-Clause, see `assets/LICENSE-cmudict.txt` |
 | `assets/sky/stars.bin` | Yale Bright Star Catalogue | Public scientific data |
 | The aircraft carrier: `assets-src/blend/nimitz.blend` and `assets/models/carrier.glb` (which every theater's carriers refer to) | ["USS Nimitz class aircraft carrier"](https://skfb.ly/pvWrZ) by Larcenie Grant; cut at the waterline, recoloured to the game's palette and rescaled (`tools/models/nimitz.py`, `tools/models/carrier.py`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

@@ -59,6 +59,7 @@ livery-stripe-hull-note = Kogu pinnal ühepaksune. Üle terve lennuki triip läh
 livery-stripe-hint = Klõps: üle terve lennuki. Lohistamine: sealt sinna
 livery-paint = VÄRVI
 livery-text-hint = Number või tekst
+livery-font = Kiri
 livery-hint = Vasak nupp maalib, parem pöörab, ratas suumib, keskmine nihutab
 livery-imported = Imporditud „{ $name }“ ({ $aircraft })
 livery-others = Teiste mängijate oma värvilahendused

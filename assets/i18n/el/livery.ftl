@@ -59,6 +59,7 @@ livery-stripe-hull-note = Ίδιο πάχος παντού στο κέλυφος
 livery-stripe-hint = Κλικ: σε όλο το αεροσκάφος. Σύρσιμο: από εκεί ως εκεί
 livery-paint = ΒΑΦΗ
 livery-text-hint = Αριθμός ή κείμενο
+livery-font = Γραμματοσειρά
 livery-hint = Το αριστερό κουμπί βάφει, το δεξί περιστρέφει, η ροδέλα κάνει ζουμ, το μεσαίο μετακινεί
 livery-imported = Έγινε εισαγωγή «{ $name }» για { $aircraft }
 livery-others = Βαφές άλλων παικτών

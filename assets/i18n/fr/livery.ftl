@@ -59,6 +59,7 @@ livery-stripe-hull-note = Même épaisseur partout sur la coque. Une bande sur t
 livery-stripe-hint = Clic : sur tout l'avion. Glisser : d'un point à l'autre
 livery-paint = PEINDRE
 livery-text-hint = Numéro ou texte
+livery-font = Police
 livery-hint = Le bouton gauche peint, le droit tourne, la molette zoome, celui du milieu déplace
 livery-imported = « { $name } » importée pour { $aircraft }
 livery-others = Livrées personnelles des autres joueurs

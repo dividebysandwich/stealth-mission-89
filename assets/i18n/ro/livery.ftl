@@ -59,6 +59,7 @@ livery-stripe-hull-note = La fel de groasă peste tot pe suprafață. O dungă p
 livery-stripe-hint = Clic: peste tot avionul. Tragere: de acolo până acolo
 livery-paint = VOPSEȘTE
 livery-text-hint = Număr sau text
+livery-font = Font
 livery-hint = Butonul stâng vopsește, dreptul rotește, rotița mărește, cel din mijloc mută
 livery-imported = „{ $name }” importată pentru { $aircraft }
 livery-others = Vopsirile proprii ale altor jucători

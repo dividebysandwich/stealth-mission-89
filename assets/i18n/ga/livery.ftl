@@ -59,6 +59,7 @@ livery-stripe-hull-note = An tiús céanna i ngach áit ar an gcabhail. Téann s
 livery-stripe-hint = Cliceáil: trasna an aerárthaigh ar fad. Tarraing: ón áit sin go dtí an áit sin
 livery-paint = PÉINTEÁIL
 livery-text-hint = Uimhir nó téacs
+livery-font = Cló
 livery-hint = Péinteálann an cnaipe clé, casann an ceann deas, súmálann an roth, bogann an ceann láir
 livery-imported = Iompórtáladh "{ $name }" don { $aircraft }
 livery-others = Péinteálacha imreoirí eile

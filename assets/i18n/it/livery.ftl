@@ -59,6 +59,7 @@ livery-stripe-hull-note = Dello stesso spessore ovunque sullo scafo. Una strisci
 livery-stripe-hint = Clic: su tutto l'aereo. Trascina: da un punto all'altro
 livery-paint = VERNICIA
 livery-text-hint = Numero o testo
+livery-font = Carattere
 livery-hint = Il tasto sinistro dipinge, il destro ruota, la rotella ingrandisce, il centrale sposta
 livery-imported = «{ $name }» importata per { $aircraft }
 livery-others = Livree proprie degli altri giocatori

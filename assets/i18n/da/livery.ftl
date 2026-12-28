@@ -59,6 +59,7 @@ livery-stripe-hull-note = Lige tyk overalt på skroget. En stribe tværs over fl
 livery-stripe-hint = Klik: tværs over hele flyet. Træk: derfra og dertil
 livery-paint = MAL
 livery-text-hint = Nummer eller tekst
+livery-font = Skrifttype
 livery-hint = Venstre knap maler, højre drejer, hjulet zoomer, midterste flytter
 livery-imported = Importerede "{ $name }" til { $aircraft }
 livery-others = Andre spilleres egne bemalinger

@@ -59,6 +59,7 @@ livery-stripe-hull-note = 機体のどこでも同じ太さ。全体を横切る
 livery-stripe-hint = クリック：機体全体を横切る。ドラッグ：そこからそこまで
 livery-paint = 塗る
 livery-text-hint = 番号や文字
+livery-font = 書体
 livery-hint = 左ボタンで塗る、右で回す、ホイールで拡大、中央で移動
 livery-imported = 「{ $name }」を { $aircraft } 用にインポートしました
 livery-others = 他のプレイヤーの自作塗装

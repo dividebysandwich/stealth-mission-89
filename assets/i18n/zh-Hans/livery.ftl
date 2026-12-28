@@ -59,6 +59,7 @@ livery-stripe-hull-note = 在机身各处粗细相同。横贯整架飞机的条
 livery-stripe-hint = 单击：横贯整架飞机。拖动：从一处到另一处
 livery-paint = 涂上
 livery-text-hint = 编号或文字
+livery-font = 字体
 livery-hint = 左键绘制，右键旋转，滚轮缩放，中键移动
 livery-imported = 已为 { $aircraft } 导入“{ $name }”
 livery-others = 其他玩家的自制涂装

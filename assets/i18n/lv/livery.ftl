@@ -59,6 +59,7 @@ livery-stripe-hull-note = Visur uz virsmas vienādi bieza. Svītra pār visu lid
 livery-stripe-hint = Klikšķis: pār visu lidmašīnu. Vilkšana: no turienes līdz turienei
 livery-paint = KRĀSOT
 livery-text-hint = Numurs vai teksts
+livery-font = Fonts
 livery-hint = Kreisā poga krāso, labā griež, ritenītis tuvina, vidējā pārvieto
 livery-imported = Importēts „{ $name }” ({ $aircraft })
 livery-others = Citu spēlētāju krāsojumi

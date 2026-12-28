@@ -59,6 +59,7 @@ livery-stripe-hull-note = L-istess ħxuna kullimkien fuq il-qafas. Strixxa mal-a
 livery-stripe-hint = Ikklikkja: mal-ajruplan kollu. Kaxkar: minn hemm sa hemm
 livery-paint = IŻBOGĦ
 livery-text-hint = Numru jew test
+livery-font = Tipa
 livery-hint = Il-buttuna tax-xellug tiżbogħ, tal-lemin iddawwar, ir-rota tkabbar, tan-nofs iċċaqlaq
 livery-imported = "{ $name }" importata għal { $aircraft }
 livery-others = Żebgħat ta' plejers oħra

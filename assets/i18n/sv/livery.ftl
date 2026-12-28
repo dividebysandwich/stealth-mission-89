@@ -59,6 +59,7 @@ livery-stripe-hull-note = Lika tjock överallt på skrovet. En rand tvärs över
 livery-stripe-hint = Klicka: tvärs över hela flygplanet. Dra: därifrån och dit
 livery-paint = MÅLA
 livery-text-hint = Nummer eller text
+livery-font = Typsnitt
 livery-hint = Vänster knapp målar, höger vrider, hjulet zoomar, mittknappen flyttar
 livery-imported = Importerade "{ $name }" för { $aircraft }
 livery-others = Andra spelares egna målningar

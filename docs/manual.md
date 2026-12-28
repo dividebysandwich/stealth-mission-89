@@ -237,7 +237,7 @@ right button turns it, the wheel zooms and the middle button moves it; *Left*, *
 | Stripe | A straight stripe in the picture as you see it, with its *Thickness* and *Angle* (0 is level, more turns it to the right). Click for one right across the aircraft, or drag for one from there to there; its outline shows first. **Projected from the view** paints it on everything you see from there, so it stays straight in the picture and stretches on surfaces seen at a slant. **Follows the hull** keeps it as thick everywhere on the surface; one right across the aircraft then goes all the way round it. |
 | Fill panel / Fill all | One part of the aircraft in the colour, or all of it, or all that faces one way (the underside, say). |
 | Camouflage | Blotches, splinter, digital, stripes or bands in up to six colours, with their size and the share they cover. *ANOTHER PATTERN* rolls new shapes. |
-| Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. |
+| Text / Insignia | Click where the number, name, roundel or flag goes; set its size and turn it. Texts come in eight fonts, from block and stencil letters to script and blackletter; the block letters are capitals only. |
 | Pick colour | Takes the colour under the pointer. |
 
 **MIRROR** (key M, on at first) paints everything you do on one side on the other side, too; texts and

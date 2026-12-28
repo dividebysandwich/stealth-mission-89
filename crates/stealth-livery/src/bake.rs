@@ -250,7 +250,7 @@ impl<'a> Ready<'a> {
                 Ready::Decal { places, what: What::Shapes(shapes) }
             }
             Layer::Text(t) => {
-                let letters = lettering(&t.text);
+                let letters = lettering(&t.text, t.font);
                 let half = Vec2::new(letters.width / 2.0, 0.5);
                 let places =
                     decals(tools, &t.at, t.facing, t.height, half, t.turn, t.shift, t.mirror);
@@ -279,7 +279,7 @@ impl<'a> Ready<'a> {
                     What::Shapes(s) => {
                         s.iter().map(|s| s.form.distance(Vec2::ZERO)).fold(2.0, f32::max)
                     }
-                    What::Letters(l, _) => l.width,
+                    What::Letters(l, _) => l.reach(),
                 };
                 let r = Vec3::splat(d.unit * (half + 1.0) + d.reach);
                 meets(d.at - r, d.at + r)
@@ -335,9 +335,7 @@ impl<'a> Ready<'a> {
                             }
                         }
                         What::Letters(l, colour) => {
-                            if q.y.abs() < 0.6 && q.x.abs() < l.width / 2.0 + 0.1 {
-                                put(Some(*colour), cover(l.distance(q), edge));
-                            }
+                            put(Some(*colour), l.cover(q, edge));
                         }
                     }
                 }
@@ -721,6 +719,7 @@ mod tests {
         // An L: its upright on the left, its foot along the bottom.
         let text = Text {
             text: "L".into(),
+            font: Default::default(),
             at: Place::Point([-1.0, 0.5, 0.0]),
             facing: Some(Facing::Left),
             height: 0.8,

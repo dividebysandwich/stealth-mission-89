@@ -59,6 +59,7 @@ livery-stripe-hull-note = Еднакво дебела навсякъде по к
 livery-stripe-hint = Щракване: през целия самолет. Влачене: от едното до другото място
 livery-paint = БОЯДИСВАНЕ
 livery-text-hint = Номер или текст
+livery-font = Шрифт
 livery-hint = Левият бутон рисува, десният върти, колелцето приближава, средният мести
 livery-imported = Импортирано: „{ $name }“ за { $aircraft }
 livery-others = Собствени окраски на другите играчи

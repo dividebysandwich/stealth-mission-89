@@ -3,6 +3,8 @@
 use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::font::Font;
+
 /// The `format` of every livery file, and the version written.
 pub const FORMAT: &str = "sm89-livery";
 pub const VERSION: u32 = 1;
@@ -172,10 +174,12 @@ pub struct Mark {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Text {
     pub text: String,
+    #[serde(default, skip_serializing_if = "is_block")]
+    pub font: Font,
     pub at: Place,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facing: Option<Facing>,
-    /// The letters' height (metres); at an anchor no more than fits there.
+    /// The capitals' height (metres); at an anchor no more than fits there.
     pub height: f32,
     pub color: Colour,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -229,6 +233,10 @@ fn is_false(b: &bool) -> bool {
 
 fn is_zero(v: &f32) -> bool {
     *v == 0.0
+}
+
+fn is_block(f: &Font) -> bool {
+    *f == Font::Block
 }
 
 fn is_origin(v: &[f32; 2]) -> bool {
@@ -354,7 +362,7 @@ mod tests {
         { "fill": { "color": "#9fb0ba", "facing": "down" } },
         { "camo": { "pattern": "blotch", "colors": ["#7d6a4a"], "scale": 3.5, "cover": 0.45, "seed": 7 } },
         { "mark": { "id": "us", "at": "wing_top_left", "size": 1.1 } },
-        { "text": { "text": "AF 89", "at": [0.0, 2.9, 5.6], "facing": "left", "height": 0.45, "color": "#20242a" } },
+        { "text": { "text": "AF 89", "font": "stencil", "at": [0.0, 2.9, 5.6], "facing": "left", "height": 0.45, "color": "#20242a" } },
         { "brush": { "color": "#4d5a3c", "radius": 0.3, "points": [[1.2, 0.3, -2.0]], "mirror": true } },
         { "erase": { "radius": 0.3, "points": [[1.2, 0.3, -2.0]], "normals": [[0, 100, 0]] } },
         { "stripe": { "color": "#ffffff", "width": 0.25, "from": [0, 1, 0], "to": [0, 1, 2], "eye": [-30, 5, 0], "hull": true } } ] }"##;
@@ -378,6 +386,7 @@ mod tests {
             ("\"size\": 1.1", "\"size\": 1000"),
             ("\"id\": \"us\"", "\"id\": \"../us\""),
             ("AF 89", "AF\\n89"),
+            ("\"stencil\"", "\"comic\""),
             ("AF 89", "far too long a text for the side of any aircraft"),
             ("[[0, 100, 0]]", "[[0, 100, 0], [0, 100, 0]]"),
             ("\"color\": \"#4d5a3c\", ", ""),

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy_egui::egui;
+use stealth_livery::font::{Font, lettering};
 use stealth_livery::format::{
     Camo, Facing, Fill, Layer, MAX_NAME, Mark, Pattern, Place, Stripe, Stroke, Text,
 };
@@ -82,6 +83,7 @@ pub(super) struct Kit {
     pub facing: Option<Facing>,
     pub camo: Camo,
     pub text: String,
+    pub font: Font,
     pub text_height: f32,
     pub mark: String,
     pub mark_size: f32,
@@ -111,6 +113,7 @@ impl Default for Kit {
                 mirror: false,
             },
             text: "89".into(),
+            font: Font::Block,
             text_height: 0.6,
             mark: "us".into(),
             mark_size: 0.9,
@@ -332,7 +335,7 @@ impl Kit {
         // A text or an insignia so near the middle that it would touch its mirrored copy: one,
         // right in the middle.
         let half = match self.tool {
-            Tool::Text => stealth_livery::font::lettering(self.text.trim()).width / 2.0,
+            Tool::Text => lettering(self.text.trim(), self.font).width / 2.0,
             _ => 0.7,
         } * if self.tool == Tool::Text { self.text_height } else { self.mark_size };
         let across = !matches!(facing, Some(Facing::Left | Facing::Right));
@@ -349,6 +352,7 @@ impl Kit {
             }),
             Tool::Text if !self.text.trim().is_empty() => Layer::Text(Text {
                 text: self.text.trim().into(),
+                font: self.font,
                 at,
                 facing,
                 height: self.text_height,

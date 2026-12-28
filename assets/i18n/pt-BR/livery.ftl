@@ -59,6 +59,7 @@ livery-stripe-hull-note = Mesma espessura em toda a superfície. Uma listra pelo
 livery-stripe-hint = Clique: pelo avião inteiro. Arraste: de um ponto a outro
 livery-paint = PINTAR
 livery-text-hint = Número ou texto
+livery-font = Fonte
 livery-hint = O botão esquerdo pinta, o direito gira, a roda aproxima, o do meio move
 livery-imported = “{ $name }” importada para { $aircraft }
 livery-others = Pinturas próprias de outros jogadores

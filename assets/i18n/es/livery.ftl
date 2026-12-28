@@ -59,6 +59,7 @@ livery-stripe-hull-note = Igual de gruesa en toda la superficie. Una franja de l
 livery-stripe-hint = Clic: de lado a lado del avión. Arrastrar: de un punto a otro
 livery-paint = PINTAR
 livery-text-hint = Número o texto
+livery-font = Fuente
 livery-hint = El botón izquierdo pinta, el derecho gira, la rueda acerca, el central desplaza
 livery-imported = «{ $name }» importada para { $aircraft }
 livery-others = Libreas propias de otros jugadores

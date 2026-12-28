@@ -59,6 +59,7 @@ livery-stripe-hull-note = Visur ant paviršiaus vienodo storio. Juosta per visą
 livery-stripe-hint = Spustelėjimas: per visą lėktuvą. Vilkimas: nuo ten iki ten
 livery-paint = DAŽYTI
 livery-text-hint = Numeris arba tekstas
+livery-font = Šriftas
 livery-hint = Kairysis mygtukas dažo, dešinysis suka, ratukas artina, vidurinis perkelia
 livery-imported = Importuota „{ $name }“, skirta { $aircraft }
 livery-others = Kitų žaidėjų dažymai

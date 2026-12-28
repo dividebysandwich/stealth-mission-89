@@ -59,6 +59,7 @@ livery-stripe-hull-note = Sama tebal di seluruh permukaan. Garis yang melintasi 
 livery-stripe-hint = Klik: melintasi seluruh pesawat. Seret: dari sana ke sana
 livery-paint = CAT
 livery-text-hint = Nomor atau teks
+livery-font = Fon
 livery-hint = Tombol kiri mengecat, kanan memutar, roda memperbesar, tengah menggeser
 livery-imported = "{ $name }" diimpor untuk { $aircraft }
 livery-others = Corak cat buatan pemain lain

@@ -59,6 +59,7 @@ livery-stripe-hull-note = A felületen mindenhol egyforma vastag. Az egész gép
 livery-stripe-hint = Kattintás: az egész gépen át. Húzás: onnan odáig
 livery-paint = FESTÉS
 livery-text-hint = Szám vagy szöveg
+livery-font = Betűtípus
 livery-hint = A bal gomb fest, a jobb forgat, a görgő nagyít, a középső mozgat
 livery-imported = „{ $name }” importálva ehhez: { $aircraft }
 livery-others = Más játékosok saját festései

@@ -59,6 +59,7 @@ livery-stripe-hull-note = Однакова товщина на всій пове
 livery-stripe-hint = Клацання: через увесь літак. Перетягування: звідти дотуди
 livery-paint = ФАРБУВАТИ
 livery-text-hint = Номер або текст
+livery-font = Шрифт
 livery-hint = Ліва кнопка малює, права повертає, колесо наближає, середня зсуває
 livery-imported = Імпортовано: «{ $name }» для { $aircraft }
 livery-others = Власні забарвлення інших гравців

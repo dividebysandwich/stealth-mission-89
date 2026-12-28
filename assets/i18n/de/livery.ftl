@@ -59,6 +59,7 @@ livery-stripe-hull-note = Überall auf der Oberfläche gleich dick. Ein Streifen
 livery-stripe-hint = Klicken: über das ganze Flugzeug. Ziehen: von dort bis dort
 livery-paint = LACKIEREN
 livery-text-hint = Nummer oder Text
+livery-font = Schrift
 livery-hint = Linke Taste malt, rechte dreht, Rad zoomt, mittlere verschiebt
 livery-imported = „{ $name }“ für { $aircraft } importiert
 livery-others = Eigene Lackierungen anderer Spieler

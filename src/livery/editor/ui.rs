@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, EguiTextureHandle, egui};
 use stealth_i18n::{t, t_lines};
+use stealth_livery::font::{Font, lettering};
 use stealth_livery::format::{Facing, Layer, MAX_COLOURS, MAX_NAME, MAX_TEXT, Pattern, Stripe};
 use stealth_livery::{Colour, Marks};
 
@@ -144,6 +145,39 @@ impl MarkPictures {
     }
 }
 
+/// The fonts' samples for their buttons.
+#[derive(Default)]
+pub struct FontPictures(Vec<egui::TextureHandle>);
+
+impl FontPictures {
+    /// Pixels of a sample, and how many times finer they are than the button's points.
+    const SIZE: [usize; 2] = [208, 56];
+    const FINER: f32 = 2.0;
+
+    /// Its picture (white) and its size on the button.
+    fn get(&mut self, ctx: &egui::Context, font: Font) -> (egui::TextureId, egui::Vec2) {
+        let [w, h] = Self::SIZE;
+        if self.0.is_empty() {
+            let sample = |f: Font| {
+                let l = lettering("Ab 89", f);
+                // Letter heights a pixel: as large as fits.
+                let grain = (l.width / w as f32).max(2.0 * l.half_height() / h as f32) * 1.06;
+                let px = (0..w * h).map(|i| {
+                    let x = (i % w) as f32 + 0.5 - w as f32 / 2.0;
+                    let y = h as f32 / 2.0 - (i / w) as f32 - 0.5;
+                    let much = l.cover(Vec2::new(x, y) * grain, grain);
+                    egui::Color32::from_white_alpha((much * 255.0) as u8)
+                });
+                let image = egui::ColorImage::new([w, h], px.collect());
+                ctx.load_texture(format!("livery font {f:?}"), image, default())
+            };
+            self.0 = Font::ALL.map(sample).into();
+        }
+        let size = egui::vec2(w as f32, h as f32) / Self::FINER;
+        (self.0[font as usize].id(), size)
+    }
+}
+
 /// What a button of the window asks for.
 enum Act {
     Save,
@@ -162,7 +196,7 @@ pub(in crate::livery) fn window(
     mut editor: ResMut<LiveryEditor>,
     mut liveries: ResMut<Liveries>,
     settings: Res<crate::settings::Settings>,
-    mut pictures: Local<MarkPictures>,
+    mut pictures: Local<(MarkPictures, FontPictures)>,
     // The pointer's last place on the picture while it paints.
     mut last: Local<Option<egui::Pos2>>,
 ) -> Result {
@@ -452,7 +486,7 @@ fn tools(
     kit: &mut Kit,
     liveries: &Liveries,
     marks: &Marks,
-    pictures: &mut MarkPictures,
+    pictures: &mut (MarkPictures, FontPictures),
     height: f32,
     vr: bool,
 ) -> Option<Act> {
@@ -546,13 +580,19 @@ fn slider(ui: &mut egui::Ui, v: &mut f32, range: (f32, f32), text: &str, unit: &
     ui.add(s);
 }
 
+/// A button with a picture, `on` if it is the one chosen.
+fn chosen(image: egui::Image<'_>, on: bool) -> egui::Button<'_> {
+    let edge = if on { BRIGHT } else { crate::menu::FRAME };
+    egui::Button::image(image).stroke(egui::Stroke::new(if on { 2.0 } else { 1.0 }, edge))
+}
+
 /// The chosen tool's own settings.
 fn options(
     ui: &mut egui::Ui,
     s: &mut Session,
     kit: &mut Kit,
     marks: &Marks,
-    pictures: &mut MarkPictures,
+    pictures: &mut (MarkPictures, FontPictures),
     vr: bool,
 ) {
     ui.spacing_mut().slider_width = (ui.available_width() - 190.0).max(60.0);
@@ -593,6 +633,16 @@ fn options(
             text_entry(ui, "livery text", &mut kit.text, MAX_TEXT, Charset::Text, vr, hint);
             slider(ui, &mut kit.text_height, (0.05, 4.0), t!("livery-size"), " m");
             slider(ui, &mut kit.turn, (-180.0, 180.0), t!("livery-turned"), "°");
+            section(ui, t!("livery-font"));
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+                for font in Font::ALL {
+                    let sample = egui::Image::new(pictures.1.get(ui.ctx(), font)).tint(GREEN);
+                    if ui.add(chosen(sample, kit.font == font)).clicked() {
+                        kit.font = font;
+                    }
+                }
+            });
         }
         Tool::Mark => {
             slider(ui, &mut kit.mark_size, (0.05, 5.0), t!("livery-size"), " m");
@@ -600,13 +650,9 @@ fn options(
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
                 for id in marks.0.keys() {
-                    let Some(tex) = pictures.get(ui.ctx(), marks, id) else { continue };
+                    let Some(tex) = pictures.0.get(ui.ctx(), marks, id) else { continue };
                     let image = egui::Image::new((tex, egui::vec2(36.0, 36.0)));
-                    let on = kit.mark == *id;
-                    let edge = if on { BRIGHT } else { crate::menu::FRAME };
-                    let b = egui::Button::image(image)
-                        .stroke(egui::Stroke::new(if on { 2.0 } else { 1.0 }, edge));
-                    if ui.add(b).clicked() {
+                    if ui.add(chosen(image, kit.mark == *id)).clicked() {
                         kit.mark = id.clone();
                     }
                 }
