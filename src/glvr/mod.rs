@@ -301,7 +301,14 @@ fn render_thread(
             std::thread::sleep(Duration::from_millis(10));
             continue;
         }
-        let Some(frame) = headset.begin(!direct)? else { continue };
+        let Some(frame) = headset.begin(!direct)? else {
+            // Not shown (the headset taken off): the game runs on and keeps sending its changed
+            // canvases, which would pile up here (300 MB a second).
+            while let Ok(msg) = meshes.try_recv() {
+                renderer.apply(msg);
+            }
+            continue;
+        };
         // The main thread updates the game for the next frame meanwhile.
         let _ = tick.try_send(Eyes { views: frame.views.clone(), controllers: frame.controllers });
         let t0 = Instant::now();
