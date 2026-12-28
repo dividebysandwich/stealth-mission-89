@@ -452,10 +452,6 @@ menu-crash-protection = Kokkupõrkekaitse
         Tõmbab maa lähedal automaatselt üles (telik sees)
         Maapinna puudutus ja kokkupõrked pole saatuslikud
         Väljas: maapinda saab alati tabada
-menu-tacview-export = Eksport
-    .facts =
-        Salvestab iga lennu Tacview salvestisena (.acmi)
-        Mängu failikaustas, kausta tacview
 menu-tacview-real-time = Reaalaja telemeetria
     .facts =
         Saadab lennu Tacview'sse lennu ajal

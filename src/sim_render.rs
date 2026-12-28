@@ -86,28 +86,28 @@ pub struct SimObject;
 
 /// Palette colours of the effects.
 pub(crate) const FLARE: u8 = 15;
-const CHAFF: u8 = 7;
-const DECOY: u8 = 13;
+pub(crate) const CHAFF: u8 = 7;
+pub(crate) const DECOY: u8 = 13;
 pub const TRACER: u8 = 17;
 pub const ENEMY_TRACER: u8 = 41;
 /// The other players' rounds: the same ammunition as ours.
 const FRIENDLY_TRACER: u8 = TRACER;
 /// A coasting missile (motor burnt out): black by day, white at night (in every flight
 /// palette), so it stands out against the sky.
-const COASTING: u8 = 5;
-const COASTING_NIGHT: u8 = 15;
+pub(crate) const COASTING: u8 = 5;
+pub(crate) const COASTING_NIGHT: u8 = 15;
 /// The spotting dot of another aircraft far away: dark grey by day, light grey at night (a
 /// little fainter than a coasting missile's). `SPOT_OFF`: hidden while its lights are on.
-const SPOT: u8 = 8;
-const SPOT_NIGHT: u8 = 7;
+pub(crate) const SPOT: u8 = 8;
+pub(crate) const SPOT_NIGHT: u8 = 7;
 const SPOT_OFF: u8 = 0;
 /// Size in metres of the aircraft a spotting dot stands for: a fighter, a helicopter's rotor,
 /// a Geran drone.
-const SPOT_METRES: f32 = 12.0;
-const SPOT_HELICOPTER_METRES: f32 = 17.0;
-const SPOT_DRONE_METRES: f32 = 3.0;
+pub(crate) const SPOT_METRES: f32 = 12.0;
+pub(crate) const SPOT_HELICOPTER_METRES: f32 = 17.0;
+pub(crate) const SPOT_DRONE_METRES: f32 = 3.0;
 /// A spotting dot and its current look.
-type SpotDot = (Entity, u8);
+pub(crate) type SpotDot = (Entity, u8);
 /// A tracer's streak behind the round: this many sim frames of its travel.
 const TRACER_FRAMES: f64 = 0.6;
 /// A turret's own rounds are drawn out of its barrel over this far from where the sim starts
@@ -134,19 +134,19 @@ const HELICOPTER_MODEL: i32 = 25;
 const HIP_MODEL: i32 = 107;
 
 /// The AI's helicopter models: rotors stir the water, a larger spotting dot.
-fn helicopter_model(model: i32) -> bool {
+pub(crate) fn helicopter_model(model: i32) -> bool {
     matches!(model, HELICOPTER_MODEL | HIND_MODEL | HIP_MODEL)
 }
 
 /// The remake's own aircraft models (the Geran drones, the Hind) are numbered from here, in
 /// `models/drones.glb` (tools/models/drones.py).
-const REMAKE_MODELS: i32 = 100;
+pub(crate) const REMAKE_MODELS: i32 = 100;
 /// The speed of sound (knots) the AI's swing wings are scheduled by: the AI's height is not
 /// worth the atmosphere's for this, its middle heights' is near enough.
-const AI_SOUND_KNOTS: f32 = 620.0;
+pub(crate) const AI_SOUND_KNOTS: f32 = 620.0;
 
 /// The swing wing of an AI aircraft model with one (the F-14's, the Tornado's).
-fn swing_wing_of(model: i32) -> Option<crate::flight::modern::SwingWing> {
+pub(crate) fn swing_wing_of(model: i32) -> Option<crate::flight::modern::SwingWing> {
     use crate::aircraft::AircraftKind;
     let kind = match model {
         5 => AircraftKind::F14,
@@ -165,7 +165,7 @@ const AAA_GUN_SLOT: usize = 22;
 /// A missile launcher's missiles gone off its erector (tools/models/air_defence.py).
 const LAUNCHER_FIRED_SLOT: usize = 25;
 /// Detail level range multiplier of the guns (seen from further than an aircraft's parts).
-const AAA_LOD_RANGE: f32 = 4.0;
+pub(crate) const AAA_LOD_RANGE: f32 = 4.0;
 /// The sandbag wall round a defensive position (in `models/aaa.glb`), its radius as built (m),
 /// and how far outside the units in it it stands (m: a Shilka's half length and room).
 const POSITION_MODEL: i32 = AAA_MODELS + 13;
@@ -253,20 +253,20 @@ fn placed_model(k: stealth_sim::aaa::GroundKind) -> Option<u16> {
 }
 
 /// A ship's state slot: 1 under way (its wake shows).
-const UNDER_WAY_SLOT: usize = 26;
+pub(crate) const UNDER_WAY_SLOT: usize = 26;
 
 /// How far off a bridge's road (m) a supply vehicle still drives on its deck.
-const VEHICLE_DECK_REACH: f64 = 20.0;
+pub(crate) const VEHICLE_DECK_REACH: f64 = 20.0;
 const POSITION_WALL_M: f64 = 10.0;
 const POSITION_ROOM_M: f64 = 7.0;
 
 /// Aircraft model drawn for an aircraft type's model number.
-fn aircraft_model(model: i32) -> i32 {
+pub(crate) fn aircraft_model(model: i32) -> i32 {
     if model == HIND_DATA_MODEL { HIND_MODEL } else { model }
 }
 
 /// How large an aircraft model is, for the pieces it breaks up into.
-fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
+pub(crate) fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
     use crate::explosions::AircraftSize as S;
     match model {
         // An-72, Il-28, A-50, E-767 / Tu-95, C-5, AC-130.
@@ -278,7 +278,7 @@ fn aircraft_size(model: i32) -> crate::explosions::AircraftSize {
 }
 
 /// Model file (stem) holding a model number.
-fn model_file(model: i32) -> &'static str {
+pub(crate) fn model_file(model: i32) -> &'static str {
     crate::model_files::file_of(model)
 }
 
@@ -367,7 +367,7 @@ impl SimVisuals {
 }
 
 /// The solid palette-colour material (word 0xFF00 | index) of `cache`, made on first use.
-fn solid_material(
+pub(crate) fn solid_material(
     cache: &mut HashMap<u8, Handle<PaletteMaterial>>,
     materials: &mut Assets<PaletteMaterial>,
     globals: &Handle<bevy::render::storage::ShaderBuffer>,
@@ -647,10 +647,10 @@ pub fn anticollision(t: f32, phase: f32, on: bool) -> [(usize, i16); 3] {
 }
 
 /// Friendly aircraft: last detail level range multiplier (32769 model units x 40 = 80 km).
-const FRIENDLY_LOD_RANGE: f32 = 40.0;
+pub(crate) const FRIENDLY_LOD_RANGE: f32 = 40.0;
 
 /// `no_fog`: no distance haze (friendly aircraft stay visible from far away).
-fn spawn_model(
+pub(crate) fn spawn_model(
     commands: &mut Commands,
     assets: &ModelAssets,
     file: &Handle<bevy::gltf::Gltf>,
@@ -668,7 +668,7 @@ fn spawn_model(
 }
 
 /// Root node `node` of a model file, drawn `scale` times its size.
-fn spawn_node(
+pub(crate) fn spawn_node(
     commands: &mut Commands,
     assets: &ModelAssets,
     file: &Handle<bevy::gltf::Gltf>,
@@ -734,7 +734,7 @@ fn bam16(a: f32) -> i16 {
 }
 
 /// Half the span over which a vehicle's slope is measured (metres).
-const VEHICLE_SLOPE_SPAN: f64 = 3.0;
+pub(crate) const VEHICLE_SLOPE_SPAN: f64 = 3.0;
 
 /// Dug in behind sandbags: the guns and MANPADS teams that stand where they were placed (not
 /// armour, nor a Shilka or Gepard driving with a convoy).
@@ -1224,7 +1224,7 @@ pub(crate) fn spawn_dot(
 }
 
 /// [`spawn_dot`] with more mesh tag bits (`dot_size_tenths`, `TAG_DOT_FAR`).
-fn spawn_dot_scaled(
+pub(crate) fn spawn_dot_scaled(
     commands: &mut Commands,
     assets: &ModelAssets,
     material: Handle<PaletteMaterial>,
@@ -1252,7 +1252,7 @@ fn spawn_dot_scaled(
 
 /// A spotting dot on an aircraft model, so it can be seen far away without its lights (the
 /// shader drops it once the model is big enough to make out); its look is set by `spot_look`.
-fn spawn_spot_dot(
+pub(crate) fn spawn_spot_dot(
     commands: &mut Commands,
     assets: &ModelAssets,
     aircraft: Entity,
@@ -1267,7 +1267,7 @@ fn spawn_spot_dot(
 }
 
 /// Gives a spotting dot its look (`SPOT`, `SPOT_NIGHT` or hidden: `SPOT_OFF`) when it changes.
-fn spot_look(
+pub(crate) fn spot_look(
     commands: &mut Commands,
     (dot, cur): &mut SpotDot,
     look: u8,

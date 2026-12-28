@@ -68,7 +68,8 @@ pub struct Prefs {
     pub realistic_guidance: bool,
     pub realistic_terrain: bool,
     pub realistic_ai_flight: bool,
-    pub tacview: bool,
+    /// Every flight is recorded.
+    pub auto_record: bool,
     /// How many AI wingmen come along on single, career and campaign missions.
     pub wingmen: u8,
     /// The old switch (one wingman), read from older files.
@@ -205,7 +206,7 @@ impl Default for Prefs {
             realistic_guidance: true,
             realistic_terrain: true,
             realistic_ai_flight: true,
-            tacview: false,
+            auto_record: true,
             wingmen: 0,
             wingman: false,
             apron_start: false,
@@ -370,7 +371,7 @@ impl Prefs {
             realistic_guidance: s.realistic_guidance,
             realistic_terrain: s.realistic_terrain,
             realistic_ai_flight: s.realistic_ai_flight,
-            tacview: s.tacview,
+            auto_record: s.auto_record,
             wingmen: s.wingmen,
             wingman: false,
             apron_start: s.apron_start,
@@ -489,7 +490,8 @@ impl Prefs {
         s.realistic_terrain &= self.realistic_terrain;
         s.realistic_ai_flight &= self.realistic_ai_flight;
         s.realistic_damage |= self.realistic_damage;
-        s.tacview |= self.tacview;
+        // (`--tacview` records whatever they say.)
+        s.auto_record &= self.auto_record || std::env::args().any(|a| a == "--tacview");
         s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
         s.apron_start |= self.apron_start;
         s.cold_start |= self.cold_start;
@@ -632,7 +634,7 @@ impl Prefs {
         self.pilot_speaker = s.pilot_speaker;
         self.atc_vary_station = s.atc_vary_station;
         self.vr_cockpit_scale = s.vr_cockpit_scale;
-        self.tacview = s.tacview;
+        self.auto_record = s.auto_record;
         self.wingmen = s.wingmen;
         self.wingman = false;
         self.apron_start = s.apron_start;

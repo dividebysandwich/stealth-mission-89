@@ -452,10 +452,6 @@ menu-crash-protection = Ütközésvédelem
         Automatikusan felhúz a talaj közelében (behúzott futóval)
         A földet érés és az ütközések nem végzetesek
         Kikapcsolva: a talajnak mindig neki lehet menni
-menu-tacview-export = Exportálás
-    .facts =
-        Minden repülést Tacview-felvételként (.acmi) ment
-        A játék fájlmappájában, a tacview alatt
 menu-tacview-real-time = Valós idejű telemetria
     .facts =
         Repülés közben a Tacview-nak küldi a repülést

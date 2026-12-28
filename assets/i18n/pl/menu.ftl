@@ -452,10 +452,6 @@ menu-crash-protection = Ochrona przed rozbiciem
         Automatycznie wyprowadza w pobliżu ziemi (podwozie schowane)
         Kontakt z ziemią i kolizje nie są śmiertelne
         Wył.: w ziemię zawsze można uderzyć
-menu-tacview-export = Eksport
-    .facts =
-        Zapisuje każdy lot jako nagranie Tacview (.acmi)
-        W folderze gry na pliki użytkownika, w podfolderze tacview
 menu-tacview-real-time = Telemetria w czasie rzeczywistym
     .facts =
         Wysyła lot do Tacview w trakcie lotu

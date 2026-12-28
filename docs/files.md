@@ -39,7 +39,7 @@ first start without a `config` folder copies them over; the old files are left w
 | `exports/insignia/*.png`, `*.jpg` | Images the livery editor's IMPORT IMAGE offers as insignia (put there by the player) | no |
 | `config/liveries.json` | The livery chosen for each aircraft | no: this computer's |
 | `config/route.json`, `config/loadout.json` | Handed to the game when FLY IN VR restarts it | no |
-| `tacview/*.acmi` | Tacview recordings | no: exports, large |
+| `tacview/*.acmi` | Recordings of the flights (Tacview files), played under TOOLS > RECORDINGS | no: large |
 | `assets/` (Linux AppImage only) | The game's shaders and data, copied there on every start | no |
 
 ## The log

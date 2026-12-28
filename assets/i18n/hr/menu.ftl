@@ -452,10 +452,6 @@ menu-crash-protection = Zaštita od sudara
         Automatski izvlači blizu tla (podvozje uvučeno)
         Dodir s tlom i sudari nisu smrtonosni
         Isključeno: u tlo se uvijek može udariti
-menu-tacview-export = Izvoz
-    .facts =
-        Sprema svaki let kao Tacview snimku (.acmi)
-        U mapi igre za vaše datoteke, pod tacview
 menu-tacview-real-time = Telemetrija u stvarnom vremenu
     .facts =
         Šalje let u Tacview dok letite

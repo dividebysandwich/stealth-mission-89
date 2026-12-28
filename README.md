@@ -47,7 +47,7 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
 * **Voice orders:** say your radio calls to your wingman, the AWACS, the tower and your crew, and your cockpit commands, by push-to-talk or hands-free, recognized on your own computer
 * **Weather:** layered volumetric clouds and thunderstorms that block seekers and visual ID
 * **Theaters** including Ukraine 2026, the Gulf of Finland and the Suwałki Gap 2027, with drone defense missions against Geran attack drones
-* **Tacview** export and real-time telemetry plus ACMI recording
+* **Recordings** of every flight, to watch again in the game or in **Tacview** (ACMI), plus real-time telemetry
 * **19 flyable aircraft and helicopters**, many supporting a second seat for another player: see [Flyable aircraft](#flyable-aircraft)
 * **Anti-Submarine Warfare** with sonar buoys, torpedos, etc. in the spirit of Dangerous Waters
 * **Reference** of every unit of both sides with 3D models to turn and zoom
@@ -187,6 +187,7 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--realistic-damage` | realistic weapon damage: missile hits can destroy the aircraft, start fires that burn out or blow it up, and bend control surfaces (out of trim, oscillating) |
 | `--no-crashes` | crash protection: automatic pull-up near the ground with the gear up, ground contact and collisions are not fatal |
 | `--keep-time-accel` | the time acceleration is no longer cut by a detection, a weapon release or being shot down: only the TIME button and Shift-Z / Shift-X change it; also the *Keep time acceleration* option |
+| `--no-recording` | do not record the flights (also the *Record every flight* option, on by default) |
 | `--tacview-real-time [--tacview-address <ip[:port]>] [--tacview-password <text>]` | Tacview real-time telemetry: the flight is shown in Tacview (*Record > Real-Time Telemetry*) while it is flown; hosted on 127.0.0.1:42674 by default, `0.0.0.0` lets another computer join |
 | `--head-tracking` | head/eye tracking: infrared, eye, webcam or phone trackers move the cockpit view through a tracking program such as OpenTrack (FreeTrack output on Windows, or UDP to 127.0.0.1 port 4242); Home recentres |
 | `--tracking-tilt` | keep the 2D forward cockpit view tilted down to the panel while a head tracker sends (by default it looks level with the horizon, the option "Level view while tracking") |

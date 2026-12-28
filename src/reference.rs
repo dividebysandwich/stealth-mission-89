@@ -439,7 +439,7 @@ const FLIGHTS: [(&str, Category, Side, u16); 43] = {
 };
 
 /// The simulation's ground units (`sim_render::unit_model`), named by the simulation.
-const UNITS: [(GroundKind, Category, Side); 33] = {
+pub(crate) const UNITS: [(GroundKind, Category, Side); 33] = {
     use Category::{AirDefence as D, Ship as S, Vehicle as V};
     use GroundKind as K;
     use Side::{Blue as B, Red as R};

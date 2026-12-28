@@ -226,6 +226,8 @@ enum Page {
     Sortie,
     /// The main page at another's gunner's console: LEAVE SEAT.
     Crew,
+    /// The main page while a recording plays (`recordings`).
+    Playback,
     /// END SORTIE?
     ConfirmEnd,
     /// RESTART MISSION?
@@ -269,6 +271,7 @@ impl Page {
                 Back,
             ],
             Page::Crew => &[Resume, Open(Page::Options), KeyGuide, SwitchSeat, Back],
+            Page::Playback => &[Resume, Open(Page::Options), EndMission, Back],
             Page::ConfirmEnd => &[ConfirmEnd, Resume, Back],
             Page::ConfirmRestart => &[ConfirmRestart, Resume, Back],
             Page::Over => &[Continue, Rearm, EndMission],
@@ -382,7 +385,7 @@ impl Page {
 
     fn parent(self, home: Page) -> Option<Page> {
         match self {
-            Page::Main | Page::Sortie | Page::Crew | Page::Over => None,
+            Page::Main | Page::Sortie | Page::Crew | Page::Playback | Page::Over => None,
             Page::Options | Page::ConfirmEnd | Page::ConfirmRestart => Some(home),
             _ => Some(Page::Options),
         }
@@ -390,7 +393,7 @@ impl Page {
 
     fn title(self) -> &'static str {
         ts!(match self {
-            Page::Main | Page::Sortie | Page::Crew => "fm-menu",
+            Page::Main | Page::Sortie | Page::Crew | Page::Playback => "fm-menu",
             Page::ConfirmEnd => "fm-end-sortie-confirm",
             Page::ConfirmRestart => "fm-restart-confirm",
             Page::Over => "fm-mission-over",
@@ -874,6 +877,7 @@ fn toggle(
     boss: Res<crate::boss_key::BossKey>,
     mut kneeboard: Option<ResMut<crate::kneeboard::Kneeboard>>,
     hands: Option<Res<Hands>>,
+    mut playback: Option<ResMut<crate::recordings::Playback>>,
 ) {
     // The right hand's menu button in VR, as Esc (the left hand's recentres the view).
     let vr_menu = settings.vr
@@ -901,6 +905,7 @@ fn toggle(
     menu.home = match campaign.as_deref().map(|c| c.phase) {
         Some(crate::campaign::Phase::Sortie) => Page::Sortie,
         Some(crate::campaign::Phase::Crew { .. }) => Page::Crew,
+        _ if playback.is_some() => Page::Playback,
         _ => Page::Main,
     };
     // The mission is over: MISSION OVER comes up (over any page) and stays until a choice.
@@ -945,11 +950,17 @@ fn toggle(
     {
         // Esc puts the kneeboard shown over the view away first; the next one opens the menu.
         kb.close_overlay();
+    } else if pressed
+        && !menu.open
+        && let Some(p) = playback.as_mut().filter(|p| p.hidden)
+    {
+        // A recording's: Esc brings its bar back first.
+        p.hidden = false;
     } else if pressed && !menu.exiting {
         let open = !menu.open;
         let pause = campaign.is_none();
         set_open(&mut menu, open, pause, &settings, &mut time, &mut block, &sinks);
-        if menu.open && view.view != View::Cockpit {
+        if menu.open && view.view != View::Cockpit && playback.is_none() {
             view.view = View::Cockpit;
         }
     }
@@ -1025,9 +1036,11 @@ fn spawn_screen(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    playback: Option<Res<crate::recordings::Playback>>,
 ) {
-    let Ok(root) = roots.single() else { return };
-    if !screens.is_empty() {
+    // (A recording plays without a cockpit, on the desktop.)
+    let root = roots.single().ok();
+    if !screens.is_empty() || (root.is_none() && (playback.is_none() || settings.vr)) {
         return;
     }
     // See-through past the cut corners.
@@ -1075,6 +1088,7 @@ fn spawn_screen(
         fog_enabled: false,
         ..default()
     });
+    let Some(root) = root else { return };
     // Only if the cockpit still stands when the commands apply (it can be rebuilt the frame
     // this runs, e.g. when a campaign mission starts), or the screen would be left without one.
     let screen = (
@@ -1415,7 +1429,7 @@ fn navigate(
     mut actions: MessageWriter<ActionEvent>,
     sinks: Query<&AudioSink>,
     mut campaign: Option<ResMut<crate::campaign::ActiveCampaign>>,
-    mut dialog: ResMut<crate::input_dialog::InputDialog>,
+    (mut dialog, mut next): (ResMut<crate::input_dialog::InputDialog>, ResMut<NextState<AppState>>),
 ) {
     if !menu.open || menu.exiting || menu.overlay() {
         return;
@@ -1792,6 +1806,12 @@ fn navigate(
             }
             close = true;
         }
+        // A recording's playback ends: back to the list of them.
+        Item::EndMission if menu.page == Page::Playback => {
+            menu.exiting = true;
+            save_options(&mut menu, s);
+            next.set(AppState::Menu);
+        }
         Item::EndMission | Item::ConfirmEnd => {
             // Stays open (paused and silent) showing EXITING... until the flight ends.
             menu.exiting = true;
@@ -1994,7 +2014,7 @@ fn draw(
     }
     let over_title = menu.over.as_ref().map(|o| o.title.to_uppercase());
     let (crumb, title) = match menu.page {
-        Page::Main | Page::Sortie => ("", main_title),
+        Page::Main | Page::Sortie | Page::Playback => ("", main_title),
         Page::Over => ("", over_title.as_deref().unwrap_or(menu.page.title())),
         Page::ConfirmEnd | Page::ConfirmRestart => ("", menu.page.title()),
         Page::Options => ("", ts!("options-title")),
@@ -2029,6 +2049,7 @@ fn draw(
         menu.page,
         Page::Main
             | Page::Sortie
+            | Page::Playback
             | Page::ConfirmEnd
             | Page::ConfirmRestart
             | Page::Options
@@ -2067,6 +2088,7 @@ fn draw(
         let label: std::borrow::Cow<str> = match item {
             Item::EndMission if let Some(b) = board => ts!(b.exit_id()).into(),
             Item::EndMission if campaign.is_some() => ts!("fm-end-sortie").into(),
+            Item::EndMission if menu.page == Page::Playback => ts!("fm-end-playback").into(),
             Item::SwitchSeat => ts!(menu.seat.label_id()).into(),
             Item::Continue if !intact => ts!("fm-observe").into(),
             _ => item.label(),

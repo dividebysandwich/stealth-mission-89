@@ -75,6 +75,7 @@ impl Plugin for ExplosionsPlugin {
             Update,
             (
                 spawn_blasts.run_if(resource_exists::<Combat>),
+                scene_blasts.run_if(resource_exists::<crate::recordings::Playback>),
                 damage_trail.run_if(resource_exists::<Combat>),
                 tyre_smoke.run_if(resource_exists::<Combat>),
                 catapult_steam.run_if(resource_exists::<Combat>),
@@ -303,7 +304,7 @@ impl Wreck {
 
 impl Blast {
     /// The simulation's explosion kind (`SimEvent::Explosion`).
-    fn from_kind(kind: i32) -> Self {
+    pub(crate) fn from_kind(kind: i32) -> Self {
         match kind {
             -1 => Blast::GunHit,
             0x10 => Blast::Kill,

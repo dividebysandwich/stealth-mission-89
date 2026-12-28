@@ -60,10 +60,11 @@ impl Plugin for CombatPlugin {
                         .chain()
                         .in_set(SetupSet::Mission),
                     start_combat.in_set(SetupSet::World),
-                ),
+                )
+                    .run_if(crate::recordings::not_playing),
             )
             .add_systems(OnExit(AppState::Flight), stop_combat.in_set(FlightTeardown))
-            .add_systems(Update, apply_time_accel)
+            .add_systems(Update, apply_time_accel.run_if(crate::recordings::not_playing))
             .add_systems(Update, record_names.run_if(resource_exists::<Combat>))
             .add_systems(
                 Update,
@@ -92,7 +93,7 @@ const MAX_STEPS: u32 = 30;
 #[derive(Resource, Clone)]
 pub struct SimDataRes(pub Arc<SimData>);
 
-fn load_sim_data() -> anyhow::Result<SimData> {
+pub(crate) fn load_sim_data() -> anyhow::Result<SimData> {
     stealth_host::theater::sim_tables()
 }
 
@@ -1072,6 +1073,16 @@ fn record_names(
     }
 }
 
+/// The player's exact pose for the flight record.
+fn exact_pose(a: &Aircraft, pos: &WorldPos) -> crate::recorder::Pose {
+    let (east, north, _) = bevy_to_wu(pos.0);
+    let (heading, pitch, roll) = a.euler();
+    crate::recorder::Pose {
+        at: [east, north, a.altitude as f64],
+        angles: [roll, pitch, heading].map(|v| (v as f64).to_degrees()),
+    }
+}
+
 /// The player's aircraft for the flight record (Tacview).
 fn telemetry(a: &Aircraft) -> crate::recorder::Telemetry {
     crate::recorder::Telemetry {
@@ -1226,13 +1237,16 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
                     }
                     combat.remote_track.retain(&about);
                     let gap = combat.playout.applied(step);
+                    let late = combat.playout.past() / fs;
                     for _ in 0..gap.min(MAX_STEPS) {
                         combat.sim.mirror_frame();
                     }
                     shell_strikes(combat);
                     combat.sim.set_local_player(&ps);
                     combat.steps += 1;
+                    combat.record.skip(gap.clamp(1, 10 * FS as u32) - 1);
                     combat.record.telemetry = telemetry(a);
+                    combat.record.pose = Some((exact_pose(a, pos), late));
                     combat.record.sample(&combat.sim);
                     wreck_fire(combat);
                 }
@@ -1297,6 +1311,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             take_event(combat, e.event, a, &mut fx);
         }
         combat.record.telemetry = telemetry(a);
+        combat.record.pose = Some((exact_pose(a, pos), combat.accum as f64));
         combat.record.sample(&combat.sim);
         wreck_fire(combat);
         // The other pilots as of this step (a listen server's).
@@ -2956,7 +2971,6 @@ fn end_overlay(
     mut next: ResMut<NextState<AppState>>,
     mission: Option<Res<ActiveMission>>,
     mut menu: ResMut<crate::flight_menu::FlightMenu>,
-    settings: Res<crate::settings::Settings>,
     constants: Res<FlightConstants>,
     mut player: Query<&mut Aircraft, With<Player>>,
     mut msgs: ResMut<HudMessages>,
@@ -2999,11 +3013,6 @@ fn end_overlay(
     let c = &mut *c;
     match choice {
         OverChoice::End => {
-            if settings.tacview
-                && let Some(m) = &mission
-            {
-                crate::tacview::export(&c.record, &m.0, &c.data, settings.aircraft.name());
-            }
             commands.insert_resource(crate::debrief::Debrief {
                 title: end.title,
                 report: c.sim.mission_report(),

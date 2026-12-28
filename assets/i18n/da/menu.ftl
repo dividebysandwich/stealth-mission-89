@@ -452,10 +452,6 @@ menu-crash-protection = Havariværn
         Trækker automatisk op nær jorden (understel oppe)
         Jordkontakt og kollisioner er ikke dødelige
         Fra: jorden kan altid ramles
-menu-tacview-export = Eksport
-    .facts =
-        Gemmer hver flyvning som en Tacview-optagelse (.acmi)
-        I spillets mappe til dine filer, under tacview
 menu-tacview-real-time = Telemetri i realtid
     .facts =
         Sender flyvningen til Tacview, mens du flyver

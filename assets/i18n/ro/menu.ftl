@@ -452,10 +452,6 @@ menu-crash-protection = Protecție la impact
         Redresează automat aproape de sol (tren retras)
         Contactul cu solul și coliziunile nu sunt fatale
         Oprită: solul poate fi mereu lovit
-menu-tacview-export = Export
-    .facts =
-        Salvează fiecare zbor ca înregistrare Tacview (.acmi)
-        În dosarul jocului pentru fișierele dumneavoastră, sub tacview
 menu-tacview-real-time = Telemetrie în timp real
     .facts =
         Trimite zborul către Tacview cât timp zburați

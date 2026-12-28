@@ -452,10 +452,6 @@ menu-crash-protection = Cosaint in aghaidh tuairteanna
         Tarraingíonn suas go huathoibríoch gar don talamh (gear suas)
         Ní bhíonn teagmháil leis an talamh ná imbhuailtí marfach
         As: is féidir an talamh a bhualadh i gcónaí
-menu-tacview-export = Easpórtáil
-    .facts =
-        Sábhálann gach eitilt mar thaifead Tacview (.acmi)
-        I bhfillteán an chluiche do do chomhaid, faoi tacview
 menu-tacview-real-time = Telemetry fíor-ama
     .facts =
         Seolann an eitilt chuig Tacview agus tú ag eitilt

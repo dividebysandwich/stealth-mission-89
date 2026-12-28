@@ -38,7 +38,7 @@ and site. Clearing the site's data deletes them.
 
 - VR
 - hosting a coop game, and joining a server that isn't on the public list (see below)
-- Tacview export and real-time telemetry
+- recordings of the flights and Tacview real-time telemetry
 - head tracking
 - the command line options
 - the `SM89_*` environment variables

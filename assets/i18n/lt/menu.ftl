@@ -452,10 +452,6 @@ menu-crash-protection = Apsauga nuo sudužimo
         Prie žemės automatiškai pakyla (važiuoklė įtraukta)
         Susidūrimas su žeme ir kitais objektais nėra mirtinas
         Išjungta: į žemę visada galima rėžtis
-menu-tacview-export = Eksportas
-    .facts =
-        Išsaugo kiekvieną skrydį kaip Tacview įrašą (.acmi)
-        Žaidimo failų aplanke, poaplankyje tacview
 menu-tacview-real-time = Telemetrija realiuoju laiku
     .facts =
         Siunčia skrydį į Tacview, kol skrendate

@@ -210,7 +210,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.player_label_size = d.player_label_size;
             s.seat_height = d.seat_height;
             s.vr_cockpit_scale = d.vr_cockpit_scale;
-            s.tacview = d.tacview;
+            s.auto_record = d.auto_record;
             s.tacview_real_time = d.tacview_real_time;
             s.gif_scale = d.gif_scale;
             s.gif_fps = d.gif_fps;
@@ -321,7 +321,7 @@ fn game_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     });
     flow.card(ui, Span::Fill(GAME_RIGHT_LEAST), |ui| {
         vr_size_options(ui, settings);
-        crate::menu::tacview_options(ui, settings);
+        crate::menu::recording_options(ui, settings);
         gif_options(ui, settings);
     });
     flow.finish(ui);

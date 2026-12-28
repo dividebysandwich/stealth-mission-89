@@ -1,7 +1,7 @@
-//! Tacview export (`--tacview`, the menu's "Tacview export"): the recorded flight as an ACMI 2.2
-//! text file in `<data dir>/stealth-mission-89/tacview`. The theater is laid on the globe at
-//! game scale around one real airbase ([`crate::world::geo_origin`]). The same text goes to
-//! Tacview while the flight is flown with the real-time telemetry (tacview_real_time.rs).
+//! The flight as ACMI 2.2 text, Tacview's format: written to a file while it is flown (the
+//! automatic recordings, `recordings::record`) and sent to Tacview with the real-time telemetry
+//! (tacview_real_time.rs). The theater is laid on the globe at game scale around one real
+//! airbase ([`crate::world::geo_origin`]).
 //!
 //! Besides the player it shows the AI aircraft (drones at their exact position, with their call
 //! sign, locked target and route as waypoints), the other pilots, the ground units as they move
@@ -12,7 +12,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use bevy::log::{info, warn};
 use stealth_mission::Mission;
 use stealth_mission::world::flags as F;
 use stealth_sim::aaa::GroundKind;
@@ -144,7 +143,8 @@ fn escape(s: &str) -> String {
 }
 
 /// The ACMI text of a recorded flight.
-pub fn acmi(rec: &FlightRecord, m: &Mission, data: &SimData, aircraft: &str) -> String {
+#[cfg(test)]
+pub(crate) fn acmi(rec: &FlightRecord, m: &Mission, data: &SimData, aircraft: &str) -> String {
     let mut out = String::new();
     let mut writer = AcmiWriter::new(m);
     writer.advance(rec, m, data, aircraft, &mut out);
@@ -158,6 +158,12 @@ pub struct AcmiWriter {
     geo: Geo,
     lon0: f64,
     started: bool,
+    /// The record's frame at which the text's time starts.
+    base: u32,
+    /// The player's line with what he flies is written.
+    introduced: bool,
+    /// Adds what only the game's own playback reads (`OWN`): the models drawn.
+    own: bool,
     /// Samples, contacts, marks and events already written.
     samples: usize,
     contacts: usize,
@@ -187,6 +193,9 @@ pub struct AcmiWriter {
 /// An AI aircraft shown, and a drone's locked target and route.
 #[derive(Default)]
 struct Plane {
+    /// The place and the state of the gear written last.
+    placed: String,
+    gear: bool,
     lock: Option<u16>,
     route: Vec<UavWp>,
     waypoints: Vec<u32>,
@@ -201,6 +210,10 @@ struct Ground {
     alive: bool,
 }
 
+/// The start of the lines only the game's own playback reads (`recordings::acmi`): a comment to
+/// Tacview.
+pub(crate) const OWN: &str = "//SM89 ";
+
 const REMOTE_SLOT: usize = 0x10000;
 
 impl AcmiWriter {
@@ -210,6 +223,9 @@ impl AcmiWriter {
             geo: Geo { lat0 },
             lon0,
             started: false,
+            base: 0,
+            introduced: false,
+            own: false,
             samples: 0,
             contacts: 0,
             marks: 0,
@@ -224,6 +240,26 @@ impl AcmiWriter {
             buildings: HashSet::new(),
             pending: BTreeMap::new(),
             next_id: DYNAMIC,
+        }
+    }
+
+    /// With the game's own lines among the text (the recordings).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn with_own_lines(mut self) -> Self {
+        self.own = true;
+        self
+    }
+
+    /// A writer that leaves out what `rec` holds already: its text starts now.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn from_now(m: &Mission, rec: &FlightRecord) -> Self {
+        Self {
+            base: rec.samples.last().map_or(0, |s| s.frame + 1),
+            samples: rec.samples.len(),
+            contacts: rec.contacts.len(),
+            marks: rec.marks.len(),
+            events: rec.events.len(),
+            ..Self::new(m)
         }
     }
 
@@ -316,20 +352,34 @@ impl AcmiWriter {
         }
         self.start(rec, m, w);
         for s in &rec.samples[self.samples..] {
-            let _ = writeln!(w, "#{:.2}", s.frame as f64 / FS as f64);
+            let _ = writeln!(w, "#{:.2}", (s.frame.saturating_sub(self.base)) as f64 / FS as f64);
             while let Some(e) = self.pending.first_entry().filter(|e| *e.key() <= s.frame) {
                 w.push_str(&e.remove());
             }
-            let (lon, lat) = self.geo.offset(s.wx as f64 * WU, s.wy as f64 * WU);
-            let _ = write!(
-                w,
-                "{PLAYER:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1}",
-                s.alt as f64 * FT,
-                deg(s.roll, true),
-                deg(s.pitch, true),
-                deg(s.heading, false),
-            );
-            if self.samples == 0 {
+            match rec.exact(s.frame) {
+                Some(p) => {
+                    let (lon, lat) = self.geo.offset(p.at[0] * WU, p.at[1] * WU);
+                    let [roll, pitch, heading] = p.angles;
+                    let _ = write!(
+                        w,
+                        "{PLAYER:x},T={lon:.7}|{lat:.7}|{:.2}|{roll:.2}|{pitch:.2}|{:.2}",
+                        p.at[2] * FT,
+                        heading.rem_euclid(360.0),
+                    );
+                }
+                None => {
+                    let (lon, lat) = self.geo.offset(s.wx as f64 * WU, s.wy as f64 * WU);
+                    let _ = write!(
+                        w,
+                        "{PLAYER:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1}",
+                        s.alt as f64 * FT,
+                        deg(s.roll, true),
+                        deg(s.pitch, true),
+                        deg(s.heading, false),
+                    );
+                }
+            }
+            if !std::mem::replace(&mut self.introduced, true) {
                 let rotorcraft = crate::aircraft::AircraftKind::ALL
                     .iter()
                     .any(|k| k.name() == aircraft && k.spec().helicopter);
@@ -488,37 +538,44 @@ impl AcmiWriter {
         for a in &c.aircraft {
             let id = AIRCRAFT + a.index as u32;
             let u = &a.unit;
-            match &a.uav {
+            let placed = match &a.uav {
                 // A drone: its exact flight.
                 Some(d) => {
                     let (lon, lat) = self.geo.offset(d.pos[0], d.pos[1]);
-                    let _ = write!(
-                        w,
-                        "{id:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1},Throttle={:.2},FuelVolume={:.2}",
+                    format!(
+                        "T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1},Throttle={:.2},FuelVolume={:.2}",
                         d.pos[2],
                         d.bank.to_degrees(),
                         d.pitch.to_degrees(),
                         d.heading.to_degrees().rem_euclid(360.0),
                         d.throttle(),
                         d.battery,
-                    );
+                    )
                 }
                 None => {
                     let alt = true_altitude(u.alt as f64);
                     let (lon, lat) =
                         self.geo.offset(u.wx as f64 * WU, (0x100000 - u.wy) as f64 * WU);
-                    let _ = write!(
-                        w,
-                        "{id:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1}",
+                    format!(
+                        "T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1}",
                         alt * FT,
                         deg(u.bank, true),
                         deg(u.pitch, true),
                         deg(u.heading, false),
-                    );
+                    )
                 }
+            };
+            let gear = a.kind != AircraftKind::Helicopter && stealth_sim::lights::gear_down(u);
+            // A parked aircraft is not written again and again.
+            if a.uav.is_none()
+                && self.planes.get(&a.index).is_some_and(|p| p.placed == placed && p.gear == gear)
+            {
+                continue;
             }
+            let _ = write!(w, "{id:x},{placed}");
             let fresh = !self.planes.contains_key(&a.index);
             let plane = self.planes.entry(a.index).or_default();
+            plane.placed = placed;
             if fresh {
                 let t = data.aircraft.get(u.spec.max(0) as usize);
                 let (coalition, colour) = side(a.friendly);
@@ -551,7 +608,16 @@ impl AcmiWriter {
                     w.push_str(",Pilot=Player");
                 }
             }
+            if gear != std::mem::replace(&mut plane.gear, gear) {
+                let _ = write!(w, ",LandingGear={}", gear as u8);
+            }
             let _ = writeln!(w);
+            if fresh
+                && self.own
+                && let Some(t) = data.aircraft.get(u.spec.max(0) as usize)
+            {
+                let _ = writeln!(w, "{OWN}model {id:x} {}", t.model);
+            }
             if let Some(d) = &a.uav
                 && d.route != plane.route
             {
@@ -678,6 +744,15 @@ impl AcmiWriter {
                 }
             }
             let _ = writeln!(w);
+            if fresh && self.own {
+                let model = p
+                    .station
+                    .and_then(|_| crate::stores::weapon_model(p.weapon))
+                    .or_else(|| Some(data.missiles.get(p.spec.max(0) as usize)?.model as i32));
+                if let (Some(model), Some((id, ..))) = (model, self.missiles.get(&slot)) {
+                    let _ = writeln!(w, "{OWN}model {id:x} {model}");
+                }
+            }
         }
     }
 
@@ -698,13 +773,14 @@ impl AcmiWriter {
             let (lon, lat) = self.geo.offset(v.wx as f64 * WU, v.wy as f64 * WU);
             let _ = write!(
                 w,
-                "{:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1},IAS={:.1}",
+                "{:x},T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1},IAS={:.1},LandingGear={}",
                 PILOTS + p.id as u32,
                 v.alt as f64 * FT,
                 deg(v.roll, true),
                 deg(v.pitch, true),
                 deg(v.heading, false),
                 v.knots as f64 * 0.514_444,
+                p.gear as u8,
             );
             if self.pilots.insert(p.id) {
                 let rotorcraft = p.aircraft.spec().helicopter;
@@ -768,6 +844,9 @@ impl AcmiWriter {
                             let _ = write!(w, ",Group=Convoy {}", g.convoy);
                         }
                         let _ = writeln!(w);
+                        if self.own {
+                            let _ = writeln!(w, "{OWN}unit {id:x} {:?}", g.kind);
+                        }
                     }
                     self.ground.insert(k, Ground { id, kind: g.kind, last: g, alive });
                 }
@@ -881,40 +960,11 @@ fn ground_type(k: GroundKind) -> &'static str {
 }
 
 /// Where recordings go; none in the browser.
-fn folder() -> Option<PathBuf> {
+pub(crate) fn folder() -> Option<PathBuf> {
     #[cfg(not(target_arch = "wasm32"))]
     return stealth_host::store::path("tacview");
     #[cfg(target_arch = "wasm32")]
     None
-}
-
-/// Writes the recording of a flight; errors are logged.
-pub fn export(rec: &FlightRecord, m: &Mission, data: &SimData, aircraft: &str) -> Option<PathBuf> {
-    let dir = folder()?;
-    let now = web_time::SystemTime::now()
-        .duration_since(web_time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
-    let (y, mo, d) = civil_from_days(now.div_euclid(86_400));
-    let t = now.rem_euclid(86_400);
-    let name = format!(
-        "{y:04}{mo:02}{d:02}-{:02}{:02}{:02}_{}.acmi",
-        t / 3600,
-        t / 60 % 60,
-        t % 60,
-        m.theater_code.to_ascii_lowercase()
-    );
-    let path = dir.join(name);
-    let text = acmi(rec, m, data, aircraft);
-    match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text)) {
-        Ok(()) => {
-            info!("tacview: {}", path.display());
-            Some(path)
-        }
-        Err(e) => {
-            warn!("tacview: {}: {e}", path.display());
-            None
-        }
-    }
 }
 
 #[cfg(test)]

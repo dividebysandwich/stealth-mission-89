@@ -452,10 +452,6 @@ menu-crash-protection = Protección anticolisión
         Recupera automáticamente cerca del suelo (tren arriba)
         Los contactos con el suelo y las colisiones no son mortales
         Desactivada: siempre se puede chocar contra el suelo
-menu-tacview-export = Exportar
-    .facts =
-        Guarda cada vuelo como grabación de Tacview (.acmi)
-        En la carpeta del juego para sus archivos, en tacview
 menu-tacview-real-time = Telemetría en tiempo real
     .facts =
         Envía el vuelo a Tacview mientras se vuela

@@ -452,10 +452,6 @@ menu-crash-protection = Protezione anti-schianto
         Richiamata automatica vicino al suolo (carrello retratto)
         Contatti con il suolo e collisioni non sono fatali
         Disattivata: il suolo si può sempre colpire
-menu-tacview-export = Esportazione
-    .facts =
-        Salva ogni volo come registrazione Tacview (.acmi)
-        Nella cartella del gioco per i file dell'utente, sotto tacview
 menu-tacview-real-time = Telemetria in tempo reale
     .facts =
         Invia il volo a Tacview durante il volo

@@ -452,10 +452,6 @@ menu-crash-protection = Zaščita pred strmoglavljenjem
         Samodejno izravna blizu tal (podvozje uvlečeno)
         Stik s tlemi in trki niso usodni
         Izklopljeno: v tla se je vedno mogoče zabiti
-menu-tacview-export = Izvoz
-    .facts =
-        Vsak let shrani kot posnetek Tacview (.acmi)
-        V mapi igre za vaše datoteke, pod tacview
 menu-tacview-real-time = Telemetrija v realnem času
     .facts =
         Med letenjem pošilja let v Tacview

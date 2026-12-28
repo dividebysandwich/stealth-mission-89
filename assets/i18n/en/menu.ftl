@@ -452,10 +452,6 @@ menu-crash-protection = Crash protection
         Pulls up automatically near the ground (gear up)
         Ground contact and collisions are not fatal
         Off: the ground can always be hit
-menu-tacview-export = Export
-    .facts =
-        Saves each flight as a Tacview recording (.acmi)
-        In the game's folder for your files, under tacview
 menu-tacview-real-time = Real-time telemetry
     .facts =
         Sends the flight to Tacview while you fly

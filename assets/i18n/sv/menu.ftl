@@ -452,10 +452,6 @@ menu-crash-protection = Kraschskydd
         Rättar upp automatiskt nära marken (med infällt landningsställ)
         Markkontakt och kollisioner är inte dödliga
         Av: marken kan alltid träffas
-menu-tacview-export = Export
-    .facts =
-        Sparar varje flygning som en Tacview-inspelning (.acmi)
-        I spelets mapp för dina filer, under tacview
 menu-tacview-real-time = Telemetri i realtid
     .facts =
         Skickar flygningen till Tacview medan du flyger

@@ -110,7 +110,8 @@ Cockpit and graphics
   --ui-zoom <f>                interface scale (default: fit the window)
 
 Tacview
-  --tacview                    save the flight as a Tacview ACMI file when it ends
+  --no-recording               do not record the flights (Tacview ACMI files)
+  --tacview                    record them whatever the options say
   --tacview-real-time          send the flight to Tacview while it is flown
   --tacview-address <ip[:port]|port>
                                where it is hosted (default 127.0.0.1:42674; 0.0.0.0 lets
@@ -173,6 +174,13 @@ Testing and screenshots
   --open-mission, --open-planner, --open-loadout, --open-career, --open-campaign,
   --open-multiplayer, --open-host, --open-keyboard, --open-saves
                                start with that screen or window open
+  --open-tools, --open-recordings
+                               start with TOOLS or its RECORDINGS open
+  --play-recording <file>      play that recording (.acmi)
+  --playback-script <s:what[=value],...>
+                               done to it that long after it starts: seek=<s>, speed=<x>,
+                               pause, next, free, hide, esc, shot=<file.png>, leave,
+                               quit
   --open-options <tab>         start with OPTIONS open: game, graphics, sound, controls
   --open-input                 start with the input mapping dialog open
   --open-mfd-panels            start with its MFD PANELS page open

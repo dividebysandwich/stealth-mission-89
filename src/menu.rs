@@ -113,6 +113,8 @@ pub struct MenuState {
     pub moon: Option<u8>,
     /// The mission screen (single mission or career sortie) instead of the main menu.
     pub mission_screen: bool,
+    /// The TOOLS screen instead of the main menu.
+    pub tools: bool,
     /// Multiplayer: the player's name, the last server joined ("host[:port]"), and how this
     /// game serves (name, empty: "<player>'s campaign"; port, players).
     pub player_name: String,
@@ -202,6 +204,8 @@ impl Default for MenuState {
                 ["--open-mission", "--open-planner", "--open-loadout", "--open-saves"]
                     .contains(&a.as_str())
             }),
+            // `--open-tools`: start in it (screenshots).
+            tools: std::env::args().any(|a| a == "--open-tools"),
             player_name: String::new(),
             server_addr: String::new(),
             server_name: String::new(),
@@ -407,7 +411,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (!settings.realistic_guidance, "--classic-guidance"),
         (!settings.realistic_terrain, "--classic-terrain"),
         (!settings.realistic_ai_flight, "--classic-ai-flight"),
-        (settings.tacview, "--tacview"),
+        (!settings.auto_record, "--no-recording"),
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
@@ -909,6 +913,14 @@ pub(crate) mod icon {
     pub(crate) const OPTIONS: char = '\u{e29a}'; // sliders-horizontal
     pub(crate) const QUIT: char = '\u{e140}'; // power
     pub(crate) const REFERENCE: char = '\u{e05f}'; // book-open
+    /// TOOLS.
+    pub(crate) const TOOLS: char = '\u{e1b1}'; // wrench
+    /// RECORDINGS, and the bar playing one.
+    pub(crate) const RECORDINGS: char = '\u{e0d0}'; // film
+    pub(crate) const REWIND: char = '\u{e147}'; // rewind
+    pub(crate) const FAST_FORWARD: char = '\u{e0bd}'; // fast-forward
+    pub(crate) const PREVIOUS: char = '\u{e06e}'; // chevron-left
+    pub(crate) const HIDE: char = '\u{e0bb}'; // eye-off
     /// LIVERY EDITOR.
     pub(crate) const LIVERIES: char = '\u{e2e7}'; // paintbrush
     /// CUSTOM MISSION: the player's own missions.
@@ -1631,21 +1643,23 @@ fn crash_option(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     }
 }
 
-pub(crate) fn tacview_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
+/// The recordings of the flights and Tacview's real-time telemetry.
+pub(crate) fn recording_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     // The browser build writes no files and cannot listen for Tacview.
     if cfg!(target_arch = "wasm32") {
         return;
     }
-    section(ui, t!("section-tacview"));
+    section(ui, t!("rec-title"));
     let s = settings.bypass_change_detection();
     if facts(
-        ui.checkbox(&mut s.tacview, t!("menu-tacview-export")),
-        t_lines!("menu-tacview-export.facts"),
+        ui.checkbox(&mut s.auto_record, t!("menu-auto-record")),
+        t_lines!("menu-auto-record.facts"),
     )
     .changed()
     {
         settings.set_changed();
     }
+    section(ui, t!("section-tacview"));
     let s = settings.bypass_change_detection();
     if facts(
         ui.checkbox(&mut s.tacview_real_time, t!("menu-tacview-real-time")),
@@ -1816,6 +1830,82 @@ pub(crate) fn wide_width(ctx: &egui::Context) -> f32 {
     (ctx.content_rect().width() - 32.0).clamp(600.0, 1400.0)
 }
 
+/// TOOLS: what is not a game to play. (The editor and the windows opened from it come back to
+/// it.)
+fn tools_screen(
+    ctx: &egui::Context,
+    state: &mut MenuState,
+    reference: &mut crate::reference::ReferenceWindow,
+    recordings: &mut crate::recordings::RecordingsWindow,
+    (liveries, livery_editor): (
+        &mut ResMut<crate::livery::Liveries>,
+        &mut crate::livery::LiveryEditor,
+    ),
+    settings: &crate::settings::Settings,
+) {
+    // The browser build keeps no files.
+    let files = !cfg!(target_arch = "wasm32");
+    let mut labels = vec![
+        (t!("livery-title"), icon::LIVERIES),
+        (t!("menu-reference"), icon::REFERENCE),
+        (t!("back"), icon::BACK),
+    ];
+    if files {
+        labels.push((t!("rec-title"), icon::RECORDINGS));
+    }
+    let width = labels
+        .iter()
+        .map(|&(text, i)| big_button(text).icon(i).left().width(ctx))
+        .fold(0.0, f32::max);
+    let wide = |text: &str| big_button(text).left().min_size(egui::vec2(width, 50.0));
+    let panel = Panel::new(t!("menu-tools"));
+    let mut window = menu_window(ctx, "Tools", (width + 60.0).max(panel.min_width(ctx)));
+    // Where the main menu was.
+    if !settings.vr {
+        window = window.anchor(egui::Align2::LEFT_CENTER, egui::vec2(MAIN_MARGIN, 0.0));
+    }
+    let mut back = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    panel.window(window, ctx, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.add_space(10.0);
+            if facts(
+                ui.add(wide(t!("livery-title")).icon(icon::LIVERIES)),
+                t_lines!("livery-edit-note"),
+            )
+            .clicked()
+            {
+                // (Automatic: as in the theater chosen last.)
+                crate::livery::choose_place(liveries, THEATERS[state.theater].0, state.era);
+                livery_editor.show(liveries, settings.aircraft);
+            }
+            if facts(
+                ui.add(wide(t!("menu-reference")).icon(icon::REFERENCE)),
+                t_lines!("menu-reference.facts"),
+            )
+            .clicked()
+            {
+                reference.open = true;
+            }
+            if files
+                && facts(
+                    ui.add(wide(t!("rec-title")).icon(icon::RECORDINGS)),
+                    t_lines!("rec-title.facts"),
+                )
+                .clicked()
+            {
+                recordings.show();
+            }
+            ui.add_space(10.0);
+            if facts(ui.add(wide(t!("back")).icon(icon::BACK)), t_lines!("back.facts")).clicked() {
+                back = true;
+            }
+        });
+    });
+    if back {
+        state.tools = false;
+    }
+}
+
 /// The top level: what to play.
 #[allow(clippy::too_many_arguments)]
 fn main_screen(
@@ -1825,12 +1915,7 @@ fn main_screen(
     career: &mut crate::career::CareerWindow,
     campaign: &mut crate::campaign::CampaignWindow,
     multiplayer: &mut crate::multiplayer_menu::MultiplayerWindow,
-    reference: &mut crate::reference::ReferenceWindow,
     custom: &mut crate::custom_mission::CustomMissionWindow,
-    (liveries, livery_editor): (
-        &mut ResMut<crate::livery::Liveries>,
-        &mut crate::livery::LiveryEditor,
-    ),
     settings: &crate::settings::Settings,
 ) {
     let vr = settings.vr;
@@ -1841,8 +1926,7 @@ fn main_screen(
         (t!("menu-career"), icon::CAREER),
         (t!("menu-campaign"), icon::CAMPAIGN),
         (t!("menu-multiplayer"), icon::MULTIPLAYER),
-        (t!("livery-title"), icon::LIVERIES),
-        (t!("menu-reference"), icon::REFERENCE),
+        (t!("menu-tools"), icon::TOOLS),
         (t!("menu-options"), icon::OPTIONS),
     ];
     #[cfg(target_arch = "wasm32")]
@@ -1918,22 +2002,12 @@ fn main_screen(
                     multiplayer.show();
                 }
                 if facts(
-                    ui.add(wide(t!("livery-title")).icon(icon::LIVERIES)),
-                    t_lines!("livery-edit-note"),
+                    ui.add(wide(t!("menu-tools")).icon(icon::TOOLS)),
+                    t_lines!("menu-tools.facts"),
                 )
                 .clicked()
                 {
-                    // (Automatic: as in the theater chosen last.)
-                    crate::livery::choose_place(liveries, THEATERS[state.theater].0, state.era);
-                    livery_editor.show(liveries, settings.aircraft);
-                }
-                if facts(
-                    ui.add(wide(t!("menu-reference")).icon(icon::REFERENCE)),
-                    t_lines!("menu-reference.facts"),
-                )
-                .clicked()
-                {
-                    reference.open = true;
+                    state.tools = true;
                 }
                 if facts(
                     ui.add(wide(t!("menu-options")).icon(icon::OPTIONS)),
@@ -2092,7 +2166,7 @@ pub(crate) fn menu_ui(
         ResMut<crate::options::OptionsWindow>,
         ResMut<crate::savegame::SavesWindow>,
         ResMut<crate::aircraft_preview::AircraftPreview>,
-        ResMut<crate::reference::ReferenceWindow>,
+        (ResMut<crate::reference::ReferenceWindow>, ResMut<crate::recordings::RecordingsWindow>),
         ResMut<crate::custom_mission::CustomMissionWindow>,
         ResMut<crate::livery::Liveries>,
         ResMut<crate::livery::LiveryEditor>,
@@ -2107,7 +2181,7 @@ pub(crate) fn menu_ui(
         mut options,
         mut saves,
         mut preview,
-        mut reference,
+        (mut reference, mut recordings),
         mut custom,
         mut liveries,
         mut livery_editor,
@@ -2234,8 +2308,18 @@ pub(crate) fn menu_ui(
         || campaign.open
         || multiplayer.open
         || reference.open
+        || recordings.open
         || custom.open;
-    if !state.mission_screen && !dialogs {
+    if !state.mission_screen && !dialogs && state.tools {
+        tools_screen(
+            ctx,
+            &mut state,
+            &mut reference,
+            &mut recordings,
+            (&mut liveries, &mut livery_editor),
+            &settings,
+        );
+    } else if !state.mission_screen && !dialogs {
         main_screen(
             ctx,
             &mut state,
@@ -2243,9 +2327,7 @@ pub(crate) fn menu_ui(
             &mut career,
             &mut campaign,
             &mut multiplayer,
-            &mut reference,
             &mut custom,
-            (&mut liveries, &mut livery_editor),
             &settings,
         );
         confirm_quit(ctx, &mut exit);
@@ -2626,6 +2708,15 @@ pub(crate) fn menu_ui(
         &input_config,
     );
     crate::reference::reference_ui(ctx, &mut reference);
+    if recordings.open {
+        state.tools = true;
+        if let Some((rec, mission)) =
+            crate::recordings::ui(ctx, &mut recordings, &data, settings.vr)
+        {
+            let start_dir = &tables.start_dir;
+            crate::recordings::start(&mut commands, &mut setup, start_dir, &mut next, rec, mission);
+        }
+    }
     crate::custom_mission::ui(
         ctx,
         &mut custom,

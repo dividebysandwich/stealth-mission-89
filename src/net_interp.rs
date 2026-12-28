@@ -92,6 +92,12 @@ impl Playout {
         gap
     }
 
+    /// How far (frames) the clock is past the last frame but one: how late the last one was
+    /// applied.
+    pub fn past(&self) -> f64 {
+        self.clock.map_or(0.0, |c| (c - self.prev as f64).clamp(0.0, 2.0))
+    }
+
     /// The server frame shown now.
     pub fn now(&self) -> Option<f64> {
         self.clock

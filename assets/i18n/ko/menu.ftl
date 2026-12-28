@@ -452,10 +452,6 @@ menu-crash-protection = 추락 방지
         지면 근처에서 자동으로 기수를 듦 (기어 올림 상태)
         지면 접촉과 충돌이 치명적이지 않음
         끔: 언제든 지면에 충돌할 수 있음
-menu-tacview-export = 내보내기
-    .facts =
-        각 비행을 Tacview 기록(.acmi)으로 저장
-        게임의 파일 폴더 안 tacview 아래
 menu-tacview-real-time = 실시간 텔레메트리
     .facts =
         비행 중 Tacview로 비행 정보 전송

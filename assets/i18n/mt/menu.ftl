@@ -452,10 +452,6 @@ menu-crash-protection = Protezzjoni mill-ħabtiet
         Titla' awtomatikament qrib l-art (gear mgħolli)
         Il-kuntatt mal-art u l-kolliżjonijiet mhumiex fatali
         Off: l-art dejjem tista' tintlaqat
-menu-tacview-export = Esporta
-    .facts =
-        Jaħżen kull titjira bħala reġistrazzjoni Tacview (.acmi)
-        Fil-folder tal-logħba għall-fajls tiegħek, taħt tacview
 menu-tacview-real-time = Telemetrija fil-ħin reali
     .facts =
         Jibgħat it-titjira lil Tacview waqt li int tittajjar

@@ -452,10 +452,6 @@ menu-crash-protection = Proteksi tabrakan
         Menarik naik otomatis di dekat tanah (roda pendarat naik)
         Menyentuh tanah dan bertabrakan tidak fatal
         Nonaktif: tanah selalu bisa tertabrak
-menu-tacview-export = Ekspor
-    .facts =
-        Menyimpan setiap penerbangan sebagai rekaman Tacview (.acmi)
-        Di folder file game Anda, di bawah tacview
 menu-tacview-real-time = Telemetri real-time
     .facts =
         Mengirim penerbangan ke Tacview selama Anda terbang

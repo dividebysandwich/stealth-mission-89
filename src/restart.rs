@@ -24,7 +24,8 @@ impl Plugin for RestartPlugin {
             .init_resource::<RestartRequest>()
             .add_systems(
                 OnEnter(AppState::Flight),
-                (enter_restart.before(SetupSet::Mission), keep_start.after(SetupSet::Spawn)),
+                (enter_restart.before(SetupSet::Mission), keep_start.after(SetupSet::Spawn))
+                    .run_if(crate::recordings::not_playing),
             )
             .add_systems(Update, restart_in_flight.run_if(in_state(AppState::Flight)));
     }

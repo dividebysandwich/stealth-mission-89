@@ -15,7 +15,10 @@ impl Plugin for FreeCamPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             OnEnter(AppState::Flight),
-            spawn.in_set(SetupSet::Spawn).run_if(|s: Res<MissionSetup>| s.freecam),
+            spawn
+                .in_set(SetupSet::Spawn)
+                .run_if(|s: Res<MissionSetup>| s.freecam)
+                .run_if(crate::recordings::not_playing),
         )
         .add_systems(Update, fly.run_if(in_state(AppState::Flight)));
     }

@@ -452,10 +452,6 @@ menu-crash-protection = 防撞保护
         在近地面时自动拉起（起落架收起）
         触地和碰撞不会致命
         关闭：始终可能撞地
-menu-tacview-export = 导出
-    .facts =
-        将每次飞行保存为 Tacview 记录（.acmi）
-        保存在游戏的用户文件夹中，tacview 子目录下
 menu-tacview-real-time = 实时遥测
     .facts =
         飞行时将飞行数据发送给 Tacview

@@ -452,10 +452,6 @@ menu-crash-protection = Ochrana před nárazem
         U země automaticky přejde do stoupání (podvozek zasunut)
         Dotyk se zemí a srážky nejsou smrtelné
         Vypnuto: do země lze vždy narazit
-menu-tacview-export = Export
-    .facts =
-        Uloží každý let jako záznam Tacview (.acmi)
-        Ve složce hry pro vaše soubory, v podsložce tacview
 menu-tacview-real-time = Telemetrie v reálném čase
     .facts =
         Posílá let do Tacview, zatímco letíte

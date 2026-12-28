@@ -71,6 +71,12 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | radio (remake, multiplayer): hold to talk to every player | CapsLock |
 | | voice order (remake, not in the browser): held, say a radio call or a cockpit command instead of picking it or pressing its key; set up in OPTIONS > SOUND | U |
 | | record an animated GIF (remake, also in the menus): start / stop; size and frame rate in OPTIONS > GAME, saved in your Pictures folder | F12 |
+| Recordings | pause (fixed keys, as all of this group) | Space |
+| | 10 seconds back / on, start / end | Left / Right, Home / End |
+| | faster / slower | Up / Down |
+| | previous / next aircraft | Page Up / Page Down |
+| | follow the aircraft / fly freely (W A S D Q E) | C |
+| | bring the bar back, then the menu | Esc |
 | Livery editor | mirror on / off (fixed keys, as all of this group) | M |
 | | smaller / larger brush | `[` / `]` |
 | | undo / redo | Ctrl Z / Ctrl Y |

@@ -452,10 +452,6 @@ menu-crash-protection = Crashbeveiliging
         Trekt automatisch op vlak bij de grond (landingsgestel ingetrokken)
         Contact met de grond en botsingen zijn niet dodelijk
         Uit: de grond kan altijd worden geraakt
-menu-tacview-export = Exporteren
-    .facts =
-        Slaat elke vlucht op als Tacview-opname (.acmi)
-        In de spelmap voor je bestanden, onder tacview
 menu-tacview-real-time = Realtime telemetrie
     .facts =
         Stuurt de vlucht naar Tacview terwijl je vliegt

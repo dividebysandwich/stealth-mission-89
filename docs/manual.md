@@ -162,8 +162,7 @@ On the debrief, Enter or A continues when no button is lit.
 | **CAREER** | A pilot's record over tours of duty of twelve sorties, with promotions, medals and a pilot who can be killed or captured (chapter 8.4). |
 | **DYNAMIC CAMPAIGN** | A whole theater at war, running on in real time: missions from a board, armour columns and helicopter insertions taking ground, an enemy that strikes back (chapter 9). |
 | **MULTIPLAYER** | The dynamic campaign together with up to 64 pilots: join a server or host one (chapter 11). |
-| **LIVERY EDITOR** | Paint your own aircraft: camouflage, numbers and insignia (chapter 1.2a). |
-| **REFERENCE** | Every unit of both sides in a list, with buttons to show only one type (aircraft, helicopters, ground vehicles, air defense, drones, missiles, ships) or one side, and the chosen unit's 3D model: drag it with the mouse to turn it, scroll to zoom (in VR the controller's trigger and thumbstick). |
+| **TOOLS** | **LIVERY EDITOR**: paint your own aircraft with camouflage, numbers and insignia (chapter 1.2a). **RECORDINGS**: watch your flights again (chapter 8.3; not in the browser version). **REFERENCE**: every unit of both sides in a list, with buttons to show only one type (aircraft, helicopters, ground vehicles, air defense, drones, missiles, ships) or one side, and the chosen unit's 3D model: drag it with the mouse to turn it, scroll to zoom (in VR the controller's trigger and thumbstick). |
 | **OPTIONS** | Your own settings for every game: game, graphics, sound, controls (1.3). |
 | **QUIT** | Back to the desktop, after asking. (In the browser version: DOWNLOAD and DISCORD instead.) |
 
@@ -225,7 +224,7 @@ The choice is kept for each aircraft. The enemy's aircraft wear the paint and ma
 nation, and the ground units of both sides a camouflage that fits the theater and era.
 
 **EDIT** opens the **livery editor** with a copy of the livery you wear; the game's own are never changed.
-*LIVERY EDITOR* in the main menu opens it, too. The list at the top changes to another aircraft, *START
+*LIVERY EDITOR* under TOOLS in the main menu opens it, too. The list at the top changes to another aircraft, *START
 FROM* begins again from another livery. The left mouse button paints straight on the aircraft, the
 right button turns it, the wheel zooms and the middle button moves it; *Left*, *Right*, *Top*,
 *Underside*, *Front* and *Back* look at it from that side.
@@ -270,7 +269,7 @@ stay as they are.
 
 | Tab | Settings |
 |---|---|
-| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *Other players' own liveries* (multiplayer, chapter 1.2a). *VR cockpit size*. *Tacview* export and real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
+| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *Other players' own liveries* (multiplayer, chapter 1.2a). *VR cockpit size*. *Record every flight* (on by default) and *Tacview* real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. The spoken ATC's voices, the coop radio's microphone and the *Voice orders* (4.7b). |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
@@ -2293,7 +2292,7 @@ back a page; on the first page they close the menu.
 
 | Page | Entries |
 |---|---|
-| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model and Tacview are set in the main menu. |
+| Game | *HUD*, *Avionics*, *Auto trim*, *Keep time acceleration*, *Tooltips*, *Cockpit size* (VR only, 70-150 %: the size of the cockpit and the world in the VR headset). The flight model, the recordings and Tacview are set in the main menu. |
 | Graphics | *Shaders*, *Shadows*, *Point lights*, *Time of day*, *Anti-aliasing*, *Sun and moon* (with the classic time of day), *Auto scenery detail* (in VR), *Scenery distance* and *City-light distance* (7–30 km, left / right or the < > arrows). |
 | Effects | The effect switches of OPTIONS > GRAPHICS: shake, flashes, barrage, night lighting, NVG, snow, mist, cloud shadows, sunbeams, vapour, night sky; VGA colours, scanlines and pixelize. |
 | Display | *Fullscreen*, *Vertical sync* and *Frame rate limit* (desktop, not in VR). |
@@ -3554,13 +3553,31 @@ up. Drag to pan, wheel to zoom; *RESULTS* goes back.
 **Fly again.** After a single mission (not a career sortie), *FLY AGAIN* (or **R**) flies the same
 mission again from its start, with the same route, stores and aircraft.
 
-**Tacview.** With *Tacview export* checked in OPTIONS > GAME, every flight is also saved as a Tacview
-recording (`.acmi`) in the game's folder for your files under `tacview` (on Windows
-`Documents\My Games\Stealth Mission 89\tacview`, on Linux `~/.local/share/stealth-mission-89/tacview`;
-Appendix B):
-your aircraft, the enemy aircraft and missiles, the radar sites and airfields. The theater is laid
-on the globe around one of its real airbases at the game's scale, so the rest of it lies only
-roughly where the real places are.
+**Recordings.** Every flight is recorded while you fly it, in single missions, careers, campaigns and
+online, unless you uncheck *Record every flight* in OPTIONS > GAME. The files are in the `tacview` folder
+with your files (on Windows `Documents\My Games\Stealth Mission 89\tacview`, on Linux
+`~/.local/share/stealth-mission-89/tacview`; Appendix B), named after the theater, the kind of game and
+when the flight began, such as `central-europe_campaign_2026-12-28_14-57-03.acmi`. They are never
+deleted by themselves: TOOLS > RECORDINGS shows how much room they take.
+
+**Watching them.** TOOLS > RECORDINGS in the main menu lists them, the newest first. *PLAY* shows the flight
+again in the game's world, on the monitor only, not in VR. The bar at the bottom of the screen has:
+
+| Control | What it does | Key |
+|---|---|---|
+| Time bar | Click or drag to go to any time. The marks are losses: blue for friends, amber for enemies. | Left / Right: 10 seconds, Home / End |
+| Play / pause | | Space |
+| Speed | From a quarter of real time to 16 times | Up / Down |
+| Arrows | The previous or next aircraft for the camera to go with; drag with the mouse to look around it, scroll to zoom | Page Up / Page Down |
+| *Free camera* | Fly the camera yourself with W A S D, Q and E | C |
+| *HIDE* | Takes the bar away for a clear picture | Esc brings it back |
+
+With the bar shown, **Esc** opens the menu, with the options and *BACK TO RECORDINGS*.
+
+**Tacview.** The recordings are Tacview files (`.acmi`): Tacview opens them too, with your aircraft, the
+others in the air, the missiles, the radar sites and airfields. The theater is laid on the globe around
+one of its real airbases at the game's scale, so the rest of it lies only roughly where the real places
+are. Recordings saved by earlier versions of the game play as well, with fewer details.
 
 **Tacview real-time telemetry.** With it checked, the game hosts a Tacview session while you
 fly: in Tacview choose *Record > Real-Time Telemetry*, address `127.0.0.1`, port `42674`, no
@@ -7100,7 +7117,7 @@ The game keeps everything it writes for you in one folder:
 | Linux, Steam Deck, Steam Frame | `~/.local/share/stealth-mission-89` |
 
 In it: `saves` (single missions saved in flight), `pilots` (career), `campaigns` (dynamic
-campaigns, and `pilots.roster.json`, every pilot's scores over all of them), `config` (your options and key bindings), `voices` and `speech` (the downloaded voices and speech model) and `tacview` (Tacview recordings). Copy the
+campaigns, and `pilots.roster.json`, every pilot's scores over all of them), `config` (your options and key bindings), `voices` and `speech` (the downloaded voices and speech model) and `tacview` (the recordings of your flights). Copy the
 folder to keep your progress or to take it to another computer. With Steam Cloud, the saves,
 pilots and campaigns follow you from one computer to another, also between Windows, macOS and
 Linux; your options and bindings stay on each computer.

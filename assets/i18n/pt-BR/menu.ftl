@@ -452,10 +452,6 @@ menu-crash-protection = Proteção contra colisão
         Arremete automaticamente perto do solo (trem recolhido)
         Contato com o solo e colisões não são fatais
         Desligada: o solo sempre pode ser atingido
-menu-tacview-export = Exportar
-    .facts =
-        Salva cada voo como gravação do Tacview (.acmi)
-        Na pasta do jogo para seus arquivos, em tacview
 menu-tacview-real-time = Telemetria em tempo real
     .facts =
         Envia o voo ao Tacview enquanto você voa

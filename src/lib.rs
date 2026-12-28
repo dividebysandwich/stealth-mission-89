@@ -152,6 +152,7 @@ mod radio_text;
 mod rafale;
 mod recon;
 mod recorder;
+mod recordings;
 mod reference;
 mod render_scale;
 mod restart;
@@ -470,6 +471,7 @@ pub fn run() {
             recon::ReconPlugin,
             tacview_real_time::TacviewRealTimePlugin,
         ))
+        .add_plugins(recordings::RecordingsPlugin)
         .add_plugins(f117::F117Plugin)
         .add_plugins(livery::LiveryPlugin)
         .add_plugins(birds::BirdsPlugin)

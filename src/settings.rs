@@ -118,8 +118,9 @@ pub struct Settings {
     /// Rolling hills and highlands on the ground; the classic flat ground with
     /// `--classic-terrain` (`stealth_sim::SimOptions::classic_terrain`).
     pub realistic_terrain: bool,
-    /// `--tacview`: the flight is saved as a Tacview ACMI file when it ends.
-    pub tacview: bool,
+    /// Every flight is recorded as an ACMI file (`recordings::record`); off with
+    /// `--no-recording` (`--tacview`: on whatever the options say).
+    pub auto_record: bool,
     /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
     /// and campaign missions).
     pub wingmen: u8,
@@ -606,7 +607,7 @@ impl Settings {
             realistic_guidance: !has("--classic-guidance"),
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
-            tacview: has("--tacview"),
+            auto_record: has("--tacview") || !has("--no-recording"),
             wingmen: get(&a, "--wingmen")
                 .and_then(|n| n.parse::<u8>().ok())
                 .unwrap_or(has("--wingman") as u8)

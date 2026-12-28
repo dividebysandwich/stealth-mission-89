@@ -118,6 +118,8 @@ pub struct PilotSnap {
     pub id: u8,
     pub view: PlayerView,
     pub aircraft: crate::aircraft::AircraftKind,
+    /// The gear is down.
+    pub gear: bool,
     pub missiles: Vec<(u8, Projectile)>,
     pub cms: [Countermeasure; 4],
 }
@@ -149,6 +151,51 @@ pub struct Telemetry {
     pub throttle: f32,
     pub afterburner: f32,
     pub gear_down: bool,
+}
+
+/// The player's aircraft exactly (`Sample` has it in whole world units and feet, too coarse to
+/// play back smoothly).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    /// World units east and north, true altitude (ft).
+    pub at: [f64; 3],
+    /// Roll, pitch and heading (degrees).
+    pub angles: [f64; 3],
+}
+
+impl Pose {
+    /// The pose `k` of the way from `self` on to `to` (past it over 1), the angles the short way.
+    fn towards(&self, to: &Pose, k: f64) -> Pose {
+        let turn = |a: f64, b: f64| a + ((b - a + 540.0).rem_euclid(360.0) - 180.0) * k;
+        Pose {
+            at: std::array::from_fn(|i| self.at[i] + (to.at[i] - self.at[i]) * k),
+            angles: std::array::from_fn(|i| turn(self.angles[i], to.angles[i])),
+        }
+    }
+}
+
+/// The last two poses given, to have the pose at a sample's own instant: the aircraft flies in
+/// the picture's frames, which come up to one of them after the simulation's.
+#[derive(Debug, Clone, Default)]
+struct Track {
+    before: Option<(f64, Pose)>,
+    last: Option<(f64, Pose)>,
+}
+
+impl Track {
+    /// Takes the pose of `at` seconds and gives the one of `wanted`, a little before.
+    fn pose(&mut self, at: f64, pose: Pose, wanted: f64) -> Pose {
+        if self.last.is_none_or(|(t, _)| (at - t).abs() > 1e-3) {
+            self.before = self.last;
+        }
+        self.last = Some((at, pose));
+        match self.before {
+            Some((t, old)) if (0.0..0.5).contains(&(at - t)) && wanted <= at => {
+                old.towards(&pose, ((wanted - t) / (at - t)).max(-1.0))
+            }
+            _ => pose,
+        }
+    }
 }
 
 /// What Tacview shows of an event (only kept for the flight being flown).
@@ -266,6 +313,15 @@ pub struct FlightRecord {
     /// The player's state for the next sample (set by the caller before each).
     #[serde(skip)]
     pub telemetry: Telemetry,
+    /// The player's exact pose now, and how long (s) after the step about to be sampled that is
+    /// (set by the caller before each sample).
+    #[serde(skip)]
+    pub pose: Option<(Pose, f64)>,
+    #[serde(skip)]
+    track: Track,
+    /// The exact poses by frame.
+    #[serde(skip)]
+    pub poses: Vec<(u32, Pose)>,
     /// Pilot names by id (multiplayer; set by the caller).
     #[serde(skip)]
     pub names: HashMap<u8, String>,
@@ -305,6 +361,12 @@ impl FlightRecord {
         self.samples.last().map_or(0, |s| s.frame)
     }
 
+    /// The player's exact pose at `frame`, if known.
+    pub fn exact(&self, frame: u32) -> Option<&Pose> {
+        let i = self.poses.binary_search_by_key(&frame, |p| p.0).ok()?;
+        Some(&self.poses[i].1)
+    }
+
     /// The sample at or just before `frame`.
     pub fn at(&self, frame: u32) -> Option<&Sample> {
         let i = self.samples.partition_point(|s| s.frame <= frame);
@@ -318,6 +380,14 @@ impl FlightRecord {
     fn mark(&mut self, kind: MarkKind) {
         let (x, y) = self.here();
         self.marks.push(Mark { frame: self.frame, x, y, kind });
+    }
+
+    /// Frames that went by without a sample (a coop client is sent every second one): the next
+    /// sample comes after them.
+    pub fn skip(&mut self, frames: u32) {
+        if !self.samples.is_empty() {
+            self.frame += frames;
+        }
     }
 
     /// Records the state after a sim step (call once per step, after its events).
@@ -369,6 +439,10 @@ impl FlightRecord {
             margin,
             site,
         });
+        if let Some((pose, late)) = self.pose.take() {
+            let now = self.frame as f64 / FS as f64;
+            self.poses.push((self.frame, self.track.pose(now + late, pose, now)));
+        }
         let n = sim.ground_unit_count();
         self.open.resize(n, None);
         for i in 0..n {
@@ -387,7 +461,7 @@ impl FlightRecord {
             }
         }
         self.pilot = sim.active_pilot();
-        if self.frame.is_multiple_of(CONTACT_EVERY) {
+        if self.contacts.last().is_none_or(|c| self.frame >= c.frame + CONTACT_EVERY) {
             let c = self.contacts(sim);
             self.contacts.push(c);
         }
@@ -457,6 +531,7 @@ impl FlightRecord {
                 id: p.id,
                 view: p.view,
                 aircraft: crate::aircraft::AircraftKind::of_remote(&p),
+                gear: !p.gear_up || p.on_ground,
                 missiles: p.missiles.clone(),
                 cms: p.cms,
             })
@@ -594,6 +669,33 @@ impl FlightRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An aircraft in steady flight is recorded where it was at each sample's instant, however
+    /// long after it the picture's frame came.
+    #[test]
+    fn poses_are_the_samples_own() {
+        let mut track = Track::default();
+        let pose = |t: f64| Pose { at: [t * 500.0, 0.0, 1000.0], angles: [0.0, 0.0, t * 90.0] };
+        for (k, late) in [0.0, 0.012, 0.003, 0.016, 0.0, 0.008].into_iter().enumerate().skip(1) {
+            let now = k as f64 / FS as f64;
+            let p = track.pose(now + late, pose(now + late), now);
+            if k > 1 {
+                assert!((p.at[0] - now * 500.0).abs() < 1e-6, "{k}: {p:?}");
+                assert!((p.angles[2] - now * 90.0).abs() < 1e-6, "{k}: {p:?}");
+            }
+        }
+        // Two steps in one frame of the picture: the first of them further back.
+        let mut track = Track::default();
+        track.pose(1.0, pose(1.0), 1.0);
+        let a = track.pose(1.2, pose(1.2), 1.2 - 1.0 / 15.0);
+        let b = track.pose(1.2, pose(1.2), 1.2);
+        assert!((a.at[0] - (1.2 - 1.0 / 15.0) * 500.0).abs() < 1e-6);
+        assert!((b.at[0] - 600.0).abs() < 1e-6);
+        // Across north.
+        let p = Pose { at: [0.0; 3], angles: [0.0, 0.0, 359.0] };
+        let q = Pose { at: [0.0; 3], angles: [0.0, 0.0, 1.0] };
+        assert_eq!(p.towards(&q, 0.5).angles[2], 360.0);
+    }
 
     #[test]
     fn spans_and_exposure() {

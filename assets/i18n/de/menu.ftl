@@ -452,10 +452,6 @@ menu-crash-protection = Absturzschutz
         Zieht in Bodennähe automatisch hoch (Fahrwerk eingefahren)
         Bodenberührung und Kollisionen sind nicht tödlich
         Aus: Der Boden kann immer getroffen werden
-menu-tacview-export = Export
-    .facts =
-        Speichert jeden Flug als Tacview-Aufzeichnung (.acmi)
-        Im Ordner des Spiels für Ihre Dateien, unter tacview
 menu-tacview-real-time = Echtzeit-Telemetrie
     .facts =
         Sendet den Flug während des Fliegens an Tacview

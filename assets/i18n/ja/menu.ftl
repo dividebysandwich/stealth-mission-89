@@ -452,10 +452,6 @@ menu-crash-protection = クラッシュ防止
         地面の近くで自動的に引き起こします（ギアアップ時）
         接地や衝突で致命傷にならない
         オフ：地面に激突することがあります
-menu-tacview-export = エクスポート
-    .facts =
-        各飛行を Tacview 記録（.acmi）として保存
-        ゲームのファイル用フォルダ内の tacview
 menu-tacview-real-time = リアルタイムテレメトリ
     .facts =
         飛行中に Tacview へ飛行データを送信

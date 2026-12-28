@@ -452,10 +452,6 @@ menu-crash-protection = Ochrana pred nárazom
         Pri zemi automaticky vyberie (podvozok zasunutý)
         Dotyk so zemou a zrážky nie sú smrteľné
         Vyp: do zeme sa dá vždy naraziť
-menu-tacview-export = Export
-    .facts =
-        Uloží každý let ako záznam Tacview (.acmi)
-        V priečinku hry pre vaše súbory, pod tacview
 menu-tacview-real-time = Telemetria v reálnom čase
     .facts =
         Posiela let do Tacview počas pilotovania

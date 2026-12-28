@@ -452,10 +452,6 @@ menu-crash-protection = Törmäyssuoja
         Nostaa koneen automaattisesti lähellä maata (teline sisällä)
         Maakosketus ja törmäykset eivät ole kohtalokkaita
         Pois: maahan voi aina osua
-menu-tacview-export = Vienti
-    .facts =
-        Tallentaa jokaisen lennon Tacview-tallenteeksi (.acmi)
-        Pelin tiedostokansiossa, kansiossa tacview
 menu-tacview-real-time = Reaaliaikainen telemetria
     .facts =
         Lähettää lennon Tacviewiin lentäessäsi

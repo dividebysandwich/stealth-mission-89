@@ -71,9 +71,10 @@ impl Plugin for TrailsPlugin {
             )
             .add_systems(
                 Update,
-                scene_contrails
-                    .run_if(resource_exists::<crate::palette::Palette>)
-                    .run_if(in_state(AppState::Menu)),
+                scene_contrails.run_if(resource_exists::<crate::palette::Palette>).run_if(
+                    in_state(AppState::Menu)
+                        .or_else(resource_exists::<crate::recordings::Playback>),
+                ),
             );
     }
 }
@@ -284,7 +285,7 @@ const SCENE_CONTRAIL: Style = Style {
     fade_in: 0.3,
 };
 
-/// The contrails of the menu scene's aircraft that have `Contrails`.
+/// The contrails of the menu scene's (or a recording's) aircraft that have `Contrails`.
 #[allow(clippy::too_many_arguments)]
 fn scene_contrails(
     mut commands: Commands,

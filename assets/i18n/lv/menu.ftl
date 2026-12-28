@@ -452,10 +452,6 @@ menu-crash-protection = Aizsardzība pret avārijām
         Automātiski paceļas tuvu zemei (šasija ievilkta)
         Saskare ar zemi un sadursmes nav letālas
         Izslēgta: zemei vienmēr var trāpīt
-menu-tacview-export = Eksports
-    .facts =
-        Saglabā katru lidojumu kā Tacview ierakstu (.acmi)
-        Spēles mapē jūsu failiem, apakšmapē tacview
 menu-tacview-real-time = Telemetrija reāllaikā
     .facts =
         Sūta lidojumu uz Tacview, kamēr lidojat

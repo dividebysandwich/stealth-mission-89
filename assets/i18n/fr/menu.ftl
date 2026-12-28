@@ -452,10 +452,6 @@ menu-crash-protection = Protection anti-crash
         Redresse automatiquement près du sol (train rentré)
         Les contacts avec le sol et les collisions ne sont pas fatals
         Désactivée : le sol peut toujours être percuté
-menu-tacview-export = Export
-    .facts =
-        Enregistre chaque vol au format Tacview (.acmi)
-        Dans le dossier du jeu pour vos fichiers, sous tacview
 menu-tacview-real-time = Télémétrie en temps réel
     .facts =
         Envoie le vol à Tacview pendant que vous volez
