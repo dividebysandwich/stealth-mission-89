@@ -417,6 +417,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (settings.head_tracking, "--head-tracking"),
         (settings.apron_start, "--apron-start"),
         (settings.cold_start, "--cold-start"),
+        (crate::fullscreen::hidden(), "--window-hidden"),
     ] {
         if on {
             cmd.arg(flag);

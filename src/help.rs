@@ -127,6 +127,10 @@ Multiplayer
                                (--dedicated --help lists its options)
 
 Testing and screenshots
+  --window-hidden              run without showing a window or making a sound, for tests in the
+                               background (at 1920x1080 unless --window-size is given, never
+                               fullscreen): --script flies it and --screenshot shows it; the
+                               mouse and the keyboard don't reach it
   --script <steps>             replay timed actions, e.g. \"0:ThrottleMax,7:pitch=0.35,14:Gear\"
                                (SaveMission: save the flight as the menu's SAVE MISSION;
                                LoadMission: open the list of saves as its LOAD MISSION)
@@ -148,7 +152,8 @@ Testing and screenshots
                                (.mp4/.mkv H.264, .webm VP9, name_%05d.png frames)
     --menu-video-seconds <s>   its length (default 30)
     --menu-video-fps <n>       its frame rate (default 30)
-  --screenshot <file.png>      save a screenshot and exit
+  --screenshot <file.png>      save a screenshot and exit (the MFD panels' screens beside it,
+                               <file>_mfd1.png)
     --shot-frames <n>          after n frames (default 90)
     --shot-time <s>            after s seconds of flight
     --shots <s,s,..>           several, at these flight times

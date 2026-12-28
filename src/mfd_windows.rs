@@ -11,7 +11,7 @@
 use bevy::camera::RenderTarget;
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
-use bevy::window::{Monitor, MonitorSelection, PresentMode, WindowMode, WindowRef};
+use bevy::window::{Monitor, MonitorSelection, PresentMode, WindowMode, WindowPosition, WindowRef};
 use serde::{Deserialize, Serialize};
 
 use crate::cockpit3d::physical::{ExternalScreens, SLOTS};
@@ -134,9 +134,9 @@ impl Plugin for MfdWindowsPlugin {
     }
 }
 
-/// A panel's window, on that monitor.
+/// A panel's window (MFD1's is 0), on that monitor.
 #[derive(Component)]
-struct PanelWindow(usize, Entity);
+pub struct PanelWindow(pub usize, Entity);
 
 /// The camera, pictures and label drawn in a panel's window (gone with it).
 #[derive(Component)]
@@ -161,6 +161,25 @@ struct Edge(u8);
 /// The outline's width (window pixels) and colour.
 const EDGE: f32 = 4.0;
 const EDGE_COLOUR: Color = Color::srgb(1.0, 0.75, 0.1);
+
+/// A window filling a monitor: fullscreen, or with `--window-hidden` only of its size (see
+/// `fullscreen::mode`).
+fn filling(entity: Entity, monitor: &Monitor) -> Window {
+    if crate::fullscreen::hidden() {
+        let size = monitor.physical_size().as_dvec2() / monitor.scale_factor;
+        Window {
+            position: WindowPosition::At(monitor.physical_position),
+            resolution: size.round().as_uvec2().into(),
+            visible: false,
+            ..default()
+        }
+    } else {
+        Window {
+            mode: WindowMode::BorderlessFullscreen(MonitorSelection::Entity(entity)),
+            ..default()
+        }
+    }
+}
 
 /// Opens and closes the panels' windows as their monitors are chosen and plugged in. A window
 /// the player closes stays closed until the choices change.
@@ -205,20 +224,19 @@ fn manage(
             }
         }
         opened[k] = None;
-        let Some(monitor) = want else { continue };
+        let Some((entity, monitor)) = want.and_then(|e| monitors.get(e).ok()) else { continue };
         let win = commands
             .spawn((
                 Window {
                     title: format!("Stealth Mission 89 - MFD{}", k + 1),
                     name: Some("stealth-mission-89-mfd".into()),
-                    mode: WindowMode::BorderlessFullscreen(MonitorSelection::Entity(monitor)),
                     // Never waits for the panel's refresh (the main window keeps its pace).
                     present_mode: PresentMode::AutoNoVsync,
                     decorations: false,
                     focused: false,
-                    ..default()
+                    ..filling(entity, monitor)
                 },
-                PanelWindow(k, monitor),
+                PanelWindow(k, entity),
             ))
             .id();
         opened[k] = Some(win);

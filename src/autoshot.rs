@@ -1,11 +1,13 @@
 //! `--screenshot <file.png> [--shot-frames N | --shot-time S]`: save a screenshot after N frames
 //! (or once the aircraft's flight time reaches S seconds) and exit. Used for automated visual
-//! checks. A `Screenshot` step in a `--script` takes it at that moment instead.
+//! checks. A `Screenshot` step in a `--script` takes it at that moment instead. The MFD panels'
+//! windows (`mfd_windows`) are saved beside it, `<file>_mfd1.png`.
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 
 use crate::flight::{Aircraft, Player};
+use crate::mfd_windows::PanelWindow;
 
 pub struct AutoShotPlugin {
     pub path: String,
@@ -52,11 +54,23 @@ impl Plugin for AutoShotPlugin {
     }
 }
 
+/// Saves the pictures of the game's window (at `path`) and the MFD panels'.
+fn save(commands: &mut Commands, path: &str, panels: &Query<(Entity, &PanelWindow)>) {
+    commands.spawn(Screenshot::primary_window()).observe(save_to_disk(path.to_owned()));
+    let stem = path.trim_end_matches(".png");
+    for (window, panel) in panels {
+        commands
+            .spawn(Screenshot::window(window))
+            .observe(save_to_disk(format!("{stem}_mfd{}.png", panel.0 + 1)));
+    }
+}
+
 fn shoot(
     mut commands: Commands,
     mut shot: ResMut<AutoShot>,
     mut frame: Local<u32>,
     aircraft: Query<&Aircraft, With<Player>>,
+    panels: Query<(Entity, &PanelWindow)>,
     request: Res<ShotRequest>,
     mut exit: MessageWriter<AppExit>,
     state: Res<State<crate::settings::AppState>>,
@@ -73,7 +87,7 @@ fn shoot(
         };
     match shot.taken {
         None if due => {
-            commands.spawn(Screenshot::primary_window()).observe(save_to_disk(shot.path.clone()));
+            save(&mut commands, &shot.path, &panels);
             shot.taken = Some(*frame);
         }
         Some(t) if *frame > t + 10 => {
@@ -97,6 +111,7 @@ fn shoot_series(
     mut s: ResMut<Series>,
     mut frame: Local<u32>,
     aircraft: Query<&Aircraft, With<Player>>,
+    panels: Query<(Entity, &PanelWindow)>,
     mut exit: MessageWriter<AppExit>,
 ) {
     *frame += 1;
@@ -109,9 +124,7 @@ fn shoot_series(
     let Ok(a) = aircraft.single() else { return };
     if a.time >= s.times[s.next] {
         let stem = s.path.trim_end_matches(".png");
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(format!("{stem}_{:02}.png", s.next + 1)));
+        save(&mut commands, &format!("{stem}_{:02}.png", s.next + 1), &panels);
         s.next += 1;
         if s.next == s.times.len() {
             s.done_frame = Some(*frame);
