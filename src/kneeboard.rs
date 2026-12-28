@@ -658,12 +658,17 @@ fn draw(
     settings: Res<Settings>,
     (orders, list): (Res<crate::mfd::MissionOrders>, Res<crate::flight::checklist::StartChecklist>),
     loadout: Option<Res<crate::loadout::PlannedLoadout>>,
-    mut ticked: Local<[Option<TickedPhoto>; 2]>,
+    mut last: Local<([Option<TickedPhoto>; 2], (usize, usize))>,
 ) {
     kb.timer += time.delta_secs();
+    // The checklist's own timer runs every frame: only a step done redraws the board.
+    let steps = (list.lines.len(), list.progress);
+    let (ticked, listed) = &mut *last;
+    let step_done = *listed != steps;
+    *listed = steps;
     if recon.is_changed()
         || orders.is_changed()
-        || list.is_changed()
+        || step_done
         || loadout.as_ref().is_some_and(|l| l.is_changed())
     {
         kb.dirty = true;

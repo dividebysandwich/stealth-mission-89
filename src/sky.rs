@@ -484,7 +484,18 @@ fn update_sky(
     let shade = weather.map_or(0.0, |w| w.world_shade) as f64;
     // Alt-N's jump to the target palette wins.
     let palette = palette.filter(|_| !tod.frozen);
-    sky.at(hours, phase, shade, palette.map(|p| p.into_inner()));
+    // The palette counts as changed only when a colour did (once in a while at dusk and dawn):
+    // every change draws all the cockpit's canvases again.
+    match palette {
+        Some(mut p) => {
+            let before = p.active.colors.clone();
+            sky.at(hours, phase, shade, Some(p.bypass_change_detection()));
+            if p.active.colors != before {
+                p.set_changed();
+            }
+        }
+        None => sky.at(hours, phase, shade, None),
+    }
     if let Some(mut c) = combat.filter(|c| c.sim.campaign().is_none()) {
         let light = sky.visual_light();
         c.sim.set_visual_light(Some(light));
