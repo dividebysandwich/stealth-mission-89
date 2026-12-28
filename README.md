@@ -255,7 +255,8 @@ and your clicks don't end up in the test. It draws at 1920x1080 unless `--window
 never in fullscreen. The mouse and the keyboard don't reach it and a capture of the screen doesn't
 show it: such a test uses `--script` (or messages posted to the window) and `--screenshot`, which
 saves the MFD panels' screens too (`test_mfd1.png`). Wayland can't hide a window: there test runs
-can use a private headless compositor (such as sway).
+can use a private headless compositor (such as sway). Joysticks and gamepads still reach
+a hidden game: leave them alone, or unplug them, while a test flies.
 
 `--script` replays timed actions, `--log-flight` / `--log-sim`
 print the state, `--time-scale` speeds runs up, and `--diag --novsync` shows the frame rate.
