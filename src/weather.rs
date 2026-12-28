@@ -1192,9 +1192,10 @@ fn layered_clouds(
 pub enum CloudQuality {
     /// Low in VR, high on the screen.
     Auto,
-    /// Camera-facing puffs instead of the volumetric clouds (`billboard_clouds.rs`): the
-    /// Steam Frame's default.
+    /// Camera-facing puffs instead of the volumetric clouds (weather/billboard.rs): the
+    /// Android app's default.
     Billboard,
+    /// The Steam Frame's default.
     Low,
     Medium,
     High,
@@ -1205,7 +1206,13 @@ pub enum CloudQuality {
 
 impl Default for CloudQuality {
     fn default() -> Self {
-        if crate::effects::HEAVY_EFFECTS_OFF { CloudQuality::Billboard } else { CloudQuality::Auto }
+        if cfg!(target_os = "android") {
+            CloudQuality::Billboard
+        } else if crate::effects::HEAVY_EFFECTS_OFF {
+            CloudQuality::Low
+        } else {
+            CloudQuality::Auto
+        }
     }
 }
 

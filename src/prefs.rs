@@ -156,7 +156,8 @@ pub struct Prefs {
     pub language: Option<stealth_i18n::Language>,
     pub effects: crate::effects::Effects,
     /// 0: saved before the Steam Frame's default effects (`Effects::HEAVY_EFFECTS_OFF`), 1:
-    /// after, 2: after its default billboard clouds, 3: after its reflections were turned on.
+    /// after, 2: after its default billboard clouds, 3: after its reflections were turned on, 4: after
+    /// its default became low volumetric clouds.
     #[serde(default)]
     pub effects_version: u32,
     pub gif_scale: u8,
@@ -172,7 +173,7 @@ pub struct Prefs {
 }
 
 const VR_SCALE_VERSION: u32 = 2;
-const EFFECTS_VERSION: u32 = 3;
+const EFFECTS_VERSION: u32 = 4;
 
 impl Default for Prefs {
     fn default() -> Self {
@@ -315,12 +316,19 @@ impl Prefs {
             self.effects.cloud_shadows = false;
             self.effects.vapour = false;
         }
-        // The billboard clouds, the Steam Frame's own default since version 2.
+        // The Steam Frame's (and phones') own default clouds since version 2.
         if self.effects_version < 2
             && crate::effects::HEAVY_EFFECTS_OFF
             && self.cloud_quality == crate::weather::CloudQuality::Auto
         {
-            self.cloud_quality = crate::weather::CloudQuality::Billboard;
+            self.cloud_quality = Default::default();
+        }
+        // The Steam Frame's billboard clouds, its default in versions 2 and 3: low volumetric.
+        if (2..4).contains(&self.effects_version)
+            && self.cloud_quality == crate::weather::CloudQuality::Billboard
+            && crate::effects::HEAVY_EFFECTS_OFF
+        {
+            self.cloud_quality = Default::default();
         }
         // The reflections, on by default on the Steam Frame since version 3 (saved off as its
         // earlier default).

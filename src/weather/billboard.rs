@@ -1,4 +1,4 @@
-//! Billboard clouds (`CloudQuality::Billboard`, the Steam Frame's default): the cumulus and
+//! Billboard clouds (`CloudQuality::Billboard`, the Android app's default): the cumulus and
 //! cumulonimbus drawn as camera-facing puffs, two for each of a few spheres filling them, in one
 //! particle batch (particle.wgsl / gl/effects.glsl in cloud mode) instead of being ray-marched.
 //! The streamed clouds stay as they are (their shadows, fading and the whiteout use them); the
