@@ -2,8 +2,12 @@
 // colour words, haze, face shading, the background (sky bands, night sky, stratus beyond its
 // planes, lightning), clouds and smoke plumes, dot lights, the lighting options (local lights;
 // no sun shadows yet), FLIR, night vision. Both eyes in one pass (GL_OVR_multiview2; one view
-// with SINGLE). Compiled with VERTEX or FRAGMENT, and BACKGROUND, CLOUD (palette_material.rs
-// `KIND_CLOUD`) or DOT (dots.rs `dot_batch`) for those kinds; LIT for the lighting options.
+// with SINGLE). Compiled with VERTEX or FRAGMENT, a kind (render.rs `Kind`): BACKGROUND, CLOUD
+// (palette_material.rs `KIND_CLOUD`), DOT (dots.rs `dot_batch`), LIVERY, SOLID or SOLID and
+// PLAIN; and before this file a `const bool` for every effect (render.rs `FEATURES`: MODERN, LIT,
+// MIST, ...), true if it can show. What is off must be left out by the compiler, not skipped by
+// a uniform at run time: on the Steam Frame's GPU the size of the program alone is most of what
+// a pixel costs (skipping short branches is dearer than running them, so it runs them).
 
 layout(std140) uniform Globals {
     vec4 palette[256];
@@ -82,6 +86,22 @@ uniform uint u_flags;
 // The image's size in pixels, each eye's projection y scale, whether a dot batch carries a
 // colour per dot.
 uniform vec2 u_viewport;
+// Whether the program draws water: not the sky, the lamps, the clouds, the painted aircraft and
+// the `SOLID` surfaces, those without holes that are no water (render.rs `draw_world`). The
+// water's code is left out of theirs by the compiler: switched off by a flag it still made every
+// pixel of the ground dearer, and its `discard`s kept the GPU from skipping what is hidden.
+#if defined(SOLID) || defined(BACKGROUND) || defined(DOT) || defined(CLOUD) || defined(LIVERY)
+const bool WET = false;
+#else
+const bool WET = true;
+#endif
+// Whether the program draws walls with windows (WORD_WINDOWS) or glass (0x90, 0x91): not the
+// PLAIN surfaces, most of the ground, nor lamps, clouds and the sky.
+#if defined(PLAIN) || defined(DOT) || defined(CLOUD) || defined(BACKGROUND)
+const bool WALLS = false;
+#else
+const bool WALLS = true;
+#endif
 uniform float u_proj_y[2];
 uniform uint u_dot_colour;
 // The ocean (palette.wgsl `ocean_disp`, `ocean_deriv`, `ocean_mask`).
@@ -294,7 +314,7 @@ void main() {
     // onto their tile's plane, the key's order kept by a relative reversed-depth bias.
     vec3 local = a_position;
     float priority = 0.0;
-    if ((u_flags & FLAG_OCEAN) == 0u && (tag & (TAG_SMOKE | TAG_DOT_SPOT | 128u)) == 0u) {
+    if ((!WET || (u_flags & FLAG_OCEAN) == 0u) && (tag & (TAG_SMOKE | TAG_DOT_SPOT | 128u)) == 0u) {
         priority = float((tag >> PRIORITY_SHIFT) & PRIORITY_MASK);
         if ((tag & PROJECT_TILE) != 0u) {
             local.y = 0.0;
@@ -305,7 +325,7 @@ void main() {
     }
     vec4 world = a_model * vec4(local, 1.0);
     v_ocean = vec4(0.0);
-    if ((u_flags & FLAG_OCEAN) != 0u) {
+    if (WET && (u_flags & FLAG_OCEAN) != 0u) {
         world = ocean_vertex(a_position);
     }
 #ifdef LIVERY
@@ -458,6 +478,9 @@ bool nvg_px = false;
 
 // A recon camera's view (recon.rs), by its picture size: it sees by day and night alike.
 bool recon_view() {
+#ifndef SINGLE
+    return false;
+#endif
     return all(lessThan(abs(u_viewport - g.sky_night.zw), vec2(0.5)));
 }
 
@@ -584,7 +607,7 @@ vec3 lit_surface(vec3 rgb, vec3 world, vec3 n, vec3 dir, uint flags, float dark,
         vec3 moon_l = MOON_TINT * g.moon.w * max(dot(n, g.moon.xyz), 0.0);
         light += sun_l + moon_l;
         light = min(light / sun_moon(vec3(0.0, 1.0, 0.0)), vec3(SKY_LIGHT_MAX));
-    } else if (g.params.w != 0.0) {
+    } else if (MODERN) {
         light = sky_light(n);
     } else {
         light = vec3(1.0);
@@ -841,7 +864,7 @@ vec3 sun_colour(float h) {
 
 // Modern shaders, continuous time of day: the sun's glare over everything in its direction.
 vec3 sun_glare(vec3 dir) {
-    if (g.sky_sun.w == 0.0 || g.params.w == 0.0) {
+    if (g.sky_sun.w == 0.0 || !MODERN) {
         return vec3(0.0);
     }
     vec3 s = normalize(g.sky_sun.xyz);
@@ -927,7 +950,9 @@ vec3 star_field(vec3 nd, float stars, float px) {
     }
     float low = 1.0 - smoothstep(0.05, 0.5, nd.y);
     float h = hash2(vec2(col, row));
-    light *= max(1.0 + g.sky_fx.z * low * 0.7 * sin(g.dots.y * (7.0 + 9.0 * h) + h * 400.0), 0.0);
+    if (SKY_FX) {
+        light *= max(1.0 + g.sky_fx.z * low * 0.7 * sin(g.dots.y * (7.0 + 9.0 * h) + h * 400.0), 0.0);
+    }
     return light * smoothstep(0.0, 0.05, nd.y);
 }
 
@@ -1015,9 +1040,9 @@ vec3 night_sky(vec3 bg_in, vec3 nd, float px) {
     vec3 bg = moonlit_sky(bg_in, nd, m);
     float daylight = clamp(g.light_info.y, 0.0, 1.0);
     float stars = g.sky_moon.w;
-    if (stars > 0.0) {
+    if (STARS && stars > 0.0) {
         bg += star_field(nd, stars, px);
-        bg += (aurora(nd) + vec3(1.0, 0.95, 0.85) * meteor(nd, px)) * stars;
+        if (SKY_FX) { bg += (aurora(nd) + vec3(1.0, 0.95, 0.85) * meteor(nd, px)) * stars; }
     }
     vec3 sun = normalize(g.sky_sun.xyz);
     if (sun.y > -SUN_RADIUS) {
@@ -1152,7 +1177,7 @@ float bayer4(uvec2 p) {
 
 // palette.wgsl `retro`: VGA colours (the headset has no scanlines).
 vec3 retro(vec3 rgb, vec2 frag) {
-    if (g.retro.x <= 0.0) { return rgb; }
+    if (!RETRO || g.retro.x <= 0.0) { return rgb; }
     vec3 s = pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
     vec3 q = floor(s * 63.0 + bayer4(uvec2(frag))) / 63.0;
     return pow(min(q, vec3(1.0)), vec3(2.2));
@@ -1178,7 +1203,7 @@ const float MIST_DEPTH = 1200.0;
 vec3 ground_mist(vec3 rgb, vec3 world, float dist) {
     float s = g.atmos.x;
     float top = g.atmos.w + g.atmos.y;
-    if (s <= 0.0 || world.y >= top) { return rgb; }
+    if (!MIST || s <= 0.0 || world.y >= top) { return rgb; }
     float eye_y = eye_pos().y;
     float path = dist;
     if (eye_y > top) {
@@ -1195,7 +1220,7 @@ const float SHADOW_GRID = 12.0;
 float cloud_shadow(vec3 world) {
     float s = g.atmos.z;
     vec3 sun = g.sun.xyz;
-    if (s <= 0.0 || sun.y < 0.05) { return 1.0; }
+    if (!CLOUD_SHADOWS || s <= 0.0 || sun.y < 0.05) { return 1.0; }
     float shade = 0.0;
     float base = g.clouds.x;
     if (g.clouds.z != 0.0 && world.y < base) {
@@ -1268,6 +1293,7 @@ vec3 burst_glow(vec3 world) {
 }
 
 vec3 flash(vec3 rgb, vec3 world) {
+    if (!BURST) { return rgb; }
     return rgb + (BOLT_COLOR * (g.weather.y + bolt_glow(world)) + burst_glow(world)) * flash_scale();
 }
 
@@ -1288,6 +1314,9 @@ vec3 nvg(vec3 rgb) {
 
 // The tracking camera's view in FLIR, by its picture size.
 bool flir_view() {
+#ifndef SINGLE
+    return false;
+#endif
     return g.params.z != 0.0 && all(lessThan(abs(u_viewport - g.dots.zw), vec2(0.5)));
 }
 
@@ -1498,7 +1527,6 @@ vec3 sand_dots(vec3 rgb, vec2 xz, float foot, vec2 gdx, vec2 gdy, bool modern) {
     return mix(rgb, tone, s.x);
 }
 
-#ifdef DETAIL
 // palette.wgsl `ground_detail` (the `DETAIL` variants: `Effects::ground_detail`).
 const float DETAIL_PERIOD = 1024.0;
 const float DETAIL_FOOT = 2.0;
@@ -1580,11 +1608,9 @@ vec3 ground_detail(vec3 rgb, vec3 world, float foot, uint rows) {
     float lit_k = dot(n, vec3(h.x, HILL_LIGHT_UP, h.y)) / HILL_LIGHT_UP;
     return rgb * max(tone, 0.0) * clamp(lit_k, DETAIL_SHADE_MIN, DETAIL_SHADE_MAX);
 }
-#endif
 
-#ifdef REFLECT
-// palette.wgsl `mirrored_sky`, `glint`, `glass_reflection`, `water_reflection` (the `REFLECT`
-// variants, compiled while a reflection is on: `Effects::glass`, `Effects::water`).
+// palette.wgsl `mirrored_sky`, `glint`, `glass_reflection`, `water_reflection`
+// (`Effects::glass`, `Effects::water`).
 vec3 mirrored_sky(vec3 r) {
     vec3 b = band_f(vec3(r.x, max(r.y, 0.0), r.z));
     uint k = uint(b.y);
@@ -1874,7 +1900,7 @@ vec3 water_reflection(vec3 rgb, vec3 world, vec2 wave, vec3 dir, float foot, flo
     float rough = calm + (WATER_ROUGH - calm) * smoothstep(-0.6, 0.6, m);
     vec3 n;
     float foam = -1.0;
-    if (g.ocean.x > 0.5) {
+    if (OCEAN && g.ocean.x > 0.5) {
         vec4 o = ocean_surface(wave, foot);
         n = o.xyz;
         foam = o.w;
@@ -1904,7 +1930,6 @@ vec3 water_reflection(vec3 rgb, vec3 world, vec2 wave, vec3 dir, float foot, flo
     }
     return whitecaps(c, p, t, foot);
 }
-#endif
 
 #ifdef DOT
 // palette.wgsl `glow_colour`.
@@ -1958,7 +1983,9 @@ const float WIN_PANE_FAR = 0.6;
 
 const float WALL_ANGLES = 2048.0;
 
-vec4 city_windows(vec3 world, vec3 face, uint angle, uint style) {
+// `gdx`, `gdy`: `world`'s screen derivatives. (Differencing the cells here instead kept the
+// helper pixels round every triangle running through all of the shader.)
+vec4 city_windows(vec3 world, vec3 face, vec3 gdx, vec3 gdy, uint angle, uint style) {
     if (abs(normalize(face).y) > 0.3) {
         return vec4(0.0);
     }
@@ -1985,7 +2012,9 @@ vec4 city_windows(vec3 world, vec3 face, uint angle, uint style) {
     float h2 = value_hash(ci.y, run, wall ^ 0xA7u);
     float lit = h < share ? 1.0 : 0.0;
     vec3 tint = (h2 < cool ? WIN_COOL : WIN_WARM) * (0.5 + 0.5 * fract(h2 * 7.0));
-    vec2 aa = max(fwidth(cell), vec2(1e-4));
+    vec2 cell_dx = vec2(dot(gdx.xz, t) / bay, gdx.y / WIN_STOREY);
+    vec2 cell_dy = vec2(dot(gdy.xz, t) / bay, gdy.y / WIN_STOREY);
+    vec2 aa = max(abs(cell_dx) + abs(cell_dy), vec2(1e-4));
     vec2 off = abs(fract(cell) - vec2(0.5, sill));
     vec2 k = smoothstep(vec2(0.6), vec2(1.5), aa);
     vec2 inside = vec2(
@@ -1999,9 +2028,13 @@ vec4 city_windows(vec3 world, vec3 face, uint angle, uint style) {
 }
 #endif
 
+// `v_world`'s screen derivatives, taken first thing in `main`.
+vec3 world_dx;
+vec3 world_dy;
+
 vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     vec3 dir = v_world - eye_pos();
-    bool modern = g.params.w != 0.0;
+    const bool modern = MODERN;
 #if defined(CLOUD)
     if ((uint(g.light_info.w) & 8u) != 0u) {
         return vec4(pal(CLOUD_RAMP + 4u), 1.0);
@@ -2055,23 +2088,19 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
     vec3 eye = eye_pos();
     float altitude = eye.y + g.city_origin.y;
-    if (g.sky_fx.w != 0.0 && dir.y < 0.0 && altitude > 0.0) {
+    if (SAND && g.sky_fx.w != 0.0 && dir.y < 0.0 && altitude > 0.0) {
         bg = sand_dots(bg, eye.xz + dir.xz * (altitude / -dir.y), foot, gdx, gdy, modern);
     }
-#ifdef DETAIL
-    if (dir.y < 0.0 && altitude > 0.0) {
+    if (DETAIL && dir.y < 0.0 && altitude > 0.0) {
         bg = ground_detail(bg, eye + dir * (altitude / -dir.y), foot, 0u);
     }
-#endif
     bool ground_lit = false;
-#ifdef LIT
     uint flags = uint(g.ambient.w);
-    if (flags != 0u && dir.y < 0.0 && altitude > 0.0) {
+    if (LIT && flags != 0u && dir.y < 0.0 && altitude > 0.0) {
         vec3 ground = eye + dir * (-altitude / dir.y);
         bg = lit_surface(bg, ground, vec3(0.0, 1.0, 0.0), dir, flags, night_dark(), GLOSS_GROUND);
         ground_lit = true;
     }
-#endif
     if (!ground_lit) {
         bg = night_background(bg, dir, b, modern);
     }
@@ -2087,7 +2116,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
     // Stratus beyond its planes: its underside over the sky below it, its top over the
     // ground above it.
-    if (g.clouds.z != 0.0) {
+    if (STRATUS && g.clouds.z != 0.0) {
         float eye_y = eye.y;
         vec3 nd = normalize(dir);
         float dd = -1.0;
@@ -2122,7 +2151,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     }
     bg = storm_haze(bg, nd, haze_d);
     bg = flash(whiteout(bg, 1e4), eye + nd * along) + BOLT_COLOR * sheet;
-    if (g.burst.w > 0.0) {
+    if (BURST && g.burst.w > 0.0) {
         float burst_d = length(g.burst.xyz - eye);
         float far = smoothstep(0.5, 2.0, burst_d / g.burst_colour.w);
         bg += burst_glow(eye + nd * burst_d) * flash_scale() * far;
@@ -2142,11 +2171,13 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     vec3 rgb;
     if (is_line || hi == 0xFFu) {
         rgb = modern ? haze_smooth(lo, v_fog_f) : pal(haze(lo, v_fog));
+#ifndef SOLID
     } else if (hi == 0xFBu) {
         discard;
     } else if (hi == 0xFCu) {
         if (((px.x + px.y) & 1u) == 1u) { discard; }
         rgb = pal(lo);
+#endif
     } else if (hi == 0xFEu || hi == 0xFDu) {
         // On the hills: the gradient of the flat ground under the point.
         vec3 gdir = (v_warm & 8u) != 0u ? vec3(dir.x, -max(eye_pos().y + g.city_origin.y, 0.5), dir.z) : dir;
@@ -2175,17 +2206,15 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         rgb = mix(rgb, paint, livery_paint.a);
     }
 #endif
-    // The water's dots, the low-power stand-in for its reflections (`REFLECT`).
-    if ((u_flags & FLAG_WATER) != 0u && g.reflections.y == 0.0) {
+    // The water's dots, the low-power stand-in for its reflections (`WATER`).
+    if (WET && !WATER && (u_flags & FLAG_WATER) != 0u) {
         rgb = water_dots(rgb, v_world, face, foot, gdx, gdy, modern);
     }
-#ifdef DETAIL
-    if (!is_line && (v_warm & 39u) == 0u && (u_flags & FLAG_WATER) == 0u
+    if (DETAIL && !is_line && (v_warm & 39u) == 0u && (u_flags & FLAG_WATER) == 0u
         && ((v_warm & 264u) != 0u || v_world.y + g.city_origin.y < 1.0)
         && abs(normalize(face).y) > 0.8) {
         rgb = ground_detail(rgb, v_world, foot, (v_warm >> 6u) & 3u);
     }
-#endif
     if (!is_line && (v_warm & 8u) != 0u) {
         rgb = rgb * hill_shade(face, dir);
     }
@@ -2196,40 +2225,33 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     } else if ((v_warm & 2u) != 0u) {
         dark *= AIRCRAFT_NIGHT;
     }
-#ifdef LIT
     uint flags = uint(g.ambient.w);
-    if (!is_line && flags != 0u) {
+    if (LIT && !is_line && flags != 0u) {
         vec2 gloss = (v_warm & 2u) != 0u ? GLOSS_AIRCRAFT : GLOSS_OBJECT;
         rgb = lit(rgb, v_world, face, dir, flags, dark, gloss);
-    } else
-#endif
-    {
+    } else {
         if ((modern || (v_warm & 8u) != 0u) && !is_line) {
             rgb = rgb * shade(face, dir);
         }
         rgb = rgb * (1.0 - dark);
     }
-#ifdef REFLECT
-    if (g.reflections.x != 0.0 && !is_line && hi == 0xFFu && (lo == 0x90u || lo == 0x91u)) {
+    if (GLASS && WALLS && !is_line && hi == 0xFFu && (lo == 0x90u || lo == 0x91u)) {
         rgb = glass_reflection(rgb, face, dir, dark);
     }
-    if (g.reflections.y != 0.0 && !is_line && (u_flags & FLAG_WATER) != 0u) {
+    if (WET && WATER && !is_line && (u_flags & FLAG_WATER) != 0u) {
         vec2 wave = (u_flags & FLAG_OCEAN) != 0u ? v_ocean.xy : v_world.xz;
         rgb = water_reflection(rgb, v_world, wave, dir, foot, min(length(gdx), length(gdy)), dark);
     }
-#endif
 #ifndef DOT
-    if (!is_line && (v_warm & 512u) != 0u && g.city.z > 0.0 && !recon_view()) {
+    if (CITY && WALLS && !is_line && (v_warm & 512u) != 0u && g.city.z > 0.0 && !recon_view()) {
         bool glass = hi == 0xFFu && (lo == 0x90u || lo == 0x91u);
         uint style = glass ? WIN_CURTAIN : (v_warm & 64u) != 0u ? WIN_HOUSE : WIN_FLATS;
-        vec4 win = city_windows(v_world, face, (v_warm >> 16u) & 0x7FFu, style);
+        vec4 win = city_windows(v_world, face, world_dx, world_dy, (v_warm >> 16u) & 0x7FFu, style);
         // Blue panes mirroring the sky (palette.wgsl), the curtain walls' darker and greener.
         vec3 pane = (glass ? WIN_CURTAIN_PANE : WIN_PANE) * shade(face, dir) * (1.0 - dark);
-#ifdef REFLECT
-        if (g.reflections.x != 0.0) {
+        if (GLASS) {
             pane = glass_reflection(pane, face, dir, dark) * (glass ? WIN_CURTAIN_TINT : WIN_TINT);
         }
-#endif
         rgb = mix(rgb, pane, win.a);
         rgb += win.rgb * win.a * g.city.x;
     }
@@ -2264,15 +2286,17 @@ void main() {
 #ifdef LIVERY
     livery_paint = texture(u_livery, v_livery.xy);
 #endif
-    vec3 face = (v_warm & 16u) != 0u ? vec3(0.0, 1.0, 0.0) : cross(dFdx(v_world), dFdy(v_world));
+    world_dx = dFdx(v_world);
+    world_dy = dFdy(v_world);
+    vec3 face = (v_warm & 16u) != 0u ? vec3(0.0, 1.0, 0.0) : cross(world_dx, world_dy);
     float sky_px = max(length(fwidth(normalize(v_world - eye_pos()))), 1e-5);
-    float foot = length(fwidth(v_world));
-    vec2 gdx = dFdx(v_world.xz);
-    vec2 gdy = dFdy(v_world.xz);
+    float foot = length(abs(world_dx) + abs(world_dy));
+    vec2 gdx = world_dx.xz;
+    vec2 gdy = world_dy.xz;
     // The waves' mesh only over the open water and not where the finer level is (reaching one
     // of its cells into it: multisampling drops a fragment's samples by the pixel's centre);
     // the flat sea not under the mesh (palette.wgsl `fragment`).
-    if ((u_flags & FLAG_OCEAN) != 0u) {
+    if (WET && (u_flags & FLAG_OCEAN) != 0u) {
         if (ocean_mask_at(v_ocean.xy).x < 0.5) {
             discard;
         }
@@ -2283,7 +2307,7 @@ void main() {
                 discard;
             }
         }
-    } else if ((u_flags & FLAG_WATER) != 0u && g.ocean.z > 0.5) {
+    } else if (WET && (u_flags & FLAG_WATER) != 0u && g.ocean.z > 0.5) {
         uint last = OCEAN_LEVELS - 1u;
         float half_ = (OCEAN_HALF - 0.5) * OCEAN_CELL0 * exp2(float(last));
         vec2 p = v_world.xz;

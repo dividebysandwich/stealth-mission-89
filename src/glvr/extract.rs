@@ -200,6 +200,8 @@ pub struct DrawList {
     pub rig: Mat4,
     /// The palette shader's `Globals`.
     pub globals: Vec<u8>,
+    /// The effects that can show (palette_material.rs `fx_bits`, `sky_bits`).
+    pub fx: u32,
     pub items: Vec<Item>,
     /// Batched dot lights (drawn after everything opaque).
     pub dots: Vec<Item>,
@@ -291,6 +293,20 @@ impl Cull<'_> {
         }
         Some(true)
     }
+}
+
+/// The palette shader's effects that can show now (`FX_*`), as `sync_lighting` compiles Bevy's.
+fn effects(world: &World) -> u32 {
+    use crate::palette_material::{fx_bits, sky_bits};
+    let theater = world.get_resource::<crate::world::Theater>().map_or("", |t| t.id.as_str());
+    let of_sky = world
+        .get_resource::<crate::sky::Sky>()
+        .zip(world.get_resource::<crate::weather::WeatherState>())
+        .map_or(0, |(sky, weather)| sky_bits(sky, weather));
+    of_sky
+        | world
+            .get_resource::<crate::settings::Settings>()
+            .map_or(0, |settings| fx_bits(settings, theater))
 }
 
 /// The queries of the meshes drawn, by material.
@@ -483,7 +499,7 @@ impl Extractor {
             frusta: &frusta,
         };
         let tube = world.get_resource::<crate::goggles::Tube>().is_some_and(|t| t.0);
-        let mut list = DrawList { rig, globals, tube, ..default() };
+        let mut list = DrawList { rig, globals, fx: effects(world), tube, ..default() };
         if let Some(o) = world.get_resource::<crate::ocean::Ocean>()
             && let Some(t) = &o.textures
         {

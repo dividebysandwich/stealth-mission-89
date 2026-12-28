@@ -8,7 +8,11 @@ use super::cloud_cover::{CloudCover, LEAST_SIZE};
 use super::extract::{
     Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, Offscreen,
 };
-use crate::palette_material::{FLAG_BACKGROUND, FLAG_CLOUD_SOFT, FLAG_DECK_THIN, FLAG_GLOW};
+use crate::palette_material::{
+    FLAG_BACKGROUND, FLAG_CLOUD_SOFT, FLAG_DECK_THIN, FLAG_GLOW, FLAG_OCEAN, FLAG_WATER, FX_BURST,
+    FX_CITY, FX_CLOUD_SHADOWS, FX_DETAIL, FX_GLASS, FX_MIST, FX_MODERN, FX_OCEAN, FX_RETRO,
+    FX_SAND, FX_SKY, FX_STARS, FX_STRATUS, FX_WATER, SKY_VARIANTS, WORD_PER_VERTEX, WORD_WINDOWS,
+};
 use bevy::asset::AssetId;
 use bevy::camera::primitives::Aabb;
 use bevy::ecs::entity::Entity;
@@ -79,6 +83,10 @@ struct GpuMesh {
     mode: u32,
     /// Carries a colour per vertex (batched dot lights).
     colours: bool,
+    /// Among its vertices' colours are faces with holes (`holed`), walls with windows or glass
+    /// (`walled`).
+    holes: bool,
+    walls: bool,
     /// The sides of the box round its vertices.
     size: Vec3,
 }
@@ -118,21 +126,77 @@ pub(super) struct Program {
     tube_px: Option<glow::UniformLocation>,
 }
 
-/// The world's programs: palette objects, the background sphere, dot lights and the effects
-/// (`Effect::ALL`'s order), for both eyes or for one view.
+/// What a program of the palette shader draws (palette.glsl).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Kind {
+    /// Anything: water, faces with holes.
+    Object,
+    /// Neither water nor with holes.
+    Solid,
+    /// Solid, and neither with windows nor glass: most of the ground.
+    Plain,
+    /// An aircraft in a livery.
+    Livery,
+    Background,
+    Cloud,
+    Dot,
+}
+
+/// The lighting options are on (with the `FX_*` bits).
+const FX_LIT: u32 = 1 << 31;
+
+/// The effects a palette program is compiled with or without, as the shader names them.
+const FEATURES: [(u32, &str); 15] = [
+    (FX_MODERN, "MODERN"),
+    (FX_LIT, "LIT"),
+    (FX_MIST, "MIST"),
+    (FX_CLOUD_SHADOWS, "CLOUD_SHADOWS"),
+    (FX_BURST, "BURST"),
+    (FX_SKY, "SKY_FX"),
+    (FX_SAND, "SAND"),
+    (FX_RETRO, "RETRO"),
+    (FX_STARS, "STARS"),
+    (FX_STRATUS, "STRATUS"),
+    (FX_DETAIL, "DETAIL"),
+    (FX_GLASS, "GLASS"),
+    (FX_WATER, "WATER"),
+    (FX_OCEAN, "OCEAN"),
+    (FX_CITY, "CITY"),
+];
+
+impl Kind {
+    fn defines(self) -> &'static str {
+        match self {
+            Kind::Object => "",
+            Kind::Solid => "#define SOLID\n",
+            Kind::Plain => "#define SOLID\n#define PLAIN\n",
+            Kind::Livery => "#define LIVERY\n",
+            Kind::Background => "#define BACKGROUND\n",
+            Kind::Cloud => "#define CLOUD\n",
+            Kind::Dot => "#define DOT\n",
+        }
+    }
+
+    /// Those of the effects `fx` that make a difference to it.
+    fn features(self, fx: u32) -> u32 {
+        let all = FX_MODERN | FX_MIST | FX_CLOUD_SHADOWS | FX_BURST | FX_RETRO;
+        let ground = all | FX_LIT | FX_DETAIL;
+        fx & match self {
+            Kind::Object => ground | FX_GLASS | FX_WATER | FX_OCEAN | FX_CITY,
+            Kind::Solid | Kind::Livery => ground | FX_GLASS | FX_CITY,
+            Kind::Plain => ground,
+            Kind::Background => ground | FX_SKY | FX_SAND | FX_STARS | FX_STRATUS,
+            Kind::Cloud | Kind::Dot => all,
+        }
+    }
+}
+
+/// The world's shader programs, for both eyes at once or for one view.
 struct Programs {
-    /// Without and with the lighting options (`LIT`); objects and the background also
-    /// without and with the ground detail (`DETAIL`, the second pair).
-    object: [Program; 4],
-    /// The objects' variants with the reflections (`REFLECT`, `Globals.reflections`), in
-    /// `object`'s order: compiled when a reflection is first switched on.
-    reflect: Option<[Program; 4]>,
-    /// The aircraft in a livery (`LIVERY`), without and with the reflections: compiled when the
-    /// first one is drawn.
-    livery: [Option<[Program; 4]>; 2],
-    background: [Program; 4],
-    cloud: [Program; 2],
-    dot: Program,
+    /// The palette shader's, by kind and effects (`Kind::features`), compiled when first wanted.
+    palette: HashMap<(Kind, u32), Program>,
+    /// Of those, the ones no frame was drawn with yet.
+    fresh: Vec<(Kind, u32)>,
     effects: Vec<Program>,
     /// For one view (not both eyes).
     single: bool,
@@ -145,61 +209,43 @@ impl Programs {
             .iter()
             .map(|d| compile(gl, EFFECTS_SHADER, &format!("{one}#define {d}")))
             .collect::<Result<Vec<_>, _>>()?;
-        let both = |kind: &str| -> Result<[Program; 2], String> {
-            Ok([
-                compile(gl, PALETTE_SHADER, &format!("{one}{kind}"))?,
-                compile(gl, PALETTE_SHADER, &format!("{one}{kind}\n#define LIT"))?,
-            ])
-        };
-        Ok(Programs {
-            object: four(gl, single, "")?,
-            reflect: None,
-            livery: [None, None],
-            background: four(gl, single, "#define BACKGROUND")?,
-            cloud: both("#define CLOUD")?,
-            dot: compile(gl, PALETTE_SHADER, &format!("{one}#define DOT"))?,
-            effects,
-            single,
-        })
+        Ok(Programs { palette: HashMap::default(), fresh: Vec::new(), effects, single })
     }
 
-    /// Compiles the objects' reflection variants, if not yet.
-    fn want_reflect(&mut self, gl: &glow::Context) -> Result<(), String> {
-        if self.reflect.is_none() {
-            self.reflect = Some(four(gl, self.single, "#define REFLECT")?);
+    /// Compiles what is missing to draw with the effects `fx`, all of it at once: nothing may wait
+    /// for a compiler in flight. So also what comes and goes there: the lighting (the moon
+    /// taking over from the sun switches it on), stars and stratus. The aircraft's with a livery
+    /// only with `liveries`.
+    fn want(&mut self, gl: &glow::Context, fx: u32, liveries: bool) -> Result<(), String> {
+        let kinds = [Kind::Object, Kind::Solid, Kind::Plain, Kind::Cloud, Kind::Dot];
+        let kinds = || kinds.into_iter().chain(liveries.then_some(Kind::Livery));
+        let sky = SKY_VARIANTS.map(|v| fx & !(FX_STARS | FX_STRATUS) | v);
+        for lit in [0, if fx & FX_MODERN != 0 { FX_LIT } else { 0 }] {
+            let sky = sky.iter().map(|fx| (Kind::Background, *fx));
+            for (kind, fx) in kinds().map(|k| (k, fx)).chain(sky) {
+                let key = (kind, kind.features(fx ^ lit));
+                if self.palette.contains_key(&key) {
+                    continue;
+                }
+                let one = if self.single { "#define SINGLE\n" } else { "" };
+                let mut defines = format!("{one}{}", kind.defines());
+                for (bit, name) in FEATURES {
+                    defines += &format!("const bool {name} = {};\n", key.1 & bit != 0);
+                }
+                self.palette.insert(key, compile(gl, PALETTE_SHADER, &defines)?);
+                self.fresh.push(key);
+            }
         }
         Ok(())
     }
 
-    /// Compiles the liveries' variants, if not yet.
-    fn want_livery(&mut self, gl: &glow::Context, reflect: bool) -> Result<(), String> {
-        let of = &mut self.livery[reflect as usize];
-        if of.is_none() {
-            let more = if reflect { "\n#define REFLECT" } else { "" };
-            *of = Some(four(gl, self.single, &format!("#define LIVERY{more}"))?);
-        }
-        Ok(())
-    }
-
-    /// The objects' program: with or without the lighting options, the ground detail and
-    /// the reflections.
-    fn object(&self, lit: usize, detail: usize, reflect: bool) -> &Program {
-        let i = lit + 2 * detail;
-        match &self.reflect {
-            Some(r) if reflect => &r[i],
-            _ => &self.object[i],
-        }
+    /// The program drawing `kind` with the effects `fx` (after `want`).
+    fn get(&self, kind: Kind, fx: u32) -> Option<&Program> {
+        self.palette.get(&(kind, kind.features(fx)))
     }
 
     fn all(&self) -> impl Iterator<Item = &Program> {
-        self.object
-            .iter()
-            .chain(self.reflect.iter().flatten())
-            .chain(self.livery.iter().flatten().flatten())
-            .chain(&self.background)
-            .chain(&self.cloud)
-            .chain([&self.dot])
-            .chain(&self.effects)
+        self.palette.values().chain(&self.effects)
     }
 }
 
@@ -320,43 +366,32 @@ pub struct Stats {
     pub gpu_ms: Option<f32>,
 }
 
-/// Byte offset of `Globals.ambient.w` (the lighting flags): after the palette, the sky and
-/// ground bands, params and sun (266 vec4s).
+/// Byte offsets of `Globals.params.w` (modern shading) and `Globals.ambient.w` (the lighting
+/// flags): after the palette and the sky and ground bands; sun between them.
+const PARAMS_W: usize = 264 * 16 + 12;
 const AMBIENT_W: usize = 266 * 16 + 12;
-
-/// Byte offset of `Globals.ground_detail.x` (the ground detail on) from the end: the
-/// second-to-last vec4.
-const GROUND_DETAIL_FROM_END: usize = 32;
-/// Byte offset of `Globals.reflections` (the reflections on) from the end: the last vec4.
+/// Byte offsets from the end of `Globals.reflections` (x: on glass, y: on water), the last vec4,
+/// and of `Globals.ground_detail.x` (the ground detail on), before it.
 const REFLECTIONS_FROM_END: usize = 16;
+const GROUND_DETAIL_FROM_END: usize = 32;
 
-/// Whether the Globals' float `from_end` bytes before their end is set.
-fn globals_flag(globals: &[u8], from_end: usize) -> bool {
-    globals
-        .len()
-        .checked_sub(from_end)
-        .and_then(|at| globals.get(at..at + 4))
-        .is_some_and(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) != 0.0)
-}
-
-/// Whether any reflection is on (`Globals.reflections` x or y).
-fn reflections_on(globals: &[u8]) -> bool {
-    globals_flag(globals, REFLECTIONS_FROM_END) || globals_flag(globals, REFLECTIONS_FROM_END - 4)
-}
-
-/// A palette program's variants without and with the lighting options (`LIT`) and the ground
-/// detail (`DETAIL`, the second pair), with `kind`'s defines.
-fn four(gl: &glow::Context, single: bool, kind: &str) -> Result<[Program; 4], String> {
-    let one = if single { "#define SINGLE\n" } else { "" };
-    let both = |kind: &str| -> Result<[Program; 2], String> {
-        Ok([
-            compile(gl, PALETTE_SHADER, &format!("{one}{kind}"))?,
-            compile(gl, PALETTE_SHADER, &format!("{one}{kind}\n#define LIT"))?,
-        ])
+/// The effects to draw with: `fx` (`DrawList::fx`), and by `globals` those that also change with
+/// the view (a preview has globals of its own).
+fn features(globals: &[u8], fx: u32) -> u32 {
+    let on = |at: Option<usize>| {
+        at.and_then(|at| globals.get(at..at + 4))
+            .is_some_and(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) != 0.0)
     };
-    let [a, b] = both(kind)?;
-    let [c, d] = both(&format!("{kind}\n#define DETAIL"))?;
-    Ok([a, b, c, d])
+    let end = |from: usize| globals.len().checked_sub(from);
+    [
+        (FX_MODERN, on(Some(PARAMS_W))),
+        (FX_LIT, on(Some(AMBIENT_W))),
+        (FX_DETAIL, on(end(GROUND_DETAIL_FROM_END))),
+        (FX_GLASS, on(end(REFLECTIONS_FROM_END))),
+        (FX_WATER, on(end(REFLECTIONS_FROM_END - 4))),
+    ]
+    .into_iter()
+    .fold(fx, |fx, (bit, on)| if on { fx | bit } else { fx & !bit })
 }
 
 /// Words (4 bytes) of an instance in the instance buffer: the model matrix and the mesh tag.
@@ -370,6 +405,18 @@ struct Group {
     livery: Option<AssetId<Image>>,
     first: usize,
     count: usize,
+    /// Square of the nearest instance's distance.
+    near: f32,
+}
+
+/// Whether a colour word's face has holes (0xFB hidden, 0xFC checker; palette.rs `Fill`).
+fn holed(word: u32) -> bool {
+    matches!(word >> 8 & 0xFF, 0xFB | 0xFC)
+}
+
+/// Whether a vertex's colour word is a wall's with windows, or glass (palette.glsl `WALLS`).
+fn walled(word: u32) -> bool {
+    word & WORD_WINDOWS != 0 || matches!(word & 0xFFFF, 0xFF90 | 0xFF91)
 }
 
 /// `items` grouped by mesh and material, their instances appended to `instances`.
@@ -394,6 +441,7 @@ fn groups<'a>(items: impl Iterator<Item = &'a Item>, instances: &mut Vec<u32>) -
                 livery: i.livery,
                 first,
                 count: 1,
+                near: 0.0,
             }),
         }
     }
@@ -876,6 +924,8 @@ impl Renderer {
                 indexed,
                 mode,
                 colours: mesh.colours.is_some(),
+                holes: mesh.words.as_ref().is_some_and(|w| w.iter().any(|w| holed(*w))),
+                walls: mesh.words.as_ref().is_some_and(|w| w.iter().any(|w| walled(*w))),
                 size,
             })
         }
@@ -1192,24 +1242,21 @@ impl Renderer {
             // (The offscreen images are sRGB.)
             gl.enable(glow::FRAMEBUFFER_SRGB);
         }
-        let reflect = reflections_on(&list.globals);
-        if reflect {
-            self.eyes.want_reflect(&self.gl)?;
-            self.single.want_reflect(&self.gl)?;
-        }
         let liveried = |l: &DrawList| l.items.iter().any(|i| i.livery.is_some());
-        if liveried(list) {
-            self.eyes.want_livery(&self.gl, reflect)?;
-        }
-        for off in list.offscreen.iter().filter(|o| liveried(&o.list)) {
-            self.single.want_livery(&self.gl, reflections_on(&off.list.globals))?;
+        let eyes_fx = features(&list.globals, list.fx);
+        self.eyes.want(&self.gl, eyes_fx, liveried(list))?;
+        // (Also before the first camera's picture is up.)
+        self.single.want(&self.gl, eyes_fx, false)?;
+        for off in &list.offscreen {
+            let globals = if off.globals.is_empty() { &list.globals } else { &off.globals };
+            self.single.want(&self.gl, features(globals, list.fx), liveried(&off.list))?;
         }
         let mut stats = Stats { culled: list.culled, ..default() };
         for view in &list.egui {
             self.draw_egui(view)?;
         }
         for off in &list.offscreen {
-            self.draw_offscreen(off, &list.globals, &mut stats)?;
+            self.draw_offscreen(off, &list.globals, list.fx, &mut stats)?;
         }
         for &(entity, image) in &list.readbacks {
             if let Some(pixels) = self.read_target(image) {
@@ -1247,7 +1294,18 @@ impl Renderer {
             stats.draws += 1;
         }
         let eye = eyes.first().map_or(Vec3::ZERO, |e| e.eye);
-        self.draw_world(&self.eyes, list, eye, clouds, &mut stats);
+        self.draw_world(&self.eyes, list, eyes_fx, eye, clouds, &mut stats);
+        // Each new program once, with a triangle of no size: what the driver still leaves to a
+        // program's first draw is done now, not when the first star comes out.
+        for key in std::mem::take(&mut self.eyes.fresh) {
+            let Some(p) = self.eyes.palette.get(&key) else { continue };
+            // SAFETY: the context is current; the vertex array is empty.
+            unsafe {
+                self.gl.bind_vertex_array(Some(self.cloud_vao));
+                self.gl.use_program(Some(p.program));
+                self.gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            }
+        }
         let mut blended: Vec<&LitItem> =
             list.lit.iter().filter(|i| i.blend && i.flags & ON_TOP == 0).collect();
         blended.sort_by(|a, b| {
@@ -1607,6 +1665,7 @@ impl Renderer {
         &mut self,
         off: &Offscreen,
         globals: &[u8],
+        fx: u32,
         stats: &mut Stats,
     ) -> Result<(), String> {
         let own = !off.globals.is_empty();
@@ -1639,7 +1698,7 @@ impl Renderer {
         // SAFETY: the context is current.
         unsafe { self.gl.front_face(glow::CW) };
         self.set_views(self.single.all(), std::slice::from_ref(&view), off.size, Vec4::ZERO);
-        self.draw_world(&self.single, &off.list, off.view.eye, false, stats);
+        self.draw_world(&self.single, &off.list, features(globals, fx), off.view.eye, false, stats);
         // SAFETY: the context is current.
         unsafe {
             self.gl.disable(glow::BLEND);
@@ -1660,27 +1719,17 @@ impl Renderer {
         &self,
         programs: &Programs,
         list: &DrawList,
+        fx: u32,
         eye: Vec3,
         volumetric: bool,
         stats: &mut Stats,
     ) {
-        // The lighting options' variants while they are on (palette_material.rs
-        // `sync_lighting`): the flags in `Globals.ambient.w`.
-        let lit = list
-            .globals
-            .get(AMBIENT_W..AMBIENT_W + 4)
-            .is_some_and(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) != 0.0)
-            as usize;
-        // The ground detail's variants while it is on (`Globals.ground_detail.x`), the
-        // reflections' while one is (`Globals.reflections`).
-        let detail = globals_flag(&list.globals, GROUND_DETAIL_FROM_END) as usize;
-        let reflect = reflections_on(&list.globals);
         // The palette meshes, instanced by mesh and material.
         let mut instances = Vec::new();
         // (A livery still on its way: the plain model.)
         let liveried = |i: &&Item| i.livery.is_some_and(|l| self.textures.contains_key(&l));
         let objects = || list.items.iter().filter(|i| i.flags & FLAG_BACKGROUND == 0);
-        let world = groups(objects().filter(|i| !liveried(i)), &mut instances);
+        let mut world = groups(objects().filter(|i| !liveried(i)), &mut instances);
         let painted = groups(objects().filter(liveried), &mut instances);
         let background =
             groups(list.items.iter().filter(|i| i.flags & FLAG_BACKGROUND != 0), &mut instances);
@@ -1700,13 +1749,40 @@ impl Renderer {
                 std::slice::from_raw_parts(instances.as_ptr().cast::<u8>(), instances.len() * 4);
             self.gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::STREAM_DRAW);
         }
-        // Opaque: the world, the cloud surfaces (the stratus sheet's solid part), the background
-        // sphere behind them.
-        for (p, groups) in [
-            (programs.object(lit, detail, reflect), &world),
-            (&programs.cloud[lit], &clouds[0]),
-            (&programs.background[lit + 2 * detail], &background),
+        // Opaque: the world, nearest first (what it hides costs little then), the cloud surfaces
+        // (the stratus sheet's solid part), the background sphere behind them.
+        for g in &mut world {
+            g.near = (g.first..g.first + g.count)
+                .map(|i| {
+                    let at = |k: usize| f32::from_bits(instances[i * INSTANCE_WORDS + 12 + k]);
+                    Vec3::new(at(0), at(1), at(2)).distance_squared(eye)
+                })
+                .fold(f32::MAX, f32::min);
+        }
+        world.sort_unstable_by(|a, b| a.near.total_cmp(&b.near));
+        let (mut plain, mut solid, mut other) = (Vec::new(), Vec::new(), Vec::new());
+        for g in world {
+            let per_vertex = g.word == WORD_PER_VERTEX;
+            let mesh = self.meshes.get(&g.mesh);
+            let holes = g.flags & (FLAG_WATER | FLAG_OCEAN) != 0
+                || if per_vertex { mesh.is_none_or(|m| m.holes) } else { holed(g.word) };
+            let walls = if per_vertex { mesh.is_none_or(|m| m.walls) } else { walled(g.word) };
+            if holes {
+                other.push(g);
+            } else if walls {
+                solid.push(g);
+            } else {
+                plain.push(g);
+            }
+        }
+        for (kind, groups) in [
+            (Kind::Plain, &plain),
+            (Kind::Solid, &solid),
+            (Kind::Object, &other),
+            (Kind::Cloud, &clouds[0]),
+            (Kind::Background, &background),
         ] {
+            let Some(p) = programs.get(kind, fx) else { continue };
             if groups.is_empty() {
                 continue;
             }
@@ -1717,7 +1793,7 @@ impl Renderer {
             }
         }
         // The aircraft in their liveries, on texture unit 0.
-        if let Some(p) = programs.livery[reflect as usize].as_ref().map(|p| &p[lit + 2 * detail])
+        if let Some(p) = programs.get(Kind::Livery, fx)
             && !painted.is_empty()
         {
             self.use_program(p);
@@ -1738,7 +1814,9 @@ impl Renderer {
         }
         // The stratus sheet's thin parts, then smoke plumes, blended (the plumes' proxies have
         // both windings, back faces culled).
-        if !clouds[1].is_empty() || !clouds[2].is_empty() {
+        if let Some(p) = programs.get(Kind::Cloud, fx)
+            && (!clouds[1].is_empty() || !clouds[2].is_empty())
+        {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
@@ -1750,7 +1828,6 @@ impl Renderer {
                 );
                 self.gl.depth_mask(false);
             }
-            let p = &programs.cloud[lit];
             self.use_program(p);
             for g in clouds[1].iter().chain(&clouds[2]) {
                 self.draw_group(p, g);
@@ -1758,7 +1835,9 @@ impl Renderer {
             }
         }
         // Dot lights: depth tested, not written (dots.rs).
-        if !dots.is_empty() {
+        if let Some(p) = programs.get(Kind::Dot, fx)
+            && !dots.is_empty()
+        {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
@@ -1770,7 +1849,6 @@ impl Renderer {
                 );
                 self.gl.depth_mask(false);
             }
-            let p = &programs.dot;
             self.use_program(p);
             let mut glowing = false;
             for g in &dots {
