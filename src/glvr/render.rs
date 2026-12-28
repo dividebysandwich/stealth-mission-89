@@ -1704,7 +1704,9 @@ impl Renderer {
             self.gl.disable(glow::BLEND);
             self.gl.depth_mask(true);
             self.gl.front_face(glow::CCW);
-            self.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
+            // (The depth is not invalidated: with new ocean textures the Steam Frame's driver
+            // then loses it in the middle of the pass, and what is drawn after the ground, the
+            // water and the sky, is missing or full of streaks.)
             if own && !globals.is_empty() {
                 self.gl.bind_buffer(glow::UNIFORM_BUFFER, Some(self.globals));
                 self.gl.buffer_data_u8_slice(glow::UNIFORM_BUFFER, globals, glow::DYNAMIC_DRAW);
