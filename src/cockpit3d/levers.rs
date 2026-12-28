@@ -185,6 +185,42 @@ pub(super) fn click_levers(
     *press = lever.map(|lever| LeverPress { lever, secs: 0.0, moved: 0.0 });
 }
 
+/// A click on the throttle itself (or a VR fingertip on it and the trigger), in the aircraft with
+/// a start procedure: between OFF and idle. Of two engines the one whose half of the handle it is.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(super) struct ThrottleClick<'w, 's> {
+    lever: Query<'w, 's, &'static GlobalTransform, With<ThrottleLever>>,
+    aircraft: Query<'w, 's, &'static Aircraft, With<Player>>,
+    k: Option<Res<'w, FlightConstants>>,
+    manning: Option<Res<'w, crate::station::Manning>>,
+}
+
+impl ThrottleClick<'_, '_> {
+    /// What the click does on part `e` where `ray` meets it (None: not the throttle, or nothing).
+    pub fn action(&self, picker: &super::pick::Picker, e: Entity, ray: Ray3d) -> Option<Action> {
+        let lever = self.lever.get(e).ok()?;
+        let k = self.k.as_ref()?;
+        // (A helicopter's lever is its collective: the engines have levers of their own.)
+        let spec = k.start.as_ref().filter(|_| k.heli.is_none())?;
+        if self.manning.as_ref().is_some_and(|m| !m.cockpit()) {
+            return None;
+        }
+        let at = lever.affine().inverse().transform_point3(picker.point_on(e, ray)?);
+        let (engine, action) = throttle_half(crate::flight::start::engines(Some(spec)), at.x);
+        self.aircraft.single().ok()?.throttle_click(engine).then_some(action)
+    }
+}
+
+/// The engine whose throttle is at `x` across the handle (from its middle, right positive), and
+/// the action moving it between OFF and idle.
+fn throttle_half(engines: usize, x: f32) -> (usize, Action) {
+    match (engines, x < 0.0) {
+        (1, _) => (0, Action::ThrottleCutOff),
+        (_, true) => (0, Action::ThrottleCutOffLeft),
+        (_, false) => (1, Action::ThrottleCutOffRight),
+    }
+}
+
 /// The stick, the yoke and the throttle shown or not (`HiddenLevers`), and the key for it. At a
 /// station's console its hand controller is the station's (`console_stick`).
 pub(super) fn hide_levers(
@@ -1139,10 +1175,11 @@ pub(super) fn animate_levers(
         let t = controls.throttle.or(console_throttle.0).unwrap_or(a.lever(k.afterburner()));
         tf.translation = anchors.throttle_handle(t);
         tf.rotation = anchors.throttle_rotation(t);
-        // At OFF it stands behind idle.
-        if a.cut_off(k.start.as_ref()) {
+        // At OFF it stands behind idle (with one of two engines' at OFF, half as far).
+        let off = a.cut_off_share(k.start.as_ref());
+        if off > 0.0 {
             let rail = anchors.throttle_full - anchors.throttle_idle;
-            tf.translation -= rail.normalize_or_zero() * CUT_OFF_TRAVEL;
+            tf.translation -= rail.normalize_or_zero() * CUT_OFF_TRAVEL * off;
         }
     }
     if let (Ok(mut tf), Ok(a)) = (nozzle.single_mut(), aircraft.single()) {
@@ -1176,6 +1213,15 @@ mod tests {
         let p = LeverPress { lever: Lever::Stick, secs: 0.1, moved: 2.0 };
         assert!(p.click());
         assert!(!LeverPress { secs: 0.6, ..p }.click() && !LeverPress { moved: 40.0, ..p }.click());
+    }
+
+    /// A click on a twin's throttle moves its half's engine, on a single's the only one.
+    #[test]
+    fn throttle_halves_are_the_engines() {
+        assert_eq!(throttle_half(1, -0.03), (0, Action::ThrottleCutOff));
+        assert_eq!(throttle_half(1, 0.03), (0, Action::ThrottleCutOff));
+        assert_eq!(throttle_half(2, -0.03), (0, Action::ThrottleCutOffLeft));
+        assert_eq!(throttle_half(2, 0.03), (1, Action::ThrottleCutOffRight));
     }
 
     /// A ray past a shaft: beside it, over its top, and one pointing away from it.

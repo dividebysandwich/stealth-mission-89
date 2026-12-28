@@ -667,11 +667,12 @@ pub(super) fn interact(
         Local<Dragging>,
         Local<bool>,
     ),
-    (roles, mut pcd_taps, mut rafale_taps, settings): (
+    (roles, mut pcd_taps, mut rafale_taps, settings, throttle): (
         Query<&super::displays::CanvasRole>,
         MessageWriter<crate::f35::pcd::PcdTouch>,
         MessageWriter<crate::rafale::RafaleTouch>,
         Res<crate::settings::Settings>,
+        super::levers::ThrottleClick,
     ),
 ) {
     let dt = time.delta_secs();
@@ -800,6 +801,13 @@ pub(super) fn interact(
             c.click = CLICK_SECONDS;
             fire.fire(c.effect);
         }
+        // The throttle: between OFF and idle.
+        if let Some(Pointed::Tip(e)) = picked
+            && !menu.open
+            && let Some(a) = throttle.action(&picker, e, ray)
+        {
+            fire.fire(Effect::Action(a));
+        }
         // A console screen: where on it.
         if let Some(Pointed::Tip(e)) = picked
             && !menu.open
@@ -823,6 +831,23 @@ pub(super) fn interact(
             && let Some((_, uv)) = picker.uv_at(e, ray)
         {
             rafale_taps.write(crate::rafale::RafaleTouch { screen, uv });
+        }
+    }
+
+    // VR: a fingertip on the throttle (not holding it) and the trigger moves it between OFF and
+    // idle.
+    if cockpit_view && !menu.open {
+        for hand in &mut hands.hands {
+            if !hand.active || hand.touching || hand.lever || !hand.trigger_pulled() {
+                continue;
+            }
+            let all: Vec<_> = controls.iter().collect();
+            if let Some((Pointed::Tip(e), ray)) = picker.fingertip(hand, &all)
+                && let Some(a) = throttle.action(&picker, e, ray)
+            {
+                hand.haptic = hand.haptic.max(0.6);
+                fire.fire(Effect::Action(a));
+            }
         }
     }
 

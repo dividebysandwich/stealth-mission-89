@@ -51,12 +51,10 @@ const LINGER: f32 = 0.3;
 const LINE_CHARS: usize = 46;
 
 /// VR: the box's image (pixels; the box is drawn twice as large as on the desktop), the screen's
-/// width (metres), how far a part ahead of the fingertip is pointed at (metres) and where the
-/// screen is from the fingertip (metres up and towards the eye).
+/// width (metres) and where the screen is from the fingertip (metres up and towards the eye).
 const VR_IMAGE: UVec2 = UVec2::new(1024, 512);
 const VR_SCALE: f32 = 2.0;
 const VR_WIDTH: f32 = 0.26;
-const VR_REACH: f32 = 0.05;
 const VR_RAISE: f32 = 0.07;
 const VR_TOWARDS_EYE: f32 = 0.04;
 
@@ -89,6 +87,13 @@ impl Tip {
             format!("{}\n{how}", self.detail)
         };
         Self { detail, ..self }
+    }
+
+    /// With what a click does there on top of its detail, and that action's keys first.
+    fn clicked(self, a: Action) -> Self {
+        let does = crate::hotas::action_name(a);
+        let actions = std::iter::once(a).chain(self.actions).collect();
+        Self { detail: format!("{does}\n{}", self.detail), actions, ..self }
     }
 
     /// The tooltip reading out what the instrument shows.
@@ -1178,11 +1183,12 @@ pub(super) fn hover(
     panel: PanelParams,
     input: Res<InputConfig>,
     mut state: Local<Hover>,
-    (hands, mut anchor, root, ui_font): (
+    (hands, mut anchor, root, ui_font, throttle): (
         Res<Hands>,
         ResMut<TipAnchor>,
         Query<&CockpitRoot>,
         Res<crate::i18n::UiFont>,
+        super::levers::ThrottleClick,
     ),
     mut boxes: Query<(&mut Node, &mut Visibility, &ComputedNode), With<TipBox>>,
     mut lines: Query<(&TipLine, &mut Text, &mut Node, &mut TextFont), Without<TipBox>>,
@@ -1198,12 +1204,14 @@ pub(super) fn hover(
     let active =
         settings.tooltips && cockpit_view && !menu.open && !hide.is_some_and(|h| h.0) && !pressing;
     let all: Vec<_> = if active { controls.iter().collect() } else { Vec::new() };
-    let (pointed, finger) = if !active {
-        (None, None)
+    let (pointed, ray, finger) = if !active {
+        (None, None, None)
     } else if settings.vr {
-        finger_pointed(&hands, &mut picker, &all).unzip()
+        finger_pointed(&hands, &mut picker, &all)
+            .map_or((None, None, None), |(p, ray, finger)| (Some(p), Some(ray), Some(finger)))
     } else {
-        (picker.cursor_ray().and_then(|ray| picker.pick(ray, &all, |_| true)), None)
+        let ray = picker.cursor_ray();
+        (ray.and_then(|ray| picker.pick(ray, &all, |_| true)), ray, None)
     };
     if pointer.click_pressed {
         // A click puts the tooltip away until the mouse rests again.
@@ -1220,7 +1228,14 @@ pub(super) fn hover(
         Pointed::Control(e) => {
             controls.get(e).ok().and_then(|(_, c, _)| control_tip(c.effect, &panel.mfd, style))
         }
-        Pointed::Tip(e) => tips.get(e).ok().cloned(),
+        Pointed::Tip(e) => {
+            let tip = tips.get(e).ok().cloned();
+            match ray.and_then(|ray| throttle.action(&picker, e, ray)) {
+                // The throttle: what a click there does, and its key.
+                Some(a) => tip.map(|t| t.clicked(a)),
+                None => tip,
+            }
+        }
     });
     let show = tip.is_some() && (state.resting >= DELAY || state.since_shown < LINGER);
     state.since_shown = if show { 0.0 } else { state.since_shown + dt };
@@ -1270,28 +1285,26 @@ pub(super) fn hover(
     }
 }
 
-/// VR: what a fingertip points at, and the fingertip: the control it touches, else the part
+/// VR: what a fingertip points at, along which ray (a part's), and the fingertip: the control it touches, else the part
 /// just ahead of it (along the controller from the grip to the fingertip). Not while the hand
 /// holds a lever or the kneeboard.
 fn finger_pointed(
     hands: &Hands,
     picker: &mut Picker,
     controls: &[(Entity, &Control, &Transform)],
-) -> Option<(Pointed, Vec3)> {
-    let free = || hands.hands.iter().filter(|h| h.active && !h.lever && !h.carrying);
+) -> Option<(Pointed, Ray3d, Vec3)> {
+    let mut free = hands.hands.iter().filter(|h| h.active && !h.lever && !h.carrying);
     if let Some(&(e, ..)) = controls.iter().find(|(_, c, _)| c.touched())
-        && let Some(hand) = free().find(|h| h.touching)
+        && let Some(hand) = free.clone().find(|h| h.touching)
     {
-        return Some((Pointed::Control(e), hand.finger));
+        let ray = Ray3d::new(hand.finger, Dir3::NEG_Z);
+        return Some((Pointed::Control(e), ray, hand.finger));
     }
-    free().find_map(|hand| {
-        let along = (hand.finger - hand.grip.translation).normalize_or_zero();
-        let (ray, reach) =
-            picker.segment(hand.finger - along * VR_REACH, hand.finger + along * VR_REACH)?;
+    free.find_map(|hand| {
         // Controls are pointed at by touching them only.
-        match picker.pick_within(ray, reach, controls, |_| false)? {
-            p @ Pointed::Tip(_) => Some((p, hand.finger)),
-            Pointed::Control(_) => None,
+        match picker.fingertip(hand, controls)? {
+            (p @ Pointed::Tip(_), ray) => Some((p, ray, hand.finger)),
+            (Pointed::Control(_), _) => None,
         }
     })
 }

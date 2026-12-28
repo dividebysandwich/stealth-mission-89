@@ -12,8 +12,8 @@ use std::collections::HashMap;
 use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
 
-use super::CockpitRoot;
 use super::controls::Control;
+use super::{CockpitRoot, Hand};
 use crate::camera::{EyeCamera, XrHead};
 
 /// A cockpit mesh the mouse can point at; it hides what is behind it.
@@ -23,6 +23,9 @@ pub struct Solid;
 /// A control's face is still chosen over a mesh this much closer (metres): the cap's top and
 /// a flush bezel around it.
 const FACE_SLACK: f32 = 0.001;
+
+/// How far a part ahead of a VR fingertip, or just behind it, is pointed at (metres).
+const VR_REACH: f32 = 0.05;
 
 /// What the cursor points at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,6 +236,25 @@ impl Picker<'_, '_> {
         best
     }
 
+    /// Where the ray first meets a mesh of part `e` (world).
+    pub fn point_on(&self, e: Entity, ray: Ray3d) -> Option<Vec3> {
+        let mut best = f32::INFINITY;
+        for (mesh_of, mesh, tf, vis) in &self.solids {
+            if !vis.get() || (mesh_of != e && !self.parents.iter_ancestors(mesh_of).any(|p| p == e))
+            {
+                continue;
+            }
+            // (`pick` has read the shapes of all that can be pointed at.)
+            let Some(Some(shape)) = self.shapes.0.get(&mesh.id()) else { continue };
+            let inv = tf.affine().inverse();
+            let (o, d) = (inv.transform_point3(ray.origin), inv.transform_vector3(*ray.direction));
+            if let Some(t) = shape.hit(o, d, best) {
+                best = t;
+            }
+        }
+        best.is_finite().then(|| ray.get_point(best))
+    }
+
     /// A world ray in the cockpit frame: its origin and direction.
     pub fn in_cockpit(&self, ray: Ray3d) -> Option<(Vec3, Vec3)> {
         let inv = self.root.single().ok()?.affine().inverse();
@@ -245,6 +267,18 @@ impl Picker<'_, '_> {
         let (a, b) = (root_tf.transform_point(from), root_tf.transform_point(to));
         let (dir, len) = Dir3::new_and_length(b - a).ok()?;
         Some((Ray3d::new(a, dir), len))
+    }
+
+    /// What a VR fingertip points at (along the controller from the grip to the fingertip), and
+    /// the ray to it. The controls count with their meshes only.
+    pub fn fingertip(
+        &mut self,
+        hand: &Hand,
+        controls: &[(Entity, &Control, &Transform)],
+    ) -> Option<(Pointed, Ray3d)> {
+        let along = (hand.finger - hand.grip.translation).normalize_or_zero() * VR_REACH;
+        let (ray, reach) = self.segment(hand.finger - along, hand.finger + along)?;
+        Some((self.pick_within(ray, reach, controls, |_| false)?, ray))
     }
 
     /// The nearest cockpit part along the ray: a control, a part with a tooltip, or None

@@ -6772,6 +6772,10 @@ in chapter 16.6 for the F-16C. Its start is simpler: the auxiliary power unit (A
 and the air, and each engine starts itself once its throttle leaves OFF. The kneeboard lists the
 steps, and **Alt =** (AUTO START) lets the crew do them (chapter 16.6).
 
+In this and every jet of the chapters below, the throttle can be clicked too (in VR: fingertip on it and
+trigger) to move it between OFF and idle. With two engines its left half is the left throttle, its
+right half the right one.
+
 | Step | Takes |
 |---|---|
 | Battery, inverter, generators, APU (16.7.1) | About 40 seconds |

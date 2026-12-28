@@ -255,6 +255,20 @@ impl Aircraft {
         }
     }
 
+    /// What a click on engine `i`'s throttle does: from OFF to idle; back to OFF only standing on
+    /// the ground with the lever closed (a slip of the hand in the air stops no engine).
+    pub fn throttle_click(&self, i: usize) -> bool {
+        self.set_thrust <= 0.0
+            && (self.on_ground || self.cores[i.min(MAX_CORES - 1)].is_some_and(|c| c.cut_off))
+    }
+
+    /// The share of the `spec`'s engines whose throttle is at OFF.
+    pub fn cut_off_share(&self, spec: Option<&StartSpec>) -> f32 {
+        let n = engines(spec);
+        let off = self.cores[..n].iter().filter(|c| c.is_some_and(|c| c.cut_off)).count();
+        off as f32 / n as f32
+    }
+
     /// Every throttle is at OFF (of the `spec`'s engines).
     pub fn cut_off(&self, spec: Option<&StartSpec>) -> bool {
         self.cores[..engines(spec)].iter().all(|c| c.is_some_and(|c| c.cut_off))
