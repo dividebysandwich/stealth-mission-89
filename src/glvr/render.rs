@@ -1698,7 +1698,9 @@ impl Renderer {
         // SAFETY: the context is current.
         unsafe { self.gl.front_face(glow::CW) };
         self.set_views(self.single.all(), std::slice::from_ref(&view), off.size, Vec4::ZERO);
-        self.draw_world(&self.single, &off.list, features(globals, fx), off.view.eye, false, stats);
+        // (The programs `draw` had compiled for this view: by its own globals.)
+        let fx = features(if own { &off.globals } else { globals }, fx);
+        self.draw_world(&self.single, &off.list, fx, off.view.eye, false, stats);
         // SAFETY: the context is current.
         unsafe {
             self.gl.disable(glow::BLEND);
