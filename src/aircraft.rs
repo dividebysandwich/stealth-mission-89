@@ -1176,7 +1176,7 @@ static A10: AircraftSpec = AircraftSpec {
     pod: None,
     hmd: Hmd::None,
     // The GAU-8's muzzle under the nose.
-    muzzle: Some(a10_point(0.0, 8.36, -0.34)),
+    muzzle: Some(a10_point(0.0, 8.36, -0.42)),
     // Between the two engines.
     sight: None,
     exhaust: a10_point(0.0, -5.0, 0.80),

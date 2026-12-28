@@ -2792,6 +2792,16 @@ A10_ENGINE = (1.44, 0.80)
 A10_ENGINE_R = 0.68
 A10_FIN_X = 2.87
 A10_GROUND = -2.06
+# The GAU-8 on the centreline, low in the nose: its axis' height, the muzzle's y (`muzzle` in
+# src/aircraft.rs), the barrel cluster's radius, the front of its fairing. Its colours are none of
+# the A-10's paint ramp's, so liveries leave it bare metal.
+A10_GUN_Z = -0.42
+A10_MUZZLE_Y = 8.36
+A10_GUN_R = 0.185
+A10_GUN_FAIRING_Y = 8.03
+# (34 and 38 beside them are the ground's: assets/palettes/special_colours.ron.)
+GUNMETAL = Ramp(35, 37)
+BORE = 0
 
 
 def a10_wing_le(x):
@@ -2807,6 +2817,51 @@ def a10_wing_chord(x):
     return 3.17 + t * (1.99 - 3.17)
 
 
+def a10_gun(p):
+    """The GAU-8's seven barrels in their drum, and the fairing that carries them back into the
+    belly, with the open scoop under its end."""
+    y, z, r = A10_MUZZLE_Y, A10_GUN_Z, A10_GUN_R
+    front = A10_GUN_FAIRING_Y
+    n = 14
+    plate = y - 0.02
+    g = frustum((0, front - 0.10, z), (0, plate, z), r, r, GUNMETAL, n)
+    # The barrels' ends standing out of the front plate, the bolt between them.
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + math.pi / 2
+        x, zb = 0.125 * math.cos(a), z + 0.125 * math.sin(a)
+        g.add(frustum((x, plate - 0.01, zb), (x, y - 0.002, zb), 0.040, 0.040, 35, 8))
+        g.face(ring((x, y, zb), 0.029, 0.029, 8), BORE, (x, 0, zb))
+    g.add(frustum((0, plate - 0.01, z), (0, y, z), 0.026, 0.022, 35, 6))
+    # The lightening holes round the drum, one in each of its flats, in two rows.
+    flat = r * math.cos(math.pi / n) + 0.002
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        out, along = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
+        for yh in (plate - 0.09, plate - 0.21):
+            c = Vector((0, yh, z)) + out * flat
+            g.face([c + along * (0.024 * math.cos(b)) + Vector((0, 0.038 * math.sin(b), 0))
+                    for b in (math.pi * j / 3 for j in range(6))], BORE, (0, yh, z))
+    # The fairing: a tube round the drum, sinking into the nose's underside as it runs aft.
+    g.add(tube([ring((0, ys, zs), hw, hh, 12)
+                for ys, zs, hw, hh in [(front, z, 0.215, 0.215), (7.40, z + 0.01, 0.235, 0.215),
+                                       (6.70, z + 0.04, 0.25, 0.20), (5.90, z + 0.10, 0.22, 0.17)]],
+               p, cap0=False))
+    g.face(ring((0, front, z), 0.215, 0.215, 12), BORE, (0, 0, z))
+    # The ridge from the fairing's lip up the nose.
+    g.add(hexa([(-0.045, front - 0.01, z + 0.18), (0.045, front - 0.01, z + 0.18), (0.10, 7.60, z + 0.18),
+                (-0.10, 7.60, z + 0.18), (-0.015, front - 0.03, z + 0.33), (0.015, front - 0.03, z + 0.33),
+                (0.03, 7.60, z + 0.33), (-0.03, 7.60, z + 0.33)], p))
+    # The scoop, its mouth open forward round the fairing.
+    w, top = 0.27, -0.45
+    y0, y1, low, end = 6.85, 5.75, -0.71, -0.53
+    g.add(hexa([(-w, y0 - 0.12, low), (w, y0 - 0.12, low), (w, y1, end), (-w, y1, end),
+                (-w, y0, top), (w, y0, top), (w, y1, top), (-w, y1, top)], p))
+    e = 0.025
+    g.face([(-w + e, y0 - 0.108, low + e), (w - e, y0 - 0.108, low + e), (w - e, y0 + 0.004, top),
+            (-w + e, y0 + 0.004, top)], BORE, (0, y1, -0.5))
+    return g
+
+
 def a10():
     p = A10_GREY
     rings = [f16_section(*s) for s in A10_BODY]
@@ -2818,9 +2873,8 @@ def a10():
     for k in range(len(front) - 1):
         g.face([front[k], front[k + 1], rear[k + 1], rear[k]], DARK, (0, (y0 + y1) / 2, sill))
     g.add(tube([f16_arch(*s) for s in A10_CANOPY], CANOPY))
-    # The GAU-8's muzzle under the nose, the refuelling receptacle's fairing ahead of the canopy.
-    g.add(frustum((0, 7.95, -0.34), (0, 8.32, -0.34), 0.13, 0.12, DARK, 8))
-    g.add(frustum((0, 8.32, -0.34), (0, 8.36, -0.34), 0.07, 0.07, BLACK, 6))
+    g.add(a10_gun(p))
+    # The refuelling receptacle's fairing ahead of the canopy.
     g.add(loft([(7.50, 0.42, 0.0, 0.0), (7.30, 0.47, 0.10, 0.06), (6.90, 0.60, 0.10, 0.06)], DARK, n=6))
     # The straight wing: the centre section flat between the pods, the outer panels with
     # dihedral and drooped tips.
