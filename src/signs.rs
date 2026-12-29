@@ -2,7 +2,7 @@
 //! player_labels.rs): small pictures of text and icons facing the eye. They stand in the 3D view,
 //! hidden by what is in front of them, but are there to be read like the interface, so Pixelize
 //! (pixelize.rs) leaves them as they are, whatever parts of the view it is set to exclude: its
-//! blocks are as big as their letters' strokes.
+//! blocks are as big as their letters' strokes. The VGA colours (vga.rs) leave them theirs.
 
 use bevy::mesh::MeshVertexBufferLayoutRef;
 use bevy::pbr::{
@@ -31,7 +31,7 @@ impl Plugin for SignsPlugin {
 #[bind_group_data(SignKey)]
 pub struct Sign {
     /// The passes over the finished picture leave it as it is: it draws the alpha 0 they know
-    /// such pixels by (pixelize.wgsl).
+    /// such pixels by (pixelize.wgsl, vga.wgsl `SIGN`).
     kept: bool,
     /// It writes its depth: over the sea its alpha would be taken for the water's
     /// (water_ssr.wgsl) but for its height.
@@ -53,7 +53,7 @@ impl From<&Sign> for SignKey {
 
 impl Sign {
     fn new(settings: &Settings) -> Self {
-        let kept = crate::palette::pixelized(settings);
+        let kept = crate::palette::pixelized(settings) || settings.effects.vga;
         Self { kept, depth: kept && crate::water_ssr::active(settings) }
     }
 }

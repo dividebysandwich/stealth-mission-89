@@ -286,7 +286,7 @@ effect-night-sky = Sema tal-lejl
         Minn żmien għal żmien stilel jaqgħu, l-istilel baxxi fuq l-orizzont jiddendlu
         Id-dawl tat-tramuntana fuq in-Nordkap
 effect-vga = Kuluri VGA
-    .facts = Id-dehra tal-1989 b'tiżlil modern: 64 pass għal kull kanal tal-kulur, bħal karta VGA, b'dithering
+    .facts = Id-dehra tal-1989 b'tiżlil modern: 256 kulur f'daqqa, bħal fuq karta VGA, f'passi ċatti minflok gradazzjonijiet rotob
 effect-scanlines = Linji tal-iskannjar
     .facts = Il-linji tal-iskannjar ta' monitor CRT (mhux fil-VR)
 

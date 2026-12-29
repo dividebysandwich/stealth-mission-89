@@ -286,7 +286,7 @@ effect-night-sky = Langit malam
         Sesekali bintang jatuh, bintang rendah di cakrawala berkelip
         Aurora di atas Tanjung Utara
 effect-vga = Warna VGA
-    .facts = Tampilan 1989 dengan pembayangan modern: 64 tingkat per kanal warna seperti kartu VGA, dengan dithering
+    .facts = Tampilan 1989 dengan pembayangan modern: 256 warna sekaligus seperti pada kartu VGA, dalam tingkatan rata, bukan gradasi halus
 effect-scanlines = Garis pindai
     .facts = Garis pindai monitor CRT (tidak di VR)
 

@@ -254,6 +254,7 @@ fn spawn_scene(
         SceneCamera,
         bevy_fast_clouds::CloudCamera,
         crate::water_ssr::WaterMirror,
+        crate::vga::VgaPicture,
         SceneEntity,
         WorldAnchor,
         WorldPos(DVec3::ZERO),

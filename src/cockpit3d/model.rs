@@ -953,7 +953,7 @@ impl<'a> Spawner<'a> {
             image: tex.image.clone(),
             proj: Vec4::new(w / 2.0 - s * mid.x, h / 2.0 + s * mid.y, s, s),
             style: Vec4::new(0.0, 1.0, 0.0, 0.0),
-            sharp: false,
+            mark: Default::default(),
             ink_depth: false,
             // The pod's picture under the page's blank texels while it is up (`style.w`,
             // `hld_see_through`): where the page has it (`draw_bare`: the `HIRES` page in the

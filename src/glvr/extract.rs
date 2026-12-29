@@ -51,6 +51,9 @@ pub struct Item {
 
 /// `LitItem::flags` bit of what is drawn over everything (the tooltip's screen), last.
 pub const ON_TOP: u32 = 1 << 8;
+/// `LitItem::flags` bit of what the VGA colours leave its own (vga.rs): the signs over the units
+/// and the pilots' aircraft, the notices next to the HUD.
+pub const OWN_COLOURS: u32 = 1 << 11;
 /// lit.glsl: the mesh has the cockpit's baked night light (`a_bake`).
 const BAKED: u32 = 128;
 /// lit.glsl's `u_flags` bit 9: the instrument atlas, its emissive texture the glow twin.
@@ -230,6 +233,9 @@ pub struct DrawList {
     /// The night vision goggles see only inside their tube (goggles.rs `Tube`): the shaders
     /// test it, and the goggles' optics pass (glvr/goggles.rs) runs.
     pub tube: bool,
+    /// The 256 colours the eyes' images are drawn in (`VgaFrame`; none: all), for the VGA
+    /// colours' pass (glvr/vga.rs).
+    pub vga: Vec<[u8; 3]>,
 }
 
 /// The eyes and the controllers as the render thread last saw them (local space).
@@ -504,7 +510,11 @@ impl Extractor {
             frusta: &frusta,
         };
         let tube = world.get_resource::<crate::goggles::Tube>().is_some_and(|t| t.0);
-        let mut list = DrawList { rig, globals, fx: effects(world), tube, ..default() };
+        let vga = world
+            .get_resource::<crate::vga::VgaFrame>()
+            .map(|f| f.colours.clone())
+            .unwrap_or_default();
+        let mut list = DrawList { rig, globals, fx: effects(world), tube, vga, ..default() };
         if let Some(o) = world.get_resource::<crate::ocean::Ocean>()
             && let Some(t) = &o.textures
         {
@@ -921,7 +931,16 @@ impl Extractor {
         let materials = world.resource::<Assets<crate::cockpit3d::hud_glass::OverlayMaterial>>();
         for (common, material) in q.overlays.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
-            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
+            let flags = OWN_COLOURS;
+            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags };
+            self.lit_item(cull, list, meshes, images, &common, lit);
+        }
+        // The signs over the units and the other pilots' aircraft (signs.rs).
+        let materials = world.resource::<Assets<crate::signs::SignMaterial>>();
+        for (common, material) in q.signs.iter(world) {
+            let Some(m) = materials.get(&material.0) else { continue };
+            let flags = OWN_COLOURS;
+            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags };
             self.lit_item(cull, list, meshes, images, &common, lit);
         }
         // The signs over the units and the other pilots' aircraft (signs.rs).

@@ -80,6 +80,17 @@ fn canvas(p: vec2<f32>, size: vec2<f32>) -> vec4<f32> {
     return sum * 0.25;
 }
 
+// What the glass draws. Where it leaves its share of a pixel in the picture's alpha for the VGA
+// colours' pass alone (hud_glass.rs `Mark::Colours`), a little less than all of it: the alpha 0
+// is the signs' (vga.wgsl `SIGN`).
+fn ink(rgb: vec3<f32>, a: f32) -> vec4<f32> {
+#ifdef MARK_COLOURS
+    return vec4<f32>(rgb, min(a, 0.985));
+#else
+    return vec4<f32>(rgb, a);
+#endif
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let z = max(-in.dir.z, 1e-4);
@@ -96,11 +107,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             if tint.a <= 0.0 {
                 discard;
             }
-            return tint;
+            return ink(tint.rgb, tint.a);
         }
         var colours = HUD_COLOURS;
         let rgb = colours[clamp(u32(style.z), 0u, 5u)] * style.y * (0.75 + 0.6 * core);
-        return vec4<f32>(rgb, a);
+        return ink(rgb, a);
     }
     // The ink over the tint (or the video) over what is behind.
     var under = tint;
@@ -116,8 +127,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         if under.a <= 0.0 {
             discard;
         }
-        return under;
+        return ink(under.rgb, under.a);
     }
     let out_a = a + (1.0 - a) * under.a;
-    return vec4<f32>((c.rgb * style.y + (1.0 - a) * under.a * under.rgb) / out_a, out_a);
+    return ink((c.rgb * style.y + (1.0 - a) * under.a * under.rgb) / out_a, out_a);
 }

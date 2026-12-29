@@ -106,7 +106,7 @@ impl Plugin for Cockpit3dPlugin {
         .add_message::<ScreenDrag>()
         .add_systems(Startup, (setup_materials, initial_look, model::load_models))
         .add_systems(OnEnter(AppState::Flight), tooltips::spawn_box)
-        .add_systems(PostUpdate, hud_glass::ink_depth)
+        .add_systems(PostUpdate, (hud_glass::ink_depth, hud_glass::mark))
         .add_systems(Update, occlusion::advance)
         // The instruments' faces are made from their picture once it has loaded: the menu's
         // scene cockpits show them before any flight.
@@ -702,7 +702,7 @@ fn sync_shading(
     } else {
         Vec4::ZERO
     };
-    let retro = crate::palette::retro(&settings);
+    let retro = crate::palette::view_retro(&settings);
     // Pixelize: the parts it leaves sharp.
     let sharp_of = |m: &CockpitMaterial| {
         let sharp = m.extension.part.is_some_and(|p| crate::palette::pixel_sharp(&settings, p));

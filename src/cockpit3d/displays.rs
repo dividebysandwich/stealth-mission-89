@@ -780,7 +780,7 @@ pub(super) fn hud_material(
         image: tex.image.clone(),
         proj,
         style,
-        sharp: false,
+        mark: Default::default(),
         ink_depth: false,
         video: None,
         video_proj: Vec4::ZERO,

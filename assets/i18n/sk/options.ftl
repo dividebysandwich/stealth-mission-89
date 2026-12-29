@@ -286,7 +286,7 @@ effect-night-sky = Nočná obloha
         Z času na čas padajúce hviezdy, hviezdy nízko nad obzorom sa trblietajú
         Polárna žiara nad Nordkappom
 effect-vga = Farby VGA
-    .facts = Vzhľad z roku 1989 s moderným tieňovaním: 64 stupňov na farebný kanál ako pri karte VGA, s ditheringom
+    .facts = Vzhľad z roku 1989 s moderným tieňovaním: 256 farieb naraz ako pri karte VGA, v plochých stupňoch namiesto jemných prechodov
 effect-scanlines = Rastrové riadky
     .facts = Riadky CRT monitora (nie vo VR)
 

@@ -53,11 +53,13 @@
 // master caution (w = 1).
 @group(#{MATERIAL_BIND_GROUP}) @binding(101) var<uniform> flood: vec4<f32>;
 
-// Retro output (shading.rs `CockpitShading::retro`; palette.wgsl `retro`).
+// Retro output (shading.rs `CockpitShading::retro`): scanlines (y), as palette.wgsl `retro`'s.
 @group(#{MATERIAL_BIND_GROUP}) @binding(102) var<uniform> retro_mode: vec4<f32>;
 // Pixelize (shading.rs `CockpitShading::sharp`): x = 1 leaves the surface out of the pixelized
-// picture, by drawing it with an alpha of 0 (pixelize.wgsl keeps those pixels as they are).
+// picture, by drawing it with this alpha (pixelize.wgsl keeps those pixels as they are; the VGA
+// colours' pass takes them for the cockpit's, not the HUD's, vga.wgsl `OWN`).
 @group(#{MATERIAL_BIND_GROUP}) @binding(103) var<uniform> sharp: vec4<f32>;
+const SHARP_ALPHA: f32 = 0.9;
 const SCANLINE: f32 = 0.6;
 // The ambient light from the sky above and the ground below (shading.rs `CockpitShading::sky`),
 // factors of Bevy's ambient light: sky (rgb, w = 1: on), ground (rgb).
@@ -68,19 +70,9 @@ const SCANLINE: f32 = 0.6;
 @group(#{MATERIAL_BIND_GROUP}) @binding(104) var<uniform> glow: vec4<f32>;
 
 fn retro(rgb: vec3<f32>, frag: vec2<f32>) -> vec3<f32> {
-    var c = rgb;
-    if (retro_mode.x > 0.0) {
-        var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-        let p = vec2<u32>(frag) & vec2<u32>(3u);
-        let s = pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
-        let q = floor(s * 63.0 + (m[p.y * 4u + p.x] + 0.5) / 16.0) / 63.0;
-        c = pow(min(q, vec3<f32>(1.0)), vec3<f32>(2.2));
-    }
-    if (retro_mode.y > 0.0) {
-        let period = max(floor(view.viewport.w / 300.0), 2.0);
-        c *= select(1.0, SCANLINE, fract(frag.y / period) >= 0.5);
-    }
-    return c;
+    if (retro_mode.y <= 0.0) { return rgb; }
+    let period = max(floor(view.viewport.w / 300.0), 2.0);
+    return rgb * select(1.0, SCANLINE, fract(frag.y / period) >= 0.5);
 }
 
 // Whether the goggles see pixel `frag` (palette.wgsl `nvg_seen`): with their tube (night.y 3)
@@ -426,6 +418,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
         out.color = vec4<f32>(vec3<f32>(grey), out.color.a);
     }
-    out.color = vec4<f32>(retro(out.color.rgb, in.position.xy), out.color.a * (1.0 - sharp.x));
+    out.color = vec4<f32>(retro(out.color.rgb, in.position.xy), out.color.a * mix(1.0, SHARP_ALPHA, sharp.x));
     return out;
 }

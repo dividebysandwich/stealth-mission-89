@@ -286,7 +286,7 @@ effect-night-sky = Cer de noapte
         din când în când stele căzătoare, stelele joase peste orizont scânteiază
         Aurora boreală peste Capul Nord
 effect-vga = Culori VGA
-    .facts = Aspectul din 1989 cu umbrire modernă: 64 de trepte pe canal de culoare, ca la o placă VGA, cu dithering
+    .facts = Aspectul din 1989 cu umbrire modernă: 256 de culori deodată, ca pe o placă VGA, în trepte plate în loc de treceri line
 effect-scanlines = Linii de scanare
     .facts = Liniile de scanare ale unui monitor CRT (nu în VR)
 

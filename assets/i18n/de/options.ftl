@@ -286,7 +286,7 @@ effect-night-sky = Nachthimmel
         Ab und zu Sternschnuppen, die Sterne tief über dem Horizont funkeln
         Das Nordlicht über dem Nordkap
 effect-vga = VGA-Farben
-    .facts = Der Look von 1989 mit moderner Schattierung: 64 Stufen pro Farbkanal wie bei einer VGA-Karte, gerastert
+    .facts = Der Look von 1989 mit moderner Schattierung: 256 Farben gleichzeitig wie bei einer VGA-Karte, in flachen Stufen statt weicher Verläufe
 effect-scanlines = Scanlines
     .facts = Die Zeilen eines Röhrenmonitors (nicht in VR)
 

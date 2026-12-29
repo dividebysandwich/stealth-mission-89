@@ -68,7 +68,7 @@ pub struct Effects {
     pub polygon_blasts: bool,
     /// The northern lights over the North Cape, shooting stars, low stars twinkling.
     pub night_sky: bool,
-    /// Retro (off by default): VGA colours, 64 steps a channel, dithered (palette.wgsl).
+    /// Retro (off by default): VGA colours, 256 at a time (vga.rs).
     pub vga: bool,
     /// Retro (off by default, desktop): CRT scanlines (palette.wgsl).
     pub scanlines: bool,

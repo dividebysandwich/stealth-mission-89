@@ -248,7 +248,7 @@ fn attach(
         style: Vec4::new(1.0, 1.0, 0.0, 0.0),
         video: None,
         video_proj: Vec4::ZERO,
-        sharp: false,
+        mark: Default::default(),
         ink_depth: false,
     });
     // A little larger than the canvas (the shader leaves the rest clear).
@@ -287,7 +287,7 @@ pub(crate) fn spawn_scene_visor(
         style: Vec4::new(1.0, 1.0, 0.0, 0.0),
         video: None,
         video_proj: Vec4::ZERO,
-        sharp: false,
+        mark: Default::default(),
         ink_depth: false,
     });
     let size = Vec2::new(WIDTH as f32, HEIGHT as f32) / SCALE * DISTANCE * 1.1;

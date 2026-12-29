@@ -200,6 +200,7 @@ mod tts;
 mod typhoon;
 mod unit_icons;
 mod vapour_cone;
+mod vga;
 mod viewer;
 mod viper;
 mod voice;
@@ -489,6 +490,7 @@ pub fn run() {
             nvg_optics::NvgOpticsPlugin,
             sunbeams::SunbeamsPlugin,
             vapour_cone::VapourConePlugin,
+            vga::VgaPlugin,
             pixelize::PixelizePlugin,
         ))
         .add_plugins(render_scale::RenderScalePlugin)

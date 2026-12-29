@@ -286,7 +286,7 @@ effect-night-sky = Natthimmel
         Då och då stjärnfall, de låga stjärnorna över horisonten tindrar
         Norrskenet över Nordkap
 effect-vga = VGA-färger
-    .facts = 1989 års utseende med modern skuggning: 64 steg per färgkanal som på ett VGA-kort, med dithering
+    .facts = 1989 års utseende med modern skuggning: 256 färger åt gången som på ett VGA-kort, i platta steg i stället för mjuka övergångar
 effect-scanlines = Rasterlinjer
     .facts = En CRT-skärms rasterlinjer (inte i VR)
 

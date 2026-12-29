@@ -139,8 +139,9 @@ struct Globals {
     // Night sky extras: aurora strength (x), shooting stars (y), twinkling (z); desert
     // specks (w).
     sky_fx: vec4<f32>,
-    // Retro output: VGA colours (x), scanlines (y); the main view's size while it is pixelized
-    // (zw; 0 when not), below 0 but for its sky and clouds (`cloud_blocks`, `sky_alpha`).
+    // Retro output: VGA colours (x), scanlines (y), where no pass draws them (vga.wgsl,
+    // pixelize.wgsl); the main view's size while it is pixelized (zw; 0 when not), below 0 but
+    // for its sky and clouds (`cloud_blocks`, `sky_alpha`).
     retro: vec4<f32>,
     // The shadow grid's squares (up to four cloud numbers, 0: none) and the cloud discs
     // (centre x, z where the sun sees them from the base height, radius, darkness).

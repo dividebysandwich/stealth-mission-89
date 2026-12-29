@@ -112,6 +112,7 @@ fn setup(
     commands.spawn((
         Camera3d::default(),
         ViewerCamera,
+        crate::vga::VgaPicture,
         bevy::core_pipeline::tonemapping::Tonemapping::None,
         Projection::Perspective(PerspectiveProjection { near: 0.5, far: 200_000.0, ..default() }),
         Transform::from_xyz(0.0, 10.0, 60.0),

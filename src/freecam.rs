@@ -88,6 +88,7 @@ fn spawn(
             }),
             FreeCam { yaw, pitch },
             crate::water_ssr::WaterMirror,
+            crate::vga::VgaPicture,
             WorldAnchor,
             WorldPos(ground + DVec3::Y * alt),
             Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0)),

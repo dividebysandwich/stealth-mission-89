@@ -286,7 +286,7 @@ effect-night-sky = Yötaivas
         Silloin tällöin tähdenlentoja, horisontin matalat tähdet tuikkivat
         Revontulet Pohjoiskapin yllä
 effect-vga = VGA-värit
-    .facts = Vuoden 1989 ilme nykyaikaisella varjostuksella: 64 askelta värikanavaa kohti kuten VGA-kortissa, ditteröitynä
+    .facts = Vuoden 1989 ilme nykyaikaisella varjostuksella: 256 väriä kerrallaan kuten VGA-kortissa, tasaisina portaina pehmeiden liukujen sijaan
 effect-scanlines = Raakaviivat
     .facts = CRT-näytön raakaviivat (ei VR:ssä)
 

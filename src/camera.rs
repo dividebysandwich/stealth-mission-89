@@ -496,6 +496,7 @@ pub fn spawn_rig(
             bevy::render::camera::MipBias(DESKTOP_MIP_BIAS),
             crate::water_ssr::WaterMirror,
             crate::nvg_optics::GogglesOptics,
+            crate::vga::VgaPicture,
         ))
         .id();
     spawn_background(commands, cam, meshes, palette, MAIN_BACKGROUND_LAYER);

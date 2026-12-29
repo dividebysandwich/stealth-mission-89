@@ -18,42 +18,71 @@ const SHADER: &str = "shaders/hud_glass.wgsl";
 /// The HUD glass's transparent sort bias (view depth units, larger draws later).
 const GLASS_BIAS: f32 = 1.0e5;
 
-/// Pixelize leaves the HUD sharp: the glass then takes the picture's alpha away where it draws
-/// (the alpha 0 of what the pass keeps as it is, pixelize.wgsl), instead of adding to it. It
-/// is part of the pipeline: a blend state.
+/// What the passes over the finished picture leave alone where the HUD draws. The glass then takes
+/// the picture's alpha away there (the alpha 0 of what they keep as it is, pixelize.wgsl, vga.wgsl)
+/// instead of adding to it.
+#[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq)]
+pub enum Mark {
+    /// Nothing: there is no such pass, or it takes the HUD as the rest.
+    #[default]
+    None,
+    /// All of it: Pixelize leaves it sharp (`Effects::sharp_hud`), the VGA colours leave it its own.
+    Kept,
+    /// Its colours: the VGA colours always leave the HUD its own (it would not be readable), but
+    /// Pixelize, after them, takes it as the rest.
+    Colours,
+}
+
+impl Mark {
+    pub fn of(settings: &crate::settings::Settings) -> Self {
+        use crate::palette::{pixel_sharp, pixelized};
+        let vga = settings.effects.vga;
+        if pixel_sharp(settings, crate::effects::ViewPart::Hud) || vga && !pixelized(settings) {
+            Mark::Kept
+        } else if vga {
+            Mark::Colours
+        } else {
+            Mark::None
+        }
+    }
+}
+
+/// The parts of the glass's pipeline: a blend state, a depth state.
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub struct HudGlassKey {
-    sharp: bool,
+    mark: Mark,
     ink_depth: bool,
 }
 
 impl From<&HudGlassMaterial> for HudGlassKey {
     fn from(m: &HudGlassMaterial) -> Self {
-        Self { sharp: m.sharp, ink_depth: m.ink_depth }
+        Self { mark: m.mark, ink_depth: m.ink_depth }
     }
 }
 
 impl From<&HmdMaterial> for HudGlassKey {
     fn from(m: &HmdMaterial) -> Self {
-        Self { sharp: m.sharp, ink_depth: m.ink_depth }
+        Self { mark: m.mark, ink_depth: m.ink_depth }
     }
 }
 
 impl From<&LeaveSharp> for HudGlassKey {
     fn from(m: &LeaveSharp) -> Self {
-        Self { sharp: m.sharp, ink_depth: false }
+        Self { mark: m.mark, ink_depth: m.ink_depth }
     }
 }
 
-/// A `StandardMaterial` of something shown with the HUD (the notices panel next to it): sharp
-/// over the pixelized view like the glass, with the HUD's switch.
+/// A `StandardMaterial` of something shown with the HUD (the notices panel next to it): left as it
+/// is by the passes over the view like the glass, with the HUD's switch.
 pub type OverlayMaterial = ExtendedMaterial<StandardMaterial, LeaveSharp>;
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug, Default)]
 #[bind_group_data(HudGlassKey)]
 pub struct LeaveSharp {
-    /// Pixelize leaves it sharp (`Effects::sharp_hud`).
-    pub sharp: bool,
+    /// What the passes over the picture leave alone of it.
+    pub mark: Mark,
+    /// As `HudGlassMaterial::ink_depth` (the panel's whole surface: it has a background).
+    pub ink_depth: bool,
 }
 
 impl MaterialExtension for LeaveSharp {
@@ -63,23 +92,26 @@ impl MaterialExtension for LeaveSharp {
         _layout: &MeshVertexBufferLayoutRef,
         key: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        leave_sharp(descriptor, key.bind_group_data);
+        leave_alone(descriptor, key.bind_group_data);
         Ok(())
     }
 }
 
-/// The glass's blend state, with the alpha channel drawn as the HUD is kept sharp, and its
-/// symbology's depth written while the water mirrors the picture (`ink_depth`).
-fn leave_sharp(descriptor: &mut RenderPipelineDescriptor, key: HudGlassKey) {
+/// The glass's blend state, with the alpha channel drawn as its `Mark` says, and its symbology's
+/// depth written while the water mirrors the picture (`ink_depth`).
+fn leave_alone(descriptor: &mut RenderPipelineDescriptor, key: HudGlassKey) {
     if key.ink_depth
         && let Some(depth) = descriptor.depth_stencil.as_mut()
     {
         depth.depth_write_enabled = Some(true);
     }
-    if !key.sharp {
+    if key.mark == Mark::None {
         return;
     }
     if let Some(fragment) = descriptor.fragment.as_mut() {
+        if key.mark == Mark::Colours {
+            fragment.shader_defs.push("MARK_COLOURS".into());
+        }
         for blend in fragment.targets.iter_mut().flatten().filter_map(|t| t.blend.as_mut()) {
             blend.alpha = BlendComponent {
                 src_factor: BlendFactor::Zero,
@@ -114,8 +146,8 @@ pub struct HudGlassMaterial {
     pub video: Option<Handle<Image>>,
     #[uniform(7)]
     pub video_proj: Vec4,
-    /// Pixelize leaves it sharp (`Effects::sharp_hud`).
-    pub sharp: bool,
+    /// What the passes over the picture leave alone of it.
+    pub mark: Mark,
     /// The symbology writes its depth (the blank glass discards: its tint is clear), so the
     /// water's screen space reflections (water_ssr.rs) see something near the eye there, not
     /// the sky behind, and leave it out of the water.
@@ -178,14 +210,22 @@ pub(super) fn switch_colour(
     }
 }
 
-/// Has the HUD glasses' and the helmet displays' symbology write its depth while the water
-/// mirrors the picture (`ink_depth`; in the menu's scenes too).
+/// Has the HUD glasses' and the helmet displays' symbology and the notices write their depth
+/// while the water mirrors the picture (`ink_depth`; in the menu's scenes too).
 pub(crate) fn ink_depth(
     settings: Res<crate::settings::Settings>,
     mut huds: ResMut<Assets<HudGlassMaterial>>,
     mut hmds: ResMut<Assets<HmdMaterial>>,
+    mut overlays: ResMut<Assets<OverlayMaterial>>,
 ) {
     let on = crate::water_ssr::active(&settings);
+    let stale: Vec<_> =
+        overlays.iter().filter(|(_, m)| m.extension.ink_depth != on).map(|(id, _)| id).collect();
+    for id in stale {
+        if let Some(mut m) = overlays.get_mut(id) {
+            m.extension.ink_depth = on;
+        }
+    }
     let stale: Vec<_> = huds.iter().filter(|(_, m)| m.ink_depth != on).map(|(id, _)| id).collect();
     for id in stale {
         if let Some(mut m) = huds.get_mut(id) {
@@ -200,34 +240,42 @@ pub(crate) fn ink_depth(
     }
 }
 
-/// Gives the HUD glass and the helmet display the chosen colour (`style.z`), new ones too, and
-/// tells them whether pixelize leaves them sharp.
-pub(super) fn recolour(
+/// Tells the HUD glasses, the helmet displays and the notices what the passes over the picture
+/// leave alone of them (in the menu's scenes too).
+pub(super) fn mark(
     settings: Res<crate::settings::Settings>,
     mut huds: ResMut<Assets<HudGlassMaterial>>,
     mut hmds: ResMut<Assets<HmdMaterial>>,
     mut overlays: ResMut<Assets<OverlayMaterial>>,
 ) {
-    let sharp = crate::palette::pixel_sharp(&settings, crate::effects::ViewPart::Hud);
+    let mark = Mark::of(&settings);
     let stale: Vec<_> =
-        overlays.iter().filter(|(_, m)| m.extension.sharp != sharp).map(|(id, _)| id).collect();
+        overlays.iter().filter(|(_, m)| m.extension.mark != mark).map(|(id, _)| id).collect();
     for id in stale {
         if let Some(mut m) = overlays.get_mut(id) {
-            m.extension.sharp = sharp;
+            m.extension.mark = mark;
         }
     }
-    let stale: Vec<_> = huds.iter().filter(|(_, m)| m.sharp != sharp).map(|(id, _)| id).collect();
+    let stale: Vec<_> = huds.iter().filter(|(_, m)| m.mark != mark).map(|(id, _)| id).collect();
     for id in stale {
         if let Some(mut m) = huds.get_mut(id) {
-            m.sharp = sharp;
+            m.mark = mark;
         }
     }
-    let stale: Vec<_> = hmds.iter().filter(|(_, m)| m.sharp != sharp).map(|(id, _)| id).collect();
+    let stale: Vec<_> = hmds.iter().filter(|(_, m)| m.mark != mark).map(|(id, _)| id).collect();
     for id in stale {
         if let Some(mut m) = hmds.get_mut(id) {
-            m.sharp = sharp;
+            m.mark = mark;
         }
     }
+}
+
+/// Gives the HUD glass and the helmet display the chosen colour (`style.z`), new ones too.
+pub(super) fn recolour(
+    settings: Res<crate::settings::Settings>,
+    mut huds: ResMut<Assets<HudGlassMaterial>>,
+    mut hmds: ResMut<Assets<HmdMaterial>>,
+) {
     let z = settings.hud_colour as u8 as f32;
     let stale: Vec<_> = huds.iter().filter(|(_, m)| m.style.z != z).map(|(id, _)| id).collect();
     for id in stale {
@@ -303,7 +351,7 @@ impl Material for HudGlassMaterial {
             layout.0.get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?;
         descriptor.vertex.buffers = vec![vertex_layout];
         descriptor.primitive.cull_mode = None;
-        leave_sharp(descriptor, key.bind_group_data);
+        leave_alone(descriptor, key.bind_group_data);
         Ok(())
     }
 }
@@ -329,8 +377,8 @@ pub struct HmdMaterial {
     pub video: Option<Handle<Image>>,
     #[uniform(7)]
     pub video_proj: Vec4,
-    /// Pixelize leaves it sharp (`Effects::sharp_hud`).
-    pub sharp: bool,
+    /// What the passes over the picture leave alone of it.
+    pub mark: Mark,
     /// The symbology writes its depth (the blank glass discards: its tint is clear), so the
     /// water's screen space reflections (water_ssr.rs) see something near the eye there, not
     /// the sky behind, and leave it out of the water.
@@ -373,10 +421,10 @@ impl Material for HmdMaterial {
             layout.0.get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?;
         descriptor.vertex.buffers = vec![vertex_layout];
         descriptor.primitive.cull_mode = None;
-        leave_sharp(descriptor, key.bind_group_data);
+        leave_alone(descriptor, key.bind_group_data);
         if let Some(depth) = descriptor.depth_stencil.as_mut() {
             depth.depth_compare = Some(bevy::render::render_resource::CompareFunction::Always);
-            depth.depth_write_enabled = Some(false);
+            depth.depth_write_enabled = Some(key.bind_group_data.ink_depth);
         }
         Ok(())
     }

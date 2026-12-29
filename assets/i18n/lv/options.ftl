@@ -286,7 +286,7 @@ effect-night-sky = Nakts debesis
         Laiku pa laikam krītošas zvaigznes, zemās zvaigznes virs apvāršņa mirgo
         Ziemeļblāzma virs Nordkapa
 effect-vga = VGA krāsas
-    .facts = 1989. gada izskats ar mūsdienīgu ēnojumu: 64 pakāpes uz krāsu kanālu kā VGA kartei, ar dithering
+    .facts = 1989. gada izskats ar mūsdienīgu ēnojumu: 256 krāsas vienlaikus kā VGA kartei, līdzenās pakāpēs, nevis maigās pārejās
 effect-scanlines = Rindu līnijas
     .facts = CRT monitora rindu līnijas (ne VR)
 
