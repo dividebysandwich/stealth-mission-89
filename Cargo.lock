@@ -6050,6 +6050,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rten"
 version = "0.26.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6686,6 +6695,16 @@ dependencies = [
  "serde_json",
  "stealth-i18n",
  "stealth-mission",
+]
+
+[[package]]
+name = "stealth-fdm"
+version = "0.29.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "roxmltree",
+ "serde",
 ]
 
 [[package]]
