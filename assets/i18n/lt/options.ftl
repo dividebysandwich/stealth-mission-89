@@ -275,6 +275,10 @@ effect-vapour = Garai ir rotoriaus srautas
         Artėjant prie garso greičio, lėktuvą apgaubia garų kūgis
         Žemai kabantis sraigtasparnis kelia dulkes, virš vandens - purslus
         Važiuojančios mašinos kelia dulkes už savęs
+effect-polygon-explosions = Daugiakampiai sprogimai
+    .facts =
+        Dideli sprogimai iš plokščių daugiakampių, kaip pirmuosiuose 3D simuliatoriuose: geltona ir raudona ugnis, pilki dūmai
+        Vietoj tūrinių sprogimų ar debesėlių, nepriklausomai nuo debesų kokybės
 effect-night-sky = Naktinis dangus
     .facts =
         Retkarčiais krintančios žvaigždės, žemos žvaigždės virš horizonto mirga

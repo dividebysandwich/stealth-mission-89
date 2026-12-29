@@ -89,6 +89,7 @@ fm-effect-glass = 玻璃反射
 fm-effect-water = 水面反射
 fm-effect-ocean-waves = 海浪
 fm-effect-vapour = 蒸汽和尘土
+fm-effect-polygon-explosions = 多边形爆炸
 fm-effect-night-sky = 夜空
 fm-effect-vga = VGA 色彩
 fm-effect-scanlines = 扫描线

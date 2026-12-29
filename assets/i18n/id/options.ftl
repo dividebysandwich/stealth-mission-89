@@ -275,6 +275,10 @@ effect-vapour = Uap dan aliran rotor
         Mendekati kecepatan suara, kerucut uap menyelubungi pesawat
         Helikopter yang melayang rendah menerbangkan debu, atau percikan di atas air
         Kendaraan yang bergerak menerbangkan debu di belakangnya
+effect-polygon-explosions = Ledakan poligon
+    .facts =
+        Ledakan besar dari poligon datar seperti di simulator 3D pertama: api kuning dan merah, asap abu-abu
+        Sebagai ganti ledakan volumetrik atau gumpalan asap, apa pun kualitas awannya
 effect-night-sky = Langit malam
     .facts =
         Sesekali bintang jatuh, bintang rendah di cakrawala berkelip

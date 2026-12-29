@@ -275,6 +275,10 @@ effect-vapour = Fwar u fluss tar-rotor
         Qrib il-veloċità tal-ħoss, kon ta' fwar idawwar il-ġett
         Ħelikopter f'hover baxx iqajjem it-trab, jew bexx fuq l-ilma
         Vetturi jimxu jqajmu t-trab warajhom
+effect-polygon-explosions = Splużjonijiet poligonali
+    .facts =
+        Splużjonijiet kbar b'poligoni ċatti, bħal fl-ewwel simulaturi 3D: nar isfar u aħmar, duħħan griż
+        Minflok dawk volumetriċi jew in-nefħiet, tkun xi tkun il-kwalità tas-sħab
 effect-night-sky = Sema tal-lejl
     .facts =
         Minn żmien għal żmien stilel jaqgħu, l-istilel baxxi fuq l-orizzont jiddendlu

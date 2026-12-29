@@ -87,8 +87,8 @@ Cockpit and graphics
   --effects <list>             atmosphere effects: names on, -name off, all, none
                                (shake, flashes, barrage, cockpit-night, nvg, snow, mist,
                                cloud-shadows, ground-detail, city-lights, glass, water,
-                               sunbeams, vapour, night-sky; retro, off by
-                               default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
+                               sunbeams, vapour, night-sky; off by default:
+                               polygon-explosions; retro, off by default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
                                sharp-gauges)
   --head-tracking              head/eye tracking through OpenTrack (FreeTrack or UDP 4242)
   --tracking-tilt              keep the forward view's tilt down to the panel while tracking

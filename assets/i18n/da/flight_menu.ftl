@@ -90,6 +90,7 @@ fm-effect-glass = SPEJLINGER I GLAS
 fm-effect-water = SPEJLINGER I VAND
 fm-effect-ocean-waves = HAVBØLGER
 fm-effect-vapour = DAMP OG STØV
+fm-effect-polygon-explosions = POLYGONEKSPLOSIONER
 fm-effect-night-sky = NATTEHIMMEL
 fm-effect-vga = VGA-FARVER
 fm-effect-scanlines = RASTERLINJER

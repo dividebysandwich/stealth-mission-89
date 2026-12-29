@@ -90,6 +90,7 @@ fm-effect-glass = ОТРАЖЕНИЯ В СТЕКЛЕ
 fm-effect-water = ОТРАЖЕНИЯ В ВОДЕ
 fm-effect-ocean-waves = ОКЕАНСКИЕ ВОЛНЫ
 fm-effect-vapour = ПАР И ПЫЛЬ
+fm-effect-polygon-explosions = ПОЛИГОНАЛЬНЫЕ ВЗРЫВЫ
 fm-effect-night-sky = НОЧНОЕ НЕБО
 fm-effect-vga = ЦВЕТА VGA
 fm-effect-scanlines = ЛИНИИ РАЗВЁРТКИ

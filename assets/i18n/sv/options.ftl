@@ -275,6 +275,10 @@ effect-vapour = Ånga och rotorvind
         Nära ljudhastigheten omsluter en ångkon planet
         En helikopter som hovrar lågt virvlar upp damm, eller vattenstänk över vatten
         Fordon i rörelse rör upp damm bakom sig
+effect-polygon-explosions = Polygonexplosioner
+    .facts =
+        Stora explosioner av platta polygoner som i de första 3D-flygsimulatorerna: gul och röd eld, grå rök
+        I stället för de volymetriska eller rökpuffarna, oavsett molnkvalitet
 effect-night-sky = Natthimmel
     .facts =
         Då och då stjärnfall, de låga stjärnorna över horisonten tindrar

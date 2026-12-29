@@ -90,6 +90,7 @@ fm-effect-glass = ÜVEGTÜKRÖZŐDÉS
 fm-effect-water = VÍZTÜKRÖZŐDÉS
 fm-effect-ocean-waves = ÓCEÁNI HULLÁMOK
 fm-effect-vapour = GŐZ ÉS POR
+fm-effect-polygon-explosions = POLIGONOS ROBBANÁSOK
 fm-effect-night-sky = ÉJSZAKAI ÉGBOLT
 fm-effect-vga = VGA-SZÍNEK
 fm-effect-scanlines = PÁSZTÁZÓ SOROK

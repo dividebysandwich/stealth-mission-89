@@ -275,6 +275,10 @@ effect-vapour = Vapori și curent de rotor
         Aproape de viteza sunetului, un con de vapori învăluie avionul
         Un elicopter în zbor staționar jos ridică praf, sau spumă deasupra apei
         Vehiculele în mișcare ridică praf în urma lor
+effect-polygon-explosions = Explozii poligonale
+    .facts =
+        Explozii mari din poligoane plate, ca în primele simulatoare 3D: foc galben și roșu, fum gri
+        În locul celor volumetrice sau al norișorilor, indiferent de calitatea norilor
 effect-night-sky = Cer de noapte
     .facts =
         din când în când stele căzătoare, stelele joase peste orizont scânteiază

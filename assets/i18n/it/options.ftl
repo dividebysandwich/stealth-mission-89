@@ -275,6 +275,10 @@ effect-vapour = Vapore e flusso del rotore
         Vicino alla velocità del suono, un cono di vapore avvolge il jet
         Un elicottero in hovering basso solleva polvere, o spruzzi sull'acqua
         I veicoli in movimento sollevano polvere dietro di sé
+effect-polygon-explosions = Esplosioni poligonali
+    .facts =
+        Grandi esplosioni di poligoni piatti, come nei primi simulatori 3D: fuoco giallo e rosso, fumo grigio
+        Al posto di quelle volumetriche o degli sbuffi, qualunque sia la qualità delle nuvole
 effect-night-sky = Cielo notturno
     .facts =
         Ogni tanto stelle cadenti, le stelle basse sull'orizzonte scintillano

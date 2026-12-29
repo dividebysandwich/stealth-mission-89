@@ -4,13 +4,15 @@
 //! One simulation, drawn in two ways: marched as a volume (`bevy_fast_clouds::blast`, the detail
 //! by the clouds' quality; the Steam Frame's renderer has a march of its own, blast.glsl) or as
 //! camera-facing sprites (billboard clouds, classic shading, more blasts than are marched at
-//! once, the headset's pod picture).
+//! once, the headset's pod picture), or as flat polygons (`polygons`).
 //!
 //! Everything follows from the seed: a blast looks the same again.
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy_fast_clouds::blast::{BlastLobe, BlastVolume, LOBES};
+
+pub mod polygons;
 
 /// Where a blast went off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

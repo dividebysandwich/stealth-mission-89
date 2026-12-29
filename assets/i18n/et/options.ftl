@@ -275,6 +275,10 @@ effect-vapour = Aur ja rootori allavool
         Helikiiruse lähedal ümbritseb lennukit aurukoonus
         Madalal hõljuv helikopter tõstab tolmu, vee kohal pritsmeid
         Liikuvad masinad tõstavad enda taha tolmu
+effect-polygon-explosions = Hulknurksed plahvatused
+    .facts =
+        Suured plahvatused lamedatest hulknurkadest nagu esimestes 3D-lennusimulaatorites: kollane ja punane tuli, hall suits
+        Ruumiliste plahvatuste või suitsupilvekeste asemel, sõltumata pilvede kvaliteedist
 effect-night-sky = Öötaevas
     .facts =
         Aeg-ajalt langevad tähed, horisondi kohal madalad tähed vilguvad

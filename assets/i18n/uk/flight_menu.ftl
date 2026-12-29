@@ -89,6 +89,7 @@ fm-effect-glass = ВІДБЛИСКИ У СКЛІ
 fm-effect-water = ВІДБЛИСКИ НА ВОДІ
 fm-effect-ocean-waves = ОКЕАНСЬКІ ХВИЛІ
 fm-effect-vapour = ПАРА І ПИЛ
+fm-effect-polygon-explosions = ПОЛІГОНАЛЬНІ ВИБУХИ
 fm-effect-night-sky = НІЧНЕ НЕБО
 fm-effect-vga = КОЛЬОРИ VGA
 fm-effect-scanlines = ЛІНІЇ РОЗГОРТКИ

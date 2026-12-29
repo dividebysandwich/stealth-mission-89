@@ -90,6 +90,7 @@ fm-effect-glass = ATSPINDŽIAI STIKLE
 fm-effect-water = ATSPINDŽIAI VANDENYJE
 fm-effect-ocean-waves = VANDENYNO BANGOS
 fm-effect-vapour = GARAI IR DULKĖS
+fm-effect-polygon-explosions = DAUGIAKAMPIAI SPROGIMAI
 fm-effect-night-sky = NAKTINIS DANGUS
 fm-effect-vga = VGA SPALVOS
 fm-effect-scanlines = SKENAVIMO LINIJOS

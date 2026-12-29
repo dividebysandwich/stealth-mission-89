@@ -278,6 +278,10 @@ effect-vapour = Vapeur et souffle du rotor
         Près de la vitesse du son, un cône de vapeur enveloppe l'avion
         Un hélicoptère en vol stationnaire bas soulève de la poussière, ou des embruns au-dessus de l'eau
         Les véhicules en mouvement soulèvent de la poussière derrière eux
+effect-polygon-explosions = Explosions polygonales
+    .facts =
+        Grandes explosions en polygones plats, comme dans les premiers simulateurs 3D : feu jaune et rouge, fumée grise
+        Au lieu des explosions volumétriques ou des bouffées, quelle que soit la qualité des nuages
 effect-night-sky = Ciel nocturne
     .facts =
         Des étoiles filantes de temps en temps, les étoiles basses sur l'horizon scintillent

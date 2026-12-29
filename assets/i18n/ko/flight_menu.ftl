@@ -90,6 +90,7 @@ fm-effect-glass = 유리 반사
 fm-effect-water = 수면 반사
 fm-effect-ocean-waves = 바다 파도
 fm-effect-vapour = 증기와 먼지
+fm-effect-polygon-explosions = 폴리곤 폭발
 fm-effect-night-sky = 밤하늘
 fm-effect-vga = VGA 색상
 fm-effect-scanlines = 주사선

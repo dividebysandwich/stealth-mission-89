@@ -90,6 +90,7 @@ fm-effect-glass = ガラスの反射
 fm-effect-water = 水面の反射
 fm-effect-ocean-waves = 海の波
 fm-effect-vapour = 蒸気と砂塵
+fm-effect-polygon-explosions = ポリゴンの爆発
 fm-effect-night-sky = 夜空
 fm-effect-vga = VGAカラー
 fm-effect-scanlines = 走査線

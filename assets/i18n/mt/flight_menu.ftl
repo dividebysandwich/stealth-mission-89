@@ -90,6 +90,7 @@ fm-effect-glass = RIFLESSJONIJIET FIL-ĦĠIEĠ
 fm-effect-water = RIFLESSJONIJIET FL-ILMA
 fm-effect-ocean-waves = MEWĠ TAL-OĊEAN
 fm-effect-vapour = SETGĦA U TRAB
+fm-effect-polygon-explosions = SPLUŻJONIJIET POLIGONALI
 fm-effect-night-sky = SEMA TAL-LEJL
 fm-effect-vga = KULURI VGA
 fm-effect-scanlines = LINJI TAL-ISKANNJAR

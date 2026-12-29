@@ -90,6 +90,7 @@ fm-effect-glass = ODSEVI V STEKLU
 fm-effect-water = ODSEVI NA VODI
 fm-effect-ocean-waves = OCEANSKI VALOVI
 fm-effect-vapour = PARA IN PRAH
+fm-effect-polygon-explosions = POLIGONSKE EKSPLOZIJE
 fm-effect-night-sky = NOČNO NEBO
 fm-effect-vga = BARVE VGA
 fm-effect-scanlines = VRSTICE SKENIRANJA

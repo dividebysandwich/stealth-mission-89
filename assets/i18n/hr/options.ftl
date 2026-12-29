@@ -275,6 +275,10 @@ effect-vapour = Para i struja rotora
         Blizu brzine zvuka avion obavija stožac pare
         Helikopter koji nisko lebdi diže prašinu, nad vodom pršteću vodu
         Vozila u pokretu dižu prašinu za sobom
+effect-polygon-explosions = Poligonalne eksplozije
+    .facts =
+        Velike eksplozije od ravnih poligona kao u prvim 3D simulatorima: žuta i crvena vatra, sivi dim
+        Umjesto volumetrijskih ili oblačića, bez obzira na kvalitetu oblaka
 effect-night-sky = Noćno nebo
     .facts =
         S vremena na vrijeme zvijezde padalice, niske zvijezde nad obzorom trepere

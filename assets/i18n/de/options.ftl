@@ -275,6 +275,10 @@ effect-vapour = Kondensstreifen und Abwind
         Nahe der Schallgeschwindigkeit hüllt ein Dampfkegel den Jet ein
         Ein tief schwebender Hubschrauber wirbelt Staub auf, über Wasser Gischt
         Fahrende Fahrzeuge ziehen eine Staubfahne hinter sich her
+effect-polygon-explosions = Polygon-Explosionen
+    .facts =
+        Große Explosionen aus flachen Polygonen wie in den ersten 3D-Flugsimulatoren: gelbes und rotes Feuer, grauer Rauch
+        Statt der volumetrischen oder der Rauchwölkchen, unabhängig von der Wolkenqualität
 effect-night-sky = Nachthimmel
     .facts =
         Ab und zu Sternschnuppen, die Sterne tief über dem Horizont funkeln

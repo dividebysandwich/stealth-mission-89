@@ -275,6 +275,10 @@ effect-vapour = Damp en rotorwind
         Dicht bij de geluidssnelheid omhult een dampkegel het toestel
         Een laag zwevende helikopter blaast stof op, of nevel boven water
         Rijdende voertuigen trekken een stofwolk achter zich
+effect-polygon-explosions = Veelhoekexplosies
+    .facts =
+        Grote explosies van vlakke veelhoeken, zoals in de eerste 3D-vluchtsimulators: geel en rood vuur, grijze rook
+        In plaats van de volumetrische of de rookwolkjes, ongeacht de wolkenkwaliteit
 effect-night-sky = Nachtelijke hemel
     .facts =
         Af en toe vallende sterren, de lage sterren boven de horizon fonkelen

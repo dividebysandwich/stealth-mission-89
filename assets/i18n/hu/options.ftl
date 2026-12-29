@@ -275,6 +275,10 @@ effect-vapour = Pára és rotorleáramlás
         A hangsebesség közelében párakúp öleli körül a gépet
         Az alacsonyan függő helikopter port ver fel, víz fölött permetet
         A mozgó járművek port vernek fel maguk mögött
+effect-polygon-explosions = Poligonos robbanások
+    .facts =
+        Nagy robbanások lapos poligonokból, mint az első 3D-s szimulátorokban: sárga és vörös tűz, szürke füst
+        A térfogati robbanások vagy a füstpamacsok helyett, a felhők minőségétől függetlenül
 effect-night-sky = Éjszakai égbolt
     .facts =
         Néha hullócsillagok, a horizont fölötti alacsony csillagok pislákolnak

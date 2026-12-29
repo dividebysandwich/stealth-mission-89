@@ -90,6 +90,7 @@ fm-effect-glass = PANTULAN KACA
 fm-effect-water = PANTULAN AIR
 fm-effect-ocean-waves = OMBAK SAMUDRA
 fm-effect-vapour = UAP DAN DEBU
+fm-effect-polygon-explosions = LEDAKAN POLIGON
 fm-effect-night-sky = LANGIT MALAM
 fm-effect-vga = WARNA VGA
 fm-effect-scanlines = GARIS PINDAI

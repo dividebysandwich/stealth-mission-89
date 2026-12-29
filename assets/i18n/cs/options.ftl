@@ -275,6 +275,10 @@ effect-vapour = Pára a proud od rotoru
         Blízko rychlosti zvuku obalí letoun kužel páry
         Nízko visící vrtulník zvedá prach, nad vodou tříšť
         Jedoucí vozidla za sebou zvedají prach
+effect-polygon-explosions = Polygonové výbuchy
+    .facts =
+        Velké výbuchy z plochých polygonů jako v prvních 3D simulátorech: žlutý a červený oheň, šedý kouř
+        Místo objemových výbuchů nebo obláčků, bez ohledu na kvalitu mraků
 effect-night-sky = Noční obloha
     .facts =
         Čas od času padající hvězdy, hvězdy nízko nad obzorem se třpytí

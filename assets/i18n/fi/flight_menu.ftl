@@ -90,6 +90,7 @@ fm-effect-glass = LASIN HEIJASTUKSET
 fm-effect-water = VEDEN HEIJASTUKSET
 fm-effect-ocean-waves = MEREN AALLOT
 fm-effect-vapour = HÖYRY JA PÖLY
+fm-effect-polygon-explosions = MONIKULMIORÄJÄHDYKSET
 fm-effect-night-sky = YÖTAIVAS
 fm-effect-vga = VGA-VÄRIT
 fm-effect-scanlines = RAAKAVIIVAT

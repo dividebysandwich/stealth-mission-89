@@ -322,6 +322,10 @@ effect-vapour = Vapour and downwash
         Near the speed of sound, a vapour cone wraps round the jet
         A helicopter hovering low whips up dust, or spray over water
         Vehicles on the move raise dust behind them
+effect-polygon-explosions = Polygonal explosions
+    .facts =
+        Big explosions as flat polygons, as in the first 3D flight simulators: yellow and red fire, grey smoke
+        Instead of the volumetric ones or the puffs, whatever the cloud quality
 effect-night-sky = Night sky
     .facts =
         Shooting stars now and then, the stars low over the horizon twinkle

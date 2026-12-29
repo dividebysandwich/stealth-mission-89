@@ -63,6 +63,9 @@ pub struct Effects {
     /// Wingtip vortices pulling hard, vapour cones near the speed of sound, rotor downwash dust
     /// and spray (trails.rs, vapour_cone.rs, explosions.rs).
     pub vapour: bool,
+    /// Off by default: the big explosions as flat polygons, fire and smoke of solid lumps
+    /// (blast_cloud/polygons.rs), not volumes or puffs.
+    pub polygon_blasts: bool,
     /// The northern lights over the North Cape, shooting stars, low stars twinkling.
     pub night_sky: bool,
     /// Retro (off by default): VGA colours, 64 steps a channel, dithered (palette.wgsl).
@@ -146,6 +149,7 @@ impl Default for Effects {
             ocean: !HEAVY_EFFECTS_OFF,
             sunbeams: true,
             vapour: !HEAVY_EFFECTS_OFF,
+            polygon_blasts: false,
             night_sky: true,
             vga: false,
             scanlines: false,
@@ -181,6 +185,7 @@ pub enum Effect {
     Ocean,
     Sunbeams,
     Vapour,
+    PolygonBlasts,
     NightSky,
     Vga,
     Scanlines,
@@ -191,7 +196,7 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 27] = [
+    pub const ALL: [Effect; 28] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
@@ -212,6 +217,7 @@ impl Effect {
         Effect::Ocean,
         Effect::Sunbeams,
         Effect::Vapour,
+        Effect::PolygonBlasts,
         Effect::NightSky,
         Effect::Vga,
         Effect::Scanlines,
@@ -244,6 +250,7 @@ impl Effect {
             Effect::Ocean => "ocean-waves",
             Effect::Sunbeams => "sunbeams",
             Effect::Vapour => "vapour",
+            Effect::PolygonBlasts => "polygon-explosions",
             Effect::NightSky => "night-sky",
             Effect::Vga => "vga",
             Effect::Scanlines => "scanlines",
@@ -291,6 +298,7 @@ impl Effect {
             Effect::Ocean => e.ocean,
             Effect::Sunbeams => e.sunbeams,
             Effect::Vapour => e.vapour,
+            Effect::PolygonBlasts => e.polygon_blasts,
             Effect::NightSky => e.night_sky,
             Effect::Vga => e.vga,
             Effect::Scanlines => e.scanlines,
@@ -323,6 +331,7 @@ impl Effect {
             Effect::Ocean => e.ocean = on,
             Effect::Sunbeams => e.sunbeams = on,
             Effect::Vapour => e.vapour = on,
+            Effect::PolygonBlasts => e.polygon_blasts = on,
             Effect::NightSky => e.night_sky = on,
             Effect::Vga => e.vga = on,
             Effect::Scanlines => e.scanlines = on,
@@ -417,6 +426,8 @@ mod tests {
         assert!(Effects::parse("none,shake").shake);
         assert!(Effects::parse("pixelize").pixelize);
         assert!(!Effects::default().pixelize);
+        assert!(!Effects::default().polygon_blasts);
+        assert!(Effects::parse("polygon-explosions").polygon_blasts);
         assert!(PIXEL_BLOCKS.contains(&Effects::default().pixel_block));
         let e = Effects::parse("pixelize,sharp-hud,sharp-gauges");
         assert!(e.sharp(ViewPart::Hud) && e.sharp(ViewPart::Gauges) && !e.sharp(ViewPart::Cockpit));

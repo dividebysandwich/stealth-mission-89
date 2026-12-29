@@ -275,6 +275,10 @@ effect-vapour = Tvaiks un rotora plūsma
         Tuvu skaņas ātrumam lidmašīnu apņem tvaika konuss
         Zemu karājošs helikopters saceļ putekļus, virs ūdens - šļakatas
         Braucoši transportlīdzekļi saceļ putekļus aiz sevis
+effect-polygon-explosions = Daudzstūru sprādzieni
+    .facts =
+        Lieli sprādzieni no plakaniem daudzstūriem kā pirmajos 3D simulatoros: dzeltena un sarkana uguns, pelēki dūmi
+        Tilpuma sprādzienu vai mākonīšu vietā, neatkarīgi no mākoņu kvalitātes
 effect-night-sky = Nakts debesis
     .facts =
         Laiku pa laikam krītošas zvaigznes, zemās zvaigznes virs apvāršņa mirgo

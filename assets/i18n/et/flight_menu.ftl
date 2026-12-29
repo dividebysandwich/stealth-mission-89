@@ -90,6 +90,7 @@ fm-effect-glass = PEEGELDUSED KLAASIS
 fm-effect-water = PEEGELDUSED VEES
 fm-effect-ocean-waves = OOKEANILAINED
 fm-effect-vapour = AUR JA TOLM
+fm-effect-polygon-explosions = HULKNURKSED PLAHVATUSED
 fm-effect-night-sky = ÖÖTAEVAS
 fm-effect-vga = VGA VÄRVID
 fm-effect-scanlines = SKANEERIMISJOONED

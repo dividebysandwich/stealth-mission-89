@@ -90,6 +90,7 @@ fm-effect-glass = FRITHCHAITHEAMH GLOINE
 fm-effect-water = FRITHCHAITHEAMH UISCE
 fm-effect-ocean-waves = TONNTA AIGÉIN
 fm-effect-vapour = AUR AGUS DÚST
+fm-effect-polygon-explosions = PLÉASCANNA POLAGÁNACHA
 fm-effect-night-sky = SPÉIR NA HOÍCHE
 fm-effect-vga = DATHANNA VGA
 fm-effect-scanlines = LÍNTE SCANTA

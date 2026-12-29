@@ -90,6 +90,7 @@ fm-effect-glass = REFLETS SUR LE VERRE
 fm-effect-water = REFLETS SUR L'EAU
 fm-effect-ocean-waves = VAGUES OCÉANIQUES
 fm-effect-vapour = VAPEUR ET POUSSIERE
+fm-effect-polygon-explosions = EXPLOSIONS POLYGONALES
 fm-effect-night-sky = CIEL NOCTURNE
 fm-effect-vga = COULEURS VGA
 fm-effect-scanlines = LIGNES DE BALAYAGE

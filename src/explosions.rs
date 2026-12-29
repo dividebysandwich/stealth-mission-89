@@ -1,6 +1,8 @@
 //! Explosions (replacing the classic expanding balls): the fire and smoke of the big ones a
 //! rolling cloud of its own (blast_cloud.rs), marched as a volume with the volumetric clouds'
-//! detail or drawn as puffs; and a mix of translucent puffs (flash, dust, small effects) drawn as one camera-facing particle batch (assets/shaders/particle.wgsl),
+//! detail or drawn as puffs, or as flat polygons (`Effects::polygon_blasts`); and a mix of
+//! translucent puffs (flash, dust, small effects) drawn as one camera-facing particle batch
+//! (assets/shaders/particle.wgsl),
 //! and small solid meshes (sparks streaking along their flight, tumbling debris) drawn with the
 //! palette material. Each impact kind of the simulation has its own recipe.
 //!
@@ -23,10 +25,12 @@ use bevy::shader::ShaderRef;
 use bevy_fast_clouds::{BlastCamera, BlastLevel, Blasts};
 use stealth_sim::Smoke;
 
+use crate::blast_cloud::polygons::{Facets, Polygons};
 use crate::blast_cloud::{BlastCloud, Site, Sprite};
 use crate::combat::{Combat, CombatSystems};
 use crate::palette_material::{
-    FLAG_LINE, LEVEL_AIRCRAFT, PaletteMaterial, PaletteParams, mesh_tag,
+    ATTRIBUTE_PALETTE_WORD, FLAG_LINE, LEVEL_AIRCRAFT, PaletteMaterial, PaletteParams, TAG_HOT,
+    TAG_VERTEX_HAZE, TAG_WARM, WORD_PER_VERTEX, mesh_tag,
 };
 use crate::settings::AppState;
 use crate::sim_render::{SimObject, map_point};
@@ -573,6 +577,11 @@ pub struct Particles {
     batch: Option<(Entity, Handle<Mesh>)>,
     /// The marched blasts as puffs for the cameras making pictures (the headset's renderer).
     picture_batch: Option<(Entity, Handle<Mesh>)>,
+    /// The big blasts are drawn as flat polygons (`Effects::polygon_blasts`): the fire's mesh
+    /// and the smoke's.
+    polygons: bool,
+    fire_facets: Option<(Entity, Handle<Mesh>)>,
+    smoke_facets: Option<(Entity, Handle<Mesh>)>,
     material: Option<Handle<ParticleMaterial>>,
     meshes: Option<(Handle<Mesh>, Handle<Mesh>)>,
     colours: Vec<(u8, Handle<PaletteMaterial>)>,
@@ -820,7 +829,8 @@ fn clear(commands: &mut Commands, p: &mut Particles, ex: &mut Explosions) {
     for &(e, ..) in &p.lights {
         commands.entity(e).try_despawn();
     }
-    for (e, _) in [p.batch.take(), p.picture_batch.take()].into_iter().flatten() {
+    let batches = [&mut p.batch, &mut p.picture_batch, &mut p.fire_facets, &mut p.smoke_facets];
+    for (e, _) in batches.into_iter().filter_map(Option::take) {
         commands.entity(e).try_despawn();
     }
     // Keep the meshes; the materials are bound to this flight's palette globals (the next
@@ -862,10 +872,12 @@ fn spawn_blasts(
         let debris = meshes.add(Tetrahedron::default());
         p.meshes = Some((spark, debris));
     }
-    let mut blasts: Vec<(DVec3, Blast, bool)> =
-        ex.pending.drain(..).map(|(pos, b)| (pos, b, true)).collect();
     // The rolling hills' ground (Bevy y) under a point.
     let hill = |p: DVec3| theater.as_ref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z) as f64);
+    // (Requested on the ground, but for the kill of `--blast air`.)
+    let on_ground = |p: DVec3, b| b != Blast::Kill || p.y <= hill(p) + GROUND_BLAST_M;
+    let mut blasts: Vec<(DVec3, Blast, bool)> =
+        ex.pending.drain(..).map(|(pos, b)| (pos, b, on_ground(pos, b))).collect();
     for &(pos, blast, ground) in &blasts {
         p.queue_secondaries(pos, blast, ground, hill);
     }
@@ -1349,6 +1361,7 @@ fn damage_trail(
     settings: Res<crate::settings::Settings>,
 ) {
     let p = &mut *p;
+    p.polygons = settings.effects.polygon_blasts;
     let dt = time.delta_secs();
     if dt <= 0.0 {
         return;
@@ -1690,8 +1703,12 @@ fn spawn_blast(
         return;
     }
 
-    // The flash, then the rolling cloud of fire and smoke.
-    p.puff(centre, Vec3::ZERO, 0.22, (r * 1.3, r * 2.4), PuffLook::Glare, 0.0, 0.0, 0.5);
+    // The flash, then the rolling cloud of fire and smoke. (As polygons it brings its own flash
+    // and dust, and no soft puffs go with it.)
+    let soft = !p.polygons;
+    if soft {
+        p.puff(centre, Vec3::ZERO, 0.22, (r * 1.3, r * 2.4), PuffLook::Glare, 0.0, 0.0, 0.5);
+    }
     p.cloud(pos, site, r);
     // High energy blasts throw a shower of bright sparks.
     let shower = shower_count(blast);
@@ -1721,7 +1738,7 @@ fn spawn_blast(
         let v =
             p.dir(up) * p.range(r * 0.8, r * 2.8) + Vec3::Y * if ground { r * 0.8 } else { 0.0 };
         let life = p.range(3.0, 6.0);
-        let smoking = p.rand() < 0.35;
+        let smoking = p.rand() < 0.35 && soft;
         let size = p.range(0.4, 1.5) * (r / 14.0).sqrt();
         spawn_chunk(
             commands,
@@ -1736,7 +1753,7 @@ fn spawn_blast(
             smoking,
         );
     }
-    if site == Site::Land {
+    if site == Site::Land && soft {
         // Dust driven out along the ground: a ring, and pale patches left lying low.
         for i in 0..22 {
             let a = p.range(0.0, std::f32::consts::TAU);
@@ -2417,9 +2434,12 @@ fn simulate(
         .map_or(0, |l| l.blasts);
     p.clouds.sort_by(|a, b| b.0.seen(eye).total_cmp(&a.0.seen(eye)));
     let mut sprites = Vec::new();
+    let mut faces = Polygons::default();
     for (k, (c, marched)) in p.clouds.iter_mut().enumerate() {
         *marched = k < most;
-        if !*marched {
+        if p.polygons {
+            c.polygons(anchor, lighting.daylight, &mut faces);
+        } else if !*marched {
             c.sprites(&mut sprites);
         }
     }
@@ -2444,6 +2464,7 @@ fn simulate(
     let far = |s: &Sprite| (s.pos - eye).length_squared();
     sprites.sort_by(|a, b| far(b).total_cmp(&far(a)));
 
+    show_facets(p, &faces, anchor, &palette, &mut commands, &mut meshes, &mut materials, &mut q);
     let material = p.material.clone().unwrap_or_default();
     show_batch(&mut p.batch, &sprites, anchor, None, &material, &mut commands, &mut meshes, &mut q);
     // The headset's own renderer marches them for the eyes only: the targeting pod's and the
@@ -2461,8 +2482,7 @@ fn simulate(
 }
 
 /// Shows `sprites` (back to front) as the one mesh of `batch`, seen by the cameras of `layer`
-/// (None: all), about `anchor`. The mesh is created with its first particles (an empty mesh
-/// upsets the render world's mesh allocator) and left alone while there is nothing to draw.
+/// (None: all), about `anchor`.
 #[allow(clippy::too_many_arguments)]
 fn show_batch(
     batch: &mut Option<(Entity, Handle<Mesh>)>,
@@ -2474,9 +2494,8 @@ fn show_batch(
     meshes: &mut Assets<Mesh>,
     q: &mut Query<(&mut WorldPos, &mut Transform, &mut Visibility)>,
 ) {
-    let n = sprites.len();
-    let mut drawn = false;
-    if n > 0 {
+    let fill = |m: &mut Mesh| {
+        let n = sprites.len();
         let mut pos = Vec::with_capacity(4 * n);
         let mut corner = Vec::with_capacity(4 * n);
         let mut colour = Vec::with_capacity(4 * n);
@@ -2489,18 +2508,80 @@ fn show_batch(
             for (cx, cy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                 pos.push(local);
                 corner.push([cx, cy, size, f.rot]);
-                colour.push([rgb.x, rgb.y, rgb.z, a]);
+                colour.push([rgb.x, rgb.y, rgb.z, a.clamp(0.0, 1.0)]);
                 look.push([glow, f.seed]);
             }
-            idx.extend([k, k + 1, k + 2, k, k + 2, k + 3]);
+            idx.extend_from_slice(&[k, k + 1, k + 2, k, k + 2, k + 3]);
         }
-        let fill = |m: &mut Mesh| {
-            m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
-            m.insert_attribute(ATTRIBUTE_CORNER, corner);
-            m.insert_attribute(ATTRIBUTE_COLOUR, colour);
-            m.insert_attribute(ATTRIBUTE_LOOK, look);
-            m.insert_indices(Indices::U32(idx));
-        };
+        m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+        m.insert_attribute(ATTRIBUTE_CORNER, corner);
+        m.insert_attribute(ATTRIBUTE_COLOUR, colour);
+        m.insert_attribute(ATTRIBUTE_LOOK, look);
+        m.insert_indices(Indices::U32(idx));
+    };
+    let new = show_mesh(batch, !sprites.is_empty(), fill, anchor, commands, meshes, q);
+    if let Some(e) = new {
+        let mut e = commands.entity(e);
+        e.insert(MeshMaterial3d(material.clone()));
+        if let Some(layer) = layer {
+            e.insert(bevy::camera::visibility::RenderLayers::layer(layer));
+        }
+    }
+}
+
+/// Shows the big blasts' faces, about `anchor`: the fire shining by itself (hot in the FLIR
+/// picture), the smoke lit as the scenery is.
+#[allow(clippy::too_many_arguments)]
+fn show_facets(
+    p: &mut Particles,
+    faces: &Polygons,
+    anchor: DVec3,
+    palette: &crate::palette::Palette,
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<PaletteMaterial>,
+    q: &mut Query<(&mut WorldPos, &mut Transform, &mut Visibility)>,
+) {
+    let fill = |f: &Facets, m: &mut Mesh| {
+        m.insert_attribute(Mesh::ATTRIBUTE_POSITION, f.positions.clone());
+        m.insert_attribute(ATTRIBUTE_PALETTE_WORD, f.words.clone());
+    };
+    let f = &faces.fire;
+    let there = !f.words.is_empty();
+    let new = show_mesh(&mut p.fire_facets, there, |m| fill(f, m), anchor, commands, meshes, q);
+    if let Some(e) = new {
+        let material = materials.add(PaletteMaterial {
+            params: PaletteParams { word: WORD_PER_VERTEX, flags: FLAG_LINE, ..default() },
+            globals: palette.globals.clone(),
+            ..default()
+        });
+        let tag = MeshTag(mesh_tag(LEVEL_AIRCRAFT, 0, true) | TAG_WARM | TAG_HOT);
+        commands.entity(e).insert((MeshMaterial3d(material), tag));
+    }
+    let f = &faces.smoke;
+    let there = !f.words.is_empty();
+    let new = show_mesh(&mut p.smoke_facets, there, |m| fill(f, m), anchor, commands, meshes, q);
+    if let Some(e) = new {
+        let tag = MeshTag(mesh_tag(2, 2, false) | TAG_VERTEX_HAZE);
+        commands.entity(e).insert((MeshMaterial3d(palette.per_vertex.clone()), tag));
+    }
+}
+
+/// Shows the one mesh of `batch` as `fill` makes it, about `anchor`, or hides it (not `there`).
+/// The mesh is created with its first triangles (an empty mesh upsets the render world's mesh
+/// allocator) and left alone while there is nothing to draw. The entity if it is new: it wants
+/// its material.
+fn show_mesh(
+    batch: &mut Option<(Entity, Handle<Mesh>)>,
+    there: bool,
+    fill: impl Fn(&mut Mesh),
+    anchor: DVec3,
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    q: &mut Query<(&mut WorldPos, &mut Transform, &mut Visibility)>,
+) -> Option<Entity> {
+    let mut drawn = false;
+    if there {
         match &*batch {
             Some((_, mesh)) => drawn = meshes.get_mut(mesh).map(|mut m| fill(&mut m)).is_some(),
             None => {
@@ -2512,7 +2593,6 @@ fn show_batch(
                     .spawn((
                         SimObject,
                         Mesh3d(mesh.clone()),
-                        MeshMaterial3d(material.clone()),
                         WorldPos(anchor),
                         Transform::default(),
                         Visibility::Inherited,
@@ -2520,25 +2600,23 @@ fn show_batch(
                         bevy::light::NotShadowCaster,
                     ))
                     .id();
-                if let Some(layer) = layer {
-                    commands.entity(e).insert(bevy::camera::visibility::RenderLayers::layer(layer));
-                }
                 *batch = Some((e, mesh));
-                return;
+                return Some(e);
             }
         }
     }
-    let Some((e, _)) = batch else { return };
+    let (e, _) = batch.as_ref()?;
     if let Ok((mut pos, _, mut v)) = q.get_mut(*e) {
         pos.0 = anchor;
         v.set_if_neq(if drawn { Visibility::Inherited } else { Visibility::Hidden });
     }
+    None
 }
 
 /// How finely the big blasts are marched, by the clouds' quality; None: drawn as puffs
-/// (billboard clouds, classic shading).
+/// (billboard clouds, classic shading) or polygons.
 fn blast_level(settings: &crate::settings::Settings) -> Option<BlastLevel> {
-    if !settings.modern_shading {
+    if !settings.modern_shading || settings.effects.polygon_blasts {
         return None;
     }
     settings.cloud_quality.blast_level(settings.vr)

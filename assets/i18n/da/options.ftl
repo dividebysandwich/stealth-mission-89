@@ -275,6 +275,10 @@ effect-vapour = Damp og rotorvind
         Nær lydens hastighed omslutter en dampkegle flyet
         En helikopter, der svæver lavt, hvirvler støv op, eller sprøjt over vand
         Køretøjer i bevægelse hvirvler støv op bag sig
+effect-polygon-explosions = Polygoneksplosioner
+    .facts =
+        Store eksplosioner af flade polygoner som i de første 3D-flysimulatorer: gul og rød ild, grå røg
+        I stedet for de volumetriske eller røgskyerne, uanset skykvaliteten
 effect-night-sky = Nattehimmel
     .facts =
         Af og til stjerneskud, de lave stjerner over horisonten blinker

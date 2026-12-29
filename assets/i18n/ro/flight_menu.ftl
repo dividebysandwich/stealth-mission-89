@@ -90,6 +90,7 @@ fm-effect-glass = REFLEXII ÎN STICLĂ
 fm-effect-water = REFLEXII ÎN APĂ
 fm-effect-ocean-waves = VALURI OCEANICE
 fm-effect-vapour = ABUR ȘI PRAF
+fm-effect-polygon-explosions = EXPLOZII POLIGONALE
 fm-effect-night-sky = CER DE NOAPTE
 fm-effect-vga = CULORI VGA
 fm-effect-scanlines = LINII DE SCANARE

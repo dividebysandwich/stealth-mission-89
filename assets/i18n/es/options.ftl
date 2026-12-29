@@ -275,6 +275,10 @@ effect-vapour = Vapor y corriente descendente
         Cerca de la velocidad del sonido, un cono de vapor envuelve el avión
         Un helicóptero en estacionario bajo levanta polvo, o espuma sobre el agua
         Los vehículos en marcha levantan polvo tras ellos
+effect-polygon-explosions = Explosiones poligonales
+    .facts =
+        Grandes explosiones de polígonos planos, como en los primeros simuladores 3D: fuego amarillo y rojo, humo gris
+        En lugar de las volumétricas o las nubecillas, sea cual sea la calidad de las nubes
 effect-night-sky = Cielo nocturno
     .facts =
         De vez en cuando estrellas fugaces, las estrellas bajas sobre el horizonte titilan

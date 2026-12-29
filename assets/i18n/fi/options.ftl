@@ -275,6 +275,10 @@ effect-vapour = Höyry ja roottorivirtaus
         Lähellä äänennopeutta höyrykartio verhoaa koneen
         Matalalla leijuva helikopteri nostaa pölyä, veden yllä vesisumua
         Liikkuvat ajoneuvot nostavat pölyä perässään
+effect-polygon-explosions = Monikulmioräjähdykset
+    .facts =
+        Suuret räjähdykset tasaisina monikulmioina kuten ensimmäisissä 3D-lentosimulaattoreissa: keltainen ja punainen tuli, harmaa savu
+        Volumetristen räjähdysten tai savupilvien sijaan pilvien laadusta riippumatta
 effect-night-sky = Yötaivas
     .facts =
         Silloin tällöin tähdenlentoja, horisontin matalat tähdet tuikkivat

@@ -275,6 +275,10 @@ effect-vapour = Para i podmuch wirnika
         Blisko prędkości dźwięku samolot otula stożek pary
         Śmigłowiec w niskim zawisie wzbija kurz albo pył wodny nad wodą
         Jadące pojazdy wzbijają za sobą kurz
+effect-polygon-explosions = Wielokątne eksplozje
+    .facts =
+        Duże eksplozje z płaskich wielokątów, jak w pierwszych symulatorach 3D: żółty i czerwony ogień, szary dym
+        Zamiast wolumetrycznych lub obłoczków, niezależnie od jakości chmur
 effect-night-sky = Nocne niebo
     .facts =
         Od czasu do czasu spadające gwiazdy, gwiazdy nisko nad horyzontem migoczą

@@ -90,6 +90,7 @@ fm-effect-glass = ODRAZY VE SKLE
 fm-effect-water = ODRAZY NA VODĚ
 fm-effect-ocean-waves = OCEÁNSKÉ VLNY
 fm-effect-vapour = PÁRA A PRACH
+fm-effect-polygon-explosions = POLYGONOVÉ VÝBUCHY
 fm-effect-night-sky = NOČNÍ OBLOHA
 fm-effect-vga = BARVY VGA
 fm-effect-scanlines = RASTROVÉ ŘÁDKY

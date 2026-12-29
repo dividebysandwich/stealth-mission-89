@@ -90,6 +90,7 @@ fm-effect-glass = ATSPĪDUMI STIKLĀ
 fm-effect-water = ATSPĪDUMI ŪDENĪ
 fm-effect-ocean-waves = OKEĀNA VIĻŅI
 fm-effect-vapour = TVAIKS UN PUTEKĻI
+fm-effect-polygon-explosions = DAUDZSTŪRU SPRĀDZIENI
 fm-effect-night-sky = NAKTS DEBESIS
 fm-effect-vga = VGA KRĀSAS
 fm-effect-scanlines = RINDU LĪNIJAS

@@ -90,6 +90,7 @@ fm-effect-glass = ODSJAJI U STAKLU
 fm-effect-water = ODSJAJI NA VODI
 fm-effect-ocean-waves = OCEANSKI VALOVI
 fm-effect-vapour = PARA I PRAŠINA
+fm-effect-polygon-explosions = POLIGONALNE EKSPLOZIJE
 fm-effect-night-sky = NOĆNO NEBO
 fm-effect-vga = VGA BOJE
 fm-effect-scanlines = LINIJE SKENIRANJA

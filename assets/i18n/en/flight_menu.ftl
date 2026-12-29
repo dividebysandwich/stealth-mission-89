@@ -102,6 +102,7 @@ fm-effect-glass = GLASS REFLECTIONS
 fm-effect-water = WATER REFLECTIONS
 fm-effect-ocean-waves = OCEAN WAVES
 fm-effect-vapour = VAPOUR AND DUST
+fm-effect-polygon-explosions = POLYGONAL EXPLOSIONS
 fm-effect-night-sky = NIGHT SKY
 fm-effect-vga = VGA COLOURS
 fm-effect-scanlines = SCANLINES

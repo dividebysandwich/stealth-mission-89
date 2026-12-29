@@ -275,6 +275,10 @@ effect-vapour = Gal agus sruth rótair
         Gar do luas na fuaime, timpeallaíonn cón gaile an scairdeitleán
         Ardaíonn héileacaptar íseal ag ainliú deannach, nó sprae os cionn uisce
         Ardaíonn feithiclí ag gluaiseacht deannach ina ndiaidh
+effect-polygon-explosions = Pléascanna polagánacha
+    .facts =
+        Pléascanna móra as polagáin chothroma, mar a bhí sna chéad insamhlóirí 3D: tine bhuí agus dhearg, deatach liath
+        In ionad na gcinn toirtmhéadracha nó na bputhanna, is cuma cén cháilíocht scamall
 effect-night-sky = Spéir na hoíche
     .facts =
         Anois is arís réaltaí scuaine, croithníonn na réaltaí ísle ar bharr na spéire

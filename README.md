@@ -46,7 +46,7 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
 * **Air traffic control:** takeoff clearances, overhead recoveries and GCA talkdowns in bad weather, spoken over the radio with downloadable voices
 * **Voice orders:** say your radio calls to your wingman, the AWACS, the tower and your crew, and your cockpit commands, by push-to-talk or hands-free, recognized on your own computer
 * **Weather:** layered volumetric clouds and thunderstorms that block seekers and visual ID
-* **Volumetric explosions:** fireballs that billow, roll over and cool into smoke, spray on the water, and secondary explosions at factories, depots and oil rigs
+* **Volumetric explosions:** fireballs that billow, roll over and cool into smoke, spray on the water, and secondary explosions at factories, depots and oil rigs; or, as an option, flat polygonal ones in the style of early 3D simulators
 * **Theaters** including Ukraine 2026, the Gulf of Finland and the Suwałki Gap 2027, with drone defense missions against Geran attack drones
 * **Recordings** of every flight, to watch again in the game or in **Tacview** (ACMI), plus real-time telemetry
 * **19 flyable aircraft and helicopters**, many supporting a second seat for another player: see [Flyable aircraft](#flyable-aircraft)
