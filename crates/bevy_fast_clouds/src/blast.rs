@@ -263,7 +263,8 @@ pub(crate) fn build(app: &mut App) {
             ExtractComponentPlugin::<BlastCamera>::default(),
             ExtractResourcePlugin::<Blasts>::default(),
         ))
-        .add_systems(PostUpdate, (gather.in_set(crate::CloudSystems), depth_readable));
+        .add_observer(depth_readable)
+        .add_systems(PostUpdate, gather.in_set(crate::CloudSystems));
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
@@ -286,13 +287,14 @@ pub(crate) fn build(app: &mut App) {
         );
 }
 
-fn depth_readable(mut cameras: Query<&mut Camera3d, Added<BlastCamera>>) {
-    for mut c in &mut cameras {
-        let usages = TextureUsages::from(c.depth_texture_usages)
-            | TextureUsages::TEXTURE_BINDING
-            | TextureUsages::RENDER_ATTACHMENT;
-        c.depth_texture_usages = usages.into();
-    }
+/// The march reads the view's depth: from the very frame the camera is marked, as a texture
+/// without the usage stops the application (a system could run before the marking).
+fn depth_readable(marked: On<Add, BlastCamera>, mut cameras: Query<&mut Camera3d>) {
+    let Ok(mut c) = cameras.get_mut(marked.entity) else { return };
+    let usages = TextureUsages::from(c.depth_texture_usages)
+        | TextureUsages::TEXTURE_BINDING
+        | TextureUsages::RENDER_ATTACHMENT;
+    c.depth_texture_usages = usages.into();
 }
 
 fn gather(mut blasts: ResMut<Blasts>, s: Res<CloudShading>) {
@@ -844,5 +846,23 @@ mod tests {
     #[test]
     fn the_blasts_fit_a_webgl2_uniform_buffer() {
         assert!(GpuBlasts::min_size().get() <= 16 * 1024, "{}", GpuBlasts::min_size());
+    }
+
+    /// A camera marked at the end of a frame has a readable depth in that same frame (one
+    /// without stopped the game when recon photos began while a blast burned).
+    #[test]
+    fn a_marked_cameras_depth_is_readable_at_once() {
+        fn mark(mut commands: Commands, cams: Query<Entity, Added<Camera3d>>) {
+            for e in &cams {
+                commands.entity(e).insert(BlastCamera::Picture);
+            }
+        }
+        let mut app = App::new();
+        build(&mut app);
+        app.init_resource::<CloudShading>().add_systems(Last, mark);
+        let cam = app.world_mut().spawn(Camera3d::default()).id();
+        app.update();
+        let usages = app.world().get::<Camera3d>(cam).unwrap().depth_texture_usages;
+        assert!(TextureUsages::from(usages).contains(TextureUsages::TEXTURE_BINDING));
     }
 }
