@@ -34,28 +34,69 @@ pub struct Airframe {
     others: fn(&Aircraft, &AirData, &mut Vec<(P, f64)>),
 }
 
-/// The aircraft of file `name`, read the first time it is asked for.
+/// The aircraft with a file, each read the first time it is asked for.
+static AIRFRAMES: [(&str, OnceLock<Option<Airframe>>); 8] = [
+    ("f16", OnceLock::new()),
+    ("f22", OnceLock::new()),
+    ("f117", OnceLock::new()),
+    ("f35c", OnceLock::new()),
+    ("fa18e", OnceLock::new()),
+    ("rafale", OnceLock::new()),
+    ("typhoon", OnceLock::new()),
+    ("tornado", OnceLock::new()),
+];
+
+/// The aircraft of file `name`.
 pub fn airframe(name: &str) -> Option<&'static Airframe> {
-    static F16: OnceLock<Option<Airframe>> = OnceLock::new();
-    match name {
-        "f16" => F16
-            .get_or_init(|| {
-                Some(Airframe {
-                    model: load("f16")?,
+    let (name, frame) = AIRFRAMES.iter().find(|(n, _)| *n == name)?;
+    frame
+        .get_or_init(|| {
+            let model = load(name)?;
+            Some(match *name {
+                "f16" => Airframe {
+                    model,
                     limits: DVec3::new(0.436, 0.375, 0.524),
                     speeds: DVec3::new(1.05, 2.5, 2.1),
                     others: f16_surfaces,
-                })
+                },
+                "f22" => Airframe {
+                    model,
+                    limits: DVec3::new(0.5236, 0.436, 0.524),
+                    speeds: DVec3::new(1.05, 2.5, 2.1),
+                    others: f22_surfaces,
+                },
+                _ => Airframe {
+                    model,
+                    limits: DVec3::new(0.436, 0.35, 0.5),
+                    speeds: DVec3::new(1.05, 2.0, 1.6),
+                    others: levers,
+                },
             })
-            .as_ref(),
-        _ => None,
-    }
+        })
+        .as_ref()
 }
 
 fn load(name: &str) -> Option<Model> {
     let read = |name: &str| crate::asset_path::read_to_string(&format!("fdm/{name}.xml"));
     let model = read(name).and_then(|text| Model::parse(&text, &|engine| read(engine).ok()));
     model.inspect_err(|e| error!("assets/fdm/{name}.xml: {e:#}")).ok()
+}
+
+/// What goes by the pilot's levers and the engines, as shares of their travel.
+fn levers(a: &Aircraft, _: &AirData, out: &mut Vec<(P, f64)>) {
+    let thrust = (a.thrust as f64 / 100.0).clamp(0.0, 1.0);
+    out.push((P::FlapNorm, a.flap_extension() as f64));
+    out.push((P::SpeedbrakeNorm, a.fdm.speedbrake));
+    out.push((P::BayDoor, if a.bay_open { 1.0 } else { 0.0 }));
+    out.push((P::WingSweep, a.wing_sweep as f64));
+    out.push((P::IdleDrag, (1.0 - thrust).powi(2)));
+    out.push((P::ThrustNorm, thrust));
+}
+
+/// The F-22's leading edge flaps follow the angle of attack.
+fn f22_surfaces(a: &Aircraft, d: &AirData, out: &mut Vec<(P, f64)>) {
+    levers(a, d, out);
+    out.push((P::Lef, if a.on_ground { 0.0 } else { d.alpha.clamp(0.0, 0.6) as f64 }));
 }
 
 /// The F-16's leading edge flaps follow the angle of attack and the air (NASA TP-1538's
@@ -177,6 +218,8 @@ impl Ground for Plane {
 fn positions(s: DVec3, others: &[(P, f64)]) -> Vec<(P, f64)> {
     let mut v = others.to_vec();
     v.extend([(P::Elevator, s.x), (P::Aileron, s.y), (P::Rudder, s.z)]);
+    // (Nozzles that turn the thrust, the F-22's, go with the elevator.)
+    v.push((P::Tvc, s.x * 0.667));
     v
 }
 

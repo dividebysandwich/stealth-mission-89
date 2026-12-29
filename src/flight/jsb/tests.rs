@@ -4,12 +4,19 @@
 use super::*;
 use crate::flight::tests::airborne;
 
-/// The types with a file.
+/// The types with a file, each file once.
 fn kinds() -> Vec<(&'static str, FlightConstants)> {
+    let mut seen = Vec::new();
     crate::aircraft::AircraftKind::ALL
         .into_iter()
         .map(|kind| kind.spec().flight())
         .filter_map(|k| Some((k.fdm?, k)))
+        .filter(|(name, _)| {
+            !seen.contains(name) && {
+                seen.push(name);
+                true
+            }
+        })
         .collect()
 }
 
@@ -63,6 +70,16 @@ impl Flight {
     }
 }
 
+/// Every file is one the model reads.
+#[test]
+fn files_are_read() {
+    for (name, _) in &AIRFRAMES {
+        let read = |name: &str| crate::asset_path::read_to_string(&format!("fdm/{name}.xml"));
+        let model = Model::parse(&read(name).unwrap(), &|engine| read(engine).ok());
+        assert!(model.is_ok(), "{name}: {:#}", model.unwrap_err());
+    }
+}
+
 /// Parked with the engine at idle it stays where it is, level.
 #[test]
 fn stands_still() {
@@ -74,6 +91,27 @@ fn stands_still() {
         let (_, p, r) = f.a.euler();
         assert!(e.hypot(n) < 0.5 && f.a.altitude.abs() < 0.2, "{name} moved");
         assert!(p.abs() < 0.05 && r.abs() < 0.01, "{name} leans");
+    }
+}
+
+/// Without the afterburner and the flaps, the stick half back at 1.1 times the stall speed: the
+/// nose comes up and it flies.
+#[test]
+fn takes_off_gently() {
+    for (name, k) in kinds() {
+        let mut f = Flight::new(k.clone(), Aircraft::new_on_runway(k.fuel));
+        f.a.set_thrust = 100.0;
+        let mut pulled = None;
+        while f.a.on_ground && f.t < 60.0 {
+            if f.a.velocity > 1.1 * f.a.stall_speed {
+                f.c.pitch = 0.5;
+                pulled.get_or_insert((f.t, f.a.knots()));
+            }
+            f.step(1.0 / 120.0);
+        }
+        let (t, kts) = pulled.expect("flying speed");
+        println!("{name}: pulled at {kts:.0} kt, off {:.1} s later {}", f.t - t, f.report());
+        assert!(!f.a.on_ground && f.t - t < 6.0, "{name} stays on the ground");
     }
 }
 

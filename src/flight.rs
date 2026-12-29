@@ -199,6 +199,11 @@ impl FlightConstants {
         self.heli.is_none() && self.aero.ab_thrust_ratio > 0.0
     }
 
+    /// F-117A: the classic game's figures.
+    pub fn f117() -> Self {
+        Self { fdm: Some("f117"), ..default() }
+    }
+
     /// F-16C: the F-15's gravity term, faster, 9 g and a quicker roll.
     pub fn f16() -> Self {
         Self {
@@ -231,6 +236,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.6,
             aero: modern::Aero::F22,
+            fdm: Some("f22"),
             ..default()
         }
     }
@@ -249,6 +255,7 @@ impl FlightConstants {
             max_gees: 120.0,
             roll_rate: 1.4,
             aero: modern::Aero::F35C,
+            fdm: Some("f35c"),
             ..default()
         }
     }
@@ -268,6 +275,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.7,
             aero: modern::Aero::RAFALE,
+            fdm: Some("rafale"),
             terrain_following: true,
             ..default()
         }
@@ -287,6 +295,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.8,
             aero: modern::Aero::TYPHOON,
+            fdm: Some("typhoon"),
             ..default()
         }
     }
@@ -306,6 +315,7 @@ impl FlightConstants {
             roll_rate: 1.4,
             start: Some(crate::cold::hornet::F414),
             aero: modern::Aero::FA18E,
+            fdm: Some("fa18e"),
             ..default()
         }
     }
@@ -404,6 +414,7 @@ impl FlightConstants {
             max_gees: 120.0,
             roll_rate: 1.3,
             aero: modern::Aero::TORNADO,
+            fdm: Some("tornado"),
             terrain_following: true,
             ..default()
         }
@@ -2039,7 +2050,8 @@ pub(crate) mod tests {
             ctl(&a, &mut c);
             if classic {
                 step_one(&mut a, &mut pos, &mut tf, dt, &c, &k, &tables, None);
-            } else if let Some(f) = k.fdm.and_then(jsb::airframe) {
+            } else if let Some(name) = k.fdm {
+                let f = jsb::airframe(name).expect("a file the model reads");
                 jsb::step(&mut a, &mut pos, &mut tf, dt, &c, &k, f, None);
             } else {
                 modern::step(&mut a, &mut pos, &mut tf, dt, &c, &k, None);
