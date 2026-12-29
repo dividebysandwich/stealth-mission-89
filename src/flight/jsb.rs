@@ -8,6 +8,7 @@
 //! - The older types' stick moves the surfaces themselves (`State::fly_by_hand`), helped by
 //!   dampers and geared to the speed; the autopilot and the crash protection fly them by the
 //!   loop too.
+//! - Helicopters turn on their rotors (`heli::rotors`).
 //! - The engine's rpm, afterburner, starting, damage and fuel are the game's (`engine`); the
 //!   model makes thrust of them.
 //! - The ground is the plane under the aircraft (runway, hill, a carrier's moving deck), its
@@ -38,11 +39,13 @@ pub struct Airframe {
     by_hand: bool,
     /// Sets the surfaces that go by themselves (leading edge flaps) or by a lever.
     others: fn(&Aircraft, &AirData, &mut Vec<(P, f64)>),
+    /// A helicopter's controls as they are rigged.
+    pub(super) rig: Option<heli::rotors::Rig>,
 }
 
 /// The aircraft with a file, each read the first time it is asked for, and whether the stick
 /// moves the surfaces of each.
-static AIRFRAMES: [(&str, bool, OnceLock<Option<Airframe>>); 17] = [
+static AIRFRAMES: [(&str, bool, OnceLock<Option<Airframe>>); 24] = [
     ("f16", false, OnceLock::new()),
     ("f22", false, OnceLock::new()),
     ("f117", false, OnceLock::new()),
@@ -60,6 +63,13 @@ static AIRFRAMES: [(&str, bool, OnceLock<Option<Airframe>>); 17] = [
     ("av8b", true, OnceLock::new()),
     ("c5", true, OnceLock::new()),
     ("c130", true, OnceLock::new()),
+    ("uh60", true, OnceLock::new()),
+    ("ah1z", true, OnceLock::new()),
+    ("rah66", true, OnceLock::new()),
+    ("oh58", true, OnceLock::new()),
+    ("ah64", true, OnceLock::new()),
+    ("ch47", true, OnceLock::new()),
+    ("mh60r", true, OnceLock::new()),
 ];
 
 /// The aircraft of file `name`; `None` if it can't be read, or (in the browser) not yet.
@@ -81,7 +91,18 @@ pub fn airframe(name: &str) -> Option<&'static Airframe> {
                 "c5" | "c130" => (DVec3::new(0.436, 0.35, 0.5), DVec3::new(0.7, 0.9, 0.8), levers),
                 _ => (DVec3::new(0.436, 0.35, 0.5), DVec3::new(1.05, 2.0, 1.6), levers),
             };
-        Some(Airframe { model, limits, speeds, by_hand: *by_hand, others })
+        let rotor = match *name {
+            "uh60" => Some(heli::Rotor::UH60),
+            "ah1z" => Some(heli::Rotor::AH1Z),
+            "rah66" => Some(heli::Rotor::RAH66),
+            "oh58" => Some(heli::Rotor::OH58),
+            "ah64" => Some(heli::Rotor::AH64),
+            "ch47" => Some(heli::Rotor::CH47),
+            "mh60r" => Some(heli::Rotor::MH60R),
+            _ => None,
+        };
+        let rig = rotor.map(|r| heli::rotors::Rig::of(&model, &r));
+        Some(Airframe { model, limits, speeds, by_hand: *by_hand, others, rig })
     };
     frame.get_or_init(read).as_ref()
 }
@@ -152,7 +173,7 @@ const MOST_SLIDE: f32 = 0.05;
 const CRAB: f32 = 1.0;
 const MOST_CRAB: f32 = 0.15;
 /// A stopped aircraft at idle stands on its brakes below this speed (ft/s).
-const PARKED: f32 = 1.5;
+pub(super) const PARKED: f32 = 1.5;
 /// By hand: the most the dampers move the elevator for a pitch rate (s), the least elevator (rad)
 /// for a g, and how far past its stall's angle of attack a full pull takes a slow aircraft.
 const MOST_DAMPING: f64 = 0.6;
@@ -179,7 +200,7 @@ const HOLD: f64 = 0.3;
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub(super) struct State {
-    motion: stealth_fdm::State,
+    pub(super) motion: stealth_fdm::State,
     /// Where the elevator, aileron and rudder are (rad), and the speed brake (0..1).
     surfaces: DVec3,
     speedbrake: f64,
@@ -210,8 +231,8 @@ pub(super) struct State {
     wanted: DVec3,
     /// Where the game was told the aircraft is: north, east, altitude, attitude. Moved from
     /// outside since, the motion is moved along.
-    told: (f64, f64, f32),
-    told_attitude: Quat,
+    pub(super) told: (f64, f64, f32),
+    pub(super) told_attitude: Quat,
 }
 
 /// What an aircraft flown by hand is flown with.
@@ -242,26 +263,26 @@ struct Hand {
 }
 
 /// The game's directions (Bevy: east, up, south) and the model's (north, east, down).
-fn to_ned(v: Vec3) -> DVec3 {
+pub(super) fn to_ned(v: Vec3) -> DVec3 {
     DVec3::new(-v.z as f64, v.x as f64, -v.y as f64)
 }
 
-fn to_bevy(v: DVec3) -> Vec3 {
+pub(super) fn to_bevy(v: DVec3) -> Vec3 {
     Vec3::new(v.y as f32, -v.z as f32, -v.x as f32)
 }
 
-fn attitude_ned(q: Quat) -> DQuat {
+pub(super) fn attitude_ned(q: Quat) -> DQuat {
     let v = to_ned(Vec3::new(q.x, q.y, q.z));
     DQuat::from_xyzw(v.x, v.y, v.z, q.w as f64).normalize()
 }
 
-fn attitude_bevy(q: DQuat) -> Quat {
+pub(super) fn attitude_bevy(q: DQuat) -> Quat {
     let v = to_bevy(DVec3::new(q.x, q.y, q.z));
     Quat::from_xyzw(v.x, v.y, v.z, q.w as f32).normalize()
 }
 
 /// The ground around the aircraft: a plane.
-struct Plane {
+pub(super) struct Plane {
     north: f64,
     east: f64,
     height: f64,
@@ -270,7 +291,7 @@ struct Plane {
 }
 
 impl Plane {
-    fn under(a: &Aircraft, deck_rate: f32, north: f64, east: f64) -> Self {
+    pub(super) fn under(a: &Aircraft, deck_rate: f32, north: f64, east: f64) -> Self {
         let f = a.orientation * Vec3::NEG_Z;
         let fwd = Vec3::new(f.x, 0.0, f.z).normalize_or(Vec3::NEG_Z);
         let right = Vec3::new(-fwd.z, 0.0, fwd.x);
@@ -426,7 +447,7 @@ fn engines(a: &Aircraft, ae: &Aero, n: usize) -> Vec<EngineInput> {
         health: bleed,
         // (Along the nose without nozzles that turn.)
         pitch: a.nozzle as f64,
-        yaw: 0.0,
+        ..default()
     };
     vec![e; n]
 }
@@ -493,7 +514,7 @@ fn set_up(a: &mut Aircraft, ae: &Aero, f: &Airframe, north: f64, east: f64, c: &
 }
 
 /// Puts the centre of gravity over the game's position.
-fn place(a: &mut Aircraft, f: &Airframe, c: &Controls, north: f64, east: f64) {
+pub(super) fn place(a: &mut Aircraft, f: &Airframe, c: &Controls, north: f64, east: f64) {
     a.fdm.motion.attitude = attitude_ned(a.orientation);
     a.fdm.motion.position =
         DVec3::new(north, east, -a.altitude as f64) - a.fdm.motion.attitude * foot(f, c);
@@ -501,7 +522,7 @@ fn place(a: &mut Aircraft, f: &Airframe, c: &Controls, north: f64, east: f64) {
 
 /// The game's position from the centre of gravity (ft, body axes): the point under it that is on
 /// the ground when the aircraft stands there.
-fn foot(f: &Airframe, c: &Controls) -> DVec3 {
+pub(super) fn foot(f: &Airframe, c: &Controls) -> DVec3 {
     let (height, pitch) = f.model.at_rest(c.fuel, c.stores);
     DVec3::new(-pitch.sin() * height, 0.0, pitch.cos() * height)
 }
@@ -890,7 +911,14 @@ fn hand(
 
 /// A first touch the landing rules let pass is one the struts take: the sink past what they are
 /// made for is lost; without crashes the aircraft is set down on its wheels however it came.
-fn soften(a: &mut Aircraft, f: &Airframe, k: &FlightConstants, p: &Plane, sink: f64, deck: f32) {
+pub(super) fn soften(
+    a: &mut Aircraft,
+    f: &Airframe,
+    k: &FlightConstants,
+    p: &Plane,
+    sink: f64,
+    deck: f32,
+) {
     let m = &mut a.fdm.motion;
     let over = sink + deck as f64 - MOST_SINK;
     if over > 0.0 {

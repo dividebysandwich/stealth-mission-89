@@ -72,6 +72,11 @@ properties! {
     BayDoor "fcs/bay-door-pos-norm",
     IdleDrag "fcs/idle-drag-norm",
     GearNorm "gear/gear-pos-norm",
+    RotorMu "propulsion/engine/advance-ratio",
+    RotorInduced "propulsion/engine/vi-fps",
+    RotorWashForward "propulsion/engine/theta-downwash-rad",
+    RotorWashLeft "propulsion/engine/phi-downwash-rad",
+    RotorCyclic "propulsion/engine/longitudinal-ctrl-rad",
 }
 
 /// The names while an aircraft is read.

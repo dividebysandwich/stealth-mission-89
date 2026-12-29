@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<rotor name="Bell OH-58D main rotor">
+  <diameter unit="FT"> 35 </diameter>
+  <numblades> 4 </numblades>
+  <gearratio> 1 </gearratio>
+  <nominalrpm> 395 </nominalrpm>
+  <maxrpm> 493.75 </maxrpm>
+  <chord unit="FT"> 0.79 </chord>
+  <liftcurveslope> 5.73 </liftcurveslope>
+  <twist> -0.166 </twist>
+  <flappingmoment unit="SLUG*FT2"> 145 </flappingmoment>
+  <massmoment> 13 </massmoment>
+  <polarmoment unit="SLUG*FT2"> 638 </polarmoment>
+  <tiplossfactor> 1 </tiplossfactor>
+  <inflowlag> 0.0555799 </inflowlag>
+  <hingeoffset unit="FT"> 1.3 </hingeoffset>
+  <groundeffectexp> 0.0998577 </groundeffectexp>
+  <groundeffectshift unit="FT"> 30.3298 </groundeffectshift>
+  <retreatingstall>
+  <start> 0.268088 </start>
+  <full> 0.34968 </full>
+  <loading> 0.0791285 </loading>
+  <loss> 0.4 </loss>
+  <back> 0.05 </back>
+  <side> 0.01 </side>
+  </retreatingstall>
+</rotor>

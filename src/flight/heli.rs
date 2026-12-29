@@ -35,6 +35,7 @@
 use bevy::prelude::*;
 
 mod keys;
+pub(super) mod rotors;
 
 use super::{
     Aircraft, FlightConstants, FlightControls, FlightEnd, Theater, WorldPos, bam, bevy_to_wu,
@@ -272,6 +273,29 @@ pub(super) struct State {
     /// What keyboard flying holds, while the keys fly it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     keys: Option<keys::Hold>,
+    /// The six-degree-of-freedom model's controls.
+    #[serde(default)]
+    swash: rotors::Swash,
+}
+
+/// What a pilot, keys or autopilot, asks of the helicopter's rotation.
+#[derive(Debug, Clone, Copy)]
+enum Moves {
+    /// The cyclic (roll, pitch) and the pedals, -1..1.
+    Sticks(Vec3),
+    /// Angular accelerations: pitch up, yaw left, roll left (rad/s^2).
+    Turn(Vec3),
+}
+
+/// Who flies it and how.
+struct Hands {
+    moves: Moves,
+    /// The control faults (roll, pitch stick).
+    fault: Vec2,
+    /// 0..1.
+    collective: f32,
+    /// The autopilot does.
+    automatic: bool,
 }
 
 /// The autopilot's speed and the integrators of its pitch attitude and pedals.
@@ -492,36 +516,13 @@ fn autopilot(a: &mut Aircraft, ap: &mut Autopilot, dt: f32) -> (f32, f32, f32, f
     // Collective: the climb rate towards the altitude, the collective integrating it.
     let climb = (0.25 * (a.autopilot_alt - a.view_z())).clamp(-15.0, 15.0);
     let err = climb - vel.y;
-    a.set_thrust = (a.set_thrust + 1.0 * err * dt).clamp(0.0, 100.0);
-    let c = (a.set_thrust / 100.0 + 0.015 * err).clamp(0.0, 1.0);
+    a.set_thrust = (a.set_thrust + 2.0 * err * dt).clamp(0.0, 100.0);
+    let c = (a.set_thrust / 100.0 + 0.02 * err).clamp(0.0, 1.0);
     (roll, pitch, pedal, c)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn step(
-    a: &mut Aircraft,
-    pos: &mut WorldPos,
-    tf: &mut Transform,
-    dt: f32,
-    controls: &FlightControls,
-    k: &FlightConstants,
-    r: &Rotor,
-    theater: Option<&Theater>,
-) {
-    a.time += dt;
-    if a.ended.is_some() {
-        return;
-    }
-    if !a.heli.init {
-        a.heli.init = true;
-        a.heli.vel = a.orientation * Vec3::NEG_Z * (a.velocity / 16.0);
-        if a.on_ground {
-            a.heli.vel = Vec3::ZERO;
-        } else {
-            // Airborne start: the collective that holds the altitude.
-            a.set_thrust = (r.hover_collective() * 100.0).round();
-        }
-    }
+/// The controls as the pilot, the keys or the autopilot (moved controls take it out) hold them.
+fn hands(a: &mut Aircraft, controls: &FlightControls, r: &Rotor, dt: f32) -> Hands {
     // --- autopilot: the cyclic, the collective keys or the lever moved take it out
     if let Some(ap) = &mut a.heli.ap {
         let lever = controls.throttle.map(|t| t.clamp(0.0, 1.0));
@@ -554,7 +555,7 @@ pub(super) fn step(
         a.heli.trim_hold = (None, None);
     }
     let c = match (flown, keyed) {
-        (Some((.., c)), _) | (_, Some((.., c))) => c,
+        (Some((.., c)), _) | (_, Some((_, c))) => c,
         _ => collective(a, controls, dt),
     };
 
@@ -580,17 +581,65 @@ pub(super) fn step(
         a.heli.trim_hold.0 = None;
     }
     let (bias_roll, bias_pitch) = a.damage.control_bias(a.time);
-    let (roll, pitch, pedal) = match (flown, keyed) {
+    let moves = match (flown, keyed) {
         (Some((roll, pitch, pedal, _)), _) => {
-            (roll + bias_roll, pitch + bias_pitch, pedal + controls.yaw)
+            Moves::Sticks(Vec3::new(roll, pitch, pedal + controls.yaw))
         }
-        (None, Some((roll, pitch, pedal, _))) => (roll + bias_roll, pitch + bias_pitch, pedal),
-        (None, None) => (
-            controls.roll + bias_roll + a.stick_trim.x,
-            controls.pitch + bias_pitch + a.stick_trim.y,
+        (None, Some((moves, _))) => moves,
+        (None, None) => Moves::Sticks(Vec3::new(
+            controls.roll + a.stick_trim.x,
+            controls.pitch + a.stick_trim.y,
             controls.yaw,
-        ),
+        )),
     };
+    let fault = Vec2::new(bias_roll, bias_pitch);
+    Hands { moves, fault, collective: c, automatic: flown.is_some() }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn step(
+    a: &mut Aircraft,
+    pos: &mut WorldPos,
+    tf: &mut Transform,
+    dt: f32,
+    controls: &FlightControls,
+    k: &FlightConstants,
+    r: &Rotor,
+    theater: Option<&Theater>,
+) {
+    a.time += dt;
+    if a.ended.is_some() {
+        return;
+    }
+    if !a.heli.init {
+        a.heli.init = true;
+        a.heli.vel = a.orientation * Vec3::NEG_Z * (a.velocity / 16.0);
+        if a.on_ground {
+            a.heli.vel = Vec3::ZERO;
+        } else {
+            // Airborne start: the collective that holds the altitude.
+            a.set_thrust = (r.hover_collective() * 100.0).round();
+        }
+    }
+    let hands = hands(a, controls, r, dt);
+    let c = hands.collective;
+    let (roll, pitch, pedal) = match hands.moves {
+        Moves::Sticks(s) => (s.x, s.y, s.z),
+        Moves::Turn(t) => {
+            // The sticks that turn it so, over the SAS's own damping, with the flapback, the roll
+            // away from sideways drift and the torque taken out.
+            let nr2 = (a.heli.nr * a.heli.nr).max(0.25);
+            let vb = a.orientation.inverse() * (a.heli.vel - a.wind);
+            let w = a.heli.rates;
+            let torque = -r.torque_yaw * (a.heli.torque - r.torque_rigging) / r.pedal_accel;
+            (
+                (r.dihedral * vb.x - t.z - r.sas.z * w.z) / (r.roll_accel * nr2),
+                (t.x + r.sas.x * w.x + r.flapback * vb.z) / (r.pitch_accel * nr2),
+                torque - (t.y + r.sas.y * w.y + r.weathervane * vb.x) / (r.pedal_accel * nr2),
+            )
+        }
+    };
+    let (roll, pitch) = (roll + hands.fault.x, pitch + hands.fault.y);
     let (mut roll, mut pitch, pedal) =
         (roll.clamp(-1.0, 1.0), pitch.clamp(-1.0, 1.0), pedal.clamp(-1.0, 1.0));
     if a.damage.stick_jitter > 0.0 && !a.on_ground {
@@ -800,17 +849,25 @@ mod tests {
     ) -> (Aircraft, Vec3) {
         k.landing = landing;
         let r = k.heli.unwrap();
+        let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+        // (No more than fits in.)
+        a.fuel = a.fuel.min(k.fuel);
         let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
         let mut tf = Transform::default();
         let mut c = FlightControls::default();
         let dt = 1.0 / 120.0;
         for _ in 0..(secs / dt) as usize {
             ctl(&a, &mut c);
-            step(&mut a, &mut pos, &mut tf, dt, &c, &k, &r, None);
+            rotors::step(&mut a, &mut pos, &mut tf, dt, &c, &k, &r, f, None);
         }
         let (e, n, _) = bevy_to_wu(pos.0);
         let alt = a.altitude;
         (a, Vec3::new(e as f32, alt, n as f32))
+    }
+
+    /// A heading either side of north.
+    fn wrapped(h: f32) -> f32 {
+        if h > std::f32::consts::PI { h - std::f32::consts::TAU } else { h }
     }
 
     fn hovering(alt: f32) -> Aircraft {
@@ -1062,8 +1119,8 @@ mod tests {
         a0.heli = State::turning();
         let (a, _) = fly(a0, 60.0, 1, |_, c| c.throttle = Some(0.0));
         let (h, ..) = a.euler();
-        assert!(a.on_ground && a.heli.rates.y == 0.0, "yaw rate {}", a.heli.rates.y);
-        assert!(h.abs() < 0.01, "heading {:.1}", h.to_degrees());
+        assert!(a.on_ground && a.heli.rates.y.abs() < 1e-6, "yaw rate {}", a.heli.rates.y);
+        assert!(wrapped(h).abs() < 0.01, "heading {:.1}", h.to_degrees());
         // The pedals still turn it.
         let (a, _) = fly(a, 3.0, 1, |_, c| {
             c.throttle = Some(0.0);
@@ -1195,7 +1252,7 @@ mod tests {
         });
         let (h, ..) = a.euler();
         assert!(
-            h.to_degrees().abs() < 2.0 && a.climb_rate > 5.0,
+            wrapped(h).to_degrees().abs() < 2.0 && a.climb_rate > 5.0,
             "heading {h} climb {}",
             a.climb_rate
         );
@@ -1557,7 +1614,7 @@ mod tests {
         assert!(picked > 40.0, "speed {picked}");
         assert!((held - picked).abs() < 0.1 * picked, "held {held} of {picked}");
         assert!((a.altitude - 500.0).abs() < 40.0, "altitude {}", a.altitude);
-        assert!(h.abs() < 5f32.to_radians(), "heading");
+        assert!(wrapped(h).abs() < 5f32.to_radians(), "heading");
         // Back until slow, then released: a hover.
         let mut slowed = false;
         let mut a = a;
@@ -1627,7 +1684,11 @@ mod tests {
         );
         assert!(climbing > 15.0, "climb {climbing}");
         assert!((a.altitude - top).abs() < 5.0 && a.climb_rate.abs() < 1.5, "holds altitude");
-        assert!(h.abs() < 3f32.to_radians(), "torque swung the nose {:.1}", h.to_degrees());
+        assert!(
+            wrapped(h).abs() < 3f32.to_radians(),
+            "torque swung the nose {:.1}",
+            h.to_degrees()
+        );
         let a = keyboard(a, 1.5, 1, |_| (0.0, 0.0, KEY, 0.0));
         let (h1, ..) = a.euler();
         let a = keyboard(a, 3.0, 1, |_| (0.0, 0.0, 0.0, 0.0));
@@ -1671,16 +1732,7 @@ mod tests {
     /// hover at the same altitude, the nose where it was left.
     #[test]
     fn keyboard_flies_every_helicopter() {
-        let types = [
-            ("UH-60A", FlightConstants::uh60()),
-            ("AH-1Z", FlightConstants::ah1z()),
-            ("RAH-66", FlightConstants::rah66()),
-            ("OH-58D", FlightConstants::oh58()),
-            ("MH-60R", FlightConstants::mh60r()),
-            ("AH-64D", FlightConstants::ah64()),
-            ("CH-47F", FlightConstants::ch47()),
-        ];
-        for (name, k) in types {
+        for (name, k) in every_type() {
             let (mut t, mut slowed) = (0.0, false);
             let (a, _) = fly_as(k, hovering(800.0), 40.0, 1, |a, c| {
                 c.keys_fly = true;
@@ -1723,6 +1775,184 @@ mod tests {
         });
         assert!((a.set_thrust - 80.0).abs() < 0.01, "collective {}", a.set_thrust);
         assert!(a.climb_rate > 5.0, "climb {}", a.climb_rate);
+    }
+
+    fn every_type() -> [(&'static str, FlightConstants); 7] {
+        [
+            ("UH-60A", FlightConstants::uh60()),
+            ("AH-1Z", FlightConstants::ah1z()),
+            ("RAH-66", FlightConstants::rah66()),
+            ("OH-58D", FlightConstants::oh58()),
+            ("MH-60R", FlightConstants::mh60r()),
+            ("AH-64D", FlightConstants::ah64()),
+            ("CH-47F", FlightConstants::ch47()),
+        ]
+    }
+
+    /// Every helicopter stands still on its wheels or skids, the brakes off: the rotor stopped,
+    /// turning, and brought up to speed from a standstill (a cold start).
+    #[test]
+    fn every_helicopter_stands_still() {
+        for (name, k) in every_type() {
+            for (nr, drive) in [(0.0, Some(0.0)), (1.0, None), (0.0, Some(1.0))] {
+                let mut a = Aircraft::new_on_runway(k.fuel);
+                a.heli = State::turning();
+                a.heli.nr = nr;
+                a.rotor_drive = drive;
+                a.brakes = false;
+                let (a, p) = fly_as(k.clone(), a, 40.0, 2, |_, c| c.throttle = Some(0.0));
+                let (h, pitch, b) = a.euler();
+                println!(
+                    "{name} rotor {nr} {drive:?}: moved {:.2} ft, heading {:.2} pitch {:.2} bank {:.2} nr {:.2} torque {:.2}",
+                    p.with_y(0.0).length(),
+                    wrapped(h).to_degrees(),
+                    pitch.to_degrees(),
+                    b.to_degrees(),
+                    a.heli.nr,
+                    a.heli.torque
+                );
+                assert!(a.on_ground && a.ended.is_none(), "{name}: {:?}", a.ended);
+                assert!(p.with_y(0.0).length() < 1.0, "{name} moved {p}");
+                assert!(wrapped(h).abs() < 1f32.to_radians(), "{name} turned");
+                assert!(pitch.abs().max(b.abs()) < 1.5f32.to_radians(), "{name} leans");
+                let turning = drive != Some(0.0);
+                assert!((a.heli.nr - f32::from(turning)).abs() < 0.03, "{name} {}", a.heli.nr);
+            }
+        }
+    }
+
+    /// Those with wheels taxi on a little collective and forward cyclic, and the brakes stop them.
+    #[test]
+    fn taxies_and_brakes() {
+        for (name, k) in every_type().into_iter().filter(|(n, _)| !["AH-1Z", "OH-58D"].contains(n))
+        {
+            let hc = k.heli.unwrap().hover_collective();
+            let mut a = Aircraft::new_on_runway(k.fuel);
+            a.heli = State::turning();
+            a.brakes = false;
+            let (mut a, p) = fly_as(k.clone(), a, 15.0, 2, |_, c| {
+                c.throttle = Some(0.7 * hc);
+                c.pitch = -1.0;
+            });
+            let rolling = a.knots();
+            a.brakes = true;
+            let (a, _) = fly_as(k.clone(), a, 15.0, 2, |_, c| c.throttle = Some(0.0));
+            println!("{name}: {rolling:.1} kt after {:.0} ft, then {:.2} kt", p.z, a.knots());
+            assert!(rolling > 3.0 && p.z > 10.0 && a.on_ground, "{name} {rolling} {p}");
+            assert!(a.ended.is_none() && a.knots() < 0.2, "{name} {:?} {}", a.ended, a.knots());
+        }
+    }
+
+    /// Out of fuel, the collective lowered: the air keeps every rotor turning, and there is
+    /// enough left in it to cushion the landing.
+    #[test]
+    fn every_helicopter_autorotates() {
+        for (name, k) in every_type() {
+            let hc = k.heli.unwrap().hover_collective();
+            let mut a = hovering(2000.0);
+            a.fuel = 0.0;
+            a.velocity = 70.0 * 27.0;
+            let (a, _) = fly_as(k.clone(), a, 20.0, 1, |a, c| {
+                pilot(a, c, 0.0);
+                c.throttle = Some(((a.heli.nr - 1.0) * 2.0).clamp(0.0, 0.5 * hc));
+            });
+            println!("{name}: nr {:.2} sink {:.0} {:.0} kt", a.heli.nr, a.climb_rate, a.knots());
+            assert!(a.ended.is_none() && a.heli.torque == 0.0);
+            assert!((0.75..1.25).contains(&a.heli.nr), "{name} rotor {}", a.heli.nr);
+            assert!((-75.0..-10.0).contains(&a.climb_rate), "{name} sinks at {}", a.climb_rate);
+            let (b, _) = fly_as(k, a.clone(), 2.0, 1, |a, c| {
+                pilot(a, c, 0.0);
+                c.throttle = Some(1.0);
+            });
+            println!("  collective up: {:.0}, nr {:.2}", b.climb_rate, b.heli.nr);
+            assert!(b.climb_rate > 0.6 * a.climb_rate, "{name} {}", b.climb_rate);
+        }
+    }
+
+    /// The AI pilot lifts every helicopter off into a hover and sets it down again, the last of the
+    /// height with the cyclic let go (as `crew_takeoff` and `crew_landing` do).
+    #[test]
+    fn the_crew_lifts_off_and_sets_down() {
+        for (name, k) in every_type() {
+            let r = k.heli.unwrap();
+            let mut a = Aircraft::new_on_runway(k.fuel);
+            a.heli = State::turning();
+            let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+            let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
+            let mut tf = Transform::default();
+            let dt = 1.0 / 120.0;
+            let (mut up, mut touch, mut lean) = (None, None::<f32>, 0.0f32);
+            let mut sink = 0.0;
+            for i in 0..120 * 90 {
+                let mut c = FlightControls::default();
+                let t = i as f32 * dt;
+                if up.is_none() {
+                    if lift_off(&mut a, &r, 0.0, &mut c) {
+                        up = Some(t);
+                        a.autopilot_alt = super::super::view_z(40.0);
+                    }
+                } else if let Some(touch) = &mut touch {
+                    *touch += dt;
+                    a.autopilot_alt = 0.0;
+                    a.set_thrust =
+                        r.hover_collective() * 100.0 * (0.95f32 - 0.05 * *touch).max(0.5);
+                } else if t > up.unwrap() + 20.0 {
+                    a.autopilot_alt = super::super::view_z(-3.0).max(1.0);
+                    if a.altitude < 8.0 {
+                        touch = Some(0.0);
+                    }
+                }
+                sink = -a.climb_rate;
+                rotors::step(&mut a, &mut pos, &mut tf, dt, &c, &k, &r, f, None);
+                let (_, p, b) = a.euler();
+                lean = lean.max(p.abs()).max(b.abs());
+                if touch.is_some() && a.on_ground {
+                    break;
+                }
+            }
+            println!(
+                "{name}: up after {up:?} s, down at {sink:.1} ft/s, moved {:.0} ft, leaned {:.0} deg",
+                pos.0.with_y(0.0).length() / 0.488,
+                lean.to_degrees()
+            );
+            assert!(up.is_some_and(|t| t < 15.0), "{name} did not lift off");
+            assert!(a.on_ground && a.ended.is_none(), "{name} {:?} at {}", a.ended, a.altitude);
+            assert!(sink < 6.0, "{name} down at {sink}");
+            assert!(pos.0.with_y(0.0).length() / 0.488 < 30.0, "{name} drifted {}", pos.0);
+        }
+    }
+
+    /// The controls thrown about, in gusts, with steps of any length, the fuel running out and the
+    /// skill without crashes: the numbers stay numbers.
+    #[test]
+    fn every_helicopter_survives_anything() {
+        for (name, mut k) in every_type() {
+            k.landing = 0;
+            let r = k.heli.unwrap();
+            let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+            let mut a = hovering(1500.0);
+            a.fuel = 300.0;
+            let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
+            let mut tf = Transform::default();
+            let mut c = FlightControls::default();
+            for i in 0..24000 {
+                let t = i as f32 * 0.01;
+                c.pitch = (t * 1.3).sin();
+                c.roll = (t * 0.7).cos();
+                c.yaw = (t * 2.1).sin();
+                c.throttle = Some(0.5 + 0.5 * (t * 0.31).sin());
+                c.keys_fly = i % 5000 > 3500;
+                a.wind = Vec3::new((t * 3.0).sin() * 40.0, 10.0 * t.cos(), 30.0);
+                if i == 18000 {
+                    a.fuel = 0.0;
+                }
+                let dt = [1.0 / 120.0, 0.001, 0.004][i % 3];
+                rotors::step(&mut a, &mut pos, &mut tf, dt, &c, &k, &r, f, None);
+                assert!(a.altitude.is_finite() && a.velocity.is_finite(), "{name} at {i}");
+                assert!(a.altitude >= -0.01 && a.velocity < 700.0 * 27.0, "{name} {}", a.velocity);
+                assert!((0.0..2.0).contains(&a.heli.nr), "{name} rotor {}", a.heli.nr);
+            }
+        }
     }
 }
 

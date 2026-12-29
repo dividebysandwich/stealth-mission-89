@@ -1,9 +1,10 @@
 //! Engines: how hard each pushes at the thrust setting the game's engine model has it at
 //! (FGTurbine::Run, FGForce), and the propellers some of them turn (FGPropeller, at a constant
-//! speed). Spooling, starting and fuel flow are the game's.
+//! speed), or the rotor (`rotor`). Spooling, starting and fuel flow are the game's.
 //!
 //! As in JSBSim, a `<turbine_engine>` with a propeller gives it its "thrust" as power: such a
-//! file's `<milthrust>` is in ft lbs/s (550 a horsepower).
+//! file's `<milthrust>` is in ft lbs/s (550 a horsepower). An `<electric_engine>` (FGElectric) is
+//! nothing but a power: helicopters use it for their turbines, as JSBSim's own do.
 
 use anyhow::{Context, Result};
 use glam::{DMat3, DVec3};
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::function::Function;
 use crate::props::Names;
+use crate::rotor::Rotor;
 use crate::table::Table;
 use crate::xml::{child, children, location, number, triplet};
 
@@ -29,6 +31,11 @@ pub struct EngineInput {
     /// The nozzle turned (rad): up, right, on top of how the engine sits.
     pub pitch: f64,
     pub yaw: f64,
+    /// A rotor's blade pitch (rad, at the root), its cyclic (rad: right, forward) and the share
+    /// of the ground effect it feels (the wind of flying blows the cushion away).
+    pub collective: f64,
+    pub cyclic: [f64; 2],
+    pub ground_effect: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -45,6 +52,7 @@ pub(crate) struct Engine {
     /// How it points: roll, pitch, yaw (rad).
     orientation: DVec3,
     propeller: Option<Propeller>,
+    pub rotor: Option<Rotor>,
 }
 
 /// A propeller whose governor turns the blades to hold the most rpm.
@@ -187,7 +195,37 @@ impl Engine {
             propeller: propeller
                 .map(|n| Propeller::read(thruster.unwrap_or(mount), n))
                 .transpose()?,
+            rotor: None,
         })
+    }
+
+    /// An `<electric_engine>` `n` that turns the thruster file's `<rotor>`; `before` are the
+    /// engines read already.
+    pub fn read_rotor(mount: Node, n: Node, rotor: Node, before: &[Self]) -> Result<Self> {
+        let thruster = child(mount, "thruster").context("rotor without a place")?;
+        let orient = child(thruster, "orient").context("rotor without an orientation")?;
+        let orientation = triplet(orient, "RAD")?;
+        let ratio = |i: usize| before.get(i)?.rotor.as_ref().map(Rotor::gear_ratio);
+        Ok(Self {
+            mil: number(n, "power", "HP")?.context("engine without a power")? * 550.0,
+            max: 0.0,
+            idle: None,
+            mil_factor: None,
+            max_factor: None,
+            at: location(thruster, None)?.context("rotor without a location")?,
+            orientation,
+            propeller: None,
+            rotor: Some(Rotor::read(thruster, rotor, orientation, &ratio)?),
+        })
+    }
+
+    /// The power (ft lbs/s) of an engine that turns a rotor: all of it, and what it gives now.
+    pub fn rated_power(&self) -> f64 {
+        self.mil
+    }
+
+    pub fn power(&self, e: &EngineInput) -> f64 {
+        if e.running { self.mil * e.spool * e.health } else { 0.0 }
     }
 
     /// The thrust (lbs) in body axes, where it acts from the engine's place (ft) and the moment

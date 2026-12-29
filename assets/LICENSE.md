@@ -40,6 +40,7 @@ These are not covered by either licence above:
 | The F-4E's engine: `assets/fdm/J79-GE-17A.xml` (also compiled into the browser and Android versions) | JSBSim's J79-GE-11A, stronger | As JSBSim, GNU LGPL 2.1 or later |
 | The F-22's flight model: `assets/fdm/f22.xml` and `assets/fdm/F119-PW-1.xml` (also compiled into the browser and Android versions) | JSBSim's F-22 by Brian Mills and its F119 engine; what is changed is noted in the file | The aircraft GNU GPL, see its header; the engine as JSBSim, GNU LGPL 2.1 or later |
 | The F-16's flight model: `assets/fdm/f16.xml` and `assets/fdm/F100-PW-229.xml` (also compiled into the browser and Android versions) | [JSBSim](https://github.com/JSBSim-Team/jsbsim)'s F-16 by Erik Hofman and its F100-PW-229 engine; what is changed is noted in the file | The aircraft GNU GPL, see its header; the engine as JSBSim, GNU LGPL 2.1 or later |
+| The AH-1Z's flight model: `assets/fdm/ah1z.xml` and `assets/fdm/ah1z_rotor.xml` (also compiled into the browser and Android versions) | JSBSim's AH-1S by Thomas Kreitler, made an AH-1Z by `tools/flight/make_helicopters.py`; what is changed is noted in the files | GNU GPL, see its header (or CC BY-NC-SA, as it says there) |
 
 The WinWing ViperAce ICP's display protocol in `src/viper/ded_device.rs` follows the
 [DedSharp](https://github.com/broosa/DedSharp) project by Byron Roosa (MIT licence); the

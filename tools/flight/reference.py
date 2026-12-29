@@ -47,6 +47,23 @@ INPUTS = {
     "brake_r": "fcs/right-brake-cmd-norm",
     "steer": "fcs/steer-pos-deg",
 }
+# And one of a helicopter.
+ROTOR_INPUTS = {
+    "throttle": "fcs/throttle-pos-norm",
+    "throttle1": "fcs/throttle-pos-norm[1]",
+    "collective": "propulsion/engine/collective-ctrl-rad",
+    "lateral": "propulsion/engine/lateral-ctrl-rad",
+    "longitudinal": "propulsion/engine/longitudinal-ctrl-rad",
+    "tail": "propulsion/engine[1]/antitorque-ctrl-rad",
+}
+ROTOR_OUTPUTS = {
+    "rpm": "propulsion/engine/rotor-rpm",
+    "torque": "propulsion/engine/torque-lbsft",
+    "nu": "propulsion/engine/induced-inflow-ratio",
+    "lambda": "propulsion/engine/inflow-ratio",
+    "nu1": "propulsion/engine[1]/induced-inflow-ratio",
+    "lambda1": "propulsion/engine[1]/inflow-ratio",
+}
 OUTPUTS = {
     "u": "velocities/u-fps",
     "v": "velocities/v-fps",
@@ -71,6 +88,13 @@ def strip(text):
     return re.sub(
         r"\n\s*<tank\b(?:(?!</tank>).)*?<contents[^>]*>\s*0(?:\.0*)?\s*</contents>.*?</tank>",
         "", text, flags=re.S)
+
+
+def helicopter(text):
+    """The AH-1S without what its flight control system works out for its aerodynamics."""
+    text = re.sub(r"\s*<feed>\d</feed>", "", text)
+    text = re.sub(r"aero/(theta|phi)-downwash-delayed-rad", r"propulsion/engine/\1-downwash-rad", text)
+    return text.replace("<property> fcs/var-incidence-ht-rad </property>", "<value> 0 </value>")
 
 
 def declare(text):
@@ -137,6 +161,33 @@ FLIGHTS = {
         },
         1500.0,
     ),
+    # (JSBSim has the rotors turning steadily by the start.)
+    "rotor_hover": (
+        "ah1s",
+        6,
+        {"ic/h-sl-ft": 60.0},
+        {
+            0: {"throttle": 0.8, "collective": 0.25, "tail": 0.12},
+            1.5: {"lateral": -0.02, "longitudinal": 0.01},
+            2.5: {"tail": 0.16},
+            3.5: {"collective": 0.24, "lateral": 0.01},
+            5.0: {"throttle": 0.0},
+        },
+        0.0,
+    ),
+    "rotor_cruise": (
+        "ah1s",
+        6,
+        {"ic/h-sl-ft": 4000.0, "ic/u-fps": 200.0, "ic/v-fps": 12.0},
+        {
+            0: {"throttle": 0.7, "collective": 0.25, "tail": 0.03},
+            1.0: {"longitudinal": 0.05},
+            2.0: {"longitudinal": 0.08, "lateral": -0.02},
+            3.0: {"longitudinal": 0.05, "tail": 0.06},
+            4.0: {"throttle": 0.2},
+        },
+        0.0,
+    ),
     "f16_belly": (
         "f16", 5, {"ic/h-sl-ft": 5.0, "ic/u-fps": 150.0}, {0: {"gear": 0.0}}, 1500.0),
 }
@@ -152,11 +203,14 @@ def fly(root, planet, name):
     for i in range((root / "aircraft" / aircraft / f"{aircraft}.xml").read_text().count("<tank ")):
         fdm[f"propulsion/tank[{i}]/contents-lbs"] = fuel
     fdm["propulsion/fuel_freeze"] = 1
-    now = dict.fromkeys(INPUTS, 0.0)
+    rotor = aircraft == "ah1s"
+    columns = ROTOR_INPUTS if rotor else INPUTS
+    outputs = {**OUTPUTS, **ROTOR_OUTPUTS} if rotor else OUTPUTS
+    now = dict.fromkeys(columns, 0.0)
     now.update(inputs[0])
 
     def set_inputs():
-        for column, prop in INPUTS.items():
+        for column, prop in columns.items():
             fdm[prop] = now[column]
         fdm["fcs/throttle-cmd-norm"] = now["throttle"]
         if aircraft == "f16prop":
@@ -172,13 +226,13 @@ def fly(root, planet, name):
     path = DATA / f"{name}.csv"
     with path.open("w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
-        out.writerow(["t", "north", "east", *OUTPUTS, "weight", *INPUTS])
+        out.writerow(["t", "north", "east", *outputs, "weight", *columns])
         steps = round(seconds / DT)
         for i in range(steps + 1):
             if i % 12 == 0:
                 now.update(inputs.get(round(i * DT, 3), {}))
                 place = [math.radians(fdm[p]) * RADIUS for p in ("position/lat-gc-deg", "position/long-gc-deg")]
-                row = [i * DT, *place, *(fdm[p] for p in OUTPUTS.values()), fdm["inertia/weight-lbs"]]
+                row = [i * DT, *place, *(fdm[p] for p in outputs.values()), fdm["inertia/weight-lbs"]]
                 out.writerow([f"{x:.9g}" for x in [*row, *now.values()]])
             set_inputs()
             fdm.run()
@@ -199,13 +253,16 @@ def main():
             text = strip((checkout / f"aircraft/{source}/{source}.xml").read_text(errors="replace"))
             if source != name:
                 text = with_propeller(text)
+            if name == "ah1s":
+                text = helicopter(text)
             (DATA / f"{name}.xml").write_text(text)
             (root / "aircraft" / name).mkdir(parents=True)
             (root / "aircraft" / name / f"{name}.xml").write_text(declare(text))
             for engine in set(re.findall(r'<(?:engine|thruster) file="([^"]+)"', text)):
                 own = ROOT / f"assets/fdm/{engine}.xml"
-                source = checkout / f"engine/{engine}.xml"
-                source = (source if source.exists() else own).read_text(errors="replace")
+                places = [checkout / "engine", checkout / f"aircraft/{name}/Engines"]
+                found = [p for p in (d / f"{engine}.xml" for d in places) if p.exists()]
+                source = (found[0] if found else own).read_text(errors="replace")
                 if name == "f16prop":
                     source = source.replace("<value> 0.06 </value>", "<value> 0 </value>")
                 (root / "engine" / f"{engine}.xml").write_text(source)

@@ -10,6 +10,8 @@ fn kinds() -> Vec<(&'static str, FlightConstants)> {
     crate::aircraft::AircraftKind::ALL
         .into_iter()
         .map(|kind| kind.spec().flight())
+        // (The helicopters have tests of their own, `heli`.)
+        .filter(|k| k.heli.is_none())
         .filter_map(|k| Some((k.fdm?, k)))
         .filter(|(name, _)| {
             !seen.contains(name) && {

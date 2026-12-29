@@ -10,6 +10,7 @@ use crate::gear::{ContactState, Friction, Situation, solve};
 use crate::model::{Axes, Model, to_body};
 use crate::props::P;
 use crate::propulsion::{EngineInput, Flow, PropellerState};
+use crate::rotor::{RotorFlow, RotorState};
 use crate::{G, SLUG_TO_LB};
 
 /// The ground (or the deck) under a point.
@@ -83,6 +84,8 @@ pub struct State {
     pub contacts: Vec<ContactState>,
     /// The engines' propellers, for those that have one.
     pub propellers: Vec<Option<PropellerState>>,
+    /// The engines' rotors, for those that have one.
+    pub rotors: Vec<Option<RotorState>>,
     /// The centre of gravity in the structure (inches).
     pub cg: DVec3,
     /// What the pilot feels: ft/s^2 in body axes, gravity left out.
@@ -277,9 +280,15 @@ impl Model {
         }
 
         let (mut force, mut moment) = (DVec3::ZERO, DVec3::ZERO);
+        let (f, m) = self.rotors(&mut p, &mut s.rotors, cg, &c.engines, DVec3::ZERO, dt);
+        force += f;
+        moment += m;
         s.propellers.resize(self.engines.len(), None);
         for ((engine, input), turning) in self.engines.iter().zip(&c.engines).zip(&mut s.propellers)
         {
+            if engine.rotor.is_some() {
+                continue;
+            }
             let at = to_body(engine.at, cg);
             let flow =
                 Flow { velocity: v + rates.cross(at), rates: s.rates, density: air.density, dt };
@@ -347,6 +356,76 @@ impl Model {
         }
         s.accel = to_local * s.felt + DVec3::new(0.0, 0.0, G);
         s.props = p;
+    }
+
+    /// The rotors' force and moment about the centre of gravity `cg` in body axes, in the air the
+    /// properties tell of, turning faster by `more` (rad/s): `states` moves on by `dt`.
+    fn rotors(
+        &self,
+        p: &mut [f64],
+        states: &mut Vec<Option<RotorState>>,
+        cg: DVec3,
+        inputs: &[EngineInput],
+        more: DVec3,
+        dt: f64,
+    ) -> (DVec3, DVec3) {
+        let (mut force, mut moment) = (DVec3::ZERO, DVec3::ZERO);
+        states.resize(self.engines.len(), None);
+        let get = |k: P| p[k as usize];
+        let body = DVec3::new(get(P::UAero), get(P::VAero), get(P::WAero));
+        let rates = DVec3::new(get(P::PAero), get(P::QAero), get(P::RAero)) + more;
+        let (density, height) = (get(P::Rho), get(P::HAgl));
+        let mut first = None;
+        for (i, (engine, input)) in self.engines.iter().zip(inputs).enumerate() {
+            let Some(rotor) = &engine.rotor else { continue };
+            let at = to_body(engine.at, cg);
+            let source = rotor.source().and_then(|j| states[j]).map_or(0.0, |s| s.rpm);
+            let hub = body + rates.cross(at);
+            let flow = RotorFlow { hub, body, rates, density, height, source, dt };
+            let s = states[i].get_or_insert_with(RotorState::still);
+            let (f, m) = rotor.run(s, input, engine.power(input), &flow);
+            force += f;
+            moment += m + at.cross(f);
+            first.get_or_insert((*s, input.cyclic[1]));
+        }
+        if let Some((s, cyclic)) = first {
+            for (k, x) in [
+                (P::RotorMu, s.mu),
+                (P::RotorInduced, s.induced),
+                (P::RotorWashForward, s.downwash[0]),
+                (P::RotorWashLeft, s.downwash[1]),
+                (P::RotorCyclic, cyclic),
+            ] {
+                p[k as usize] = x;
+            }
+        }
+        (force, moment)
+    }
+
+    /// The force (lbs) and moment (ft lbs) of the rotors and the air on the body in the last
+    /// step's flight, in body axes, had the rotors been set like this, the aircraft turned faster by
+    /// `more` (rad/s) and met the air faster by `air` (ft/s).
+    pub fn rotors_with(
+        &self,
+        s: &State,
+        inputs: &[EngineInput],
+        more: DVec3,
+        air: DVec3,
+    ) -> (DVec3, DVec3) {
+        let mut p = s.props.clone();
+        if p.is_empty() {
+            return (DVec3::ZERO, DVec3::ZERO);
+        }
+        for (k, by) in [(P::UAero, air.x), (P::VAero, air.y), (P::WAero, air.z)] {
+            p[k as usize] += by;
+        }
+        let mut states = s.rotors.clone();
+        let (force, moment) = self.rotors(&mut p, &mut states, s.cg, inputs, more, 0.0);
+        for (k, by) in [(P::PAero, more.x), (P::QAero, more.y), (P::RAero, more.z)] {
+            p[k as usize] += by;
+        }
+        let (push, twist) = self.aerodynamics(&mut p, s.cg);
+        (force + push, moment + twist)
     }
 
     /// The air's force and moment about the centre of gravity `cg`, in body axes, by the
@@ -431,6 +510,21 @@ impl Model {
         s.restart();
         s.cg = self.mass(c.fuel, c.stores).1;
         self.accelerate(s, c, &Level(f64::NEG_INFINITY), 0.0);
+    }
+
+    /// The same once the air through the rotors, turning at the speeds they have, has settled.
+    pub fn settle(&self, s: &mut State, c: &Controls) {
+        s.restart();
+        s.cg = self.mass(c.fuel, c.stores).1;
+        let rpm: Vec<f64> = s.rotors.iter().map(|r| r.map_or(0.0, |r| r.rpm)).collect();
+        for _ in 0..80 {
+            self.accelerate(s, c, &Level(f64::NEG_INFINITY), 1.0 / 120.0);
+            for (r, rpm) in s.rotors.iter_mut().zip(&rpm) {
+                if let Some(r) = r {
+                    (r.rpm, r.engine_rpm) = (*rpm, *rpm);
+                }
+            }
+        }
     }
 }
 

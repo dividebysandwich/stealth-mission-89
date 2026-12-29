@@ -11,6 +11,7 @@ use crate::function::Function;
 use crate::gear::Contact;
 use crate::props::{Names, P};
 use crate::propulsion::Engine;
+use crate::rotor::Rotor;
 use crate::xml::{child, children, location, number, parse};
 
 /// The axes a file gives its aerodynamic forces or moments in.
@@ -135,14 +136,18 @@ impl Model {
                     .map(|f| engine(f).with_context(|| format!("no thruster file {f}")))
                     .transpose()?;
                 let thruster = text.as_deref().map(document).transpose()?;
-                let propeller = thruster.as_ref().map(|d| d.root_element());
-                if let Some(t) = propeller {
-                    let tag = t.tag_name().name();
-                    ensure!(tag == "propeller", "thruster <{tag}> is not ported");
-                }
-                let engine = match n.tag_name().name() {
-                    "turbine_engine" => Engine::read(e, n, propeller, names),
-                    other => bail!("<{other}> is not ported"),
+                let turned = thruster.as_ref().map(|d| d.root_element());
+                let tag = turned.map_or("", |t| t.tag_name().name());
+                ensure!(
+                    matches!(tag, "" | "propeller" | "rotor"),
+                    "thruster <{tag}> is not ported"
+                );
+                let engine = match (n.tag_name().name(), turned) {
+                    ("turbine_engine", t) if tag != "rotor" => Engine::read(e, n, t, names),
+                    ("electric_engine", Some(t)) if tag == "rotor" => {
+                        Engine::read_rotor(e, n, t, &engines)
+                    }
+                    (other, _) => bail!("<{other}> with <{tag}> is not ported"),
                 };
                 engines.push(engine.with_context(|| format!("engine {file}"))?);
             }
@@ -234,6 +239,12 @@ impl Model {
 
     pub fn engine_count(&self) -> usize {
         self.engines.len()
+    }
+
+    /// The rotor engine `i` turns, and that engine's power (ft lbs/s).
+    pub fn rotor(&self, i: usize) -> Option<(&Rotor, f64)> {
+        let e = self.engines.get(i)?;
+        Some((e.rotor.as_ref()?, e.rated_power()))
     }
 
     /// Weight (lbs), centre of gravity (structural, inches) and the inertia about it with `fuel`

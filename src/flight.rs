@@ -526,27 +526,57 @@ impl FlightConstants {
 
     /// UH-60A: the helicopter model; 2400 lb of fuel, bingo 400.
     pub fn uh60() -> Self {
-        Self { fuel: 2400.0, bingo: 400.0, heli: Some(heli::Rotor::UH60), ..default() }
+        Self {
+            fuel: 2400.0,
+            bingo: 400.0,
+            heli: Some(heli::Rotor::UH60),
+            fdm: Some("uh60"),
+            ..default()
+        }
     }
 
     /// AH-1Z: the helicopter model; 2600 lb of fuel, bingo 400.
     pub fn ah1z() -> Self {
-        Self { fuel: 2600.0, bingo: 400.0, heli: Some(heli::Rotor::AH1Z), ..default() }
+        Self {
+            fuel: 2600.0,
+            bingo: 400.0,
+            heli: Some(heli::Rotor::AH1Z),
+            fdm: Some("ah1z"),
+            ..default()
+        }
     }
 
     /// RAH-66: the helicopter model; 2600 lb of fuel, bingo 400.
     pub fn rah66() -> Self {
-        Self { fuel: 2600.0, bingo: 400.0, heli: Some(heli::Rotor::RAH66), ..default() }
+        Self {
+            fuel: 2600.0,
+            bingo: 400.0,
+            heli: Some(heli::Rotor::RAH66),
+            fdm: Some("rah66"),
+            ..default()
+        }
     }
 
     /// OH-58D: the helicopter model; 750 lb of fuel, bingo 150.
     pub fn oh58() -> Self {
-        Self { fuel: 750.0, bingo: 150.0, heli: Some(heli::Rotor::OH58), ..default() }
+        Self {
+            fuel: 750.0,
+            bingo: 150.0,
+            heli: Some(heli::Rotor::OH58),
+            fdm: Some("oh58"),
+            ..default()
+        }
     }
 
     /// MH-60R: the helicopter model; 4000 lb of fuel (with the cabin tank), bingo 600.
     pub fn mh60r() -> Self {
-        Self { fuel: 4000.0, bingo: 600.0, heli: Some(heli::Rotor::MH60R), ..default() }
+        Self {
+            fuel: 4000.0,
+            bingo: 600.0,
+            heli: Some(heli::Rotor::MH60R),
+            fdm: Some("mh60r"),
+            ..default()
+        }
     }
 
     /// AH-64D: the helicopter model; 2500 lb of fuel, bingo 400.
@@ -555,6 +585,7 @@ impl FlightConstants {
             fuel: 2500.0,
             bingo: 400.0,
             heli: Some(heli::Rotor::AH64),
+            fdm: Some("ah64"),
             start: Some(crate::cold::apache::T700),
             ..default()
         }
@@ -562,7 +593,13 @@ impl FlightConstants {
 
     /// CH-47F: the helicopter model; 6800 lb of fuel, bingo 1200.
     pub fn ch47() -> Self {
-        Self { fuel: 6800.0, bingo: 1200.0, heli: Some(heli::Rotor::CH47), ..default() }
+        Self {
+            fuel: 6800.0,
+            bingo: 1200.0,
+            heli: Some(heli::Rotor::CH47),
+            fdm: Some("ch47"),
+            ..default()
+        }
     }
 }
 
@@ -1265,7 +1302,7 @@ impl Aircraft {
     pub fn restart_motion(&mut self) {
         self.modern = modern::State::default();
         self.fdm = jsb::State::default();
-        self.heli = heli::State::default();
+        self.heli = self.heli.restarted();
     }
 
     /// Flies on after the mission's end (carried on, rearmed): ended again by a new landing once
@@ -1370,6 +1407,20 @@ fn step_flight(
             let dt = total / steps as f32;
             if a.ended.is_none() {
                 a.move_trim(controls.trim.clamp(Vec2::NEG_ONE, Vec2::ONE) * TRIM_RATE * dt);
+            }
+            if let (Some(f), Some(r)) = (airframe, &k.heli) {
+                heli::rotors::step(
+                    &mut a,
+                    &mut pos,
+                    &mut tf,
+                    dt,
+                    controls,
+                    &k,
+                    r,
+                    f,
+                    theater.as_deref(),
+                );
+                continue;
             }
             if let Some(f) = airframe {
                 jsb::step(&mut a, &mut pos, &mut tf, dt, controls, &k, f, theater.as_deref());

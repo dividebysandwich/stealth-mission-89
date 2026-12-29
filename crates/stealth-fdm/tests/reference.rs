@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use glam::{DQuat, DVec3, EulerRot};
-use stealth_fdm::{Controls, EngineInput, Level, Model, P, PropellerState, State};
+use stealth_fdm::{Controls, EngineInput, Level, Model, P, PropellerState, RotorState, State};
 
 fn data(name: &str) -> Option<String> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
@@ -40,12 +40,23 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
     let mut s = State::new(place(first), q * v(first, "u", "v", "w"), q);
     s.rates = v(first, "p", "q", "r");
     s.propellers = vec![Some(PropellerState { pitch: 85.0, ..Default::default() })];
+    if let Some(&rpm) = first.get("rpm") {
+        let state = |nu: &str, lambda: &str| {
+            let mut s = RotorState::turning(rpm, first["h"]);
+            (s.nu, s.lambda) = (first[nu], first[lambda]);
+            // (Its smoothed height over the ground has only begun to rise from nothing.)
+            s.height[1] *= 0.08;
+            Some(s)
+        };
+        s.rotors = vec![state("nu", "lambda"), state("nu1", "lambda1")];
+    }
     let mut worst = [0.0f64; 4];
     let mut report = String::new();
     for pair in rows.windows(2) {
         let (r, next) = (&pair[0], &pair[1]);
         let fuel = r["weight"] - model.mass(0.0, 0.0).0;
         let throttle = r["throttle"];
+        let get = |x: &str| r.get(x).copied().unwrap_or(0.0);
         let engine = EngineInput {
             running: throttle > 0.0 || flight == "propeller",
             spool: throttle.min(1.0),
@@ -53,19 +64,33 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
             health: 1.0,
             ..Default::default()
         };
+        let mut engines = vec![engine; model.engine_count()];
+        if r.contains_key("collective") {
+            let main = EngineInput {
+                running: true,
+                spool: throttle,
+                health: 1.0,
+                collective: get("collective"),
+                cyclic: [get("lateral"), get("longitudinal")],
+                ground_effect: 1.0,
+                ..Default::default()
+            };
+            let tail = EngineInput { collective: get("tail"), cyclic: [0.0; 2], ..main };
+            engines = vec![main, tail];
+        }
         let c = Controls {
             surfaces: vec![
-                (P::Elevator, r["elevator"]),
-                (P::Aileron, r["aileron"]),
-                (P::Rudder, r["rudder"]),
-                (P::Lef, r["lef"]),
-                (P::Flaperon, r["flaperon"]),
-                (P::SpeedbrakeRad, r["speedbrake"]),
+                (P::Elevator, get("elevator")),
+                (P::Aileron, get("aileron")),
+                (P::Rudder, get("rudder")),
+                (P::Lef, get("lef")),
+                (P::Flaperon, get("flaperon")),
+                (P::SpeedbrakeRad, get("speedbrake")),
             ],
-            engines: vec![engine; model.engine_count()],
-            gear: r["gear"],
-            brakes: [r["brake_l"], r["brake_r"], 0.0],
-            steer: r["steer"].to_radians()
+            engines,
+            gear: get("gear"),
+            brakes: [get("brake_l"), get("brake_r"), 0.0],
+            steer: get("steer").to_radians()
                 / model.contacts.iter().map(|c| c.max_steer).fold(1e-9, f64::max),
             fuel,
             ..Default::default()
@@ -82,6 +107,11 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
         ];
         for (w, e) in worst.iter_mut().zip(errors) {
             *w = w.max(e);
+        }
+        if let (Some(Some(rotor)), Some(rpm)) = (s.rotors.first(), next.get("rpm")) {
+            assert!((rotor.rpm - rpm).abs() < 0.5, "{:.1} rpm {} {rpm}", next["t"], rotor.rpm);
+            let torque = next["torque"];
+            assert!((rotor.torque - torque).abs() < 50.0, "{} {torque}", rotor.torque);
         }
         report += &format!("{:.1} {errors:.5?}\n", next["t"]);
     }
@@ -120,6 +150,17 @@ fn flies_supersonic_in_reheat() {
 #[test]
 fn turns_a_propeller() {
     compare("f16prop", "propeller", CLOSE);
+}
+
+/// Spun up from a standstill, hovering near the ground, its power cut.
+#[test]
+fn hovers_on_its_rotors() {
+    compare("ah1s", "rotor_hover", CLOSE);
+}
+
+#[test]
+fn flies_forward_on_its_rotors() {
+    compare("ah1s", "rotor_cruise", Off { position: 0.2, ..CLOSE });
 }
 
 #[test]
