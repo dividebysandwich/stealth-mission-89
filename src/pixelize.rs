@@ -44,7 +44,8 @@ use crate::menu_scene::SceneCamera;
 use crate::settings::Settings;
 
 /// The alpha the clouds and the sky leave in the picture while the look is on but for them, just
-/// under the 1 of what is solid and well over what is kept sharp (pixelize.wgsl, palette.wgsl, water_ssr.wgsl).
+/// under the 1 of what is solid and well over what is kept sharp (pixelize.wgsl, palette.wgsl,
+/// water_ssr.wgsl).
 pub const SKY_ALPHA: f32 = 248.0 / 255.0;
 
 pub struct PixelizePlugin;

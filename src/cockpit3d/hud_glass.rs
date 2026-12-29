@@ -26,7 +26,8 @@ pub enum Mark {
     /// Nothing: there is no such pass, or it takes the HUD as the rest.
     #[default]
     None,
-    /// All of it: Pixelize leaves it sharp (`Effects::sharp_hud`), the VGA colours leave it its own.
+    /// All of it: Pixelize leaves it sharp (`Effects::sharp_hud`), the VGA colours leave it its
+    /// own.
     Kept,
     /// Its colours: the VGA colours always leave the HUD its own (it would not be readable), but
     /// Pixelize, after them, takes it as the rest.
