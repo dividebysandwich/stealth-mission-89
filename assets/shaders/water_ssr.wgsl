@@ -51,6 +51,10 @@ const FILL: f32 = 4.0;
 const SEARCH: i32 = 9;
 // Such a thing reaches this many pixels beyond its depth (the lamps on it, drawn without).
 const FRINGE: i32 = 6;
+// Under Pixelize an alpha over this is not taken for the water's: the sky and the clouds may be
+// marked by 248 / 255 (pixelize.rs `SKY_ALPHA`; the water then leaves out such small shares,
+// palette.wgsl `mirror_share`).
+const PIXELIZED_SOLID: f32 = 0.95;
 // A reflection darkens a little in the water.
 const TINT: vec3<f32> = vec3<f32>(0.86, 0.9, 0.92);
 
@@ -178,7 +182,7 @@ fn far_at(d: vec3<f32>, size: vec2<f32>) -> vec4<f32> {
     }
     let fp = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
     let c = textureLoad(colour, fp, 0);
-    if (c.a < 0.998 || in_front(fp, size)) {
+    if (c.a < select(0.998, PIXELIZED_SOLID, params.forward.w > 0.5) || in_front(fp, size)) {
         return vec4<f32>(0.0, 0.0, 0.0, -1.0);
     }
     let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
@@ -228,8 +232,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.position.xy);
     let c = textureLoad(colour, px, 0);
     let weight = 1.0 - c.a;
-    if (weight <= 0.004) {
-        return vec4<f32>(c.rgb, 1.0);
+    if (weight <= select(0.004, 1.0 - PIXELIZED_SOLID, params.forward.w > 0.5)) {
+        return not_water(c);
     }
     let d0 = depth_at(px);
     if (d0 <= 0.0) {
@@ -295,7 +299,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let hp = vec2<i32>(clamp(uv.xy, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
     let h = textureLoad(colour, hp, 0);
     // Water in water: nothing to show (the ray went under a wave).
-    if (h.a < 0.99) {
+    if (h.a < select(0.99, PIXELIZED_SOLID, params.forward.w > 0.5)) {
         return vec4<f32>(c.rgb, 1.0);
     }
     // Faded out towards the picture's edges (where the rays leave it) and with the ray's

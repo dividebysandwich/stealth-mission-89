@@ -386,7 +386,7 @@ effect-pixelize = Pixelering
         Hela 3D-vyn (terräng, flygplan, byggnader, cockpit) i stora fyrkantiga pixlar, som på en MS-DOS-dator; menyerna och tooltips förblir skarpa (inte i VR)
         Skjutreglaget anger ett blocks storlek, i skärmpixlar (2: fin, 5: grov)
         Kantutjämningen är av så länge den är på
-        De tre reglagen under den lämnar HUD:en, cockpiten eller MFD:erna, instrumenten och Kneeboard skarpa
+        De fyra reglagen under den lämnar HUD:en, cockpiten, MFD:erna, instrumenten och Kneeboard eller molnen och himlen skarpa
 effect-sharp-hud = Utan HUD
     .facts =
         Pixelering: HUD:en (och hjälmdisplayen) ritas skarpt ovanpå den pixelerade bilden så att dess tunna symboler förblir läsbara
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Utan cockpit (knappar, strömbrytare...)
 effect-sharp-gauges = Utan MFD:er, instrument och Kneeboard
     .facts =
         Pixelering: MFD:erna, den konstgjorda horisonten, instrumenten, lamporna, avläsningarna, etiketterna och Kneeboard ritas skarpt
+effect-sharp-sky = Utan moln och himmel
+    .facts =
+        Pixelering: Molnen och himlen förblir mjuka
 options-needs-pixelize = Kräver Pixelering
 options-needs-cockpit-lighting = Kräver Skuggor eller Punktljus
 options-needs-shadows = Kräver Skuggor

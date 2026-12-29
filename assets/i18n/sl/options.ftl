@@ -386,7 +386,7 @@ effect-pixelize = Pikselizacija
         Ves 3D-pogled (teren, letala, stavbe, kabina) v velikih kvadratnih pikslih kot na računalniku z MS-DOS; meniji in namigi ostanejo ostri (ne v VR)
         Drsnik nastavi velikost bloka v slikovnih pikah zaslona (2: fino, 5: grobo)
         Glajenje robov je izklopljeno, dokler je vklopljena
-        Tri stikala pod njo pustijo HUD, kokpit ali MFD-je, instrumente in Kneeboard ostre
+        Štiri stikala pod njo pustijo HUD, kokpit, MFD-je, instrumente in Kneeboard ali oblake in nebo ostre
 effect-sharp-hud = Brez HUD
     .facts =
         Pikselizacija: HUD (in zaslon na čeladi) se riše ostro čez pikselizirani pogled, da njegovi tanki simboli ostanejo berljivi
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Brez kokpita (gumbi, stikala...)
 effect-sharp-gauges = Brez MFD-jev, instrumentov in Kneeboarda
     .facts =
         Pikselizacija: MFD-ji, umetni horizont, instrumenti, lučke, odčitki, oznake in Kneeboard se rišejo ostro
+effect-sharp-sky = Brez oblakov in neba
+    .facts =
+        Pikselizacija: oblaki in nebo ostanejo gladki
 options-needs-pixelize = Zahteva pikselizacijo
 options-needs-cockpit-lighting = Zahteva sence ali točkaste luči
 options-needs-shadows = Zahteva sence

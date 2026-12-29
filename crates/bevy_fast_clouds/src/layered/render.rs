@@ -36,7 +36,7 @@ use bevy::{
 };
 
 use super::{LayeredClouds, LayeredFrame, LayeredGlobals, MAP_SIZE, noise};
-use crate::render::{CloudCamera, PREMULTIPLIED_OVER, storage_buffers};
+use crate::render::{COMPOSITE, CloudCamera, storage_buffers};
 
 const SHADER_DIR: &str = "embedded://bevy_fast_clouds/shaders/";
 const COLOUR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -693,7 +693,7 @@ fn prepare_layered_views(
                 depth_defs(p, ms),
                 vec![Some(ColorTargetState {
                     format: ckey.0,
-                    blend: Some(PREMULTIPLIED_OVER),
+                    blend: Some(COMPOSITE),
                     write_mask: ColorWrites::ALL,
                 })],
                 None,
@@ -708,8 +708,8 @@ fn prepare_layered_views(
                 depth_defs(p, ms),
                 vec![Some(ColorTargetState {
                     format: ckey.0,
-                    blend: None,
-                    write_mask: ColorWrites::empty(),
+                    blend: Some(COMPOSITE),
+                    write_mask: ColorWrites::ALPHA,
                 })],
                 Some(DepthStencilState {
                     format: CORE_3D_DEPTH_FORMAT,
@@ -941,6 +941,7 @@ fn draw_layered_clouds(
             pass.set_camera_viewport(viewport);
         }
         pass.set_render_pipeline(composite);
+        pass.set_blend_constant(LinearRgba::new(0.0, 0.0, 0.0, frame.alpha));
         pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
         pass.draw(0..3, 0..1);
     }
@@ -967,6 +968,7 @@ fn draw_layered_clouds(
         pass.set_camera_viewport(viewport);
     }
     pass.set_render_pipeline(depth_write);
+    pass.set_blend_constant(LinearRgba::new(0.0, 0.0, 0.0, frame.alpha));
     pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
     pass.draw(0..3, 0..1);
 }

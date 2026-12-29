@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELADO
 fm-effect-sharp-hud = SIN HUD
 fm-effect-sharp-cockpit = SIN CABINA
 fm-effect-sharp-gauges = SIN MFD, INSTRUMENTOS Y TABLILLA DE RODILLA
+fm-effect-sharp-sky = SIN NUBES NI CIELO

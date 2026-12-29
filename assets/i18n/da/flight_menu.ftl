@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELERING
 fm-effect-sharp-hud = UDEN HUD
 fm-effect-sharp-cockpit = UDEN COCKPIT
 fm-effect-sharp-gauges = UDEN MFD'ER, INSTRUMENTER OG KNEEBOARD
+fm-effect-sharp-sky = UDEN SKYER OG HIMMEL

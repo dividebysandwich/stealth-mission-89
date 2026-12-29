@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELERING
 fm-effect-sharp-hud = UTAN HUD
 fm-effect-sharp-cockpit = UTAN COCKPIT
 fm-effect-sharp-gauges = UTAN MFD:ER, INSTRUMENT OCH KNEEBOARD
+fm-effect-sharp-sky = UTAN MOLN OCH HIMMEL

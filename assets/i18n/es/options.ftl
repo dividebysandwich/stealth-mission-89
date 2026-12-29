@@ -386,7 +386,7 @@ effect-pixelize = Pixelado
         Toda la vista 3D (terreno, aviones, edificios, cabina) en píxeles cuadrados grandes, como en un PC con MS-DOS; los menús y los tooltips siguen nítidos (no en VR)
         El control deslizante fija el tamaño de un bloque, en píxeles de pantalla (2: fino, 5: grueso)
         El antialiasing está desactivado mientras esté activo
-        Los tres interruptores de debajo dejan nítidos el HUD, la cabina o los MFD, los instrumentos y la tablilla de rodilla
+        Los cuatro interruptores de debajo dejan nítidos el HUD, la cabina, los MFD, los instrumentos y la tablilla de rodilla, o las nubes y el cielo
 effect-sharp-hud = Sin HUD
     .facts =
         Pixelado: el HUD (y la pantalla del casco) se dibuja nítido sobre la vista pixelada, para que sus símbolos finos sigan siendo legibles
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Sin cabina (botones, interruptores...)
 effect-sharp-gauges = Sin MFD, instrumentos y tablilla de rodilla
     .facts =
         Pixelado: los MFD, la bola de actitud, los instrumentos, las luces, las lecturas, las etiquetas y la tablilla de rodilla se dibujan nítidos
+effect-sharp-sky = Sin nubes ni cielo
+    .facts =
+        Pixelado: las nubes y el cielo se mantienen suaves
 options-needs-pixelize = Requiere Pixelado
 options-needs-cockpit-lighting = Requiere Sombras o Luces puntuales
 options-needs-shadows = Requiere Sombras

@@ -31,6 +31,7 @@ struct CloudGlobals {
     params: vec4<f32>,
     // Night vision goggles' circle (render.rs `CloudShading::goggles`; cloud_composite.wgsl).
     goggles: vec4<f32>,
+    // w: the side of the blocks the picture is drawn in (render.rs `CloudShading::blocks`).
     flash: vec4<f32>,
     // Line light: one end and intensity, the other end and reach, colour.
     line_a: vec4<f32>,
@@ -389,7 +390,7 @@ fn fragment(in: VsOut) -> FragOut {
 
     let p_px = vec2<u32>(in.clip.xy);
 #ifdef DITHER
-    let jitter = bayer4(p_px + vec2<u32>(1u, 2u));
+    let jitter = select(bayer4(p_px + vec2<u32>(1u, 2u)), 0.5, globals.flash.w > 0.0);
 #else
     let jitter = ign(in.clip.xy);
 #endif
@@ -499,10 +500,17 @@ fn fragment(in: VsOut) -> FragOut {
     }
 #ifdef DITHER
     // Screen door coverage and whole ramp entries, as classic mode draws its dithered fills.
-    if (alpha < bayer4(p_px)) { discard; }
     let k = 12.0 * sat(1.1 - 1.1 * luminance(rgb) / max(luminance(globals.sun_color.rgb), 1e-3));
-    rgb = globals.ramp[u32(clamp(floor(k + bayer4(p_px + vec2<u32>(2u, 3u))), 0.0, 15.0))].rgb;
-    alpha = 1.0;
+    if (globals.flash.w > 0.0) {
+        // In a picture drawn in blocks a dither would be a grid of holes: the ramp unbroken and
+        // the coverage as it is, for the composite to make flat and hard (pixels.wgsl).
+        let whole = u32(floor(k));
+        rgb = mix(globals.ramp[whole].rgb, globals.ramp[whole + 1u].rgb, fract(k));
+    } else {
+        if (alpha < bayer4(p_px)) { discard; }
+        rgb = globals.ramp[u32(clamp(floor(k + bayer4(p_px + vec2<u32>(2u, 3u))), 0.0, 15.0))].rgb;
+        alpha = 1.0;
+    }
 #endif
     let t_mean = t_sum / weight;
     rgb += globals.flash.rgb;

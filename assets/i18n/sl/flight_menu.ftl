@@ -111,3 +111,4 @@ fm-effect-pixelize = PIKSELIZACIJA
 fm-effect-sharp-hud = BREZ HUD
 fm-effect-sharp-cockpit = BREZ KOKPITA
 fm-effect-sharp-gauges = BREZ MFD-JEV, INSTRUMENTOV IN KNEEBOARDA
+fm-effect-sharp-sky = BREZ OBLAKOV IN NEBA

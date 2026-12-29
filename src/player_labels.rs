@@ -17,6 +17,7 @@ use crate::canvas::Canvas;
 use crate::combat::Combat;
 use crate::font::{Align, stroke_text_at, stroke_width};
 use crate::settings::Settings;
+use crate::signs::SignMaterial;
 use crate::world::FloatingOrigin;
 
 /// Glyph height, pen width, outline width and margin of the label's canvas (pixels).
@@ -75,11 +76,11 @@ fn labels(
         &mut Transform,
         &mut GlobalTransform,
         &mut Visibility,
-        &MeshMaterial3d<StandardMaterial>,
+        &MeshMaterial3d<SignMaterial>,
     )>,
     mut quad: Local<Option<Handle<Mesh>>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<SignMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     let sim = &combat.sim;
@@ -106,14 +107,7 @@ fn labels(
             q.iter_mut().find(|(_, l, ..)| l.id == p.id)
         else {
             let (image, aspect) = image(&name);
-            let material = materials.add(StandardMaterial {
-                base_color_texture: Some(images.add(image)),
-                unlit: true,
-                fog_enabled: false,
-                alpha_mode: AlphaMode::Blend,
-                cull_mode: None,
-                ..default()
-            });
+            let material = materials.add(crate::signs::material(images.add(image), &settings));
             // Shown from the next frame, placed.
             commands.spawn((
                 Label { id: p.id, name, aspect },
@@ -131,7 +125,7 @@ fn labels(
         if label.name != name {
             let (image, aspect) = image(&name);
             if let Some(mut m) = materials.get_mut(&material.0) {
-                m.base_color_texture = Some(images.add(image));
+                m.base.base_color_texture = Some(images.add(image));
             }
             *label = Label { id: p.id, name, aspect };
         }

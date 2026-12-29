@@ -111,3 +111,4 @@ fm-effect-pixelize = PIKSELIZACIJA
 fm-effect-sharp-hud = BE HUD
 fm-effect-sharp-cockpit = BE KABINOS
 fm-effect-sharp-gauges = BE MFD, PRIETAISŲ IR KNEEBOARD
+fm-effect-sharp-sky = BE DEBESŲ IR DANGAUS

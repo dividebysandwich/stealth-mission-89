@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELIZZAZZJONI
 fm-effect-sharp-hud = MINGĦAJR HUD
 fm-effect-sharp-cockpit = MINGĦAJR IL-KOKPIT
 fm-effect-sharp-gauges = MINGĦAJR MFDS, STRUMENTI U KNEEBOARD
+fm-effect-sharp-sky = MINGĦAJR SĦAB U SEMA

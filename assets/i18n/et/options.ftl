@@ -386,7 +386,7 @@ effect-pixelize = Pikseldamine
         Kogu 3D-vaade (maastik, lennukid, hooned, kabiin) suurte ruudukujuliste pikslitena nagu MS-DOS-arvutis; menüüd ja kohtspikrid jäävad teravaks (mitte VR-is)
         Liugur määrab ploki suuruse ekraanipikslites (2: peen, 5: jäme)
         Ääntesilumine on väljas, kuni see on sees
-        Selle all olevad kolm lülitit jätavad HUD-i, kokpiti või MFD-d, mõõteriistad ja Kneeboardi teravaks
+        Selle all olevad neli lülitit jätavad HUD-i, kokpiti, MFD-d, mõõteriistad ja Kneeboardi või pilved ja taeva teravaks
 effect-sharp-hud = Ilma HUD-ita
     .facts =
         Pikseldamine: HUD (ja kiivrikuvar) joonistatakse teravana pikseldatud pildi peale, et selle peenikesed sümbolid püsiksid loetavad
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Ilma kokpitita (nupud, lülitid...)
 effect-sharp-gauges = Ilma MFD-de, mõõteriistade ja Kneeboardita
     .facts =
         Pikseldamine: MFD-d, tehishorisont, mõõteriistad, märgutuled, näidud, sildid ja Kneeboard joonistatakse teravana
+effect-sharp-sky = Ilma pilvede ja taevata
+    .facts =
+        Pikseldamine: pilved ja taevas jäävad sujuvaks
 options-needs-pixelize = Vajab pikseldamist
 options-needs-cockpit-lighting = Vajab varje või punktvalgusteid
 options-needs-shadows = Vajab varje

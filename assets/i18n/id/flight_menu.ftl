@@ -111,3 +111,4 @@ fm-effect-pixelize = PIKSELISASI
 fm-effect-sharp-hud = KECUALIKAN HUD
 fm-effect-sharp-cockpit = KECUALIKAN KOKPIT
 fm-effect-sharp-gauges = KECUALIKAN MFD, INSTRUMEN, DAN PAPAN LUTUT
+fm-effect-sharp-sky = KECUALIKAN AWAN DAN LANGIT

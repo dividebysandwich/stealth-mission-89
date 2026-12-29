@@ -111,3 +111,4 @@ fm-effect-pixelize = PIKSELÖINTI
 fm-effect-sharp-hud = ILMAN HUD:IA
 fm-effect-sharp-cockpit = ILMAN OHJAAMOA
 fm-effect-sharp-gauges = ILMAN MFD-NÄYTTÖJÄ, MITTAREITA JA KNEEBOARDIA
+fm-effect-sharp-sky = ILMAN PILVIÄ JA TAIVASTA

@@ -82,20 +82,29 @@ pub(super) fn draw_billboards(
     let Some(palette) = palette else { return };
     let Some(eye) = eye_position(&sets.p0(), &origin) else { return };
     let mut batches = sets.p1();
-    // The material: the haze distance, the lightning's flash; with the goggles' tube, 1 + the
-    // light the puffs keep outside it (`CloudShading::goggles`).
+    // The material: 1, or 2 with hard edges and flat shades (Pixelize), the haze distance, the
+    // lightning's flash; with the goggles' tube, 1 + the light the puffs keep outside it
+    // (`CloudShading::goggles`).
     let goggles = if shading.goggles.x > 0.0 { 1.0 + shading.goggles.w } else { 0.0 };
-    let params = Vec4::new(1.0, shading.haze_distance * 1.6, state.flash.min(1.5), goggles);
+    let look = if shading.blocks > 0.0 { 2.0 } else { 1.0 };
+    let params = Vec4::new(look, shading.haze_distance * 1.6, state.flash.min(1.5), goggles);
+    // Pixelize tells the clouds it leaves as they are from the rest by it.
+    let sky_mark = crate::palette::pixel_sharp(&settings, crate::effects::ViewPart::Sky);
     match &b.material {
         Some(m) => {
             if let Some(mat) = materials.get(m)
-                && mat.params != params
+                && (mat.params != params || mat.sky_mark != sky_mark)
                 && let Some(mut mat) = materials.get_mut(m)
             {
                 mat.params = params;
+                mat.sky_mark = sky_mark;
             }
         }
-        None => b.material = Some(materials.add(ParticleMaterial::new(params, &palette.globals))),
+        None => {
+            let mut mat = ParticleMaterial::new(params, &palette.globals);
+            mat.sky_mark = sky_mark;
+            b.material = Some(materials.add(mat));
+        }
     }
     let mut list: Vec<(Entity, f32, f32)> = clouds
         .iter()

@@ -4,6 +4,7 @@
 struct LayeredGlobals {
     // Direction to the sun, haze distance.
     sun: vec4<f32>,
+    // w: the side of the blocks the picture is drawn in (render.rs `CloudShading::blocks`).
     flash: vec4<f32>,
     // Line light: one end and intensity, the other end and reach, colour.
     line_a: vec4<f32>,

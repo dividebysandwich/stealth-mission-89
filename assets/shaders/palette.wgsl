@@ -138,7 +138,8 @@ struct Globals {
     // Night sky extras: aurora strength (x), shooting stars (y), twinkling (z); desert
     // specks (w).
     sky_fx: vec4<f32>,
-    // Retro output: VGA colours (x), scanlines (y).
+    // Retro output: VGA colours (x), scanlines (y); the main view's size while it is pixelized
+    // (zw; 0 when not), below 0 but for its sky and clouds (`cloud_blocks`, `sky_alpha`).
     retro: vec4<f32>,
     // The shadow grid's squares (up to four cloud numbers, 0: none) and the cloud discs
     // (centre x, z where the sun sees them from the base height, radius, darkness).
@@ -1035,7 +1036,11 @@ fn deck_color(world: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
     if (n.y < 0.0) {
         // Light comes through where it is thin; the billows hang down.
         let b = billows(at * 2.0, 2.0 * dist, 3u);
-        let shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
+        var shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
+        if (cloud_blocks()) {
+            // (The billows a little stronger.)
+            shade = round((shade + 6.0 * (b.x - 0.65)) / UNDER_SHADE) * UNDER_SHADE;
+        }
         return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
     }
     let b = billows(at, dist, 4u);
@@ -1045,7 +1050,7 @@ fn deck_color(world: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
     // the creases between the billows darkest.
     let facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
     let crease = smoothstep(0.72, 0.3, b.x);
-    let deep = clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0);
+    let deep = cloud_steps(clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0), TOP_SHADES);
     // Air is clear above the clouds.
     let hazed = dist * globals.weather.z / max(globals.weather.z, CLEAR_HAZE);
     let c = cloud_ramp(9.0 * deep, hazed, true);
@@ -1122,7 +1127,7 @@ fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
         + 0.45 * cirrus_noise(q + vec2<f32>(3000.0 * curl, 0.0), vec2<f32>(2048.0, 1280.0), foot, 208u);
     let rippled = 0.15 + 0.85 * smoothstep(-0.02, 0.3, curl);
     let grain = 1.0 + 0.75 * rippled * (1.3 * ripple - 0.8);
-    return min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge;
+    return cloud_steps(min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge, CIRRUS_STEPS);
 }
 
 // The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
@@ -1925,6 +1930,36 @@ fn flir_view() -> bool {
     return globals.params.z != 0.0 && all(abs(view.viewport.zw - globals.dots.zw) < vec2<f32>(0.5));
 }
 
+// The alpha of the sky and the clouds in the main view while it is pixelized but for them, which
+// tells them from the rest there (pixelize.wgsl; pixelize.rs `SKY_ALPHA`); else 1.
+const SKY_ALPHA: f32 = 248.0 / 255.0;
+fn sky_alpha() -> f32 {
+    return select(1.0, SKY_ALPHA, globals.retro.z < 0.0 && pixelized_view());
+}
+
+// This is the main view, and it is pixelized.
+fn pixelized_view() -> bool {
+    let size = abs(globals.retro.zw);
+    return size.x > 0.0 && all(abs(view.viewport.zw - size) <= vec2<f32>(0.5)) && !flir_view();
+}
+
+// Its clouds are in blocks too: they get hard edges and flat shades (pixelize.rs `cloud_block`),
+// without a dither, which would be a grid of holes.
+fn cloud_blocks() -> bool {
+    return globals.retro.z > 0.0 && pixelized_view();
+}
+
+// `x` 0..1 in `n` steps where the clouds are in blocks.
+fn cloud_steps(x: f32, n: f32) -> f32 {
+    return select(x, round(x * n) / n, cloud_blocks());
+}
+// Steps of the decks' coverage, of the cirrus' and of the shades on top of a deck; the ramp's
+// entries in one step of the shades under it.
+const DECK_STEPS: f32 = 3.0;
+const CIRRUS_STEPS: f32 = 4.0;
+const TOP_SHADES: f32 = 6.0;
+const UNDER_SHADE: f32 = 2.0;
+
 // The warm buildings' level (before the shade's share), and the most haze takes of the hot.
 const FLIR_WARM: f32 = 0.5;
 const FLIR_HOT_HAZE: f32 = 0.4;
@@ -2552,7 +2587,8 @@ fn wake(off: vec2<f32>, p: vec2<f32>, fwd: vec2<f32>, speed: f32, r: f32, streng
 // The share of the picture the screen space reflection takes on calm water seen at a flat
 // angle (water_ssr.wgsl, after the main passes, reads it from the alpha): as much as the water
 // mirrors there, only in the main view, nothing in a rough sea, looking down at it, or far off
-// in the haze. `v`: the view direction (unit), `d`: the distance.
+// in the haze. While the sky is marked no share too small to see, whose alpha would be the
+// sky's (`sky_alpha`). `v`: the view direction (unit), `d`: the distance.
 fn mirror_share(v: vec3<f32>, d: f32) -> f32 {
     if (globals.reflections.z <= 0.0 || any(abs(view.viewport.zw - globals.reflections.zw) > vec2<f32>(0.5)) || flir_view()) {
         return 0.0;
@@ -2562,7 +2598,8 @@ fn mirror_share(v: vec3<f32>, d: f32) -> f32 {
     let calm = 1.0 - smoothstep(1.0, 3.0, globals.sea.x);
     let flat = 1.0 - smoothstep(0.2, 0.6, down);
     let near = 1.0 - smoothstep(15000.0, 40000.0, d);
-    return clamp(f * WATER_MIRROR * calm * flat * near, 0.0, 0.95);
+    let share = clamp(f * WATER_MIRROR * calm * flat * near, 0.0, 0.95);
+    return select(share, 0.0, share < 0.05 && globals.retro.z < 0.0);
 }
 
 // `wave`: the point of the sea (from the floating origin) whose waves light this pixel (the
@@ -2858,10 +2895,22 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 #endif
     }
     let glare = sun_glare(in.world_position - view.world_position);
+    var alpha = c.a;
+#ifdef PALETTE_BACKGROUND
+    // Below the horizon the background is the ground.
+    if (in.world_position.y >= view.world_position.y) {
+        alpha = sky_alpha();
+    }
+#else ifdef PALETTE_CLOUD
+    // (The thin half blends towards the mark: pixelize.rs `mark_sky`.)
+    if ((material.flags & FLAG_DECK_SOLID) != 0u) {
+        alpha = sky_alpha();
+    }
+#endif
 #ifdef PALETTE_RETRO
-    return vec4<f32>(retro(nvg(c.rgb + glare * c.a, in.clip_position), in.clip_position.xy), c.a);
+    return vec4<f32>(retro(nvg(c.rgb + glare * c.a, in.clip_position), in.clip_position.xy), alpha);
 #else
-    return vec4<f32>(nvg(c.rgb + glare * c.a, in.clip_position), c.a);
+    return vec4<f32>(nvg(c.rgb + glare * c.a, in.clip_position), alpha);
 #endif
 }
 
@@ -2887,7 +2936,8 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             return vec4<f32>(flash(whiteout(cirrus_colour(nd), d), in.world_position), a);
         }
         // Stratus sheet: only where the layer's coverage field says so.
-        var cover = stratus_cover(in.world_position);
+        let covered = stratus_cover(in.world_position);
+        var cover = cloud_steps(covered, DECK_STEPS);
         if (modern) {
             // Drawn in two halves: solid before the clouds (they stop at it), thin over them.
             if (cover <= 0.0) { discard; }
@@ -2897,10 +2947,10 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             }
             // (The thin half reaches over the solid one's edge: the clouds, marched at a lower
             // resolution, spill over it a little.)
-            if ((material.flags & FLAG_DECK_THIN) != 0u && cover >= 0.9995) { discard; }
+            if ((material.flags & FLAG_DECK_THIN) != 0u && covered >= 0.9995) { discard; }
         } else {
             if ((material.flags & FLAG_DECK_THIN) != 0u) { discard; }
-            if (cover < bayer4(vec2<u32>(in.clip_position.xy))) { discard; }
+            if (covered < select(bayer4(vec2<u32>(in.clip_position.xy)), 0.5, cloud_blocks())) { discard; }
             cover = 1.0;
         }
         var n = normalize(deriv.face);
@@ -2995,7 +3045,7 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
                     c = cloud_color(cloud_noise(hit, d), n, d, false);
                 }
                 c *= 1.0 - night_dark();
-                bg = mix(bg, c, stratus_cover(hit));
+                bg = mix(bg, c, cloud_steps(stratus_cover(hit), DECK_STEPS));
             }
         }
 #endif

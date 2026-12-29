@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELEREN
 fm-effect-sharp-hud = ZONDER HUD
 fm-effect-sharp-cockpit = ZONDER COCKPIT
 fm-effect-sharp-gauges = ZONDER MFD'S, INSTRUMENTEN EN KNEEBOARD
+fm-effect-sharp-sky = ZONDER WOLKEN EN HEMEL

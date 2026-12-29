@@ -386,7 +386,7 @@ effect-pixelize = Pixealú
         An radharc 3D ar fad (tír-raon, aerárthaigh, foirgnimh, cábán) i bpixil mhóra chearnacha mar ar ríomhaire MS-DOS; fanann na roghchláir agus na leideanna géar (ní i VR)
         Socraíonn an sleamhnán méid bloic, i bpixil scáileáin (2: mín, 5: garbh)
         Tá an frith-ailiasú as fad atá sé air
-        Fágann na trí lasc faoi bhun é an HUD, an cábán nó na MFDanna, na hionstraimí agus an Kneeboard géar
+        Fágann na ceithre lasc faoi bhun é an HUD, an cábán, na MFDanna, na hionstraimí agus an Kneeboard, nó na scamaill agus an spéir géar
 effect-sharp-hud = Gan HUD
     .facts =
         Pixealú: Tarraingítear an HUD (agus scáileán an chlogaid) géar thar an radharc pixealaithe, ionas go bhfanann a shiombailí tanaí inléite
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Gan cábán an phíolóta (cnaipí, lasca...)
 effect-sharp-gauges = Gan MFDanna, ionstraimí ná Kneeboard
     .facts =
         Pixealú: Tarraingítear na MFDanna, an liathróid dhearcaidh, na hionstraimí, na lampaí, na léamha, na lipéid agus an Kneeboard go géar
+effect-sharp-sky = Gan scamaill ná spéir
+    .facts =
+        Pixealú: Fanann na scamaill agus an spéir mín
 options-needs-pixelize = Teastaíonn Pixealú
 options-needs-cockpit-lighting = Teastaíonn Scáthanna nó Solais phointe
 options-needs-shadows = Teastaíonn Scáthanna

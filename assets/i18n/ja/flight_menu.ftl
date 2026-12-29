@@ -111,3 +111,4 @@ fm-effect-pixelize = ピクセル化
 fm-effect-sharp-hud = HUDを除外
 fm-effect-sharp-cockpit = コックピットを除外
 fm-effect-sharp-gauges = MFD、計器、ニーボードを除外
+fm-effect-sharp-sky = 雲と空を除外

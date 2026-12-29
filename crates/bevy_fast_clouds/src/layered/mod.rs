@@ -102,6 +102,7 @@ pub struct LayeredClouds {
 pub struct LayeredGlobals {
     /// Direction to the sun, haze distance.
     pub sun: Vec4,
+    /// `CloudShading::flash`, `CloudShading::blocks`.
     pub flash: Vec4,
     pub line_a: Vec4,
     pub line_b: Vec4,
@@ -152,6 +153,8 @@ pub struct LayeredFrame {
     pub origin: DVec3,
     pub steps: u32,
     pub resolution_scale: u32,
+    /// `CloudShading::alpha`.
+    pub alpha: f32,
 }
 
 /// The weather map as last built and when to build it again.
@@ -247,6 +250,7 @@ pub(crate) fn upload_layered_frame(
     frame.anchor = anchor;
     frame.instances = instances;
     frame.origin = origin;
+    frame.alpha = shading.alpha;
     frame.steps = settings.step_count.max(8);
     frame.resolution_scale = settings.resolution_scale.max(1);
 
@@ -266,7 +270,7 @@ pub(crate) fn upload_layered_frame(
     let noise_off = |v: f64| v.rem_euclid(NOISE_PERIOD) as f32;
     frame.globals = LayeredGlobals {
         sun: s.sun_dir.normalize_or(Vec3::Y).extend(s.haze_distance),
-        flash: s.flash.extend(0.0),
+        flash: s.flash.extend(s.blocks),
         line_a: s.line_a,
         line_b: s.line_b,
         line_color: s.line_color.extend(0.0),

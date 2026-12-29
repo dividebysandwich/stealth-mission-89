@@ -386,7 +386,7 @@ effect-pixelize = Pixelare
         Toată vederea 3D (teren, avioane, clădiri, cabină) în pixeli pătrați mari, ca pe un PC cu MS-DOS; meniurile și sfaturile rămân clare (nu în VR)
         Cursorul stabilește dimensiunea unui bloc, în pixeli de ecran (2: fin, 5: grosier)
         Antialiasing-ul este dezactivat cât timp este activă
-        Cele trei comutatoare de sub ea lasă clare HUD-ul, cabina sau MFD-urile, instrumentele și planșeta
+        Cele patru comutatoare de sub ea lasă clare HUD-ul, cabina, MFD-urile, instrumentele și planșeta sau norii și cerul
 effect-sharp-hud = Fără HUD
     .facts =
         Pixelare: HUD-ul (și afișajul căștii) este desenat clar peste imaginea pixelată, ca simbolurile sale subțiri să rămână lizibile
@@ -396,6 +396,9 @@ effect-sharp-cockpit = Fără cabină (butoane, comutatoare...)
 effect-sharp-gauges = Fără MFD-uri, instrumente și planșetă
     .facts =
         Pixelare: MFD-urile, orizontul artificial, instrumentele, becurile, afișajele, etichetele și planșeta sunt desenate clar
+effect-sharp-sky = Fără nori și cer
+    .facts =
+        Pixelare: norii și cerul rămân netezi
 options-needs-pixelize = Necesită Pixelare
 options-needs-cockpit-lighting = Necesită Umbre sau Lumini punctuale
 options-needs-shadows = Necesită Umbre

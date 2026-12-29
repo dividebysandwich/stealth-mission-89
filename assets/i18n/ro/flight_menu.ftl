@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELARE
 fm-effect-sharp-hud = FĂRĂ HUD
 fm-effect-sharp-cockpit = FĂRĂ CABINĂ
 fm-effect-sharp-gauges = FĂRĂ MFD-URI, INSTRUMENTE ȘI PLANȘETĂ
+fm-effect-sharp-sky = FĂRĂ NORI ȘI CER

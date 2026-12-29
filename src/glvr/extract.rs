@@ -330,12 +330,14 @@ struct Queries {
     readbacks: QueryState<(Entity, &'static crate::recon::ImageReadback)>,
     tips: QueryState<TipQuery>,
     overlays: QueryState<OverlayQuery>,
+    signs: QueryState<SignQuery>,
     ui_cameras: QueryState<(&'static Camera, &'static RenderTarget), With<Camera2d>>,
     ui_nodes: QueryState<UiNodeQuery>,
 }
 
 type TipQuery = (Common, &'static MeshMaterial3d<crate::cockpit3d::tooltips::TipScreenMaterial>);
 type OverlayQuery = (Common, &'static MeshMaterial3d<crate::cockpit3d::hud_glass::OverlayMaterial>);
+type SignQuery = (Common, &'static MeshMaterial3d<crate::signs::SignMaterial>);
 
 /// A bevy_ui node as drawn here: its box, background, outline, text.
 type UiNodeQuery = (
@@ -378,6 +380,7 @@ impl Queries {
             readbacks: world.query(),
             tips: world.query(),
             overlays: world.query(),
+            signs: world.query(),
             ui_cameras: world.query_filtered(),
             ui_nodes: world.query(),
         }
@@ -917,6 +920,13 @@ impl Extractor {
         // The notices panel next to the HUD (player_notices.rs).
         let materials = world.resource::<Assets<crate::cockpit3d::hud_glass::OverlayMaterial>>();
         for (common, material) in q.overlays.iter(world) {
+            let Some(m) = materials.get(&material.0) else { continue };
+            let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
+            self.lit_item(cull, list, meshes, images, &common, lit);
+        }
+        // The signs over the units and the other pilots' aircraft (signs.rs).
+        let materials = world.resource::<Assets<crate::signs::SignMaterial>>();
+        for (common, material) in q.signs.iter(world) {
             let Some(m) = materials.get(&material.0) else { continue };
             let lit = Lit { m: &m.base, night: Vec4::ZERO, flood: Vec4::ZERO, gain: 1.0, flags: 0 };
             self.lit_item(cull, list, meshes, images, &common, lit);

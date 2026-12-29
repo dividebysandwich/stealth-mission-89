@@ -316,6 +316,9 @@ pub struct PaletteKey {
     lit: u8,
     fx: u16,
     depth: bool,
+    /// `FX_SKY_MARK` on a thin cloud sheet (`FLAG_DECK_THIN`): no other material's pipeline
+    /// changes with it.
+    sky_mark: bool,
 }
 
 const KIND_OBJECT: u8 = 0;
@@ -338,8 +341,9 @@ impl From<&PaletteMaterial> for PaletteKey {
         Self {
             kind,
             lit: m.params.lit as u8,
-            fx: m.params.fx as u16,
+            fx: (m.params.fx & !FX_SKY_MARK) as u16,
             depth: f & FLAG_DOT_DEPTH != 0,
+            sky_mark: f & FLAG_DECK_THIN != 0 && m.params.fx & FX_SKY_MARK != 0,
         }
     }
 }
@@ -420,6 +424,9 @@ impl Material for PaletteMaterial {
                     fragment.shader_defs.push(def.into());
                 }
             }
+        }
+        if key.bind_group_data.sky_mark {
+            crate::pixelize::mark_sky(descriptor);
         }
         // Only positions are used (models have no normals or UVs). Batched dot lights (scenery
         // lamps) also carry each vertex's quad corner as UV.
@@ -550,7 +557,8 @@ pub struct Globals {
     /// twinkling near the horizon (z); specks on the desert theaters' ground gradient (w).
     pub sky_fx: Vec4,
     /// Retro output: VGA colours (x), scanlines (y; never in VR) (`Effects::vga`,
-    /// `Effects::scanlines`).
+    /// `Effects::scanlines`); the main view's size while it is pixelized (zw; 0 when not),
+    /// below 0 but for its sky and clouds, marked in the alpha (`pixelize::SKY_ALPHA`).
     pub retro: Vec4,
     /// The cloud shadow grid's squares (up to four cloud numbers each) and the cloud discs.
     pub shadow_cells: [Vec4; crate::weather::SHADOW_GRID * crate::weather::SHADOW_GRID],
@@ -637,6 +645,9 @@ pub const FX_CITY: u32 = 8192;
 /// coloured fill, the sun's colour, the aircraft's paint glinting and mirroring the sky, the
 /// hills shaded by the sun's real height, the haze glowing towards the sun.
 pub const FX_WORLD_LIGHT: u32 = 16384;
+/// The pixelize look is on but for the clouds and the sky (`Effects::sharp_sky`): the thin cloud
+/// sheets leave the sky's mark in the picture's alpha (`pixelize::mark_sky`).
+pub const FX_SKY_MARK: u32 = 32768;
 pub const SKY_VARIANTS: [u32; 4] = [0, FX_STARS, FX_STRATUS, FX_STARS | FX_STRATUS];
 const FX_DEFS: [(u32, &str); 15] = [
     (FX_MIST, "PALETTE_MIST"),
@@ -693,6 +704,7 @@ pub fn fx_bits(settings: &crate::settings::Settings, theater: &str) -> u32 {
         | bit(ocean(settings), FX_OCEAN)
         | bit(city_lights(settings), FX_CITY)
         | bit(world_light(settings), FX_WORLD_LIGHT)
+        | bit(crate::palette::pixel_sharp(settings, crate::effects::ViewPart::Sky), FX_SKY_MARK)
 }
 
 /// The water mirrors the sky (`Effects::water`, modern shading only).

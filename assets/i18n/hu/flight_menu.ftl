@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXELESÍTÉS
 fm-effect-sharp-hud = HUD NÉLKÜL
 fm-effect-sharp-cockpit = PILÓTAFÜLKE NÉLKÜL
 fm-effect-sharp-gauges = MFD-K, MŰSZEREK ÉS KNEEBOARD NÉLKÜL
+fm-effect-sharp-sky = FELHŐK ÉS ÉG NÉLKÜL
