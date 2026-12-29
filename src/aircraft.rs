@@ -480,7 +480,7 @@ const F117_SPEC: AircraftSpec = AircraftSpec {
     asw: false,
     gunner_seat: None,
     console: None,
-    flight: FlightConstants::default,
+    flight: FlightConstants::f117,
 };
 
 static F16: AircraftSpec = AircraftSpec {

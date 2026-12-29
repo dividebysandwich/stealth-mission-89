@@ -1,0 +1,12 @@
+[package]
+name = "stealth-fdm"
+description = "Six-degree-of-freedom flight dynamics: a Rust port of the core of JSBSim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+glam = { version = "0.32", features = ["serde"] }
+roxmltree = "0.21"
+serde.workspace = true
+anyhow.workspace = true

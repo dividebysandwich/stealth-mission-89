@@ -1,0 +1,286 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<fdm_config name="Boeing-Sikorsky RAH-66" version="2.0" release="PRODUCTION">
+ <fileheader>
+  <author> Stealth Mission 89 </author>
+  <license licenseName="CC BY-NC-SA 4.0" licenseURL="https://creativecommons.org/licenses/by-nc-sa/4.0/"/>
+  <description> Boeing-Sikorsky RAH-66: published sizes and weights, the game's drag, textbook estimates for the rest </description>
+ </fileheader>
+
+ <metrics>
+  <wingarea unit="FT2"> 1 </wingarea>
+  <wingspan unit="FT"> 39.0 </wingspan>
+  <chord unit="FT"> 1 </chord>
+  <location name="AERORP" unit="IN"> <x> 0 </x> <y> 0 </y> <z> 0 </z> </location>
+ </metrics>
+
+ <mass_balance>
+  <ixx unit="SLUG*FT2"> 3600 </ixx>
+  <iyy unit="SLUG*FT2"> 24000 </iyy>
+  <izz unit="SLUG*FT2"> 22500 </izz>
+  <emptywt unit="LBS"> 10600 </emptywt>
+  <location name="CG" unit="IN"> <x> 0 </x> <y> 0 </y> <z> 0 </z> </location>
+ </mass_balance>
+
+ <ground_reactions>
+  <contact type="BOGEY" name="GEAR_0">
+   <location unit="IN">
+    <x> -36.0 </x>
+    <y> -44.4 </y>
+    <z> -69.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 17246 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 2759 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> LEFT </brake_group>
+   <retractable>1</retractable>
+  </contact>
+  <contact type="BOGEY" name="GEAR_1">
+   <location unit="IN">
+    <x> -36.0 </x>
+    <y> 44.4 </y>
+    <z> -69.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 17246 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 2759 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> RIGHT </brake_group>
+   <retractable>1</retractable>
+  </contact>
+  <contact type="BOGEY" name="GEAR_2">
+   <location unit="IN">
+    <x> 240.0 </x>
+    <y> 0.0 </y>
+    <z> -69.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 5174 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 828 </damping_coeff>
+   <max_steer unit="DEG"> 360 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable>1</retractable>
+  </contact>
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -141.9 </x>
+    <y> 0.0 </y>
+    <z> -29.7 </z>
+   </location>
+   <static_friction> 0.2 </static_friction>
+   <dynamic_friction> 0.2 </dynamic_friction>
+   <rolling_friction> 0.2 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 5950 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1190 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY_LEFT">
+   <location unit="IN">
+    <x> 0.0 </x>
+    <y> -36.0 </y>
+    <z> -39.6 </z>
+   </location>
+   <static_friction> 0.2 </static_friction>
+   <dynamic_friction> 0.2 </dynamic_friction>
+   <rolling_friction> 0.2 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 5950 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1190 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY_RIGHT">
+   <location unit="IN">
+    <x> 0.0 </x>
+    <y> 36.0 </y>
+    <z> -39.6 </z>
+   </location>
+   <static_friction> 0.2 </static_friction>
+   <dynamic_friction> 0.2 </dynamic_friction>
+   <rolling_friction> 0.2 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 5950 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1190 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="TAIL">
+   <location unit="IN">
+    <x> 296.7 </x>
+    <y> 0.0 </y>
+    <z> 0.0 </z>
+   </location>
+   <static_friction> 0.2 </static_friction>
+   <dynamic_friction> 0.2 </dynamic_friction>
+   <rolling_friction> 0.2 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 5950 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1190 </damping_coeff>
+  </contact>
+ </ground_reactions>
+
+ <propulsion>
+  <engine file="rah66_engine">
+   <thruster file="rah66_rotor">
+    <location unit="IN">
+     <x> 0.0 </x>
+     <y> 0.0 </y>
+     <z> 66.0 </z>
+    </location>
+    <orient unit="DEG"> <roll> -90.000 </roll> <pitch> 85.984 </pitch> <yaw> -90.000 </yaw> </orient>
+    <sense> 1 </sense>
+   </thruster>
+  </engine>
+  <engine file="rah66_engine">
+   <thruster file="rah66_tail">
+    <location unit="IN">
+     <x> 276.0 </x>
+     <y> 12.0 </y>
+     <z> 30.0 </z>
+    </location>
+    <orient unit="DEG"> <roll> 0.000 </roll> <pitch> 0.000 </pitch> <yaw> 90.000 </yaw> </orient>
+    <sense> 1 </sense>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0.0 </x>
+    <y> 0.0 </y>
+    <z> 0.0 </z>
+   </location>
+   <capacity unit="LBS"> 2600 </capacity>
+   <contents unit="LBS"> 2600 </contents>
+  </tank>
+ </propulsion>
+
+ <aerodynamics>
+  <axis name="X">
+   <function name="aero/force/Xu">
+    <description>Drag</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/u-aero-fps</property>
+      <abs>
+       <property>velocities/u-aero-fps</property>
+      </abs>
+      <value> -11.6199 </value>
+    </product>
+   </function>
+   <function name="aero/force/Xu_slow">
+    <description>The same, by the speed</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/u-aero-fps</property>
+      <value> -3521.18 </value>
+    </product>
+   </function>
+   <function name="aero/force/Xgear">
+    <description>Drag of the wheels</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>gear/gear-pos-norm</property>
+      <property>velocities/u-aero-fps</property>
+      <abs>
+       <property>velocities/u-aero-fps</property>
+      </abs>
+      <value> -1.39439 </value>
+    </product>
+   </function>
+  </axis>
+  <axis name="Y">
+   <function name="aero/force/Yv">
+    <description>Drag sideways</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/v-aero-fps</property>
+      <abs>
+       <property>velocities/v-aero-fps</property>
+      </abs>
+      <value> -91.5507 </value>
+    </product>
+   </function>
+   <function name="aero/force/Yv_slow">
+    <description>The same, by the speed</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/v-aero-fps</property>
+      <value> -3521.18 </value>
+    </product>
+   </function>
+   <function name="aero/force/Yfin">
+    <description>Side force of the fin</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/vt-fps</property>
+      <property>velocities/v-aero-fps</property>
+      <value> -102.893 </value>
+    </product>
+   </function>
+  </axis>
+  <axis name="Z">
+   <function name="aero/force/Zw">
+    <description>Drag up and down</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/w-aero-fps</property>
+      <abs>
+       <property>velocities/w-aero-fps</property>
+      </abs>
+      <value> -71.6754 </value>
+    </product>
+   </function>
+  </axis>
+  <axis name="ROLL">
+  </axis>
+  <axis name="PITCH">
+   <function name="aero/force/Mw">
+    <description>Tailplane</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/vt-fps</property>
+      <property>velocities/w-aero-fps</property>
+      <value> -164.854 </value>
+    </product>
+   </function>
+   <function name="aero/force/Mq">
+    <description>Tailplane, pitching</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/vt-fps</property>
+      <property>velocities/q-aero-rad_sec</property>
+      <value> -3791.63 </value>
+    </product>
+   </function>
+  </axis>
+  <axis name="YAW">
+   <function name="aero/force/Nv">
+    <description>Fin</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/vt-fps</property>
+      <property>velocities/v-aero-fps</property>
+      <value> 2366.53 </value>
+    </product>
+   </function>
+   <function name="aero/force/Nr">
+    <description>Fin, yawing</description>
+    <product>
+      <value> 0.5 </value>
+      <property>atmosphere/rho-slugs_ft3</property>
+      <property>velocities/vt-fps</property>
+      <property>velocities/r-aero-rad_sec</property>
+      <value> -54430.1 </value>
+    </product>
+   </function>
+  </axis>
+ </aerodynamics>
+</fdm_config>

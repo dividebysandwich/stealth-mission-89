@@ -661,7 +661,9 @@ The extras, by aircraft type:
 Wiring up a **new** aircraft takes code as well as the model. Sim objects pick their file by
 model number (`model_file` in `src/sim_render.rs`: below 100 `aircraft`, 100-109 `drones`, from
 110 `aaa`), and a flyable aircraft needs an `AircraftSpec` in `src/aircraft.rs` (model, eye
-point, cockpit file, flight model).
+point, cockpit file, flight model). The flight model needs a file in `assets/fdm` in JSBSim's format:
+`tools/flight/make_aircraft.py` and `make_helicopters.py` write one from the type's constants
+(`Aero`, `Rotor`) and its sizes and weights; add its name to `AIRFRAMES` in `src/flight/jsb.rs`.
 
 The flyable jets (F-16 `aircraft_023`, A-10 `032`, Tornado `045`, AV-8B `047`, F-22 `075`) are
 built by `tools/models/aircraft.py`, the F-117A by `f117.py` (from a contributed model, see

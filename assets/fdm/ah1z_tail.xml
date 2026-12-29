@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<rotor name="Bell AH-1Z tail rotor">
+  <diameter unit="FT"> 9.75 </diameter>
+  <numblades> 4 </numblades>
+  <gearratio> 0.2 </gearratio>
+  <nominalrpm> 1450 </nominalrpm>
+  <chord unit="FT"> 0.7 </chord>
+  <liftcurveslope> 5.73 </liftcurveslope>
+  <twist> 0 </twist>
+  <flappingmoment unit="SLUG*FT2"> 1.79717 </flappingmoment>
+  <inflowlag> 0.05 </inflowlag>
+  <hingeoffset unit="FT"> 0.02 </hingeoffset>
+  <ExternalRPM> 0 </ExternalRPM>
+  <controlmap> TAIL </controlmap>
+</rotor>

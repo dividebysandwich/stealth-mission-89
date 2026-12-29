@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<rotor name="Boeing-Sikorsky RAH-66 main rotor">
+  <diameter unit="FT"> 39 </diameter>
+  <numblades> 5 </numblades>
+  <gearratio> 1 </gearratio>
+  <nominalrpm> 355 </nominalrpm>
+  <maxrpm> 443.75 </maxrpm>
+  <chord unit="FT"> 1.2 </chord>
+  <liftcurveslope> 5.73 </liftcurveslope>
+  <twist> -0.175 </twist>
+  <flappingmoment unit="SLUG*FT2"> 420 </flappingmoment>
+  <massmoment> 36 </massmoment>
+  <polarmoment unit="SLUG*FT2"> 2310 </polarmoment>
+  <tiplossfactor> 1 </tiplossfactor>
+  <inflowlag> 0.0764939 </inflowlag>
+  <hingeoffset unit="FT"> 1.7 </hingeoffset>
+  <groundeffectexp> 0.0998577 </groundeffectexp>
+  <groundeffectshift unit="FT"> 32.3479 </groundeffectshift>
+  <retreatingstall>
+  <start> 0.442289 </start>
+  <full> 0.55868 </full>
+  <loading> 0.0903221 </loading>
+  <loss> 0.4 </loss>
+  <back> 0.05 </back>
+  <side> 0.01 </side>
+  </retreatingstall>
+</rotor>

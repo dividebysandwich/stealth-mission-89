@@ -1,38 +1,24 @@
-//! Modern flight model: a point-mass aerodynamic model with a fly-by-wire
-//! control system. The airframe constants come per aircraft type (`Aero`); the F-117A's are
-//! tuned to the classic model's performance (about 560 kt at sea level, 120 kt clean stall, 7 g).
+//! The jets' constants (`Aero`) and control laws: what the pilot's stick, the autopilot, terrain
+//! following and the crash protection ask of the aircraft, as roll, pitch and yaw rates
+//! (`control_laws`). The six-degree-of-freedom model (`jsb`) moves the surfaces for them. The
+//! older types' stick moves the surfaces itself (`jsb`), only the rest of it flies them by these.
 //!
-//! - Forces: thrust along the nose (rising steeply over the throttle's travel like a jet
-//!   engine's with its rpm, lapsing with air density, the afterburner's gaining more with
-//!   speed), lift from the angle of attack
-//!   (linear up to the stall, falling off past it), drag (parasite, induced and rising steeply
-//!   at high lift, gear, flaps, speed brake, bay doors, transonic rise, the engine's ram drag at
-//!   low throttle), side force from
-//!   sideslip and gravity, on a mass that lightens as fuel burns.
-//! - Control laws (rate command, attitude hold): the stick commands pitch rate (squared stick
-//!   shaping), at most what gives 7 g pulling or -3 g pushing, and roll rate about the flight
-//!   path. Released, the nose stays where it was left (the angle of attack then settles as the
-//!   flight path catches up with it); once the path has settled, it is held, also in banks up
-//!   to 60 degrees. The angle of attack and load factor limiters only act near the limits.
-//!   Turns are coordinated (sideslip held at 0, or set by the rudder). The pitch rate follows its
-//!   command like an airframe (second order, slightly underdamped), roll and yaw with short lags.
-//! - Flaps extend over a few seconds and add lift (a steeper lift slope) and stall margin (a
-//!   higher angle of attack limit), so the aircraft flies slower with its nose still above the
-//!   flight path; they don't move the nose by themselves.
-//! - Ground: rolling friction, wheel brakes, nosewheel steering, rotation above about 0.8 of the
-//!   stall speed, carrier catapult and arresting wire; ground contact, landing and crash rules
-//!   are the classic model's.
+//! - Rate command, attitude hold: the stick commands pitch rate (squared stick shaping), at most
+//!   what gives the most load pulling or pushing, and roll rate about the flight path. Released,
+//!   the nose stays where it was left (the angle of attack then settles as the flight path
+//!   catches up with it); once the path has settled, it is held, also in banks up to 60 degrees.
+//!   The angle of attack and load factor limiters only act near the limits. Turns are
+//!   coordinated (sideslip held at 0, or set by the rudder).
+//! - Flaps extend over a few seconds and add stall margin (a higher angle of attack limit).
+//! - A V/STOL type's nozzles and its hands-off hover.
 //!
-//! Units: feet (= world units), seconds; `vel` is in the Bevy frame (x east, y up, -z north).
+//! Units: feet (= world units), seconds; vectors are in the Bevy frame (x east, y up, -z north).
 
 use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::*;
 
-use super::{
-    Aircraft, FlightConstants, FlightControls, Theater, WorldPos, bam, bam_diff, bevy_to_wu,
-    engine, ground_contact, stick_released, to_bam, wu_to_bevy,
-};
+use super::{Aircraft, FlightConstants, FlightControls, bam, bam_diff, stick_released, to_bam};
 
 /// The autopilot's hard turns (`Aircraft::ap_bank`): from this heading error (rad), fully this
 /// much past it, a load up to this share of the limit; the bank eased off by this much per rad
@@ -58,14 +44,16 @@ const RHO0: f32 = 0.002_376_9;
 /// Seconds the flaps take to extend or retract.
 const FLAP_TIME: f32 = 3.0;
 /// Dynamic pressure (psf) below which the full stick roll rate fades.
-const ROLL_Q_FULL: f32 = 150.0;
+pub(super) const ROLL_Q_FULL: f32 = 150.0;
 /// Dry thrust goes with the throttle setting to this power (a turbofan's thrust rises steeply
 /// with its rpm: half throttle gives about a third of full thrust), and with the air density
 /// to this power (about a third of it left at 36,000 ft).
-const THROTTLE_CURVE: f32 = 1.5;
-const THRUST_LAPSE: f32 = 0.8;
+pub(super) const THROTTLE_CURVE: f32 = 1.5;
 
-/// Airframe constants of one aircraft type.
+/// Airframe constants of one aircraft type: what its control laws go by, and what
+/// `tools/flight/make_aircraft.py` makes its file in `assets/fdm` of, where JSBSim has none (run
+/// it after a change; some only it reads).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub struct Aero {
     /// Wing loading at the reference weight (lb/ft^2).
@@ -132,6 +120,7 @@ pub struct Aero {
 /// (`Aircraft::nozzle`, following the nozzle lever), and reaction control jets at the nose, the
 /// tail and the wingtips, fed with bleed air once the nozzles are off aft, fly the aircraft
 /// where the wing has too little air to (jet-borne flight: the hover, the transition).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub struct Vtol {
     /// The nozzles' angle down from aft at the lever's full travel (the braking stop) and at its
@@ -185,19 +174,19 @@ impl Vtol {
     }
 }
 
-fn smooth(t: f32) -> f32 {
+pub(super) fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// How far the reaction controls' bleed valves are open (0..1) at a nozzle angle.
-fn bleed_open(nozzle: f32) -> f32 {
+pub(super) fn bleed_open(nozzle: f32) -> f32 {
     smooth((nozzle - RCS_OPEN.0) / (RCS_OPEN.1 - RCS_OPEN.0))
 }
 
 /// Moves the nozzle lever: to an analog control's setting, or while the nozzle keys are held
 /// (stopping at the hover stop until pushed against it for a moment); the nozzles follow it.
-fn move_nozzles(a: &mut Aircraft, v: &Vtol, controls: &FlightControls, dt: f32) {
+pub(super) fn move_nozzles(a: &mut Aircraft, v: &Vtol, controls: &FlightControls, dt: f32) {
     if let Some(t) = controls.nozzle {
         a.nozzle_lever = t.clamp(0.0, 1.0);
         a.modern.stop_push = 0.0;
@@ -251,38 +240,14 @@ impl SwingWing {
     }
 }
 
-/// Drag added near and above the speed of sound.
+/// Drag added near and above the speed of sound (`tools/flight/make_aircraft.py` has the curves).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub enum DragRise {
     /// Subsonic airframe: a steep rise from Mach 0.85 (the F-117A's limit).
     Subsonic,
     /// Supersonic airframe: the rise from `start` peaks by `peak_mach` and eases off above it.
     Supersonic { start: f32, peak_mach: f32, peak: f32, supersonic: f32 },
-}
-
-impl DragRise {
-    fn cd(self, mach: f32) -> f32 {
-        match self {
-            DragRise::Subsonic => {
-                if mach > 0.85 {
-                    0.6 * (mach - 0.85).powi(2) + 4.0 * (mach - 0.95).max(0.0).powi(2)
-                } else {
-                    0.0
-                }
-            }
-            DragRise::Supersonic { start, peak_mach, peak, supersonic } => {
-                let smooth = |t: f32| {
-                    let t = t.clamp(0.0, 1.0);
-                    t * t * (3.0 - 2.0 * t)
-                };
-                if mach <= peak_mach {
-                    peak * smooth((mach - start) / (peak_mach - start))
-                } else {
-                    peak + (supersonic - peak) * smooth((mach - peak_mach) / 0.5)
-                }
-            }
-        }
-    }
 }
 
 impl Aero {
@@ -1113,36 +1078,41 @@ impl Aero {
 /// Full rudder sideslip (rad).
 const BETA_RUDDER: f32 = 0.1;
 /// Lags (s): roll rate, yaw rate, sideslip correction, the limiters' angle of attack correction.
-const TAU_ROLL: f32 = 0.12;
-const TAU_RATE: f32 = 0.05;
+pub(super) const TAU_ROLL: f32 = 0.12;
+pub(super) const TAU_RATE: f32 = 0.05;
 const TAU_BETA: f32 = 0.3;
 const TAU_LIMIT: f32 = 0.25;
+/// How much more pitch rate than the load limit's a full pull asks for where the load is
+/// measured.
+const LOAD_LEAD: f32 = 1.25;
 /// Pitch rate response: natural frequency (rad/s) and damping.
-const PITCH_OMEGA: f32 = 5.0;
-const PITCH_ZETA: f32 = 0.7;
+pub(super) const PITCH_OMEGA: f32 = 5.0;
+pub(super) const PITCH_ZETA: f32 = 0.7;
 /// Stick deflection (after shaping) below which the stick counts as released.
-const STICK_FREE: f32 = 0.003;
+pub(super) const STICK_FREE: f32 = 0.003;
 /// Flight path hold: earliest and latest seconds after the release it starts, the path rate
 /// (rad/s) below which it may start, and its gain (1/s).
 const HOLD_AFTER: f32 = 1.5;
-const HOLD_LATEST: f32 = 4.0;
+pub(super) const HOLD_LATEST: f32 = 4.0;
 const HOLD_SETTLED: f32 = 0.02;
 const HOLD_GAIN: f32 = 0.5;
 /// Near level flight (flight path within `HOLD_STEEPEST`, rad) the stick released holds the
-/// path; from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
-/// g-command system's: a dive or a climb rounds out by itself. (Held at any angle, a dive went on
+/// path; in a dive, from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
+/// g-command system's: a dive rounds out by itself. (Held at any angle, a dive went on
 /// straight down as if on rails, ever faster.)
-const HOLD_STEEPEST: f32 = 0.26;
-const ONE_G_FROM: f32 = 0.52;
+pub(super) const HOLD_STEEPEST: f32 = 0.26;
+pub(super) const ONE_G_FROM: f32 = 0.52;
 /// With the stick released the fly-by-wire flies at most this angle of attack (rad, ~12
 /// degrees): slow, after a zoom climb or high up, the nose goes down and the speed comes back.
 /// (It asked for what the path hold or 1 g wanted up to the limiter, and the aircraft sank on
 /// nose up at 30 degrees as if gliding.)
-const ALPHA_FREE: f32 = 0.21;
+pub(super) const ALPHA_FREE: f32 = 0.21;
 /// Terrain following: pitch rate per radian of flight path error, the flight path angle led by
 /// its rate over `TF_LEAD` seconds (damping the bobbing the path's lag behind the nose gives).
 const TF_GAIN: f32 = 3.0;
 const TF_LEAD: f32 = 0.5;
+/// Twice the damping ratio it settles with at least.
+const TF_DAMPED: f32 = 1.6;
 /// Auto trim: trim (stick) per second per radian of flight path error held, and the share of
 /// the roll bias trimmed out per second with the stick released.
 const TRIM_PATH_GAIN: f32 = 0.5;
@@ -1165,29 +1135,26 @@ const HOVER_HOLD_GAIN: f32 = 2.0;
 const NOZZLE_KEY_RATE: f32 = 45.0 / 98.5;
 const NOZZLE_STOP_PUSH: f32 = 0.5;
 
-/// Ground: rolling friction, wheel brakes (g), the usual nose-up rotation rate (rad/s,
-/// `Aero::rotate_rate`), tail strike pitch.
-const ROLL_FRICTION: f32 = 0.02;
-const WHEEL_BRAKES: f32 = 1.0;
+/// On the ground: the usual nose-up rotation rate (rad/s, `Aero::rotate_rate`), tail strike pitch.
 const ROTATE_RATE: f32 = 0.15;
-const MAX_GROUND_PITCH: f32 = 0.22;
+pub(super) const MAX_GROUND_PITCH: f32 = 0.22;
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct State {
     /// Velocity (ft/s, Bevy frame).
-    vel: Vec3,
+    pub(super) vel: Vec3,
     /// Roll rate about the flight path, body pitch rate, body yaw rate (right), rad/s.
-    rates: Vec3,
+    pub(super) rates: Vec3,
     /// `vel` has been set up from the scalar speed.
-    init: bool,
+    pub(super) init: bool,
     /// Pitch acceleration of the second-order pitch rate response (rad/s^2).
-    q_dot: f32,
+    pub(super) q_dot: f32,
     /// Flap extension 0..1.
-    flap_pos: f32,
+    pub(super) flap_pos: f32,
     /// Seconds since the stick was released (0 while it is moved).
-    released: f32,
+    pub(super) released: f32,
     /// Flight path angle held with the stick released (rad).
-    hold: Option<f32>,
+    pub(super) hold: Option<f32>,
     /// Jet-borne: the pitch and roll held with the stick released (rad).
     #[serde(default)]
     attitude: Option<(f32, f32)>,
@@ -1219,17 +1186,6 @@ pub(crate) fn atmosphere(h: f32) -> (f32, f32) {
     }
 }
 
-/// The pitch and roll (rad) of a carrier's deck under the aircraft along its heading (none on
-/// land, where the modern model rolls level).
-fn deck_slope(a: &Aircraft) -> (f32, f32) {
-    if a.over_deck { a.ground_slope } else { (0.0, 0.0) }
-}
-
-/// Pitch at rest on the gear (rad): level, or a V/STOL type's nose up on its short main gear.
-fn ground_pitch(ae: &Aero) -> f32 {
-    ae.vtol.map_or(0.0, |v| v.ground_pitch)
-}
-
 /// Lift slope (1/rad): the flaps steepen it, adding `cl_flaps` at their stall angle, so the
 /// lift still starts from 0 at 0 angle of attack (level flight with them out needs some, the
 /// nose above the flight path, not below it).
@@ -1242,30 +1198,22 @@ fn alpha_stall(ae: &Aero, a: &Aircraft) -> f32 {
     if a.damage.heavy_stall { s - 0.06 } else { s }
 }
 
-fn alpha_limit(ae: &Aero, a: &Aircraft) -> f32 {
+pub(super) fn alpha_limit(ae: &Aero, a: &Aircraft) -> f32 {
     let l = ae.alpha_limit + ae.alpha_flaps * a.modern.flap_pos;
     if a.damage.heavy_stall { l - 0.06 } else { l }
 }
 
-/// Lift coefficient: linear to the stall, then falling off to 60% of the peak.
-fn lift_coefficient(ae: &Aero, a: &Aircraft, alpha: f32) -> f32 {
-    let slope = cl_slope(ae, a);
-    let (hi, lo) = (alpha_stall(ae, a), ae.alpha_stall_neg);
-    let peak = |s: f32| slope * s;
-    if alpha > hi {
-        let p = peak(hi);
-        (p - (alpha - hi) * 2.0).max(0.6 * p)
-    } else if alpha < lo {
-        let p = peak(lo);
-        (p - (alpha - lo) * 2.0).min(0.6 * p)
-    } else {
-        peak(alpha)
-    }
+/// The load the wing gives per radian (g) at dynamic pressure `qbar`, and the 1 g stall speed
+/// (ft/s) in air of density ratio `sigma`, at the weight now.
+pub(super) fn wing(ae: &Aero, a: &Aircraft, qbar: f32, sigma: f32) -> (f32, f32) {
+    let loading = ae.wing_loading * (ae.dry_weight + a.fuel) / ae.ref_weight;
+    let cl = (cl_slope(ae, a) * alpha_limit(ae, a)).max(1e-3);
+    (qbar / loading * cl_slope(ae, a), (2.0 * loading / (RHO0 * sigma * cl)).sqrt())
 }
 
 /// Load factor that holds the flight path: up to 60 degrees of bank, fading to 0 at 90 degrees,
 /// -1 g inverted.
-fn neutral_load(gamma: f32, roll: f32) -> f32 {
+pub(super) fn neutral_load(gamma: f32, roll: f32) -> f32 {
     let c = roll.cos();
     let f = if c >= 0.5 {
         1.0 / c
@@ -1277,61 +1225,272 @@ fn neutral_load(gamma: f32, roll: f32) -> f32 {
     gamma.cos() * f
 }
 
-pub(super) fn step(
+/// The air an aircraft flies through and what it does to it, for the control laws: speeds in
+/// ft/s, angles in rad, directions in the Bevy frame.
+pub(super) struct AirData {
+    pub speed: f32,
+    /// Direction through the air.
+    pub vhat: Vec3,
+    pub alpha: f32,
+    pub beta: f32,
+    pub qbar: f32,
+    /// The velocity's change (ft/s^2), and its rise over the ground.
+    pub accel: Vec3,
+    pub climb: f32,
+    /// Load (g) per radian of angle of attack.
+    pub per_alpha: f32,
+    /// The load now, where it is measured; else it goes by the angle of attack.
+    pub load: Option<f32>,
+    /// The pitch acceleration (rad/s^2) its surfaces can count on: how fast a pitch rate can be
+    /// stopped at the limiter.
+    pub pitch_power: f32,
+    /// How quickly the nose takes up a pitch rate (rad/s).
+    pub quickness: f32,
+    /// How far reaction controls fly it (`Vtol::jet_borne`).
+    pub jet: f32,
+    /// The stall speed at 1 g as it is.
+    pub stall_1g: f32,
+}
+
+/// What the control laws want: the roll rate about `roll_axis` (Bevy frame, unit), the body's
+/// pitch and yaw rate (nose up, right), rad/s.
+pub(super) struct RateCommand {
+    pub p: f32,
+    pub q: f32,
+    pub r: f32,
+    pub roll_axis: Vec3,
+    /// The autopilot or the crash protection asks for them, not the pilot.
+    pub automatic: bool,
+}
+
+/// The fly-by-wire control laws in the air (see the module's comment): the rates for the
+/// pilot's shaped `sticks` (roll, pitch, rudder), the autopilot or the crash protection.
+pub(super) fn control_laws(
     a: &mut Aircraft,
-    pos: &mut WorldPos,
-    tf: &mut Transform,
-    dt: f32,
     controls: &FlightControls,
     k: &FlightConstants,
-    theater: Option<&Theater>,
-) {
-    // A swing wing as it is swept now.
-    let swept = k.aero.swept(a.wing_sweep);
-    let ae = &swept;
-    a.time += dt;
-    if a.ended.is_some() {
-        return;
+    ae: &Aero,
+    d: &AirData,
+    sticks: Vec3,
+    dt: f32,
+) -> RateCommand {
+    let Vec3 { x: roll_stick, y: pitch_stick, z: rudder } = sticks;
+    let &AirData { speed, vhat, alpha, beta, qbar, accel, jet, .. } = d;
+    let (heading, pitch, roll) = a.euler();
+    let vz = a.view_z();
+    let fwd = a.orientation * Vec3::NEG_Z;
+    let up = a.orientation * Vec3::Y;
+    let right = a.orientation * Vec3::X;
+    let gamma = vhat.y.clamp(-1.0, 1.0).asin();
+    let roll_b = to_bam(roll);
+    // Rates that keep the nose with the turning flight path (the angle of attack constant).
+    let a_perp = accel - vhat * accel.dot(vhat);
+    let path_rate = if speed > 1.0 { vhat.cross(a_perp) / speed } else { Vec3::ZERO };
+    let q_path = path_rate.dot(right);
+    let n0 = neutral_load(gamma, roll);
+    let v = speed.max(50.0);
+    // Turn compensation: the body pitch rate of a level turn at this bank (nose held up in
+    // banks to 60 degrees, fading out towards 90); in a steep dive that of 1 g. (Not in a climb:
+    // there 1 g is more than holds it, and the nose went on up by itself, over the top.)
+    let steep = smooth((-gamma - HOLD_STEEPEST) / (ONE_G_FROM - HOLD_STEEPEST));
+    let n_free = n0 + (neutral_load(0.0, roll) - n0) * steep;
+    let q_turn = (n_free - gamma.cos() * roll.cos()).max(0.0) * G / v;
+    // Pilot: pitch rate, at most what gives the load factor limits.
+    // (A little past them where the load is measured: the limiter below holds it there, and
+    // without it the angle of attack lags too far behind for a full pull ever to get there.)
+    let past = if d.load.is_some() { LOAD_LEAD } else { 1.0 };
+    let q_stick = if pitch_stick >= 0.0 {
+        pitch_stick * ae.pitch_rate_max.min((ae.n_max - n0).max(0.0) * G / v * past)
+    } else {
+        pitch_stick * (ae.pitch_rate_max * ae.push_rate).min((n0 - ae.n_min).max(0.0) * G / v)
+    };
+    let free = pitch_stick.abs() < STICK_FREE && !a.autopilot();
+    let st = &mut a.modern;
+    st.released = if free { st.released + dt } else { 0.0 };
+    // Flight path hold once the path has caught up with the nose (wings within 60 degrees,
+    // near level flight).
+    let gamma_rate = path_rate.dot(right) * roll.cos();
+    if !free || roll.cos() < 0.5 {
+        st.hold = None;
+    } else if st.hold.is_none()
+        && st.released > HOLD_AFTER
+        && (gamma_rate.abs() < HOLD_SETTLED || st.released > HOLD_LATEST)
+        && gamma.abs() < HOLD_STEEPEST
+    {
+        st.hold = Some(gamma);
     }
-    if !a.modern.init {
-        a.modern.init = true;
-        a.modern.flap_pos = if a.flaps { 1.0 } else { 0.0 };
-        let speed = a.velocity / 16.0;
-        a.modern.vel = a.orientation * Vec3::NEG_Z * speed;
-        if a.on_ground {
-            a.modern.vel.y = 0.0;
-        } else {
-            // Airborne start: trimmed, the nose raised above the flight path by the 1 g angle of
-            // attack, and the path held.
-            let (sigma, _) = atmosphere(a.altitude);
-            let per_cl = 0.5 * RHO0 * sigma * speed * speed
-                / (ae.wing_loading * (ae.dry_weight + a.fuel) / ae.ref_weight);
-            if per_cl > 1e-3 {
-                let (_, _, roll) = a.euler();
-                let n0 =
-                    neutral_load(a.modern.vel.normalize_or_zero().y.clamp(-1.0, 1.0).asin(), roll)
-                        .max(0.0);
-                let alpha = (n0 / per_cl / cl_slope(ae, a)).clamp(0.0, alpha_limit(ae, a));
-                a.orientation = (a.orientation * Quat::from_rotation_x(alpha)).normalize();
+    let mut q_cmd =
+        q_turn + q_stick + st.hold.map_or(0.0, |g0| (g0 - gamma) * HOLD_GAIN * roll.cos());
+    let mut p_cmd = roll_stick * ae.roll_rate * (qbar / ROLL_Q_FULL).clamp(0.25, 1.0);
+    // Damaged control surfaces: out of trim or flapping, whatever the fly-by-wire wants;
+    // the trim adds to them.
+    let (roll_fault, pitch_fault) = a.damage.control_bias(a.time);
+    let (roll_fault, pitch_fault) = (roll_fault + a.stick_trim.x, pitch_fault + a.stick_trim.y);
+    // Auto trim: the held flight path's error is trimmed out (what the path hold alone
+    // leaves against a pitch bias), and with the stick released the roll bias. Not while
+    // jet-borne: the reaction controls hold the attitude there and the path follows the
+    // nozzles, so the trim would run to its stop and pitch the nose up once on the wing.
+    if a.auto_trim && !a.autopilot() {
+        let lag = v / (G * d.per_alpha.max(1e-3));
+        let gain = TRIM_PATH_GAIN.min(TRIM_STABLE * HOLD_GAIN / (lag * ae.pitch_rate_max));
+        let pitch_trim = a.modern.hold.map_or(0.0, |g0| (g0 - gamma) * gain);
+        let roll_free = stick_released(controls).0;
+        let roll_trim = if roll_free { -roll_fault * TRIM_ROLL_GAIN } else { 0.0 };
+        a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
+    }
+    let mut automatic = a.autopilot();
+    if a.autopilot() {
+        // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
+        // turns), hold the altitude.
+        let (most, rate) = a.ap_bank.map_or((0.52, 0.5), |b| (b, ae.roll_rate.min(2.0)));
+        // The stall margin: the bank and load it may take, the climb it may ask for.
+        let margin = speed / d.stall_1g.max(1.0);
+        let n_safe = (margin / AP_STALL_MARGIN).powi(2);
+        let safe_bank = if n_safe > 1.0 { (1.0 / n_safe).acos() } else { 0.0 };
+        let most = if jet > 0.0 { most } else { most.min(safe_bank.max(AP_LEAST_BANK)) };
+        let e = bam(bam_diff(a.waypoint_bearing, to_bam(heading)));
+        let mut bank = (e * 1.5).clamp(-most, most);
+        let climb_room =
+            ((margin - AP_STALL_MARGIN) / (AP_CLIMB_MARGIN - AP_STALL_MARGIN)).clamp(0.0, 1.0);
+        let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17 * climb_room);
+        // A hard turn while the heading is well off: a load towards the limit at the bank
+        // that keeps it level (eased off as the path sinks below the altitude hold's),
+        // pulled as the bank comes in.
+        let hard = match a.ap_bank {
+            Some(_) if a.tf_gamma.is_none() => {
+                ((e.abs() - HARD_TURN_FROM) / HARD_TURN_FULL).clamp(0.0, 1.0)
             }
-            a.modern.hold = Some(a.modern.vel.normalize_or_zero().y.clamp(-1.0, 1.0).asin());
-            a.modern.released = HOLD_LATEST;
+            _ => 0.0,
+        };
+        let mut pull = 0.0;
+        if hard > 0.0 {
+            // (No more load than the most bank keeps about level: a gentler hard turn, the
+            // AI pilot's bombing run's, would climb away under the full one.)
+            let n_hard = (1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard)
+                .min(HARD_LIFT / most.cos().max(0.05))
+                .min(n_safe.max(1.0));
+            let level = (1.0 / n_hard).acos().min(most);
+            let sink = ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);
+            let b = bank.abs().max(level);
+            bank = e.signum() * (b - sink).max(b.min(0.52));
+            let k = (roll * e.signum() / bank.abs().max(0.1)).clamp(0.0, 1.0);
+            pull = (n_hard - n0).max(0.0) * k * k * G / v;
+        }
+        p_cmd = ((bank - roll) * 2.0).clamp(-rate, rate);
+        q_cmd = match a.tf_gamma {
+            // Terrain following: the radar's flight path, pulling up to 4 g more and pushing
+            // over to -0.5 g.
+            Some(gamma_cmd) => {
+                let gamma_dot = a_perp.y / (v * gamma.cos().max(0.1));
+                // (Slow and heavy the path lags far behind the nose, and a big aircraft's nose
+                // behind the elevator: gentler, and led by more, or it swings about the path.)
+                let lag = (d.per_alpha * G / v).max(0.1);
+                let gain = TF_GAIN * lag.min(1.0) * d.quickness / PITCH_OMEGA;
+                let lead = ((TF_DAMPED * (gain * lag).sqrt() / lag - 1.0) / gain).max(TF_LEAD);
+                let led = gamma + gamma_dot * lead;
+                q_turn + ((gamma_cmd - led) * gain).clamp(-1.5 * G / v, 4.0 * G / v)
+            }
+            None => q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v) + pull,
+        };
+    }
+    // Crash protection: wings level and pull when the ground is less than 3 s away (not
+    // while terrain following, which flies lower and clears the ground itself).
+    if k.landing == 0
+        && jet < 0.5
+        && !a.terrain_following()
+        && !a.gear_down
+        && d.climb < 0.0
+        && a.altitude - a.ground_altitude + d.climb * 3.0 < 150.0
+        && roll_b.abs() < 24576.0
+    {
+        p_cmd = (-roll * 3.0).clamp(-ae.roll_rate, ae.roll_rate);
+        q_cmd = q_cmd.max(q_path + (4.0 - n0).max(0.0) * G / v);
+        a.modern.hold = None;
+        automatic = true;
+    }
+    q_cmd += pitch_fault * ae.pitch_rate_max;
+    // Stick released: no more than a moderate angle of attack, and no path hold that would
+    // take more (not jet-borne, where the reaction controls hold the attitude).
+    if free && jet < 0.5 {
+        let most = q_path + (ALPHA_FREE - alpha) / TAU_LIMIT;
+        if q_cmd > most {
+            q_cmd = most;
+            if alpha > ALPHA_FREE {
+                a.modern.hold = None;
+            }
         }
     }
-    let (heading, pitch, roll) = a.euler();
-    let air = !a.on_ground;
-    let flaps = if a.flaps { 1.0 } else { 0.0 };
-    let f = &mut a.modern.flap_pos;
-    *f = if *f < flaps {
-        (*f + dt / FLAP_TIME).min(flaps)
-    } else {
-        (*f - dt / FLAP_TIME).max(flaps)
+    // Limiters: the angle of attack stays within the limiter angles and the angles that give
+    // the load factor limits (corrected towards them near the limits only).
+    // The angle of attack that gives load `n`, and `or` without the air for it: from the load
+    // measured where there is one.
+    let at_load = |n: f32, or: f32| match d.load {
+        _ if d.per_alpha <= 1e-3 * cl_slope(ae, a) => or,
+        Some(now) => alpha + (n - now) / d.per_alpha,
+        None => n / d.per_alpha,
     };
-    if let Some(v) = &ae.vtol {
-        move_nozzles(a, v, controls, dt);
+    let lo_n = at_load(ae.n_min, ae.alpha_limit_neg);
+    let hi_n = at_load(ae.n_max, alpha_limit(ae, a));
+    let hi = alpha_limit(ae, a).min(hi_n);
+    let lo = ae.alpha_limit_neg.max(lo_n).min(hi);
+    let room = |to: f32| {
+        let e = to - alpha;
+        (e / TAU_LIMIT).abs().min((2.0 * d.pitch_power * e.abs()).sqrt()) * e.signum()
+    };
+    q_cmd = q_cmd.min(q_path + room(hi)).max(q_path + room(lo));
+    // Past the stall the nose drops.
+    if alpha > alpha_stall(ae, a) {
+        q_cmd -= (alpha - alpha_stall(ae, a)) * 4.0;
     }
+    p_cmd += roll_fault * ae.roll_rate * (qbar / ROLL_Q_FULL).clamp(0.25, 1.0);
+    let mut r_cmd = (-path_rate.dot(up) + (beta + rudder * BETA_RUDDER) / TAU_BETA)
+        .clamp(-ae.yaw_rate_max, ae.yaw_rate_max);
+    // Jet-borne: the reaction controls fly body rates, the attitude held with the stick
+    // released, the pedals yawing; blended into the wing's control laws as the air builds
+    // up, the roll moving from the body axis to the flight path.
+    let mut roll_axis = vhat;
+    match &ae.vtol {
+        Some(v) if jet > 0.0 => {
+            let hr = v.hover_rates;
+            let hold = a.modern.attitude.get_or_insert((pitch, roll));
+            let pitch_free = controls.pitch.abs() < HOVER_STICK_FREE;
+            let roll_free = controls.roll.abs() < HOVER_STICK_FREE;
+            if !pitch_free {
+                hold.0 = pitch;
+            }
+            if !roll_free {
+                hold.1 = roll;
+            }
+            let q_h =
+                if pitch_free { (hold.0 - pitch) * HOVER_HOLD_GAIN } else { pitch_stick * hr.y };
+            let roll_err = (hold.1 - roll + PI).rem_euclid(TAU) - PI;
+            let p_h = if roll_free { roll_err * HOVER_HOLD_GAIN } else { roll_stick * hr.x };
+            let r_h = rudder * hr.z;
+            let mix = |c: f32, h: f32| c + (h - c) * jet;
+            p_cmd = mix(p_cmd.clamp(-ae.roll_rate, ae.roll_rate), p_h.clamp(-hr.x, hr.x));
+            q_cmd = mix(q_cmd.clamp(-2.0, 2.0), q_h.clamp(-hr.y, hr.y));
+            r_cmd = mix(r_cmd, r_h);
+            roll_axis = (vhat * (1.0 - jet) + fwd * jet).normalize_or(fwd);
+        }
+        _ => a.modern.attitude = None,
+    }
+    RateCommand { p: p_cmd, q: q_cmd, r: r_cmd, roll_axis, automatic }
+}
 
-    // --- controls
+/// Moves the flaps towards where their lever has them.
+pub(super) fn move_flaps(a: &mut Aircraft, dt: f32) {
+    let to = if a.flaps { 1.0 } else { 0.0 };
+    let step = dt / FLAP_TIME;
+    a.modern.flap_pos += (to - a.modern.flap_pos).clamp(-step, step);
+}
+
+/// The pilot's stick (roll, pitch) and rudder as the control laws take them: shaped, shaken by
+/// turbulence and damage. A hand on the stick takes the autopilot out.
+pub(super) fn shaped_sticks(
+    a: &mut Aircraft,
+    controls: &FlightControls,
+    k: &FlightConstants,
+) -> Vec3 {
     let roll_stick = controls.roll.clamp(-1.0, 1.0);
     let pitch_stick = controls.pitch.clamp(-1.0, 1.0);
     let rudder = controls.yaw.clamp(-1.0, 1.0);
@@ -1353,391 +1512,9 @@ pub(super) fn step(
         turb = (turb / 2.0).floor();
     }
     turb += a.damage.stick_jitter;
-    if turb > 0.0 && air {
+    if turb > 0.0 && !a.on_ground {
         roll_stick += (rand::random_range(0.0..turb) - turb / 2.0) / 126.0;
         pitch_stick += (rand::random_range(0.0..turb) - turb / 2.0) / 2.0 / 42.0;
     }
-
-    engine(a, controls, k, dt);
-
-    // --- air data: the aircraft flies through the moving air (`vel` is over the ground).
-    let mut vel = a.modern.vel;
-    let mut rates = a.modern.rates;
-    let wind = if air { a.wind } else { Vec3::new(a.wind.x, 0.0, a.wind.z) };
-    let v_air = vel - wind;
-    let speed = v_air.length();
-    let vhat = if speed > 1.0 { v_air / speed } else { a.orientation * Vec3::NEG_Z };
-    let (sigma, sound) = atmosphere(a.altitude);
-    let qbar = 0.5 * RHO0 * sigma * speed * speed;
-    let mass = (ae.dry_weight + a.fuel) / ae.ref_weight;
-    let fwd = a.orientation * Vec3::NEG_Z;
-    let up = a.orientation * Vec3::Y;
-    let right = a.orientation * Vec3::X;
-    let vb = a.orientation.inverse() * v_air;
-    let (alpha, beta) =
-        if speed > 1.0 { ((-vb.y).atan2(-vb.z), vb.x.atan2(-vb.z)) } else { (pitch, 0.0) };
-    let gamma = vhat.y.clamp(-1.0, 1.0).asin();
-    let mach = speed / sound;
-
-    // --- aerodynamic and thrust accelerations (g per unit of q * CL / wing loading)
-    let per_cl = qbar / (ae.wing_loading * mass);
-    let cl = lift_coefficient(ae, a, alpha);
-    let mut cd = ae.cd0 + ae.cd_k * cl * cl + ae.cd_sep * (cl.abs() - ae.cl_sep).max(0.0).powi(2);
-    if a.gear_down {
-        cd += ae.cd_gear;
-    }
-    cd += ae.cd_flaps * a.modern.flap_pos;
-    if a.brakes && air {
-        cd += ae.cd_speed_brake;
-    }
-    if a.bay_open {
-        cd += ae.cd_bay;
-    }
-    if alpha > alpha_stall(ae, a) {
-        cd += (alpha - alpha_stall(ae, a)) * 1.5;
-    }
-    cd += ae.drag_rise.cd(mach);
-    cd += ae.cd_idle * (1.0 - a.thrust / 100.0).clamp(0.0, 1.0).powi(2);
-    let dry = ae.thrust_ratio
-        * (a.thrust / 100.0).clamp(0.0, 1.0).powf(THROTTLE_CURVE)
-        * (1.0 + ae.thrust_mach * mach.min(2.0));
-    let ab = (ae.ab_thrust_ratio - ae.thrust_ratio).max(0.0)
-        * a.afterburner
-        * (1.0 + ae.ab_thrust_mach * mach.min(2.0));
-    let mut thrust = (dry + ab) * sigma.powf(THRUST_LAPSE) / mass;
-    // Vectored thrust: the nozzles turn it down from along the nose; the reaction controls bleed
-    // some off while they are live.
-    let (thrust_dir, jet) = match &ae.vtol {
-        Some(v) => {
-            thrust *= 1.0 - v.rcs_bleed * bleed_open(a.nozzle);
-            (fwd * a.nozzle.cos() + up * a.nozzle.sin(), v.jet_borne(a.nozzle, qbar))
-        }
-        None => (fwd, 0.0),
-    };
-    if jet > 0.5 {
-        a.autopilot_alt = 0.0;
-    }
-    let lift_dir = (up - vhat * up.dot(vhat)).normalize_or(up);
-    let side_dir = (right - vhat * right.dot(vhat)).normalize_or(right);
-    let n_lift = per_cl * cl;
-    let mut accel = (thrust_dir * thrust + lift_dir * n_lift
-        - vhat * per_cl * cd
-        - side_dir * per_cl * ae.cy_beta * beta)
-        * G;
-    accel.y -= G;
-    if let Some(v) = &ae.vtol {
-        accel -= v_air * v.momentum_drag * (a.thrust / 100.0).clamp(0.0, 1.0) * jet;
-    }
-
-    // Stall speed at the current load (velocity units) for the warnings.
-    let cl_avail = cl_slope(ae, a) * alpha_limit(ae, a);
-    let load = (a.gees / 16.0).max(1.0);
-    a.stall_speed = (2.0 * load * ae.wing_loading * mass / (RHO0 * sigma * cl_avail)).sqrt() * 16.0;
-    // Jet-borne the engine holds it up: no stall warnings.
-    if jet > 0.0 {
-        a.stall_speed *= (1.0 - 2.0 * jet).max(0.0);
-    }
-
-    if air {
-        // --- control laws
-        let roll_b = to_bam(roll);
-        // Rates that keep the nose with the turning flight path (the angle of attack constant).
-        let a_perp = accel - vhat * accel.dot(vhat);
-        let path_rate = if speed > 1.0 { vhat.cross(a_perp) / speed } else { Vec3::ZERO };
-        let q_path = path_rate.dot(right);
-        let n0 = neutral_load(gamma, roll);
-        let v = speed.max(50.0);
-        // Turn compensation: the body pitch rate of a level turn at this bank (nose held up in
-        // banks to 60 degrees, fading out towards 90); on a steep path that of 1 g.
-        let steep = smooth((gamma.abs() - HOLD_STEEPEST) / (ONE_G_FROM - HOLD_STEEPEST));
-        let n_free = n0 + (neutral_load(0.0, roll) - n0) * steep;
-        let q_turn = (n_free - gamma.cos() * roll.cos()).max(0.0) * G / v;
-        // Pilot: pitch rate, at most what gives the load factor limits.
-        let q_stick = if pitch_stick >= 0.0 {
-            pitch_stick * ae.pitch_rate_max.min((ae.n_max - n0).max(0.0) * G / v)
-        } else {
-            pitch_stick * (ae.pitch_rate_max * ae.push_rate).min((n0 - ae.n_min).max(0.0) * G / v)
-        };
-        let free = pitch_stick.abs() < STICK_FREE && !a.autopilot();
-        let st = &mut a.modern;
-        st.released = if free { st.released + dt } else { 0.0 };
-        // Flight path hold once the path has caught up with the nose (wings within 60 degrees,
-        // near level flight).
-        let gamma_rate = path_rate.dot(right) * roll.cos();
-        if !free || roll.cos() < 0.5 {
-            st.hold = None;
-        } else if st.hold.is_none()
-            && st.released > HOLD_AFTER
-            && (gamma_rate.abs() < HOLD_SETTLED || st.released > HOLD_LATEST)
-            && gamma.abs() < HOLD_STEEPEST
-        {
-            st.hold = Some(gamma);
-        }
-        let mut q_cmd =
-            q_turn + q_stick + st.hold.map_or(0.0, |g0| (g0 - gamma) * HOLD_GAIN * roll.cos());
-        let mut p_cmd = roll_stick * ae.roll_rate * (qbar / ROLL_Q_FULL).clamp(0.25, 1.0);
-        // Damaged control surfaces: out of trim or flapping, whatever the fly-by-wire wants;
-        // the trim adds to them.
-        let (roll_fault, pitch_fault) = a.damage.control_bias(a.time);
-        let (roll_fault, pitch_fault) = (roll_fault + a.stick_trim.x, pitch_fault + a.stick_trim.y);
-        // Auto trim: the held flight path's error is trimmed out (what the path hold alone
-        // leaves against a pitch bias), and with the stick released the roll bias. Not while
-        // jet-borne: the reaction controls hold the attitude there and the path follows the
-        // nozzles, so the trim would run to its stop and pitch the nose up once on the wing.
-        if a.auto_trim && !a.autopilot() {
-            let lag = v / (G * (per_cl * cl_slope(ae, a)).max(1e-3));
-            let gain = TRIM_PATH_GAIN.min(TRIM_STABLE * HOLD_GAIN / (lag * ae.pitch_rate_max));
-            let pitch_trim = a.modern.hold.map_or(0.0, |g0| (g0 - gamma) * gain);
-            let roll_free = stick_released(controls).0;
-            let roll_trim = if roll_free { -roll_fault * TRIM_ROLL_GAIN } else { 0.0 };
-            a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
-        }
-        if a.autopilot() {
-            // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
-            // turns), hold the altitude.
-            let (most, rate) = a.ap_bank.map_or((0.52, 0.5), |b| (b, ae.roll_rate.min(2.0)));
-            // The stall margin: the bank and load it may take, the climb it may ask for.
-            let stall_1g =
-                (2.0 * ae.wing_loading * mass / (RHO0 * sigma * cl_avail.max(1e-3))).sqrt();
-            let margin = speed / stall_1g.max(1.0);
-            let n_safe = (margin / AP_STALL_MARGIN).powi(2);
-            let safe_bank = if n_safe > 1.0 { (1.0 / n_safe).acos() } else { 0.0 };
-            let most = if jet > 0.0 { most } else { most.min(safe_bank.max(AP_LEAST_BANK)) };
-            let e = bam(bam_diff(a.waypoint_bearing, to_bam(heading)));
-            let mut bank = (e * 1.5).clamp(-most, most);
-            let climb_room =
-                ((margin - AP_STALL_MARGIN) / (AP_CLIMB_MARGIN - AP_STALL_MARGIN)).clamp(0.0, 1.0);
-            let gamma_cmd = ((a.autopilot_alt - vz) * 0.0005).clamp(-0.17, 0.17 * climb_room);
-            // A hard turn while the heading is well off: a load towards the limit at the bank
-            // that keeps it level (eased off as the path sinks below the altitude hold's),
-            // pulled as the bank comes in.
-            let hard = match a.ap_bank {
-                Some(_) if a.tf_gamma.is_none() => {
-                    ((e.abs() - HARD_TURN_FROM) / HARD_TURN_FULL).clamp(0.0, 1.0)
-                }
-                _ => 0.0,
-            };
-            let mut pull = 0.0;
-            if hard > 0.0 {
-                // (No more load than the most bank keeps about level: a gentler hard turn, the
-                // AI pilot's bombing run's, would climb away under the full one.)
-                let n_hard = (1.0 + (ae.n_max * HARD_LOAD - 1.0).max(0.0) * hard)
-                    .min(HARD_LIFT / most.cos().max(0.05))
-                    .min(n_safe.max(1.0));
-                let level = (1.0 / n_hard).acos().min(most);
-                let sink =
-                    ((gamma_cmd - gamma - HARD_SINK).max(0.0) * HARD_EASE).min(HARD_EASE_MOST);
-                let b = bank.abs().max(level);
-                bank = e.signum() * (b - sink).max(b.min(0.52));
-                let k = (roll * e.signum() / bank.abs().max(0.1)).clamp(0.0, 1.0);
-                pull = (n_hard - n0).max(0.0) * k * k * G / v;
-            }
-            p_cmd = ((bank - roll) * 2.0).clamp(-rate, rate);
-            q_cmd = match a.tf_gamma {
-                // Terrain following: the radar's flight path, pulling up to 4 g more and pushing
-                // over to -0.5 g.
-                Some(gamma_cmd) => {
-                    let gamma_dot = a_perp.y / (v * gamma.cos().max(0.1));
-                    let led = gamma + gamma_dot * TF_LEAD;
-                    q_turn + ((gamma_cmd - led) * TF_GAIN).clamp(-1.5 * G / v, 4.0 * G / v)
-                }
-                None => {
-                    q_turn + ((gamma_cmd - gamma) * 0.8).clamp(-0.5 * G / v, 2.0 * G / v) + pull
-                }
-            };
-        }
-        // Crash protection: wings level and pull when the ground is less than 3 s away (not
-        // while terrain following, which flies lower and clears the ground itself).
-        if k.landing == 0
-            && jet < 0.5
-            && !a.terrain_following()
-            && !a.gear_down
-            && vel.y < 0.0
-            && a.altitude - a.ground_altitude + vel.y * 3.0 < 150.0
-            && roll_b.abs() < 24576.0
-        {
-            p_cmd = (-roll * 3.0).clamp(-ae.roll_rate, ae.roll_rate);
-            q_cmd = q_cmd.max(q_path + (4.0 - n0).max(0.0) * G / v);
-            a.modern.hold = None;
-        }
-        q_cmd += pitch_fault * ae.pitch_rate_max;
-        // Stick released: no more than a moderate angle of attack, and no path hold that would
-        // take more (not jet-borne, where the reaction controls hold the attitude).
-        if free && jet < 0.5 {
-            let most = q_path + (ALPHA_FREE - alpha) / TAU_LIMIT;
-            if q_cmd > most {
-                q_cmd = most;
-                if alpha > ALPHA_FREE {
-                    a.modern.hold = None;
-                }
-            }
-        }
-        // Limiters: the angle of attack stays within the limiter angles and the angles that give
-        // the load factor limits (corrected towards them near the limits only).
-        let lo_n =
-            if per_cl > 1e-3 { ae.n_min / per_cl / cl_slope(ae, a) } else { ae.alpha_limit_neg };
-        let hi_n =
-            if per_cl > 1e-3 { ae.n_max / per_cl / cl_slope(ae, a) } else { alpha_limit(ae, a) };
-        let hi = alpha_limit(ae, a).min(hi_n);
-        let lo = ae.alpha_limit_neg.max(lo_n).min(hi);
-        q_cmd = q_cmd.min(q_path + (hi - alpha) / TAU_LIMIT).max(q_path + (lo - alpha) / TAU_LIMIT);
-        // Past the stall the nose drops.
-        if alpha > alpha_stall(ae, a) {
-            q_cmd -= (alpha - alpha_stall(ae, a)) * 4.0;
-        }
-        p_cmd += roll_fault * ae.roll_rate * (qbar / ROLL_Q_FULL).clamp(0.25, 1.0);
-        let mut r_cmd = (-path_rate.dot(up) + (beta + rudder * BETA_RUDDER) / TAU_BETA)
-            .clamp(-ae.yaw_rate_max, ae.yaw_rate_max);
-        // Jet-borne: the reaction controls fly body rates, the attitude held with the stick
-        // released, the pedals yawing; blended into the wing's control laws as the air builds
-        // up, the roll moving from the body axis to the flight path.
-        let mut roll_axis = vhat;
-        match &ae.vtol {
-            Some(v) if jet > 0.0 => {
-                let hr = v.hover_rates;
-                let hold = a.modern.attitude.get_or_insert((pitch, roll));
-                let pitch_free = controls.pitch.abs() < HOVER_STICK_FREE;
-                let roll_free = controls.roll.abs() < HOVER_STICK_FREE;
-                if !pitch_free {
-                    hold.0 = pitch;
-                }
-                if !roll_free {
-                    hold.1 = roll;
-                }
-                let q_h = if pitch_free {
-                    (hold.0 - pitch) * HOVER_HOLD_GAIN
-                } else {
-                    pitch_stick * hr.y
-                };
-                let roll_err = (hold.1 - roll + PI).rem_euclid(TAU) - PI;
-                let p_h = if roll_free { roll_err * HOVER_HOLD_GAIN } else { roll_stick * hr.x };
-                let r_h = rudder * hr.z;
-                let mix = |c: f32, h: f32| c + (h - c) * jet;
-                p_cmd = mix(p_cmd.clamp(-ae.roll_rate, ae.roll_rate), p_h.clamp(-hr.x, hr.x));
-                q_cmd = mix(q_cmd.clamp(-2.0, 2.0), q_h.clamp(-hr.y, hr.y));
-                r_cmd = mix(r_cmd, r_h);
-                roll_axis = (vhat * (1.0 - jet) + fwd * jet).normalize_or(fwd);
-            }
-            _ => a.modern.attitude = None,
-        }
-        // Pitch rate: second-order response to its command.
-        let st = &mut a.modern;
-        st.q_dot += (PITCH_OMEGA * PITCH_OMEGA * (q_cmd - rates.y)
-            - 2.0 * PITCH_ZETA * PITCH_OMEGA * st.q_dot)
-            * dt;
-        rates.y += st.q_dot * dt;
-        let r = &mut rates;
-        r.x += (p_cmd - r.x) * (dt / TAU_ROLL).min(1.0);
-        r.z += (r_cmd - r.z) * (dt / TAU_RATE).min(1.0);
-        let omega = roll_axis * r.x + right * r.y - up * r.z;
-        a.orientation = (Quat::from_scaled_axis(omega * dt) * a.orientation).normalize();
-        vel += accel * dt;
-        a.gees = ((accel + Vec3::Y * G).dot(up) / G * 16.0).clamp(-k.max_gees, k.max_gees);
-        a.roll_input = r.x / ae.roll_rate * 126.0;
-        a.pitch_input = pitch_stick * 42.0;
-    } else {
-        // --- ground roll along the nose, lift unloading the wheels
-        let flat = Vec3::new(heading.sin(), 0.0, -heading.cos());
-        let mut along = vel.dot(flat);
-        // The headwind along the nose: the air the wings meet on the roll.
-        let headwind = -wind.dot(flat);
-        // Lift and the nozzles' thrust unload the wheels.
-        let weight_on_wheels = (1.0 - n_lift * pitch.cos() - thrust * thrust_dir.y).max(0.0);
-        let mut decel = ROLL_FRICTION * weight_on_wheels;
-        if a.brakes {
-            decel += WHEEL_BRAKES * weight_on_wheels;
-        }
-        let drive = thrust * thrust_dir.dot(flat) - per_cl * cd;
-        along += (drive * G - decel * G * along.signum()) * dt;
-        if along < 0.5 && drive <= decel {
-            along = along.max(0.0) * 0.5;
-        }
-        along = along.max(0.0);
-        // On a carrier's catapult: held back, then thrown down the track (`catapult`).
-        let launch = if ae.vtol.is_none() { a.catapult_speed(dt) } else { None };
-        if let Some(v) = launch {
-            along = v / 16.0;
-        }
-        // Landed on one: the wire pulls it to a stop, whatever the throttle.
-        if let Some(v) = a.wire_speed(dt) {
-            along = v / 16.0;
-        }
-        // Rotation above 0.8 of the 1 g stall speed, nose down again when released.
-        let vs = a.stall_speed / 16.0 / load.sqrt();
-        let mut new_pitch = pitch;
-        let pull = controls.pitch.clamp(-1.0, 1.0);
-        if along + headwind > 0.8 * vs && pull > 0.05 && launch.is_none() {
-            new_pitch += pull * ae.rotate_rate * dt;
-        } else {
-            new_pitch -= ae.rotate_rate * 0.7 * dt;
-        }
-        // A carrier's deck tilts with the sea, the aircraft with it.
-        let (sp, sr) = deck_slope(a);
-        let new_pitch = new_pitch.clamp(ground_pitch(ae) + sp, MAX_GROUND_PITCH + sp);
-        // Nosewheel steering by the rudder, else the stick; less authority with speed, and
-        // none standing still (it turns only as it rolls).
-        let steer = if launch.is_some() {
-            0.0
-        } else if rudder != 0.0 {
-            rudder
-        } else {
-            roll_stick
-        };
-        let yaw_rate = steer
-            * (0.6 * (1.0 - along / 250.0)).clamp(0.06, 0.6).min(super::taxi_yaw_limit(along));
-        a.orientation = Aircraft::from_euler(heading + yaw_rate * dt, new_pitch, sr);
-        // Lift off once the lift and the nozzles' thrust exceed the weight.
-        let climb = ((n_lift * new_pitch.cos() + thrust * thrust_dir.y - 1.0) * G).max(0.0) * dt;
-        vel = flat * along + Vec3::Y * climb;
-        rates = Vec3::ZERO;
-        a.modern.q_dot = 0.0;
-        a.modern.released = 0.0;
-        a.modern.hold = None;
-        a.gees = 16.0;
-        a.roll_input = 0.0;
-        a.pitch_input = 0.0;
-    }
-
-    // --- integration
-    let prev_alt = a.altitude;
-    a.altitude += vel.y * dt;
-    a.climb_rate = vel.y;
-    let (mut east, mut north, _) = bevy_to_wu(pos.0);
-    east += (vel.x * dt) as f64;
-    north += (-vel.z * dt) as f64;
-    let (_, _, roll_now) = a.euler();
-    ground_contact(a, k, false, roll_now, prev_alt, east, north, theater, dt);
-    if a.on_ground {
-        vel.y = 0.0;
-        if air && prev_alt > a.ground_altitude {
-            // Touchdown: wings level (with a moving deck), the nose stays up until the speed
-            // drops.
-            let (h, p, _) = a.euler();
-            let (sp, sr) = deck_slope(a);
-            a.orientation =
-                Aircraft::from_euler(h, p.clamp(ground_pitch(ae) + sp, MAX_GROUND_PITCH + sp), sr);
-            let flat = Vec3::new(h.sin(), 0.0, -h.cos());
-            vel = flat * vel.dot(flat).max(0.0);
-        }
-    }
-    a.modern.vel = vel;
-    a.modern.rates = rates;
-    a.ground_vel = vel;
-    // Speed through the air (on the ground, along the nose: the wheels hold it sideways).
-    let v_air = if a.on_ground {
-        let flat = (a.orientation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
-        flat * (vel - wind).dot(flat).max(0.0)
-    } else {
-        vel - wind
-    };
-    let speed = v_air.length();
-    a.velocity = speed * 16.0;
-    // Angle of attack as the flight path marker offset, the classic trim and lift.
-    let vb = a.orientation.inverse() * v_air;
-    let alpha = if speed > 1.0 && !a.on_ground { (-vb.y).atan2(-vb.z) } else { 0.0 };
-    a.fpm = to_bam(alpha);
-    a.trim = a.fpm * roll_now.cos();
-    a.lift = a.fpm + 512.0;
-    pos.0 = wu_to_bevy(east, north, a.view_z() as f64);
-    tf.rotation = a.orientation;
+    Vec3::new(roll_stick, pitch_stick, rudder)
 }

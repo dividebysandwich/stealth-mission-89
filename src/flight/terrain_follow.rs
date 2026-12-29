@@ -365,7 +365,8 @@ mod tests {
                 if classic {
                     super::super::step_one(&mut a, &mut pos, &mut tf, dt, &c, &k, &tables, None);
                 } else {
-                    super::super::modern::step(&mut a, &mut pos, &mut tf, dt, &c, &k, None);
+                    let f = super::super::jsb::airframe(k.fdm).unwrap();
+                    super::super::jsb::step(&mut a, &mut pos, &mut tf, dt, &c, &k, f, None);
                 }
                 a.sweep_wing(&k, dt);
                 t += dt;
