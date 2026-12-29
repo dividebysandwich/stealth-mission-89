@@ -878,6 +878,7 @@ fn toggle(
     mut kneeboard: Option<ResMut<crate::kneeboard::Kneeboard>>,
     hands: Option<Res<Hands>>,
     mut playback: Option<ResMut<crate::recordings::Playback>>,
+    combat: Option<Res<crate::combat::Combat>>,
 ) {
     // The right hand's menu button in VR, as Esc (the left hand's recentres the view).
     let vr_menu = settings.vr
@@ -960,7 +961,9 @@ fn toggle(
         let open = !menu.open;
         let pause = campaign.is_none();
         set_open(&mut menu, open, pause, &settings, &mut time, &mut block, &sinks);
-        if menu.open && view.view != View::Cockpit && playback.is_none() {
+        // (Watching on after the aircraft is lost, the view stays outside: `at_head` in VR.)
+        let observing = combat.is_some_and(|c| c.observing);
+        if menu.open && view.view != View::Cockpit && playback.is_none() && !observing {
             view.view = View::Cockpit;
         }
     }

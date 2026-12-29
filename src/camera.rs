@@ -586,6 +586,11 @@ fn switch_view(
             _ => {}
         }
     }
+    // Watching on after the aircraft is lost: no cockpit to sit in any more.
+    if combat.is_some_and(|c| c.observing) && state.first_person() {
+        state.view = View::Chase;
+        state.padlock = false;
+    }
 }
 
 /// The weapon view key: follows the newest of the player's weapons in flight, or, already

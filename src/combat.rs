@@ -194,7 +194,8 @@ pub struct Combat {
     launch_zone: (i32, Option<stealth_sim::dlz::LaunchZone>, ZoneKey),
     pub end: Option<EndInfo>,
     flight_end_timer: f32,
-    /// Carried on after the mission's end with the aircraft lost: the player only watches.
+    /// Carried on after the mission's (a campaign: the sortie's) end with the aircraft lost: the
+    /// player only watches, from outside it (`camera::switch_view`).
     pub observing: bool,
     /// The stores the flight started with (stations, the selected one), for a rearm.
     start_loadout: (Vec<(i32, i32)>, usize),
