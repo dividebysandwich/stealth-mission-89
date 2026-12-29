@@ -704,6 +704,7 @@ pub struct Session<'w, 's> {
     input: Res<'w, crate::hotas::InputConfig>,
     own_seat: ResMut<'w, crate::gunner::OwnSeat>,
     loadout: Option<Res<'w, crate::loadout::PlannedLoadout>>,
+    crash: Res<'w, crate::own_crash::OwnCrash>,
 }
 
 /// First frame of the session: the simulation is made to match the campaign.
@@ -1283,7 +1284,9 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     // world go on, or the debrief.
     if let Some(t) = c.end_timer.as_mut() {
         *t += dt;
-        if *t > END_SECONDS && !c.observing && s.menu.over.is_none() {
+        // (Not over the crash still being watched, but for a sortie ended from the menu.)
+        let watching = s.crash.watching() && !c.ending;
+        if *t > END_SECONDS && !watching && !c.observing && s.menu.over.is_none() {
             // The tests that look at the board's panes go there.
             let test = match ops::test_pane() {
                 _ if c.ending => Some(crate::flight_menu::OverChoice::End),

@@ -3468,6 +3468,9 @@ text.
 
 ## 7.10 When it goes wrong: ejection and rescue
 
+If you crash, the view goes outside at once and shows the aircraft burning for a few seconds before
+the MISSION OVER page comes up. **OBSERVE** there watches the world go on from outside the wreck.
+
 The jets have ejection seats; the helicopters don't, so their crews ride it down.
 
 ![Waiting for the rescue](images/csar.png)

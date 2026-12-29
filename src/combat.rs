@@ -2977,6 +2977,7 @@ fn end_overlay(
     constants: Res<FlightConstants>,
     mut player: Query<&mut Aircraft, With<Player>>,
     mut msgs: ResMut<HudMessages>,
+    crash: Res<crate::own_crash::OwnCrash>,
 ) {
     use crate::flight_menu::{MissionOver, OverChoice};
     let Some(mut c) = combat else { return };
@@ -3000,7 +3001,7 @@ fn end_overlay(
         Some(OverChoice::End)
     } else if let Some(choice) = menu.over_choice.take() {
         Some(choice)
-    } else if *since > OVER_DELAY && menu.over.is_none() {
+    } else if *since > OVER_DELAY && !crash.watching() && menu.over.is_none() {
         match test_end_choice() {
             Some(choice) => Some(choice),
             None => {
