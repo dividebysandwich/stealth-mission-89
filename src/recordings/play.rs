@@ -40,6 +40,14 @@ impl Plugin for PlayPlugin {
                 .run_if(in_state(AppState::Flight))
                 .run_if(resource_exists::<Playback>),
         )
+        .add_systems(
+            Update,
+            super::sounds::sounds
+                .after(PlaySystems)
+                .before(crate::sound::FlightSounds)
+                .run_if(in_state(AppState::Flight))
+                .run_if(resource_exists::<Playback>),
+        )
         .add_systems(OnExit(AppState::Flight), leave.run_if(resource_exists::<Playback>));
     }
 }
@@ -55,6 +63,8 @@ pub(crate) struct Playback {
     /// The time shown (s), and where it was a frame ago.
     pub(super) t: f64,
     before: f64,
+    /// It has just jumped there: what was in the air and on its way to the ear is not here.
+    pub(super) jumped: bool,
     pub(super) playing: bool,
     pub(super) speed: f32,
     /// The time to jump to.
@@ -101,6 +111,7 @@ impl Playback {
             rec,
             t: 0.0,
             before: 0.0,
+            jumped: false,
             playing: true,
             speed: 1.0,
             seek: None,
@@ -116,6 +127,31 @@ impl Playback {
             built: None,
             applied: 0,
         }
+    }
+
+    /// The time that went by in this frame (from, to).
+    pub(super) fn span(&self) -> (f64, f64) {
+        (self.before, self.t)
+    }
+
+    /// Nothing of it was shown before.
+    pub(super) fn just_started(&self) -> bool {
+        self.before == 0.0
+    }
+
+    /// The blasts of this frame and where they are, on the ground (its height at a place) or
+    /// over it.
+    pub(super) fn new_blasts(
+        &self,
+        ground: impl Fn(DVec3) -> f64,
+    ) -> impl Iterator<Item = (DVec3, Blast)> {
+        let first = self.rec.blasts.partition_point(|b| b.t <= self.before);
+        self.rec.blasts[first..].iter().take_while(|b| b.t <= self.t).map(move |b| {
+            let (x, y, alt) = b.at;
+            let mut at = draw::map_point(x as f64 + 0.5, y as f64 + 0.5, alt.max(0) as f64);
+            at.y = at.y.max(ground(at));
+            (at, Blast::from_kind(b.kind))
+        })
     }
 
     pub(super) fn jump(&mut self, t: f64) {
@@ -183,6 +219,7 @@ fn enter(
     mut view: ResMut<crate::camera::ViewState>,
 ) {
     commands.insert_resource(Drawn::default());
+    commands.insert_resource(crate::sound::Recorded::default());
     // (Not a cockpit's: the sounds are not muffled and nothing magnifies.)
     view.view = crate::camera::View::Chase;
     let cam = commands
@@ -228,6 +265,7 @@ fn leave(
 ) {
     commands.remove_resource::<Playback>();
     commands.remove_resource::<Drawn>();
+    commands.remove_resource::<crate::sound::Recorded>();
     commands.remove_resource::<crate::mission::ActiveMission>();
     time.set_relative_speed(1.0);
     setup.freecam = false;
@@ -259,12 +297,14 @@ fn advance(
         time.set_relative_speed(speed);
     }
     p.before = p.t;
+    p.jumped = false;
     if let Some(t) = p.seek.take() {
         // What was in the air there and then is not here.
         if t < p.t || t - p.t > 1.0 {
             trails.clear(&mut commands);
             explosions.clear = true;
             p.course = None;
+            p.jumped = true;
         }
         (p.t, p.before) = (t, t);
     } else {
@@ -287,13 +327,7 @@ const IN_THE_AIR_M: f64 = 30.0;
 fn blasts(p: &Playback, explosions: &mut Explosions, theater: Option<&Theater>) {
     let ground = |at: DVec3| theater.map_or(0.0, |t| t.hills.ground_m(at.x, -at.z) as f64);
     let (from, to) = (p.before, p.t);
-    let first = p.rec.blasts.partition_point(|b| b.t <= from);
-    for b in p.rec.blasts[first..].iter().take_while(|b| b.t <= to) {
-        let (x, y, alt) = b.at;
-        let mut at = draw::map_point(x as f64 + 0.5, y as f64 + 0.5, alt.max(0) as f64);
-        at.y = at.y.max(ground(at));
-        explosions.pending.push((at, Blast::from_kind(b.kind)));
-    }
+    explosions.pending.extend(p.new_blasts(ground));
     for o in &p.rec.objects {
         let lost = o.destroyed && o.gone > from && o.gone <= to;
         if lost && matches!(o.kind, Kind::Pilot | Kind::Aircraft) {
@@ -367,7 +401,7 @@ const CONTRAIL_M: f64 = crate::trails::CONTRAIL_VIEW_Z as f64 * WU;
 /// At most this many models come up in a frame (a jump in time).
 const SPAWNS: usize = 150;
 
-fn flyable(o: &Object) -> Option<AircraftKind> {
+pub(super) fn flyable(o: &Object) -> Option<AircraftKind> {
     AircraftKind::ALL.into_iter().find(|k| o.kind == Kind::Pilot && k.name() == o.name)
 }
 

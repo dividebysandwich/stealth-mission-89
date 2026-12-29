@@ -77,6 +77,31 @@ pub(crate) fn ring_spot(
     })
 }
 
+/// The nearest map cell to (x, y) on land that none of `units` stands in: (x, y) itself when it is
+/// free. A battery's guns are drawn within a few cells of each other, and two in one cell would
+/// stand inside each other. No random draw, so the other placements stay as they were.
+pub(crate) fn free_cell(
+    units: &[GroundUnit],
+    water: &Water,
+    span: Span,
+    (x, y): (i32, i32),
+) -> (i32, i32) {
+    let taken = |x: i32, y: i32| units.iter().any(|u| !u.gone && (u.x, u.y) == (x, y));
+    if !taken(x, y) {
+        return (x, y);
+    }
+    (1..=8i32)
+        .find_map(|r| {
+            (-r..=r)
+                .flat_map(|dy| (-r..=r).map(move |dx| (dx, dy)))
+                .filter(|&(dx, dy)| dx.abs().max(dy.abs()) == r)
+                .map(|(dx, dy)| (span.clamp_x(x + dx, 0x40), span.clamp_y(y + dy, 0x40)))
+                .filter(|&(cx, cy)| !water.wet(cx, cy) && !taken(cx, cy))
+                .min_by_key(|&(cx, cy)| (cx - x).pow(2) + (cy - y).pow(2))
+        })
+        .unwrap_or((x, y))
+}
+
 /// The map cells of a defensive position from its corner: a 2x2 block (31 m across) holding up
 /// to four guns or MANPADS teams behind one sandbag wall (the client draws it round each group
 /// of neighbouring dug-in units).
@@ -1269,6 +1294,12 @@ impl Sim {
         }
         units.truncate(most);
         units.retain_mut(|u| fielder.kind(u.kind).map(|k| u.kind = k).is_some());
+        // Each in a map cell of its own.
+        for k in 1..units.len() {
+            let (before, rest) = units.split_at_mut(k);
+            let u = &mut rest[0];
+            (u.x, u.y) = free_cell(before, &water, span, (u.x, u.y));
+        }
         self.units = units;
         self.aaa_rng = Some(rng);
     }

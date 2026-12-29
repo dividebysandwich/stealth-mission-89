@@ -32,6 +32,7 @@ sim-no-target-designated = Nincs kijelölt célpont
 sim-slam-channels-busy = Minden SLAM-ER csatorna foglalt
 sim-alarm-loiter = ALARM várakozik
 sim-alarm-dives = ALARM rázuhan: { $target }
+sim-arm-homing = { $weapon } rávezet: { $target }
 sim-alarm-no-radar = ALARM nem talált radart, és megsemmisítette magát
 sim-jsow-out-of-range = JSOW: a cél hatótávon kívül
 sim-jsow-too-close = JSOW: a cél túl közel

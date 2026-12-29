@@ -430,8 +430,8 @@ impl MissionKind {
         }
     }
 
-    /// The aircraft made for it, best first: what the briefing picks (the player may change to
-    /// any other that may fly it). Deep strikes and the enemy's air defences are for the jets
+    /// The aircraft made for it, best first (`CampaignState::fragged_aircraft` picks the
+    /// briefing's; the player may change to any other that may fly it). Deep strikes and the enemy's air defences are for the jets
     /// (low-level interdiction the Tornado's, close support the A-10's and the AV-8B's), the
     /// air-to-air missions for the F-16, rescues for the UH-60 that picks the pilot up, work close
     /// to the front for the gunships and the OH-58D scout.
@@ -469,13 +469,6 @@ impl MissionKind {
             MissionKind::Asw => &[MH60R],
             MissionKind::FleetDefence => &[AH64, AH1Z, MH60R, OH58, RAH66, AC130, A10, FA18E, AV8B],
         }
-    }
-
-    /// The aircraft the briefing picks: the one last flown if it is made for the mission, else
-    /// the best one for it.
-    pub fn pick(self, last: Aircraft) -> Aircraft {
-        let suited = self.suited();
-        if suited.contains(&last) { last } else { suited[0] }
     }
 
     /// Why an aircraft may not fly it.

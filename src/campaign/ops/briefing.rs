@@ -9,8 +9,8 @@ use stealth_i18n::{Text, t};
 
 use super::{
     AMBER, Action, ActiveCampaign, BG, BRIGHT, DIM, FRIENDLY_BLUE, GREEN, MISSILE_RED, MapLayers,
-    MapTips, MapView, MapWeather, Role, affiliation, describe_offer, dist, group, group_label,
-    icon, kind_colour, kind_name, km, place_legend, place_tip, shell, shows_place,
+    MapTips, MapView, MapWeather, Role, affiliation, coop_note, describe_offer, dist, group,
+    group_label, icon, kind_colour, kind_name, km, place_legend, place_tip, shell, shows_place,
 };
 use crate::map_draw;
 
@@ -637,6 +637,7 @@ fn aircraft_step(
         }
         changed = true;
     }
+    coop_note(ui, c, o.id);
     crate::menu::section(ui, t!("ops-from"));
     ui.add_enabled_ui(!taken, |ui| {
         ui.horizontal_wrapped(|ui| {

@@ -874,8 +874,10 @@ fn spawn_blasts(
     }
     // The rolling hills' ground (Bevy y) under a point.
     let hill = |p: DVec3| theater.as_ref().map_or(0.0, |t| t.hills.ground_m(p.x, -p.z) as f64);
-    // (Requested on the ground, but for the kill of `--blast air`.)
-    let on_ground = |p: DVec3, b| b != Blast::Kill || p.y <= hill(p) + GROUND_BLAST_M;
+    // (Requested on the ground, but for the kill of `--blast air` and the player's own crash.)
+    let on_ground = |p: DVec3, b| {
+        !matches!(b, Blast::Kill | Blast::Destroyed(_)) || p.y <= hill(p) + GROUND_BLAST_M
+    };
     let mut blasts: Vec<(DVec3, Blast, bool)> =
         ex.pending.drain(..).map(|(pos, b)| (pos, b, on_ground(pos, b))).collect();
     for &(pos, blast, ground) in &blasts {

@@ -885,8 +885,8 @@ impl Aircraft {
         self.heli.torque
     }
 
-    /// A helicopter's rotor speed and torque (fractions of 100%), for tests of what shows them.
-    #[cfg(test)]
+    /// A helicopter's rotor speed and torque (fractions of 100%), for what only shows or sounds
+    /// them.
     pub fn set_rotor(&mut self, nr: f32, torque: f32) {
         (self.heli.nr, self.heli.torque) = (nr, torque);
     }
@@ -2037,6 +2037,67 @@ mod tests {
         a.autopilot_alt = a.view_z();
         a.waypoint_bearing = 0.0;
         a
+    }
+
+    /// Turbulence bumps and rocks the aircraft without throwing it about: at the roughest the
+    /// wind alone makes it (0.8) the bumps stay within half a g, the wings within a few degrees
+    /// and the autopilot holds its altitude; light chop (0.3) is no more than a tremor. Hands
+    /// off, the fly-by-wire keeps about level too.
+    #[test]
+    fn turbulence_bumps_without_upsetting() {
+        for (kts, alt) in [(250.0, 3000.0), (400.0, 15000.0)] {
+            for autopilot in [true, false] {
+                for (turb, g_most, roll_most, alt_most) in
+                    [(0.3f32, 0.2, 1.5, 15.0), (0.8, 0.5, 4.0, 40.0), (1.2, 0.75, 6.0, 60.0)]
+                {
+                    let mut a = airborne(alt, kts, 70.0);
+                    if autopilot {
+                        a = level(a);
+                    }
+                    let k = FlightConstants { landing: 0, ..default() };
+                    let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
+                    let mut tf = Transform::default();
+                    let c = FlightControls::default();
+                    let dt = 1.0 / 120.0;
+                    // Altitude, roll (degrees) and load (g).
+                    let mut lo = [f32::MAX; 3];
+                    let mut hi = [f32::MIN; 3];
+                    for i in 0..(70.0 / dt) as usize {
+                        let t = i as f32 * dt;
+                        let j = crate::wind::jolt(t, 3.3, turb);
+                        a.wind = Vec3::new(j.x, j.y, -j.z) * KNOT_WU;
+                        let (r, p) = crate::weather::buffet(t, 5.0, turb);
+                        a.orientation = (a.orientation
+                            * Quat::from_rotation_z(r * dt)
+                            * Quat::from_rotation_x(p * dt))
+                        .normalize();
+                        modern::step(&mut a, &mut pos, &mut tf, dt, &c, &k, None);
+                        if t > 10.0 {
+                            let v = [a.altitude, a.euler().2.to_degrees(), a.gees / 16.0];
+                            for n in 0..3 {
+                                lo[n] = lo[n].min(v[n]);
+                                hi[n] = hi[n].max(v[n]);
+                            }
+                        }
+                    }
+                    let what = format!("{kts:.0} kt, autopilot {autopilot}, turbulence {turb}");
+                    println!(
+                        "{what}: altitude ±{:.0} ft, roll {:.1}..{:.1}°, {:.2}..{:.2} g",
+                        (hi[0] - lo[0]) / 2.0,
+                        lo[1],
+                        hi[1],
+                        lo[2],
+                        hi[2]
+                    );
+                    assert!(a.ended.is_none() && a.autopilot() == autopilot, "{what}");
+                    assert!(lo[2] > 1.0 - g_most && hi[2] < 1.0 + g_most, "{what}: {lo:?} {hi:?}");
+                    assert!(lo[1].abs().max(hi[1].abs()) < roll_most, "{what}: {lo:?} {hi:?}");
+                    if autopilot {
+                        assert!((hi[0] - lo[0]) / 2.0 < alt_most, "{what}: {lo:?} {hi:?}");
+                    }
+                }
+            }
+        }
     }
 
     /// A headwind shortens the take-off run (the wings meet the air sooner).

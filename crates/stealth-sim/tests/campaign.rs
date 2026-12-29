@@ -1120,6 +1120,27 @@ fn a_forward_battery_is_enemy_guns_around_its_point() {
     }
 }
 
+/// No gun is placed inside another: a battery's stand within a few map cells of each other, each
+/// in a cell of its own.
+#[test]
+fn placed_defences_never_share_a_map_cell() {
+    use stealth_mission::Era;
+    for era in [Era::Native, Era::Vietnam] {
+        for k in 0..40 {
+            let mut sim = campaign_in(3, era);
+            quiet(&mut sim);
+            let (x, y) = (0x3000 + k * 97, 0x4000 + k * 61);
+            sim.place_battery(x, y);
+            sim.place_defences(x + 0x200, y, true, false);
+            let mut cells: Vec<_> = sim.units().iter().map(|u| (u.x, u.y)).collect();
+            let n = cells.len();
+            cells.sort_unstable();
+            cells.dedup();
+            assert_eq!(cells.len(), n, "{era:?} at ({x}, {y})");
+        }
+    }
+}
+
 #[test]
 fn a_pilot_down_behind_the_lines_waits_for_the_rescue_helicopter() {
     let (_, mut sim) = campaign();

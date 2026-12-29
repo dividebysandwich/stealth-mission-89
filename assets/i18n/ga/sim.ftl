@@ -32,6 +32,7 @@ sim-no-target-designated = Níor ainmníodh sprioc
 sim-slam-channels-busy = Gach cainéal SLAM-ER in úsáid
 sim-alarm-loiter = ALARM ag fanacht
 sim-alarm-dives = ALARM ag tumadh ar { $target }
+sim-arm-homing = { $weapon } ag díriú ar { $target }
 sim-alarm-no-radar = Níor aimsigh ALARM radar agus scrios sé é féin
 sim-jsow-out-of-range = JSOW: sprioc as raon
 sim-jsow-too-close = JSOW: sprioc ró-ghar

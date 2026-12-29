@@ -348,6 +348,7 @@ impl Page {
                     Effect(E::CloudShadows),
                     Effect(E::Sunbeams),
                     Effect(E::Vapour),
+                    Effect(E::PolygonBlasts),
                     Effect(E::NightSky),
                     Back,
                 ]
@@ -878,6 +879,8 @@ fn toggle(
     mut kneeboard: Option<ResMut<crate::kneeboard::Kneeboard>>,
     hands: Option<Res<Hands>>,
     mut playback: Option<ResMut<crate::recordings::Playback>>,
+    combat: Option<Res<crate::combat::Combat>>,
+    crash: Res<crate::own_crash::OwnCrash>,
 ) {
     // The right hand's menu button in VR, as Esc (the left hand's recentres the view).
     let vr_menu = settings.vr
@@ -917,7 +920,8 @@ fn toggle(
             menu.options_only = false;
             go_to(&mut menu, Page::Over);
             menu.cursor = 0;
-            if view.view != View::Cockpit {
+            // (The aircraft lost, the view stays outside the wreck: `at_head` in VR.)
+            if view.view != View::Cockpit && menu.over.as_ref().is_some_and(|o| o.intact) {
                 view.view = View::Cockpit;
             }
         }
@@ -960,7 +964,9 @@ fn toggle(
         let open = !menu.open;
         let pause = campaign.is_none();
         set_open(&mut menu, open, pause, &settings, &mut time, &mut block, &sinks);
-        if menu.open && view.view != View::Cockpit && playback.is_none() {
+        // (The aircraft lost, the view stays outside: `at_head` in VR.)
+        let lost = crash.wrecked() || combat.is_some_and(|c| c.observing);
+        if menu.open && view.view != View::Cockpit && playback.is_none() && !lost {
             view.view = View::Cockpit;
         }
     }
@@ -2403,6 +2409,7 @@ mod tests {
             .init_resource::<InputBlock>()
             .init_resource::<ViewState>()
             .init_resource::<crate::boss_key::BossKey>()
+            .init_resource::<crate::own_crash::OwnCrash>()
             .init_resource::<Hands>()
             .add_message::<ActionEvent>()
             .add_systems(Update, toggle);

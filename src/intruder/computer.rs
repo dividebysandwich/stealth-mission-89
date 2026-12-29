@@ -72,6 +72,9 @@ pub struct Computer {
     pub target_dir: Option<Vec3>,
     /// The sim holds a ground lock; it is on a vehicle or gun the pod follows.
     pub lock: bool,
+    /// The radar site the Shrike's or the HARM's seeker has (the simulation's object), boxed
+    /// on the radar warning scope.
+    pub radar: Option<usize>,
     pub discrete: bool,
     /// Master arm is on and a station with the selected weapon is switched in.
     pub armed: bool,
@@ -342,6 +345,7 @@ pub(super) fn compute(
     if let Some(t) = sim.map(|s| s.targeting()) {
         c.lock = t.ground.is_some() && t.lock_valid;
     }
+    c.radar = sim.and_then(|s| s.seeker_radar());
     c.discrete = mfd.av.tgp.track.is_some();
     let speed = a.ground_knots().max(a.knots() * 0.2) * 0.5144;
     let path = a.path_dir();

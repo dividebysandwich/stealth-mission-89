@@ -1,5 +1,5 @@
 // The layered clouds' maps around the eye (render.rs `build_maps`):
-// - weather map: the convective clouds drawn as squares, the depth test keeping the nearest
+// - weather map: the storm cells drawn as squares, the depth test keeping the nearest
 //   cloud by distance over radius: (distance / radius, fill + 2 for a storm cell, base, top);
 // - the deck's coverage field (`deck_field`), the application's value noise.
 
@@ -33,17 +33,13 @@ const CORNERS: array<vec2<f32>, 6> = array<vec2<f32>, 6>(
     vec2(-1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0),
 );
 
-// How far a cloud reaches, over its radius: a storm cell's anvil spreads out, fragments drift
-// around the cumulus.
-fn reach(a: vec4<f32>) -> f32 {
-    // Cumulus: room for the ragged fragments around them.
-    return select(3.0, 2.2, a.w >= 1.5);
-}
+// How far a storm cell reaches, over its radius: its anvil spreads out.
+const REACH: f32 = 2.2;
 
 @vertex
 fn quad(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> QuadOut {
     let a = instances.c[2u * i];
-    let p = a.xy + CORNERS[v] * a.z * reach(a);
+    let p = a.xy + CORNERS[v] * a.z * REACH;
     var out: QuadOut;
     out.clip = vec4<f32>(p / map.anchor.z, 0.5, 1.0);
     out.rel = p;
@@ -61,40 +57,11 @@ fn quad_fragment(in: QuadOut) -> QuadFrag {
     let a = instances.c[2u * in.instance];
     let b = instances.c[2u * in.instance + 1u];
     let d = length(in.rel - a.xy) / max(a.z, 1.0);
-    if (d > reach(a)) { discard; }
+    if (d > REACH) { discard; }
     var out: QuadFrag;
     out.color = vec4<f32>(d, a.w, b.x, b.y);
     out.depth = d * 0.2;
     return out;
-}
-
-// The convective clouds' coverage (max blended): a cumulus's soft footprint (dense in its
-// middle, thinning out to over twice its radius, so neighbours run together) with its top and (negated) base, the
-// heights kept wherever it reaches; a storm cell's coverage in w.
-@fragment
-fn coverage_fragment(in: QuadOut) -> @location(0) vec4<f32> {
-    let a = instances.c[2u * in.instance];
-    let b = instances.c[2u * in.instance + 1u];
-    let d = length(in.rel - a.xy) / max(a.z, 1.0);
-    if (d > reach(a)) { discard; }
-    if (a.w >= 1.5) {
-        return vec4<f32>(0.0, -60000.0, -60000.0, (a.w - 2.0) * (1.0 - smoothstep(0.6, 1.2, d)));
-    }
-    // Each its own size and strength (hashed from its position): neighbours differ.
-    // World position: the same when the map moves on.
-    let w = (map.anchor.xy + a.xy) * 0.01;
-    let k = value_hash(i32(floor(w.x)), i32(floor(w.y)), 77u);
-    let j = value_hash(i32(floor(w.y)), i32(floor(w.x)), 91u);
-    // Up to the square's reach (3 radii).
-    let size = mix(0.6, 1.15, k);
-    let soft = mix(0.75, 1.1, j) * (1.0 - smoothstep(0.2 * size, 2.6 * size, d));
-    // Within its radius always well covered: what the simulation's lines of sight meet is
-    // drawn as cloud.
-    let c = a.w * max(soft, 0.85 * (1.0 - smoothstep(0.6, 1.0, d)));
-    // The top falls away from the middle: each cloud's heights a dome, so a small cloud next
-    // to a tall one keeps its own (the heights are max blended).
-    let top = b.x + (b.y - b.x) * mix(0.25, 1.0, 1.0 - smoothstep(0.3 * size, 1.6 * size, d));
-    return vec4<f32>(c, top, -b.x, 0.0);
 }
 
 // --- The deck's coverage field (palette.wgsl `stratus_field`, stealth_mission's) -----------

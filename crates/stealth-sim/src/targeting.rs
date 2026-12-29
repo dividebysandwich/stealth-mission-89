@@ -80,6 +80,7 @@ impl Sim {
 
     pub(crate) fn update_targeting(&mut self, ps: &PlayerState) {
         self.hold_spi();
+        self.shrike_keys();
         // Realistic avionics lock nothing by themselves: only a 'B' press picks a target (the
         // nearest-target key, the displays and the pod's designations lock on their own).
         // A pick still waiting (the lock's 0x80 bit, -1 aside) goes on as asked.
@@ -621,45 +622,108 @@ impl Sim {
         self.pl.lights.lock = t.lock_valid && (t.in_range || self.frame & 1 != 0);
     }
 
-    /// The Sidearm's visual mode: its seeker looks along the helmet sight (as far as its gimbals
-    /// turn) or, without one, along the HUD's boresight, and locks the radar nearest the middle
-    /// of its circle (`HELMET_SEEKER` round where it looks) that is on the air and in sight of
-    /// it over the hills, as the Sidewinder's locks an aircraft. It keeps its radar while that is
-    /// in the circle, through the moments it falls silent, and loses it when it leaves. A lock
-    /// made on purpose (the HARM display, the HSD) it looks at instead. The oval as for the
-    /// Sidewinder: the radar within twice the LOCK oval's reach, red (the tone) within it.
-    /// The Shrike selected: its seeker picks the radar it goes for by itself (no target key
-    /// needed). A radar locked on purpose (the targeting pod, a display) within its reach it
-    /// keeps; a point or other object locked on purpose gives way to the emitting radar nearest
-    /// it (within `SHRIKE_SPOT_RADIUS`); with nothing locked, the lock out of reach, or no
-    /// radar at the point, the nearest emitting radar within 45 degrees of the nose. A lock
-    /// cleared (`Commands::clear_target`) stays cleared.
-    fn shrike_radar(&mut self) {
+    /// What the trigger fires (selected and aboard) is an anti-radiation missile whose seeker
+    /// chooses its radar (`shrike_radar`, `shrike_keys`): the Shrike, and in the A-6, which has
+    /// no display of the radars on the air, the HARM.
+    pub(crate) fn shrike_selected(&self) -> bool {
         let (w, count) = self.selected_weapon();
-        if w != SHRIKE_WEAPON
-            || count <= 0
-            || self.pl.gun_selected
-            || self.pl.hud_mode == HudMode::Air
+        let seeker = w == SHRIKE_WEAPON || (w == HARM_WEAPON && self.pl.intruder);
+        seeker && count > 0 && !self.pl.gun_selected
+    }
+
+    /// The radar site the seeker of such a missile has in GND (the cockpit's radar warning
+    /// scope boxes it); None with another weapon or no radar.
+    pub fn seeker_radar(&self) -> Option<usize> {
+        let seeking = self.shrike_selected() && self.pl.hud_mode == HudMode::Gnd;
+        self.valid_gnd().filter(|&g| seeking && self.hostile_site(g))
+    }
+
+    /// Object `i` is a hostile radar site still standing.
+    fn hostile_site(&self, i: usize) -> bool {
+        self.objects.get(i).is_some_and(|o| {
+            o.unit_type != 0
+                && i < self.ground_units
+                && o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) == 0
+        })
+    }
+
+    /// Range and bearing of object `i` if the selected missile's seeker can hear a radar
+    /// there: within its reach, in sight over the hills.
+    fn shrike_hears(&self, i: usize) -> Option<(i32, i32)> {
+        let lock = self.missile(self.selected_spec()).lock_range as f64;
+        let reach = 2.0 * crate::dlz::GROUND_LOCK * lock;
+        let o = self.objects[i];
+        let (r, b) = self.range_bearing(o.x, o.y);
+        let own = (self.pl.p.mx, self.pl.p.my, self.pl.p.alt);
+        ((r as f64) < reach && self.sight_from_ground(o.x, o.y, own)).then_some((r, b))
+    }
+
+    /// The radars on the air the selected missile's seeker hears within 45 degrees of the nose: (range,
+    /// object), the nearest first.
+    fn shrike_radars(&self) -> Vec<(i32, usize)> {
+        let heading = self.pl.p.heading;
+        let mut radars: Vec<(i32, usize)> = (0..self.ground_units)
+            .filter(|&i| self.hostile_site(i) && !self.site_silent(i))
+            .filter_map(|i| {
+                let (r, b) = self.shrike_hears(i)?;
+                (abs16(s16(b - heading)) < 0x2000).then_some((r, i))
+            })
+            .collect();
+        radars.sort_unstable();
+        radars
+    }
+
+    /// The target keys with such a missile selected (`shrike_selected`) in GND choose among the radars its seeker
+    /// hears, not among everything on the ground: the nearest-target key the nearest one, the
+    /// next-target key the next one farther out (after the farthest the nearest again). The
+    /// choice is held (`shrike_radar`).
+    fn shrike_keys(&mut self) {
+        let (nearest, step) = (self.pl.nearest_req > 0, self.pl.select_req);
+        if !(nearest || step)
+            || !self.shrike_selected()
+            || self.pl.hud_mode != HudMode::Gnd
             || self.pl.external_view
         {
             return;
         }
-        let site = |i: usize| {
-            self.objects.get(i).is_some_and(|o| {
-                o.unit_type != 0
-                    && i < self.ground_units
-                    && o.flags & (oflags::DESTROYED | oflags::FRIENDLY | oflags::NEUTRAL) == 0
-            })
+        self.pl.nearest_req = 0;
+        self.pl.select_req = false;
+        // The next-target key marked the locks for a search: the one before it.
+        let before = self.pl.targeting.ground;
+        if self.pl.air_lock & 0x80 != 0 {
+            self.pl.air_lock = -1;
+        }
+        let radars = self.shrike_radars();
+        let at = before.and_then(|g| radars.iter().position(|&(_, i)| i == g));
+        let pick = match at {
+            Some(k) if step => radars.get((k + 1) % radars.len()),
+            _ => radars.first(),
         };
+        self.pl.targeting.target_killed = false;
+        self.pl.pflags &= !pflags::DESIGNATE;
+        if let Some(&(_, i)) = pick {
+            self.pl.gnd_lock = i as i32;
+            self.pl.target_hold = true;
+        } else {
+            // None on the air ahead: the seeker goes on looking by itself.
+            self.pl.gnd_lock = -1;
+            self.msg(text!("sim-no-target-ahead"));
+        }
+    }
+
+    /// Such a missile selected (`shrike_selected`): its seeker picks the radar it goes for by
+    /// itself (no target key needed). A radar locked on purpose (the target keys, the targeting pod, a display)
+    /// within its reach it keeps; a point or other object locked on purpose gives way to the
+    /// emitting radar nearest it (within `SHRIKE_SPOT_RADIUS`); with nothing locked, the lock
+    /// out of reach, or no radar at the point, the nearest emitting radar within 45 degrees of
+    /// the nose. A lock cleared (`Commands::clear_target`) stays cleared.
+    fn shrike_radar(&mut self) {
+        if !self.shrike_selected() || self.pl.hud_mode == HudMode::Air || self.pl.external_view {
+            return;
+        }
+        let site = |i: usize| self.hostile_site(i);
         let emitting = |i: usize| site(i) && !self.site_silent(i);
-        let reach = 2.0 * crate::dlz::GROUND_LOCK * self.missile(SHRIKE_SPEC).lock_range as f64;
-        let (mx, my, alt) = (self.pl.p.mx, self.pl.p.my, self.pl.p.alt);
-        let heard = |i: usize| {
-            let o = self.objects[i];
-            let (r, b) = self.range_bearing(o.x, o.y);
-            ((r as f64) < reach && self.sight_from_ground(o.x, o.y, (mx, my, alt)))
-                .then_some((r, b))
-        };
+        let heard = |i: usize| self.shrike_hears(i);
         let current = self.valid_gnd();
         let held = self.pl.target_hold;
         if held && current.is_none() {
@@ -684,17 +748,9 @@ impl Sim {
                 .filter(|&(_, d)| d <= SHRIKE_SPOT_RADIUS)
                 .min_by_key(|&(_, d)| d)
         });
-        let heading = self.pl.p.heading;
-        let pick = at_spot.or_else(|| {
-            (0..self.ground_units)
-                .filter(|&i| emitting(i))
-                .filter_map(|i| {
-                    let (r, b) = heard(i)?;
-                    (abs16(s16(b - heading)) < 0x2000).then_some((i, r))
-                })
-                .min_by_key(|&(_, r)| r)
-        });
-        if let Some((i, _)) = pick {
+        let pick =
+            at_spot.map(|(i, _)| i).or_else(|| self.shrike_radars().first().map(|&(_, i)| i));
+        if let Some(i) = pick {
             self.pl.gnd_lock = i as i32;
             self.pl.nearest_req = 0;
             self.pl.targeting.target_killed = false;
@@ -702,6 +758,13 @@ impl Sim {
         }
     }
 
+    /// The Sidearm's visual mode: its seeker looks along the helmet sight (as far as its gimbals
+    /// turn) or, without one, along the HUD's boresight, and locks the radar nearest the middle
+    /// of its circle (`HELMET_SEEKER` round where it looks) that is on the air and in sight of
+    /// it over the hills, as the Sidewinder's locks an aircraft. It keeps its radar while that is
+    /// in the circle, through the moments it falls silent, and loses it when it leaves. A lock
+    /// made on purpose (the HARM display, the HSD) it looks at instead. The oval as for the
+    /// Sidewinder: the radar within twice the LOCK oval's reach, red (the tone) within it.
     fn update_sidearm_seeker(&mut self, ps: &PlayerState) {
         let (w, count) = self.selected_weapon();
         if w != SIDEARM_WEAPON

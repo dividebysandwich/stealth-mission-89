@@ -81,6 +81,26 @@ fn air_defence_guns_follow_the_level() {
     assert!(guns(Amount::High) > n * 3 / 2, "{} {n}", guns(Amount::High));
 }
 
+/// No gun stands inside another, also with a second one beside each.
+#[test]
+fn air_defence_guns_never_share_a_map_cell() {
+    let d = data();
+    let opts = SimOptions { air_defence: true, ..Default::default() };
+    for theater in [0, 3, 5, 9] {
+        for seed in [7u16, 1234, 0x4242] {
+            for a in [Amount::Low, Amount::Normal, Amount::High] {
+                let m = mission(theater, seed, MissionKind::Strike, |s| s.air_defences = a);
+                let sim = Sim::with_options(&d.sim, &m, opts.clone());
+                let mut cells: Vec<_> = sim.units().iter().map(|u| (u.x, u.y)).collect();
+                let n = cells.len();
+                cells.sort_unstable();
+                cells.dedup();
+                assert_eq!(cells.len(), n, "{theater} {seed} {a:?}");
+            }
+        }
+    }
+}
+
 /// Enemy aircraft up at the start (not the bases' traffic) and parked.
 fn enemy(sim: &Sim) -> (usize, usize) {
     let fl = sim.flights();

@@ -33,12 +33,34 @@ const OUTFLOW_KT: f32 = 30.0;
 /// Turbulence's horizontal and vertical gusts at strength 1 (knots).
 const TURB_KT: (f32, f32) = (12.0, 9.0);
 
-/// Smooth noise in -1..1: incommensurate sines (Hz) offset by `seed`.
+/// The share of the wind's own turbulence left well above the ground, in its patches.
+const ALOFT: f32 = 0.4;
+/// The roughest the wind alone makes the air, and the roughest with storms (1 is severe).
+const WIND_TURB_MOST: f32 = 0.8;
+const TURB_MOST: f32 = 1.2;
+
+/// Smooth noise in -1..1 that never repeats: hashed values a half swing apart, eased from one
+/// to the next, in three octaves (Hz) offset by `seed`. (Sines here gave the gusts a rhythm:
+/// the aircraft swayed from side to side in time.)
 fn noise(t: f32, seed: f32, hz: [f32; 3]) -> f32 {
-    use std::f32::consts::TAU;
-    (t * hz[0] * TAU + seed).sin() * 0.5
-        + (t * hz[1] * TAU + 2.0 * seed).sin() * 0.3
-        + (t * hz[2] * TAU + 3.0 * seed).sin() * 0.2
+    let octave = |f: f32, salt: u64| {
+        let x = t * f * 2.0 + seed;
+        let i = x.floor();
+        let u = x - i;
+        let u = u * u * (3.0 - 2.0 * u);
+        let v = |n: f32| stealth_mission::wind::unit(n as i64 as u64, salt) * 2.0 - 1.0;
+        v(i) + (v(i + 1.0) - v(i)) * u
+    };
+    octave(hz[0], 1) * 0.5 + octave(hz[1], 2) * 0.3 + octave(hz[2], 3) * 0.2
+}
+
+/// Turbulence from the wind alone at a height above the ground (feet): `background` (the
+/// wind's own, `Wind::turbulence`) and the `kt` of wind tumbling over the ground make the low
+/// levels rough; higher up the air is smooth but for patches of chop (`patch` 0..1).
+pub fn wind_turbulence(background: f32, kt: f32, agl_ft: f32, patch: f32) -> f32 {
+    let mechanical = 0.5 * smoothstep(8.0, 40.0, kt) * (1.0 - smoothstep(500.0, 3000.0, agl_ft));
+    let low = 1.0 - smoothstep(1500.0, 8000.0, agl_ft);
+    (background * (low + (1.0 - low) * ALOFT * patch) + mechanical).min(WIND_TURB_MOST)
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -111,6 +133,16 @@ fn storm_outflow(
     (out, down, turb)
 }
 
+/// Turbulence's gusts (knots: east, up, north) at strength `turb`.
+pub fn jolt(t: f32, seed: f32, turb: f32) -> Vec3 {
+    let s = seed + 11.0;
+    Vec3::new(
+        noise(t, s, [0.37, 0.91, 2.3]) * TURB_KT.0,
+        noise(t, s + 5.0, [0.29, 0.83, 2.9]) * TURB_KT.1,
+        noise(t, s + 9.0, [0.41, 1.07, 2.6]) * TURB_KT.0,
+    ) * turb
+}
+
 /// The air at the player: mean wind at its height, gusts, storm outflow and turbulence.
 fn update_air(
     mut state: ResMut<WeatherState>,
@@ -138,17 +170,13 @@ fn update_air(
     state.outflow = out * KNOT_MS;
     // Turbulence: the background, the wind tumbling over the ground below a few thousand feet,
     // storm cells (inside the cloud, and weaker under it) and their gust fronts.
-    let mechanical =
-        0.5 * smoothstep(8.0, 40.0, w.kt + out.length()) * (1.0 - smoothstep(500.0, 3000.0, agl));
+    // Patches of chop aloft come and go over a few minutes.
+    let patch = smoothstep(0.0, 0.5, noise(t, seed + 23.0, [0.003, 0.008, 0.021]));
+    let windy = wind_turbulence(w.turbulence, w.kt + out.length(), agl, patch);
     let storm = if state.under_storm { if state.whiteout > 0.5 { 1.0 } else { 0.35 } } else { 0.0 };
-    let turb = (w.turbulence + mechanical + storm + front).min(1.5);
+    let turb = (windy + storm + front).min(TURB_MOST);
     state.turb = turb;
-    let s = seed + 11.0;
-    let jolt = Vec3::new(
-        noise(t, s, [0.37, 0.91, 2.3]) * TURB_KT.0,
-        noise(t, s + 5.0, [0.29, 0.83, 2.9]) * TURB_KT.1,
-        noise(t, s + 9.0, [0.41, 1.07, 2.6]) * TURB_KT.0,
-    ) * turb;
+    let jolt = jolt(t, seed, turb);
     // Vertical gusts die out at the ground.
     let vertical = (jolt.y - down) * smoothstep(0.0, 300.0, agl);
     let kt = Vec3::new(horiz.x + jolt.x, vertical, -(horiz.y + jolt.z));
@@ -166,6 +194,34 @@ mod tests {
         assert!(height_profile(0.0) < 0.6);
         assert!(height_profile(30.0) < height_profile(500.0));
         assert!(height_profile(30_000.0) > 1.15);
+    }
+
+    /// A gale is rough near the ground and no more than choppy, in patches, up high.
+    #[test]
+    fn the_wind_is_rough_low_down_only() {
+        let low = wind_turbulence(0.7, 40.0, 300.0, 0.0);
+        assert!((0.75..=WIND_TURB_MOST).contains(&low), "{low}");
+        assert_eq!(wind_turbulence(0.7, 40.0, 20_000.0, 0.0), 0.0);
+        let chop = wind_turbulence(0.7, 40.0, 20_000.0, 1.0);
+        assert!((0.2..0.35).contains(&chop), "{chop}");
+        assert_eq!(wind_turbulence(0.0, 2.0, 300.0, 1.0), 0.0);
+    }
+
+    /// The noise stays in its range, moves smoothly and has no rhythm.
+    #[test]
+    fn the_noise_is_smooth_and_never_repeats() {
+        let hz = [0.37, 0.91, 2.3];
+        let at = |i: usize| noise(i as f32 / 120.0, 40.0, hz);
+        let mut most = 0.0f32;
+        for i in 0..120 * 600 {
+            let v = at(i);
+            assert!(v.abs() <= 1.0, "{v}");
+            most = most.max((at(i + 1) - v).abs());
+        }
+        assert!(most < 0.08, "{most}");
+        // No two minutes alike.
+        let diff = (0..120 * 60).map(|i| (at(i) - at(i + 120 * 60)).abs()).sum::<f32>() / 7200.0;
+        assert!(diff > 0.2, "{diff}");
     }
 
     #[test]

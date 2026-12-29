@@ -5,7 +5,7 @@
 //! The files are Tacview's (`tacview::AcmiWriter`), in `tacview` in the folder for the player's
 //! files. What only the game needs to show the flight again as it was is in comment lines
 //! (`tacview::OWN`), which Tacview leaves out: the mission (weather, special targets), the sky's
-//! clock, the models drawn, the blasts and the tile objects destroyed. A recording without them
+//! clock, the models drawn, the blasts, the tile objects destroyed and what was heard. A recording without them
 //! (an older export) plays too, with less of that.
 
 pub(crate) mod acmi;
@@ -14,6 +14,7 @@ mod list;
 mod play;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
+mod sounds;
 
 use std::path::{Path, PathBuf};
 

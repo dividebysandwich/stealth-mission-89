@@ -1,7 +1,7 @@
 // The layered clouds' march (layered/mod.rs): one fullscreen pass per view at a reduced
 // resolution (RES_SCALE view pixels per marched pixel along each axis) through the deck and
-// the convective clouds' band. MULTISAMPLED / WEBGL2 read the scene depth as the hull march
-// does (wavelet_cloud.wgsl).
+// the storm cells' band (the cumulus are drawn one by one, hull_cloud.wgsl). MULTISAMPLED / WEBGL2 read the scene depth as the hull march
+// does (hull_cloud.wgsl).
 //
 // Out: premultiplied colour and coverage, and depths (view z, view units): where the clouds
 // start (x), the coverage-weighted mean (y, reprojection) and where they turn opaque (z).
@@ -26,7 +26,6 @@
 @group(0) @binding(7) var detail_noise: texture_3d<f32>;
 @group(0) @binding(8) var noise_sampler: sampler;
 @group(0) @binding(9) var depth_sampler: sampler;
-@group(0) @binding(10) var coverage_map: texture_2d<f32>;
 
 const RES_SCALE: i32 = #{RES_SCALE};
 const MAX_STEPS: i32 = #{MARCH_STEPS};
@@ -45,7 +44,6 @@ const SKY_DEPTH: f32 = 400000.0;
 // Noise tiles (m). Each must divide NOISE_PERIOD: positions wrap there, and a tile that
 // doesn't fit leaves a straight seam through the clouds.
 const NOISE_PERIOD: f32 = 24000.0;
-const CUMULUS_TILE: f32 = 3000.0;
 const STORM_TILE: f32 = 6000.0;
 const DECK_TILE: f32 = 8000.0;
 const DETAIL_TILE: f32 = 800.0;
@@ -211,8 +209,6 @@ fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
 
 // Large scale noise tile (m): the shapes' variety from cloud to cloud.
 const LARGE_TILE: f32 = 12000.0;
-// Small fragments' noise tile (m).
-const FRAGMENT_TILE: f32 = 1600.0;
 // How far the footprints are warped (m).
 const WARP: f32 = 1400.0;
 
@@ -235,6 +231,8 @@ const ANVIL_SHEAR: f32 = 3500.0;
 
 // How far the turrets bulge a storm cell's sides in and out (m).
 const STORM_BULGE: f32 = 2200.0;
+// The anvil's noise tile (m).
+const ANVIL_TILE: f32 = 8000.0;
 
 // A storm cell: a towering column under an anvil spreading wide and blown downwind, from the
 // weather map's nearest cell.
@@ -289,97 +287,11 @@ fn storm_cell(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>, detail: bool) -> Samp
     return s;
 }
 
-// The cumulus layer, built as UnityVolumetricCloudsURP / HDRP build theirs: one large Perlin-
-// Worley noise thresholded by the coverage (`remap(noise, 1 - curve * coverage *
-// (1 - shapeFactor), 1) * coverage^2`) under per-height density and erosion curves (its
-// Cloudy preset), eroded by inverted Worley noise and a finer micro erosion. The clouds'
-// sizes and shapes come from the noise; the coverage (the application's cumulus, soft and
-// max blended, over a thin background coverage from the layer's cover) says where it may
-// rise into cloud. Where the coverage is moderate, coverage^2 leaves whole areas of
-// translucent wisps.
-const CU_SHAPE_TILE: f32 = 12000.0;
-const CU_BIG_TILE: f32 = 24000.0;
-const ANVIL_TILE: f32 = 8000.0;
-const CU_EROSION_TILE: f32 = 800.0;
-const CU_MICRO_TILE: f32 = 300.0;
-const CU_EROSION_FACTOR: f32 = 0.8;
-const CU_MICRO_FACTOR: f32 = 0.65;
-// Density multiplier (Unity's densityMultiplier^2 * 2 with 0.4, times its sigma 0.04 over ours).
-const CU_DENSITY: f32 = 0.45;
-
-fn cumulus_layer(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>, detail: bool) -> Sample {
-    var s = Sample(0.0, 0.0, 0.0, 0.0);
-    if (globals.cumulus.z == 0.0 && globals.layer.x <= 0.0) { return s; }
-    let warp = (vec2<f32>(big.g, big.b) - 0.5) * 900.0;
-    let uv = map_uv(p + vec3<f32>(warp.x, 0.0, warp.y));
-    var c = vec4<f32>(0.0, -60000.0, -60000.0, 0.0);
-    if (all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0))) {
-        c = textureSampleLevel(coverage_map, map_sampler, uv, 0.0);
-    }
-    // Background coverage between the application's clouds: thin clouds and wisps.
-    let sky = globals.layer.x;
-    // Large scale noise clusters the clouds: whole regions denser or emptier than the
-    // individual clouds would make them.
-    let cluster = sat(big.r * 1.4 - 0.2);
-    let cov = max(c.r * mix(0.5, 1.05, cluster), 0.75 * sky * mix(0.1, 1.3, cluster));
-    if (cov <= 0.01) { return s; }
-    // Heights: the nearby clouds' (lowest base, highest top), else the layer's.
-    var base = globals.cumulus.x;
-    var top = mix(globals.cumulus.x, globals.cumulus.y, 0.6);
-    if (c.g + globals.params.w > globals.cumulus.x - 2000.0 && c.g > -50000.0) {
-        base = -c.b + globals.params.w;
-        top = c.g + globals.params.w;
-    }
-    let h = (p.y - base) / max(top - base, 1.0);
-    // Each area its own height (Unity's max cloud height channel).
-    let he = h / mix(0.45, 1.0, big.a);
-    if (h < 0.0 || he > 1.0) { return s; }
-    // Cloudy preset curves: density (0, 0) (0.15, 1) (1, 0.1); erosion (0, 1) (0.1, 0.9) (1, 1).
-    let dcurve = smoothstep(0.0, 0.15, he) * mix(1.0, 0.1, sat((he - 0.15) / 0.85));
-    let ecurve = select(mix(0.9, 1.0, (he - 0.1) / 0.9), mix(1.0, 0.9, he / 0.1), he < 0.1);
-    // Unity's shape factor (0.9 Cloudy, 0.95 Sparse, 0.5 Overcast) follows the layer's cover
-    // here: a broken sky rises into cloud over most of its coverage, a scattered one in its
-    // noise's peaks.
-    let shape_factor = mix(0.1, 1.0, mix(0.75, 0.3, sat(sky * 1.4))) * ecurve;
-    let erosion_factor = CU_EROSION_FACTOR * ecurve;
-    // Several scales: big masses, mid-sized clouds and smaller ones, not one size of blob.
-    let n_mid = shape_at(np, CU_SHAPE_TILE);
-    let n_big = shape_at(np, CU_BIG_TILE);
-    let raw = sat(n_mid.r * 0.5 + n_big.r * 0.3 + (shape_fbm(n_mid) - 0.5) * 0.5 + 0.1);
-    let low = mix(1.0, raw, shape_factor);
-    let threshold = 1.0 - dcurve * cov * (1.0 - shape_factor);
-    var d = sat(remap(low, threshold, 1.0)) * cov * cov;
-    if (d <= 0.0) { return s; }
-    if (detail) {
-        let e = (1.0 - textureSampleLevel(detail_noise, noise_sampler, np / CU_EROSION_TILE, 0.0).r)
-            * erosion_factor * 0.75 * cov;
-        d = remap(d, e, 1.0);
-        let f = (1.0 - textureSampleLevel(detail_noise, noise_sampler, np / CU_MICRO_TILE, 0.0).r)
-            * CU_MICRO_FACTOR * ecurve * 0.5 * cov;
-        d = remap(d, f, 1.0);
-    } else {
-        // The light march skips the erosion: an average of it instead.
-        d -= erosion_factor * 0.1;
-    }
-    d = max(d, 0.0);
-    s.density = d * CU_DENSITY;
-    s.height = he;
-    s.darken = globals.map.w;
-    s.core = cov * cov * smoothstep(0.1, 0.5, he);
-    return s;
-}
-
 fn convective_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
     if (globals.band.z == 0.0 || p.y < globals.band.x || p.y > globals.band.y) {
         return Sample(0.0, 0.0, 0.0, 0.0);
     }
-    let big = large_noise(np);
-    let a = storm_cell(p, np, big, detail);
-    let b = cumulus_layer(p, np, big, detail);
-    if (a.density >= b.density) {
-        return Sample(a.density + b.density, a.height, a.darken, a.core);
-    }
-    return Sample(a.density + b.density, b.height, b.darken, b.core);
+    return storm_cell(p, np, large_noise(np), detail);
 }
 
 fn density(p: vec3<f32>, detail: bool) -> Sample {
@@ -459,10 +371,6 @@ fn occupied(p: vec3<f32>) -> bool {
     if (globals.deck.w > 0.0 && p.y >= globals.deck.x && p.y <= globals.deck.y && deck_cover(p) > 0.001) {
         return true;
     }
-    // The cumulus layer: its background coverage may raise cloud anywhere in it.
-    if (globals.cumulus.z > 0.0 && p.y >= globals.cumulus.x && p.y <= globals.cumulus.y) {
-        return true;
-    }
     if (globals.band.z > 0.0 && p.y >= globals.band.x && p.y <= globals.band.y) {
         // Read as the density reads it (warped), so cloud edges aren't cut off.
         let np = noise_pos(p);
@@ -493,20 +401,14 @@ fn occlusion(p: vec3<f32>) -> f32 {
 // Clear air above the clouds (m of haze distance).
 const CLEAR_HAZE: f32 = 80000.0;
 
-// How far the haze reaches over the lowest cloud bases (m).
-const HAZE_TOP: f32 = 1200.0;
-
 // How far a point at distance t (m) has hazed out, 0..1: the weather's visibility on the part of
 // the way under and among the cloud bases, clear air above (tall clouds stand out of the haze).
 fn haze_amount(cam: vec3<f32>, p: vec3<f32>, t: f32) -> f32 {
     let haze = globals.sun.w;
     if (haze <= 0.0) { return 0.0; }
-    var base = 1e9;
-    if (globals.deck.w > 0.0) { base = min(base, globals.deck.x); }
-    if (globals.band.z > 0.0) { base = min(base, globals.band.x); }
     let lo = min(cam.y, p.y);
     let hi = max(cam.y, p.y);
-    let low = sat((base + HAZE_TOP - lo) / max(hi - lo, 1.0));
+    let low = sat((globals.layer.x - lo) / max(hi - lo, 1.0));
     return sat(t / 1.5 * mix(1.0 / max(haze, CLEAR_HAZE), 1.0 / haze, low));
 }
 
