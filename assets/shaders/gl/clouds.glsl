@@ -4,7 +4,7 @@
 // coverage, and the view distance of the cloud seen, the nearest kept), composited over the eyes'
 // image later (COMPOSITE: that distance as the depth, so nearer geometry hides them). The march
 // isn't clipped by the scene's depth (it isn't drawn yet). Compiled with VERTEX or FRAGMENT;
-// MARCH_STEPS, RELIEF, FINE, DITHER, RES_SCALE, COLUMNS, SLOT, NOISE_SIZE as in the WGSL.
+// MARCH_STEPS, RELIEF, FINE, DITHER, RES_SCALE, COLUMNS, ROWS, TURNS, SLOT, NOISE_SIZE as in the WGSL.
 
 #ifdef COMPOSITE
 uniform sampler2DArray u_clouds;
@@ -80,7 +80,7 @@ struct GpuVolume {
     float radius;
     vec3 box_max;
     float height;
-    // Slot, camera inside, storm.
+    // Slot, camera inside, storm, which way round.
     uvec4 misc;
     // Fill, darken, world units per unit of the stored distance, noise offset.
     vec4 fill;
@@ -234,12 +234,20 @@ vec2 ray_box(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
     return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
-// Where a point of the box is in the atlas.
+// Where a point of the box is in the atlas (the shape one of four ways round, library.rs
+// `turned`).
 vec3 atlas_uvw(GpuVolume vol, vec3 p) {
-    vec3 uvw = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
+    vec3 at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
+    vec3 q = (vol.misc.w & 1u) != 0u ? at.zyx : at;
+    vec3 uvw = (vol.misc.w & 2u) != 0u ? vec3(1.0 - q.x, q.y, 1.0 - q.z) : q;
     float slot = float(vol.misc.x);
     vec2 corner = vec2(slot - COLUMNS * floor(slot / COLUMNS), floor(slot / COLUMNS));
-    return vec3((uvw.xy + corner) / COLUMNS, uvw.z);
+    return vec3((uvw.xy + corner) / vec2(COLUMNS, ROWS), uvw.z);
+}
+
+// The same place in the light's atlas, one slot deep for each way round.
+vec3 light_uvw(GpuVolume vol, vec3 uvw) {
+    return vec3(uvw.xy, (uvw.z + float(vol.misc.w)) / TURNS);
 }
 
 float noise_tile(GpuVolume vol) {
@@ -451,7 +459,7 @@ void main() {
         float a = 1.0 - exp(-sigma * dens * ds);
         float w = transmittance * a;
         // Cloud towards the sun: stored for the smooth body, plus the neighbours'.
-        float stored = textureLod(u_light, uvw, 0.0).r;
+        float stored = textureLod(u_light, light_uvw(vol, uvw), 0.0).r;
         float tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
 #ifdef RELIEF
         // The billow in front of the sample.

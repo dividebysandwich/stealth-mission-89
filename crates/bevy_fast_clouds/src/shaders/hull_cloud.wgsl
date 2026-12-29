@@ -16,7 +16,7 @@ struct GpuVolume {
     radius: f32,
     box_max: vec3<f32>,
     height: f32,
-    // Slot, camera inside, storm.
+    // Slot, camera inside, storm, which way round.
     misc: vec4<u32>,
     // Fill, darken, world units per unit of the stored distance, noise offset.
     fill: vec4<f32>,
@@ -120,8 +120,10 @@ fn volume(i: u32) -> GpuVolume {
 
 const MARCH_STEPS: i32 = #{MARCH_STEPS};
 const RES_SCALE: i32 = #{RES_SCALE};
-// The atlas (library.rs `COLUMNS`, `SLOT`) and the noise's texels (layered/noise.rs `SHAPE`).
+// The atlas (library.rs `COLUMNS`, `ROWS`, `TURNS`, `SLOT`) and the noise's texels (layered/noise.rs `SHAPE`).
 const COLUMNS: f32 = #{COLUMNS}.0;
+const ROWS: f32 = #{ROWS}.0;
+const TURNS: f32 = #{TURNS}.0;
 const SLOT: f32 = #{SLOT}.0;
 const NOISE_SIZE: f32 = #{NOISE_SIZE}.0;
 // The stored light's falloff (library.rs `LIGHT_K`).
@@ -240,12 +242,20 @@ fn ray_box(ro: vec3<f32>, rd: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>) -> ve
     return vec2<f32>(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
-// Where a point of the box is in the atlas.
+// Where a point of the box is in the atlas. The shape stands one of four ways round (library.rs
+// `turned`).
 fn atlas_uvw(vol: GpuVolume, p: vec3<f32>) -> vec3<f32> {
-    let uvw = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
+    let at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
+    let q = select(at, at.zyx, (vol.misc.w & 1u) != 0u);
+    let uvw = select(q, vec3<f32>(1.0 - q.x, q.y, 1.0 - q.z), (vol.misc.w & 2u) != 0u);
     let slot = f32(vol.misc.x);
     let corner = vec2<f32>(slot - COLUMNS * floor(slot / COLUMNS), floor(slot / COLUMNS));
-    return vec3<f32>((uvw.xy + corner) / COLUMNS, uvw.z);
+    return vec3<f32>((uvw.xy + corner) / vec2<f32>(COLUMNS, ROWS), uvw.z);
+}
+
+// The same place in the light's atlas, one slot deep for each way round.
+fn light_uvw(vol: GpuVolume, uvw: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(uvw.xy, (uvw.z + f32(vol.misc.w)) / TURNS);
 }
 
 // How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
@@ -470,7 +480,7 @@ fn fragment(in: VsOut) -> FragOut {
         let a = 1.0 - exp(-sigma * dens * ds);
         let w = transmittance * a;
         // Cloud towards the sun: stored for the smooth body, plus the neighbours'.
-        let stored = textureSampleLevel(light_atlas, smooth_sampler, uvw, 0.0).r;
+        let stored = textureSampleLevel(light_atlas, smooth_sampler, light_uvw(vol, uvw), 0.0).r;
         var tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
 #ifdef RELIEF
         // The billow in front of the sample.
