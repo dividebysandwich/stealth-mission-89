@@ -78,6 +78,8 @@ const MOST_TURN: DVec3 = DVec3::new(30.0, 12.0, 6.0);
 const PITCH_SHARE: f64 = 0.5;
 /// The most the response asked for runs ahead of the aircraft's (rad/s: roll, pitch, yaw).
 const MOST_AHEAD: Vec3 = Vec3::new(2.0, 0.2, 0.2);
+/// The step of the pitch rate (rad/s) the elevator is to follow at its full speed.
+const QUICK_STEP: f32 = 0.4;
 /// Seconds between looks at what the surfaces are worth.
 const LOOK_EVERY: f32 = 0.05;
 /// Below this effect (rad/s^2 per rad) a surface is not driven to its stops for what it can't do.
@@ -469,9 +471,13 @@ pub(super) fn step(
         let want = control_laws(a, controls, k, ae, &d, sticks, dt);
         // The response to them: pitch of the second order, roll and yaw with a short lag, as the
         // point-mass model's.
+        // In thin air no quicker than the elevator can follow: it moves far there, and would
+        // still be on its way back long after the stick is let go, the nose going on up.
+        let follow = (a.fdm.effect.x_axis.y.abs() * f.speeds.x) as f32;
+        let omega = (follow / QUICK_STEP).sqrt().clamp(1.5, modern::PITCH_OMEGA);
         let st = &mut a.modern;
-        st.q_dot += (modern::PITCH_OMEGA * modern::PITCH_OMEGA * (want.q - st.rates.y)
-            - 2.0 * modern::PITCH_ZETA * modern::PITCH_OMEGA * st.q_dot)
+        st.q_dot += (omega * omega * (want.q - st.rates.y)
+            - 2.0 * modern::PITCH_ZETA * omega * st.q_dot)
             * dt;
         st.q_dot = st.q_dot.clamp(-d.pitch_power, d.pitch_power);
         st.rates.y += st.q_dot * dt;

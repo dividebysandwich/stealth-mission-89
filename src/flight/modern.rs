@@ -1132,8 +1132,8 @@ pub(super) const HOLD_LATEST: f32 = 4.0;
 const HOLD_SETTLED: f32 = 0.02;
 const HOLD_GAIN: f32 = 0.5;
 /// Near level flight (flight path within `HOLD_STEEPEST`, rad) the stick released holds the
-/// path; from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
-/// g-command system's: a dive or a climb rounds out by itself. (Held at any angle, a dive went on
+/// path; in a dive, from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
+/// g-command system's: a dive rounds out by itself. (Held at any angle, a dive went on
 /// straight down as if on rails, ever faster.)
 const HOLD_STEEPEST: f32 = 0.26;
 const ONE_G_FROM: f32 = 0.52;
@@ -1349,8 +1349,9 @@ pub(super) fn control_laws(
     let n0 = neutral_load(gamma, roll);
     let v = speed.max(50.0);
     // Turn compensation: the body pitch rate of a level turn at this bank (nose held up in
-    // banks to 60 degrees, fading out towards 90); on a steep path that of 1 g.
-    let steep = smooth((gamma.abs() - HOLD_STEEPEST) / (ONE_G_FROM - HOLD_STEEPEST));
+    // banks to 60 degrees, fading out towards 90); in a steep dive that of 1 g. (Not in a climb:
+    // there 1 g is more than holds it, and the nose went on up by itself, over the top.)
+    let steep = smooth((-gamma - HOLD_STEEPEST) / (ONE_G_FROM - HOLD_STEEPEST));
     let n_free = n0 + (neutral_load(0.0, roll) - n0) * steep;
     let q_turn = (n_free - gamma.cos() * roll.cos()).max(0.0) * G / v;
     // Pilot: pitch rate, at most what gives the load factor limits.

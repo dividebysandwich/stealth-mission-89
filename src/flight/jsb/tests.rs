@@ -455,3 +455,44 @@ fn pulls() {
         }
     }
 }
+
+/// After a tap of the key at any height and speed the nose comes to rest soon, and the path stays
+/// where it is: it doesn't go on pulling up by itself.
+#[test]
+fn a_tap_ends_with_the_key() {
+    for (name, k) in kinds() {
+        for alt in [3000.0, 15000.0, 28000.0, 38000.0] {
+            for kts in [350.0, 500.0, 650.0] {
+                for tap in [0.15, 0.4, 1.0, 2.0] {
+                    let mut f = Flight::new(k.clone(), airborne(alt, kts, 100.0));
+                    f.a.auto_trim = true;
+                    f.c.throttle = Some(1.0);
+                    f.run(1.0);
+                    f.c.pitch = 1.0;
+                    f.run(tap);
+                    f.c.pitch = 0.0;
+                    let nose = |f: &Flight| f.a.euler().1.to_degrees();
+                    let path = |f: &Flight| {
+                        let v = f.a.modern.vel;
+                        (v.y / v.length()).asin().to_degrees()
+                    };
+                    let (off, mut most) = (nose(&f), -90.0f32);
+                    for _ in 0..80 {
+                        f.run(0.1);
+                        most = most.max(nose(&f));
+                    }
+                    let settled = path(&f);
+                    f.run(20.0);
+                    let what = format!("{name} at {alt} ft {kts} kt, {tap} s");
+                    println!(
+                        "{what}: let go at {off:.0}, to {most:.0}, path {settled:.0} then {:.0}",
+                        path(&f)
+                    );
+                    assert!(most - off < 15.0, "{what}: the nose ran on");
+                    // (High and slow it mushes at first, and climbs a little better with its speed back.)
+                    assert!(path(&f) < settled + 5.0, "{what}: it pulls up");
+                }
+            }
+        }
+    }
+}
