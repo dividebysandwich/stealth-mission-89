@@ -622,10 +622,20 @@ impl Sim {
         self.pl.lights.lock = t.lock_valid && (t.in_range || self.frame & 1 != 0);
     }
 
-    /// The Shrike is what the trigger fires (selected and aboard).
+    /// What the trigger fires (selected and aboard) is an anti-radiation missile whose seeker
+    /// chooses its radar (`shrike_radar`, `shrike_keys`): the Shrike, and in the A-6, which has
+    /// no display of the radars on the air, the HARM.
     pub(crate) fn shrike_selected(&self) -> bool {
         let (w, count) = self.selected_weapon();
-        w == SHRIKE_WEAPON && count > 0 && !self.pl.gun_selected
+        let seeker = w == SHRIKE_WEAPON || (w == HARM_WEAPON && self.pl.intruder);
+        seeker && count > 0 && !self.pl.gun_selected
+    }
+
+    /// The radar site the seeker of such a missile has in GND (the cockpit's radar warning
+    /// scope boxes it); None with another weapon or no radar.
+    pub fn seeker_radar(&self) -> Option<usize> {
+        let seeking = self.shrike_selected() && self.pl.hud_mode == HudMode::Gnd;
+        self.valid_gnd().filter(|&g| seeking && self.hostile_site(g))
     }
 
     /// Object `i` is a hostile radar site still standing.
@@ -637,17 +647,18 @@ impl Sim {
         })
     }
 
-    /// Range and bearing of object `i` if the Shrike's seeker can hear a radar there: within
-    /// its reach, in sight over the hills.
+    /// Range and bearing of object `i` if the selected missile's seeker can hear a radar
+    /// there: within its reach, in sight over the hills.
     fn shrike_hears(&self, i: usize) -> Option<(i32, i32)> {
-        let reach = 2.0 * crate::dlz::GROUND_LOCK * self.missile(SHRIKE_SPEC).lock_range as f64;
+        let lock = self.missile(self.selected_spec()).lock_range as f64;
+        let reach = 2.0 * crate::dlz::GROUND_LOCK * lock;
         let o = self.objects[i];
         let (r, b) = self.range_bearing(o.x, o.y);
         let own = (self.pl.p.mx, self.pl.p.my, self.pl.p.alt);
         ((r as f64) < reach && self.sight_from_ground(o.x, o.y, own)).then_some((r, b))
     }
 
-    /// The radars on the air the Shrike's seeker hears within 45 degrees of the nose: (range,
+    /// The radars on the air the selected missile's seeker hears within 45 degrees of the nose: (range,
     /// object), the nearest first.
     fn shrike_radars(&self) -> Vec<(i32, usize)> {
         let heading = self.pl.p.heading;
@@ -662,7 +673,7 @@ impl Sim {
         radars
     }
 
-    /// The target keys with the Shrike selected in GND choose among the radars its seeker
+    /// The target keys with such a missile selected (`shrike_selected`) in GND choose among the radars its seeker
     /// hears, not among everything on the ground: the nearest-target key the nearest one, the
     /// next-target key the next one farther out (after the farthest the nearest again). The
     /// choice is held (`shrike_radar`).
@@ -700,8 +711,8 @@ impl Sim {
         }
     }
 
-    /// The Shrike selected: its seeker picks the radar it goes for by itself (no target key
-    /// needed). A radar locked on purpose (the target keys, the targeting pod, a display)
+    /// Such a missile selected (`shrike_selected`): its seeker picks the radar it goes for by
+    /// itself (no target key needed). A radar locked on purpose (the target keys, the targeting pod, a display)
     /// within its reach it keeps; a point or other object locked on purpose gives way to the
     /// emitting radar nearest it (within `SHRIKE_SPOT_RADIUS`); with nothing locked, the lock
     /// out of reach, or no radar at the point, the nearest emitting radar within 45 degrees of

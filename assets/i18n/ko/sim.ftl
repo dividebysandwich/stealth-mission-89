@@ -31,6 +31,7 @@ sim-no-target-designated = 지정된 표적 없음
 sim-slam-channels-busy = 모든 SLAM-ER 채널 사용 중
 sim-alarm-loiter = ALARM 대기 중
 sim-alarm-dives = ALARM이 { $target }(으)로 급강하
+sim-arm-homing = { $weapon }이(가) { $target }(으)로 유도 중
 sim-alarm-no-radar = ALARM이 레이더를 찾지 못해 자폭했다
 sim-jsow-out-of-range = JSOW: 목표가 사거리 밖
 sim-jsow-too-close = JSOW: 목표가 너무 가까움

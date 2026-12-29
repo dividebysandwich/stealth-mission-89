@@ -32,6 +32,7 @@ sim-no-target-designated = L-ebda mira ddeżinjata
 sim-slam-channels-busy = Il-kanali kollha tas-SLAM-ER qed jintużaw
 sim-alarm-loiter = ALARM qed tistenna
 sim-alarm-dives = ALARM qed tiġġerra fuq { $target }
+sim-arm-homing = { $weapon } qed jimmira fuq { $target }
 sim-alarm-no-radar = ALARM ma sabet l-ebda radar u qerdet lilha nfisha
 sim-jsow-out-of-range = JSOW: il-mira barra l-firxa
 sim-jsow-too-close = JSOW: il-mira qrib wisq

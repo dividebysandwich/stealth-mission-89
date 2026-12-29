@@ -32,6 +32,7 @@ sim-no-target-designated = Nicio țintă desemnată
 sim-slam-channels-busy = Toate canalele SLAM-ER sunt ocupate
 sim-alarm-loiter = ALARM în așteptare
 sim-alarm-dives = ALARM plonjează asupra { $target }
+sim-arm-homing = { $weapon } se îndreaptă spre { $target }
 sim-alarm-no-radar = ALARM nu a găsit niciun radar și s-a autodistrus
 sim-jsow-out-of-range = JSOW: țintă în afara razei
 sim-jsow-too-close = JSOW: țintă prea aproape

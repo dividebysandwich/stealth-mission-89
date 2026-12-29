@@ -1068,8 +1068,9 @@ impl PanelParams<'_, '_> {
             c.clear(5);
             return;
         }
-        // The F-4E's Shrike: the radar its seeker has.
-        let locked = self.phantom_status.shrike.map(stealth_sim::EmitterSource::Site);
+        // The F-4E's Shrike, the A-6's Shrike or HARM: the radar its seeker has.
+        let radar = self.phantom_status.shrike.or(self.computer.radar);
+        let locked = radar.map(stealth_sim::EmitterSource::Site);
         let blink = crate::hud::blink(&self.time);
         crate::rwr::draw_rwr(c, &self.emitters.list, *self.rwr_mode, blink, locked);
     }

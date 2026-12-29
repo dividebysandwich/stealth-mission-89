@@ -32,6 +32,7 @@ sim-no-target-designated = Taikinys nenurodytas
 sim-slam-channels-busy = Visi SLAM-ER kanalai užimti
 sim-alarm-loiter = ALARM laukia
 sim-alarm-dives = ALARM smigia į { $target }
+sim-arm-homing = { $weapon } taikosi į { $target }
 sim-alarm-no-radar = ALARM nerado radaro ir susinaikino
 sim-jsow-out-of-range = JSOW: taikinys už nuotolio ribų
 sim-jsow-too-close = JSOW: taikinys per arti

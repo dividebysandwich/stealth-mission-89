@@ -32,6 +32,7 @@ sim-no-target-designated = Цель не назначена
 sim-slam-channels-busy = Все каналы SLAM-ER заняты
 sim-alarm-loiter = ALARM ожидает
 sim-alarm-dives = ALARM пикирует на { $target }
+sim-arm-homing = { $weapon } наводится на { $target }
 sim-alarm-no-radar = ALARM не нашла радар и самоуничтожилась
 sim-jsow-out-of-range = JSOW: цель вне досягаемости
 sim-jsow-too-close = JSOW: цель слишком близко

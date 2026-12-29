@@ -825,6 +825,9 @@ pub const DESIGNATE_EXACT_RADIUS: i32 = 1;
 /// The emitting radar this close to a point or object locked with the targeting pod (map
 /// units, about a kilometre) is the one the Shrike goes for.
 pub const SHRIKE_SPOT_RADIUS: i32 = 64;
+/// How far off its heading an anti-radiation missile fired with no radar to home on hears one
+/// (BAM, 22.5 degrees: the view the seekers keep their targets in).
+pub const ARM_SEEKER_VIEW: i32 = 0x1000;
 /// How far off its heading the Hellfire's seeker sees the spot (BAM, 45 degrees).
 pub const HELLFIRE_SEEKER: i32 = 0x2000;
 

@@ -754,7 +754,7 @@ fn gather(
     }
     // The Shrike's radar: heard by its seeker, not the F-4's radar (no track light).
     if cues.shrike {
-        s.shrike = combat.as_deref().and_then(|c| c.sim.targeting().ground);
+        s.shrike = combat.as_deref().and_then(|c| c.sim.seeker_radar());
         if let Some(z) = cues.launch_zone {
             s.in_range = z.zone_km.is_some_and(|(lo, hi)| (lo..=hi).contains(&z.range_km));
             s.shoot = z.shoot;

@@ -61,6 +61,39 @@ impl Sim {
         true
     }
 
+    /// The player's anti-radiation missile in slot `s` (under realistic guidance), fired with
+    /// no radar to home on (none locked, or one not on the air): its seeker goes on listening as it flies, and takes the
+    /// enemy radar on the air nearest its nose that it hears over the hills, within its
+    /// seeker's view (`ARM_SEEKER_VIEW`) and no farther than it could still fly.
+    fn seek_radar(&mut self, s: usize) {
+        let m = self.proj[s];
+        if m.drop > 0 {
+            return;
+        }
+        let Some(alt) = m.flight.map(|f| f.alt / ROUND_FINE) else { return };
+        let reach = self.missile(m.spec).lock_range as i32 * 64;
+        let found = (0..self.ground_units)
+            .filter(|&i| self.enemy_radar(i) && !self.site_silent(i))
+            .filter_map(|i| {
+                let o = self.objects[i];
+                let (r, _, off) = seeker_geometry(&m, o.x, o.y);
+                (off <= ARM_SEEKER_VIEW && r < reach).then_some((off, r, i))
+            })
+            .filter(|&(_, _, i)| {
+                let o = self.objects[i];
+                self.sight_from_ground(o.x, o.y, (m.x, m.y, alt))
+            })
+            .min();
+        let Some((_, _, i)) = found else { return };
+        let o = self.objects[i];
+        let pm = &mut self.proj[s];
+        pm.target = i as i32;
+        (pm.tgt_x, pm.tgt_y) = (o.x, o.y);
+        let weapon = self.missile(m.spec).name.clone();
+        let place = self.place_name(i);
+        self.msg(text!("sim-arm-homing", weapon = weapon, target = place));
+    }
+
     /// The Hellfire in slot `s` takes the targeting pod's spot as its target: the object at it
     /// (within `HELLFIRE_SPOT_RADIUS`), else the plain ground there (scratch object 0). Kept
     /// while the pod sees no ground or the pilot has no line of sight to it.
@@ -443,6 +476,10 @@ impl Sim {
             {
                 self.proj[s].speed += 1;
                 aim = self.proj[s].heading;
+            }
+            // (With the classic guidance it flies on straight, as it always did.)
+            if guided && cls == 4 && self.proj[s].target == -1 {
+                self.seek_radar(s);
             }
             let t = self.proj[s].target;
             if spec == HELLFIRE_SPEC {
