@@ -6,12 +6,13 @@
 
 use super::cloud_cover::{CloudCover, LEAST_SIZE};
 use super::extract::{
-    Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, Offscreen,
+    Clouds, DrawList, Effect, EffectItem, EguiView, GlassItem, Item, LitItem, ON_TOP, OWN_COLOURS,
+    Offscreen,
 };
 use crate::palette_material::{
     FLAG_BACKGROUND, FLAG_CLOUD_SOFT, FLAG_DECK_THIN, FLAG_GLOW, FLAG_OCEAN, FLAG_WATER, FX_BURST,
-    FX_CITY, FX_CLOUD_SHADOWS, FX_DETAIL, FX_GLASS, FX_MIST, FX_MODERN, FX_OCEAN, FX_RETRO,
-    FX_SAND, FX_SKY, FX_STARS, FX_STRATUS, FX_WATER, SKY_VARIANTS, WORD_PER_VERTEX, WORD_WINDOWS,
+    FX_CITY, FX_CLOUD_SHADOWS, FX_DETAIL, FX_GLASS, FX_MIST, FX_MODERN, FX_OCEAN, FX_SAND, FX_SKY,
+    FX_STARS, FX_STRATUS, FX_WATER, SKY_VARIANTS, WORD_PER_VERTEX, WORD_WINDOWS,
 };
 use bevy::asset::AssetId;
 use bevy::camera::primitives::Aabb;
@@ -149,7 +150,7 @@ enum Kind {
 const FX_LIT: u32 = 1 << 31;
 
 /// The effects a palette program is compiled with or without, as the shader names them.
-const FEATURES: [(u32, &str); 15] = [
+const FEATURES: [(u32, &str); 14] = [
     (FX_MODERN, "MODERN"),
     (FX_LIT, "LIT"),
     (FX_MIST, "MIST"),
@@ -157,7 +158,6 @@ const FEATURES: [(u32, &str); 15] = [
     (FX_BURST, "BURST"),
     (FX_SKY, "SKY_FX"),
     (FX_SAND, "SAND"),
-    (FX_RETRO, "RETRO"),
     (FX_STARS, "STARS"),
     (FX_STRATUS, "STRATUS"),
     (FX_DETAIL, "DETAIL"),
@@ -182,7 +182,7 @@ impl Kind {
 
     /// Those of the effects `fx` that make a difference to it.
     fn features(self, fx: u32) -> u32 {
-        let all = FX_MODERN | FX_MIST | FX_CLOUD_SHADOWS | FX_BURST | FX_RETRO;
+        let all = FX_MODERN | FX_MIST | FX_CLOUD_SHADOWS | FX_BURST;
         let ground = all | FX_LIT | FX_DETAIL;
         fx & match self {
             Kind::Object => ground | FX_GLASS | FX_WATER | FX_OCEAN | FX_CITY,
@@ -510,6 +510,8 @@ pub struct Renderer {
     cloud_cover: CloudCover,
     /// The goggles' tube's optics over the eyes' images (goggles.rs).
     goggles: super::goggles::GogglesPass,
+    /// The VGA colours over the eyes' images (vga.rs).
+    vga: super::vga::VgaPass,
     /// The big explosions: programs by detail (None: it doesn't compile), their uniform block,
     /// noise and target.
     blast_programs: HashMap<BlastLevel, Option<Program>>,
@@ -806,6 +808,7 @@ impl Renderer {
         let cloud_composite = compile(&gl, CLOUDS_SHADER, "#define COMPOSITE")?;
         let cloud_cover = CloudCover::new(&gl)?;
         let goggles = super::goggles::GogglesPass::new(&gl)?;
+        let vga = super::vga::VgaPass::new(&gl)?;
         // SAFETY: the context is current.
         let (cloud_buffers, cloud_vao) =
             unsafe { ([gl.create_buffer()?, gl.create_buffer()?], gl.create_vertex_array()?) };
@@ -837,6 +840,7 @@ impl Renderer {
             cloud_target: None,
             cloud_composite,
             goggles,
+            vga,
             blast_programs: HashMap::new(),
             blast_buffer,
             blast_noise: None,
@@ -1374,6 +1378,11 @@ impl Renderer {
                 self.gl.draw_arrays(glow::TRIANGLES, 0, 3);
             }
         }
+        // The HUD and the signs take the eye images' alpha away where they draw, for the VGA
+        // colours' pass to leave them theirs (vga.glsl `OWN`; it sets the alpha back to 1). Not
+        // with the goggles' tube, whose pass comes first and reads the alpha as nearness: there
+        // they are in the 256 colours, a quarter of them the tube's greens.
+        let own_colours = !list.vga.is_empty() && !list.tube;
         let mut blended: Vec<&LitItem> =
             list.lit.iter().filter(|i| i.blend && i.flags & ON_TOP == 0).collect();
         blended.sort_by(|a, b| {
@@ -1384,16 +1393,11 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func_separate(
-                    glow::SRC_ALPHA,
-                    glow::ONE_MINUS_SRC_ALPHA,
-                    glow::ZERO,
-                    glow::ONE,
-                );
                 self.gl.depth_mask(false);
             }
             self.use_program(&self.lit);
             for item in blended {
+                self.blend(own_colours && item.flags & OWN_COLOURS != 0);
                 self.draw_lit(item);
                 stats.draws += 1;
             }
@@ -1403,15 +1407,10 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe {
                 self.gl.enable(glow::BLEND);
-                self.gl.blend_func_separate(
-                    glow::SRC_ALPHA,
-                    glow::ONE_MINUS_SRC_ALPHA,
-                    glow::ZERO,
-                    glow::ONE,
-                );
                 self.gl.depth_mask(false);
                 self.gl.disable(glow::CULL_FACE);
             }
+            self.blend(own_colours);
             self.use_program(&self.glass);
             for item in &list.glass {
                 self.draw_glass(item);
@@ -1460,6 +1459,11 @@ impl Renderer {
         {
             warn!("glvr: the goggles' optics: {e}");
         }
+        if !list.vga.is_empty()
+            && let Err(e) = self.vga.run(&self.gl, self.multiview, texture, size, &list.vga, srgb)
+        {
+            warn!("glvr: the VGA colours: {e}");
+        }
         let gl = &self.gl;
         // SAFETY: the context is current.
         unsafe {
@@ -1472,6 +1476,21 @@ impl Renderer {
         stats.gpu_ms = gpu_ms;
         self.stats = stats;
         Ok(())
+    }
+
+    /// What is drawn blended over the eyes' images: their alpha kept, or with `mark` its share
+    /// taken away (vga.glsl `OWN`).
+    fn blend(&self, mark: bool) {
+        let kept = if mark { glow::ONE_MINUS_SRC_ALPHA } else { glow::ONE };
+        // SAFETY: the context is current.
+        unsafe {
+            self.gl.blend_func_separate(
+                glow::SRC_ALPHA,
+                glow::ONE_MINUS_SRC_ALPHA,
+                glow::ZERO,
+                kept,
+            );
+        }
     }
 
     /// Clears the framebuffer bound to `colour` and the far depth, with the state the world's

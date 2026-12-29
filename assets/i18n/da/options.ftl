@@ -286,7 +286,7 @@ effect-night-sky = Nattehimmel
         Af og til stjerneskud, de lave stjerner over horisonten blinker
         Nordlyset over Nordkap
 effect-vga = VGA-farver
-    .facts = 1989-udseendet med moderne skygning: 64 trin pr. farvekanal som på et VGA-kort, med dithering
+    .facts = 1989-udseendet med moderne skygning: 256 farver ad gangen som på et VGA-kort, i flade trin i stedet for bløde overgange
 effect-scanlines = Rasterlinjer
     .facts = En CRT-skærms rasterlinjer (ikke i VR)
 

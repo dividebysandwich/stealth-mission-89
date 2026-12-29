@@ -207,14 +207,6 @@ void main() {
         }
         rgb = vec3(grey);
     }
-    // VGA colours (palette.glsl `retro`).
-    if (g.retro.x > 0.0) {
-        uvec2 p = uvec2(gl_FragCoord.xy) & 3u;
-        float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-        vec3 s = pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
-        vec3 q = floor(s * 63.0 + (m[p.y * 4u + p.x] + 0.5) / 16.0) / 63.0;
-        rgb = pow(min(q, vec3(1.0)), vec3(2.2));
-    }
     // An opaque surface's alpha is 1 (the eyes' image's alpha must stay 1: the compositor shows
     // black through less; an alpha-masked legend's texture has its edges' in it). Through the
     // goggles' tube its nearness goes in the alpha (1 - the share of the largest blur circle):

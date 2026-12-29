@@ -235,6 +235,7 @@ fn enter(
             }),
             bevy::render::camera::MipBias(crate::camera::DESKTOP_MIP_BIAS),
             crate::water_ssr::WaterMirror,
+            crate::vga::VgaPicture,
             WorldAnchor,
             WorldPos::default(),
             Transform::default(),

@@ -472,7 +472,8 @@ fn place_panel(
         *tf = place(0.005);
         v.set_if_neq(Visibility::Inherited);
         if let Some(mut m) = materials.get_mut(&m.0) {
-            m.base.base_color = Color::WHITE.with_alpha(a);
+            // (Never quite opaque: cockpit3d/hud_glass.rs `Mark::Colours`, hud_glass.wgsl `ink`.)
+            m.base.base_color = Color::WHITE.with_alpha(a.min(0.985));
         }
     }
     for (mut tf, mut v, m) in backs.iter_mut() {

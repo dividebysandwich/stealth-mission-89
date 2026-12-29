@@ -286,7 +286,7 @@ effect-night-sky = Noćno nebo
         S vremena na vrijeme zvijezde padalice, niske zvijezde nad obzorom trepere
         Polarna svjetlost nad Nordkappom
 effect-vga = VGA boje
-    .facts = Izgled iz 1989. s modernim sjenčanjem: 64 razine po kanalu boje, kao kod VGA kartice, s ditheringom
+    .facts = Izgled iz 1989. s modernim sjenčanjem: 256 boja odjednom, kao kod VGA kartice, u ravnim stupnjevima umjesto mekih prijelaza
 effect-scanlines = Linije skeniranja
     .facts = Linije skeniranja CRT monitora (ne u VR-u)
 

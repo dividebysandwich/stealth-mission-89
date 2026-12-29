@@ -276,6 +276,7 @@ pub fn follow(
             .spawn((
                 UnitCamera,
                 OffscreenCamera,
+                crate::vga::VgaPicture,
                 Camera3d::default(),
                 Camera {
                     order: -3,

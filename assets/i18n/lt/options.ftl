@@ -286,7 +286,7 @@ effect-night-sky = Naktinis dangus
         Retkarčiais krintančios žvaigždės, žemos žvaigždės virš horizonto mirga
         Šiaurės pašvaistė virš Nordkapo
 effect-vga = VGA spalvos
-    .facts = 1989 m. išvaizda su šiuolaikiniu šešėliavimu: 64 pakopos vienam spalvų kanalui kaip VGA plokštėje, su dithering
+    .facts = 1989 m. išvaizda su šiuolaikiniu šešėliavimu: 256 spalvos vienu metu kaip VGA plokštėje, lygiomis pakopomis vietoj švelnių perėjimų
 effect-scanlines = Skenavimo linijos
     .facts = CRT monitoriaus skenavimo linijos (ne VR)
 

@@ -286,7 +286,7 @@ effect-night-sky = Céu noturno
         De vez em quando estrelas cadentes, as estrelas baixas no horizonte cintilam
         A aurora boreal sobre o Cabo Norte
 effect-vga = Cores VGA
-    .facts = O visual de 1989 com sombreamento moderno: 64 níveis por canal de cor, como numa placa VGA, com dithering
+    .facts = O visual de 1989 com sombreamento moderno: 256 cores por vez, como numa placa VGA, em tons chapados em vez de degradês suaves
 effect-scanlines = Linhas de varredura
     .facts = As linhas de varredura de um monitor CRT (não em VR)
 

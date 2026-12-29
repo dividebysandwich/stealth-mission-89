@@ -286,7 +286,7 @@ effect-night-sky = Öötaevas
         Aeg-ajalt langevad tähed, horisondi kohal madalad tähed vilguvad
         Virmalised Nordkapi kohal
 effect-vga = VGA värvid
-    .facts = 1989. aasta ilme kaasaegse varjutusega: 64 astet värvikanali kohta nagu VGA-kaardil, ditheringuga
+    .facts = 1989. aasta ilme kaasaegse varjutusega: korraga 256 värvi nagu VGA-kaardil, sujuvate üleminekute asemel ühtlased astmed
 effect-scanlines = Skaneerimisjooned
     .facts = CRT-monitori skaneerimisjooned (mitte VR-is)
 

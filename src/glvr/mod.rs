@@ -13,7 +13,9 @@ mod extract;
 mod foveation;
 mod goggles;
 mod headset;
+mod post;
 mod render;
+mod vga;
 
 use bevy::app::AppExit;
 use bevy::asset::{AssetEvent, AssetId};

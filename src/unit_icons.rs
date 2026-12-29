@@ -26,6 +26,7 @@ use crate::canvas::Canvas;
 use crate::combat::{Combat, unit_position};
 use crate::font::{Align, stroke_text_at, stroke_width};
 use crate::settings::Settings;
+use crate::signs::SignMaterial;
 use crate::world::{FloatingOrigin, WU, wu_to_bevy};
 
 /// How far off (m) an icon shows: aircraft, helicopters and drones, vehicles, ships.
@@ -128,7 +129,7 @@ struct Key {
 
 #[derive(Clone)]
 struct Sign {
-    material: Handle<StandardMaterial>,
+    material: Handle<SignMaterial>,
     aspect: f32,
     used: f32,
 }
@@ -289,17 +290,12 @@ fn icons(
     origin: Res<FloatingOrigin>,
     eye: Query<(&GlobalTransform, &Camera, &Projection), (With<EyeCamera>, Without<IconSlot>)>,
     mut q: Query<
-        (
-            &mut Transform,
-            &mut GlobalTransform,
-            &mut Visibility,
-            &mut MeshMaterial3d<StandardMaterial>,
-        ),
+        (&mut Transform, &mut GlobalTransform, &mut Visibility, &mut MeshMaterial3d<SignMaterial>),
         With<IconSlot>,
     >,
     mut state: Local<Signs>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<SignMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     let s = &mut *state;
@@ -376,14 +372,7 @@ fn icons(
             if drawn < DRAWN_A_FRAME {
                 drawn += 1;
                 let (image, aspect) = picture(&key);
-                let material = materials.add(StandardMaterial {
-                    base_color_texture: Some(images.add(image)),
-                    unlit: true,
-                    fog_enabled: false,
-                    alpha_mode: AlphaMode::Blend,
-                    cull_mode: None,
-                    ..default()
-                });
+                let material = materials.add(crate::signs::material(images.add(image), &settings));
                 s.signs.insert(key.clone(), Sign { material, aspect, used: now });
             } else if let Some(last) = s.last.get(&m.who).filter(|k| s.signs.contains_key(k)) {
                 key = last.clone();

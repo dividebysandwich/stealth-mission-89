@@ -334,7 +334,7 @@ effect-night-sky = Night sky
         The northern lights over the North Cape
 effect-vga = VGA colours
     .facts =
-        The 1989 look with modern shading: 64 steps a colour channel, as a VGA card's, dithered
+        The 1989 look with modern shading: 256 colours at a time, as on a VGA card, in flat steps instead of soft gradients
 effect-scanlines = Scanlines
     .facts =
         A CRT monitor's scanlines (not in VR)

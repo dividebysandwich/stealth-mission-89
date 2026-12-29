@@ -286,7 +286,7 @@ effect-night-sky = Spéir na hoíche
         Anois is arís réaltaí scuaine, croithníonn na réaltaí ísle ar bharr na spéire
         Na soilse thuaidh thar Nordkap
 effect-vga = Dathanna VGA
-    .facts = Cuma 1989 le scáthú nua-aimseartha: 64 chéim in aghaidh an chainéil datha, mar a bheadh ar chárta VGA, le dithering
+    .facts = Cuma 1989 le scáthú nua-aimseartha: 256 dath ag an am céanna, mar a bheadh ar chárta VGA, ina gcéimeanna cothroma in ionad grádán bog
 effect-scanlines = Línte scanta
     .facts = Línte scanta monatóra CRT (ní i VR)
 

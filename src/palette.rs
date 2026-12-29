@@ -670,7 +670,7 @@ fn update_globals(
     let sh = &weather.shadows;
     (g.shadow_grid, g.shadow_far) = (sh.grid, sh.far);
     (g.shadow_cells, g.shadow_clouds) = (sh.cells, sh.clouds);
-    g.retro = retro(&settings);
+    g.retro = view_retro(&settings);
     let period = crate::palette_material::DETAIL_PERIOD;
     g.ground_detail = Vec4::new(
         crate::palette_material::ground_detail(&settings) as u32 as f32,
@@ -781,12 +781,22 @@ fn shadow_cascades(g: &mut Globals, lights: &ShadowLights, cameras: &WorldCamera
     g.shadow_light = transform.back().extend(0.0);
 }
 
-/// `Globals::retro` (and the cockpit's `CockpitShading::retro`): VGA colours, scanlines (on the
-/// desktop only; the pixelize pass draws them instead while it is on, after its blocks).
+/// `Globals::retro` of the pictures shown in the interface: VGA colours, scanlines (the pixelize
+/// pass draws them instead while it is on, after its blocks). On the desktop only: a headset has
+/// no scanlines, and the interface's panels in its view have the VGA colours' pass.
 pub fn retro(settings: &Settings) -> Vec4 {
+    if settings.vr {
+        return Vec4::ZERO;
+    }
     let e = &settings.effects;
-    let scanlines = e.scanlines && !settings.vr && !pixelized(settings);
+    let scanlines = e.scanlines && !pixelized(settings);
     Vec4::new(e.vga as u32 as f32, scanlines as u32 as f32, 0.0, 0.0)
+}
+
+/// The main view's `retro` (and the cockpit's, `CockpitShading::retro`): neither with the VGA
+/// colours, whose pass draws both (vga.rs).
+pub fn view_retro(settings: &Settings) -> Vec4 {
+    if settings.effects.vga { Vec4::ZERO } else { retro(settings) }
 }
 
 /// The pixelize look is on and leaves this part of the cockpit view sharp.

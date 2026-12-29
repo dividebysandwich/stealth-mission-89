@@ -284,7 +284,7 @@ effect-night-sky = 夜空
         偶尔有流星，地平线附近的低空星星闪烁
         北角上空的极光
 effect-vga = VGA 色彩
-    .facts = 以现代着色重现 1989 年的外观：与 VGA 卡一样，每个色彩通道 64 级，带抖动
+    .facts = 以现代着色重现 1989 年的外观：与 VGA 卡一样同时显示 256 种颜色，以平整的色阶代替柔和的渐变
 effect-scanlines = 扫描线
     .facts = CRT 显示器的扫描线（VR 中不适用）
 

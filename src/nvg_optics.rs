@@ -92,7 +92,8 @@ impl Plugin for NvgOpticsPlugin {
     }
 }
 
-/// The goggles' pass (after the water's; Pixelize comes after it, pixelize.rs).
+/// The goggles' pass (after the water's; the VGA colours and Pixelize come after it, vga.rs,
+/// pixelize.rs).
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OpticsPass;
 

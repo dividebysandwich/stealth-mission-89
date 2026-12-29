@@ -286,7 +286,7 @@ effect-night-sky = Éjszakai égbolt
         Néha hullócsillagok, a horizont fölötti alacsony csillagok pislákolnak
         A sarki fény az Északi-fok fölött
 effect-vga = VGA-színek
-    .facts = Az 1989-es megjelenés modern árnyalással: színcsatornánként 64 fokozat, mint egy VGA-kártyánál, ditheringgel
+    .facts = Az 1989-es megjelenés modern árnyalással: egyszerre 256 szín, mint egy VGA-kártyánál, lágy átmenetek helyett egyszínű lépcsőkben
 effect-scanlines = Pásztázó sorok
     .facts = Egy CRT monitor pásztázó sorai (VR-ban nem)
 

@@ -550,6 +550,7 @@ fn setup_cameras(
             Tonemapping::None,
             bevy::render::camera::MipBias(crate::camera::VR_MIP_BIAS),
             bevy_fast_clouds::CloudCamera,
+            crate::vga::VgaPicture,
         ));
         if crate::camera::no_indirect(true) {
             commands.entity(e).insert(bevy::render::view::NoIndirectDrawing);

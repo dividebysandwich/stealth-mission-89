@@ -6,8 +6,8 @@
 //! water's alpha (`Globals::reflections` zw: the main view's size, 0 when off), and this pass,
 //! after the main passes and before the tonemapping, marches each such pixel's mirrored ray
 //! across the depth buffer and mixes in what it meets. It sets the water's alpha back to 1, and
-//! every other pixel's too, except under Pixelize, whose pass comes after this one
-//! (pixelize.rs) and reads the alpha of the parts kept sharp.
+//! every other pixel's too, except under Pixelize or in VGA colours, whose passes come after
+//! this one (pixelize.rs, vga.rs) and read the alpha of the parts they leave as they are.
 
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
@@ -217,13 +217,16 @@ fn mirror(
         &ExtractedView,
         &ViewMirror,
         Has<crate::pixelize::Pixelize>,
+        Has<crate::vga::VgaPicture>,
     )>,
     pipeline: Res<MirrorPipeline>,
     cache: Res<PipelineCache>,
     frame: Res<MirrorFrame>,
+    vga: Res<crate::vga::VgaFrame>,
     mut ctx: RenderContext,
 ) {
-    let (target, depth, extracted, m, pixelized) = view.into_inner();
+    let (target, depth, extracted, m, pixelized, vga_picture) = view.into_inner();
+    let keep_alpha = pixelized || vga_picture && !vga.colours.is_empty();
     if !frame.on {
         return;
     }
@@ -246,7 +249,7 @@ fn mirror(
         clip_from_eye: clip_from_eye.as_mat4(),
         eye_from_clip: clip_from_eye.inverse().as_mat4(),
         eye: eye.extend(extracted.clip_from_view.w_axis.z),
-        forward: extracted.world_from_view.forward().extend(if pixelized { 1.0 } else { 0.0 }),
+        forward: extracted.world_from_view.forward().extend(if keep_alpha { 1.0 } else { 0.0 }),
         ripple: Vec4::new(frame.origin.x, frame.origin.y, frame.time, size.x),
         size: size.extend(extracted.clip_from_view.y_axis.y).extend(frame.sea),
     };

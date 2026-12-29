@@ -290,7 +290,7 @@ effect-night-sky = Ciel nocturne
         Les aurores boréales au-dessus du Cap Nord
 effect-vga = Couleurs VGA
     .facts =
-        Le look de 1989 avec l'ombrage moderne : 64 niveaux par canal de couleur, comme une carte VGA, tramés
+        Le look de 1989 avec l'ombrage moderne : 256 couleurs à la fois, comme sur une carte VGA, en aplats au lieu de dégradés doux
 effect-scanlines = Lignes de balayage
     .facts =
         Les lignes de balayage d'un moniteur cathodique (pas en VR)

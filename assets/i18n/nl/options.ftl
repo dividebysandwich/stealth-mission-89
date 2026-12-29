@@ -286,7 +286,7 @@ effect-night-sky = Nachtelijke hemel
         Af en toe vallende sterren, de lage sterren boven de horizon fonkelen
         Het noorderlicht boven de Noordkaap
 effect-vga = VGA-kleuren
-    .facts = Het uiterlijk van 1989 met moderne schaduwing: 64 niveaus per kleurkanaal, als van een VGA-kaart, met dithering
+    .facts = Het uiterlijk van 1989 met moderne schaduwing: 256 kleuren tegelijk, als op een VGA-kaart, in vlakke stappen in plaats van zachte verlopen
 effect-scanlines = Scanlines
     .facts = De scanlines van een CRT-monitor (niet in VR)
 

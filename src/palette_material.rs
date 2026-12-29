@@ -552,8 +552,8 @@ pub struct Globals {
     /// Night sky extras (`Effects::night_sky`): aurora strength (x), shooting stars (y),
     /// twinkling near the horizon (z); specks on the desert theaters' ground gradient (w).
     pub sky_fx: Vec4,
-    /// Retro output: VGA colours (x), scanlines (y; never in VR) (`Effects::vga`,
-    /// `Effects::scanlines`).
+    /// Retro output (never in VR): VGA colours (x), scanlines (y), where no pass draws them
+    /// (`palette::view_retro`).
     pub retro: Vec4,
     /// The cloud shadow grid's squares (up to four cloud numbers each) and the cloud discs.
     pub shadow_cells: [Vec4; crate::weather::SHADOW_GRID * crate::weather::SHADOW_GRID],

@@ -1272,14 +1272,6 @@ float bayer4(uvec2 p) {
     return (m[(p.y & 3u) * 4u + (p.x & 3u)] + 0.5) / 16.0;
 }
 
-// palette.wgsl `retro`: VGA colours (the headset has no scanlines).
-vec3 retro(vec3 rgb, vec2 frag) {
-    if (!RETRO || g.retro.x <= 0.0) { return rgb; }
-    vec3 s = pow(max(rgb, vec3(0.0)), vec3(1.0 / 2.2));
-    vec3 q = floor(s * 63.0 + bayer4(uvec2(frag))) / 63.0;
-    return pow(min(q, vec3(1.0)), vec3(2.2));
-}
-
 // Inside a cloud everything but the cockpit fades into it; an overcast turns the day greyer.
 vec3 whiteout(vec3 rgb, float dist) {
     float gloom = g.weather.w;
@@ -2446,10 +2438,10 @@ void main() {
     vec4 c = shade_fragment(face, sky_px, foot, gdx, gdy);
     // A glowing lamp: premultiplied by its falloff, alpha 0, added to what is behind it.
     if (c.a < 0.0) {
-        o_colour = vec4(retro(nvg(c.rgb), gl_FragCoord.xy) * -c.a, 0.0);
+        o_colour = vec4(nvg(c.rgb) * -c.a, 0.0);
         return;
     }
     vec3 glare = sun_glare(v_world - eye_pos());
-    o_colour = vec4(retro(nvg(c.rgb + glare * c.a), gl_FragCoord.xy), c.a);
+    o_colour = vec4(nvg(c.rgb + glare * c.a), c.a);
 }
 #endif

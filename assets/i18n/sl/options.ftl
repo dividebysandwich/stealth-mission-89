@@ -286,7 +286,7 @@ effect-night-sky = Nočno nebo
         Občasno zvezdne utrinke, nizke zvezde nad obzorjem utripajo
         Severni sij nad Nordkappom
 effect-vga = Barve VGA
-    .facts = Videz iz leta 1989 s sodobnim senčenjem: 64 stopenj na barvni kanal kot pri kartici VGA, z ditheringom
+    .facts = Videz iz leta 1989 s sodobnim senčenjem: 256 barv hkrati kot pri kartici VGA, v ravnih stopnjah namesto mehkih prehodov
 effect-scanlines = Vrstice skeniranja
     .facts = Vrstice monitorja CRT (ne v VR)
 

@@ -286,7 +286,7 @@ effect-night-sky = Nocne niebo
         Od czasu do czasu spadające gwiazdy, gwiazdy nisko nad horyzontem migoczą
         Zorza polarna nad Przylądkiem Północnym
 effect-vga = Kolory VGA
-    .facts = Wygląd z 1989 roku z nowoczesnym cieniowaniem: 64 stopnie na kanał koloru, jak w karcie VGA, z ditheringiem
+    .facts = Wygląd z 1989 roku z nowoczesnym cieniowaniem: 256 kolorów naraz, jak na karcie VGA, płaskimi stopniami zamiast łagodnych przejść
 effect-scanlines = Linie skanowania
     .facts = Linie skanowania monitora CRT (nie w VR)
 

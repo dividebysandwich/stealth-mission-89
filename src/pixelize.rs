@@ -2,10 +2,11 @@
 //! big square pixels, as on an MS-DOS PC (shader: assets/shaders/pixelize.wgsl).
 //!
 //! A fullscreen pass on the eye camera (the menus' scene camera too), after the cockpit, the
-//! terrain, the aircraft and the sky are drawn, after the water's reflections and the goggles'
-//! optics, and before Bevy's UI pass: the interface (the menus, the tooltips) is drawn over it,
-//! sharp. The pass keeps one pixel of each square block of the picture, so edges stay hard: the
-//! anti-aliasing is switched off while it is on (`palette::apply_msaa`).
+//! terrain, the aircraft and the sky are drawn, after the water's reflections, the goggles'
+//! optics and the VGA colours, and before Bevy's UI pass: the interface (the menus, the
+//! tooltips) is drawn over it, sharp. The pass keeps one pixel of each square block of the
+//! picture, so edges stay hard: the anti-aliasing is switched off while it is on
+//! (`palette::apply_msaa`).
 
 use bevy::core_pipeline::fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin};
 use bevy::core_pipeline::schedule::Core3dSystems;
@@ -48,16 +49,17 @@ impl FullscreenMaterial for Pixelize {
         "shaders/pixelize.wgsl".into()
     }
 
-    /// After the water's and the goggles' passes (water_ssr.rs, nvg_optics.rs), which switch
-    /// the view's picture too (`post_process_write`). Unordered, two such passes may run in
-    /// either order on the CPU while their GPU work goes in the schedule's: one then draws from
-    /// the last frame's picture, and the window shows the same picture for seconds while the
-    /// game runs on.
+    /// After the water's, the goggles' and the VGA colours' passes (water_ssr.rs, nvg_optics.rs,
+    /// vga.rs), which switch the view's picture too (`post_process_write`). Unordered, two such
+    /// passes may run in either order on the CPU while their GPU work goes in the schedule's:
+    /// one then draws from the last frame's picture, and the window shows the same picture for
+    /// seconds while the game runs on.
     fn schedule_configs(system: ScheduleConfigs<BoxedSystem>) -> ScheduleConfigs<BoxedSystem> {
         system
             .in_set(Core3dSystems::PostProcess)
             .after(crate::water_ssr::MirrorPass)
             .after(crate::nvg_optics::OpticsPass)
+            .after(crate::vga::VgaPass)
             .before(tonemapping)
     }
 }
