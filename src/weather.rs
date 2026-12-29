@@ -1799,6 +1799,17 @@ fn rain(
     }
 }
 
+/// Roll and pitch rates (rad/s) of turbulence's buffeting: the wings rocked a couple of degrees
+/// at the worst, the nose barely (the gusts the flight models fly through already bump it, and
+/// more on top doubled the load of every bump).
+pub fn buffet(t: f32, s: f32, turb: f32) -> (f32, f32) {
+    let strength = turb.min(1.2);
+    let wave = |a: f32, b: f32, c: f32| {
+        (t * a + s).sin() * 0.6 + (t * b + 2.0 * s).sin() * 0.3 + (t * c + 3.0 * s).sin() * 0.1
+    };
+    (0.1 * strength * wave(1.7, 4.3, 11.0), 0.03 * strength * wave(2.3, 5.9, 13.0))
+}
+
 /// Turbulence's buffeting of the player's attitude (on top of the gusts the flight models fly
 /// through, `crate::wind`): strongest inside storm cells.
 fn turbulence(
@@ -1809,15 +1820,9 @@ fn turbulence(
     if state.turb < 0.02 {
         return;
     }
-    let strength = state.turb.min(1.2);
-    let t = time.elapsed_secs();
     let dt = time.delta_secs();
-    let s = (state.weather.seed % 97) as f32;
-    let wave = |a: f32, b: f32, c: f32| {
-        (t * a + s).sin() * 0.6 + (t * b + 2.0 * s).sin() * 0.3 + (t * c + 3.0 * s).sin() * 0.1
-    };
-    let roll = 0.3 * strength * wave(1.7, 4.3, 11.0) * dt;
-    let pitch = 0.12 * strength * wave(2.3, 5.9, 13.0) * dt;
+    let (roll, pitch) = buffet(time.elapsed_secs(), (state.weather.seed % 97) as f32, state.turb);
+    let (roll, pitch) = (roll * dt, pitch * dt);
     for mut a in &mut q {
         if a.on_ground || a.ended.is_some() {
             continue;
