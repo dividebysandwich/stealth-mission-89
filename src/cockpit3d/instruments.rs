@@ -672,45 +672,41 @@ pub fn without_heading(orientation: Quat) -> Quat {
 /// Feet a second in a knot.
 const KNOT_FT_S: f32 = 1.6878;
 
-/// The faces' picture: as loaded (`source`), and as drawn: the colour with its mipmaps (`base`)
-/// and what glows of it (`glow`, the colour times its alpha), made once it has loaded.
+/// The faces' picture while it loads, None once [`prepare_texture`] has made theirs of it.
 #[derive(Resource)]
-pub struct InstrumentTexture {
-    source: Option<Handle<Image>>,
-    pub base: Handle<Image>,
-    pub glow: Handle<Image>,
-}
+pub struct InstrumentTexture(Option<Handle<Image>>);
 
 impl InstrumentTexture {
-    pub fn load(server: &AssetServer, images: &mut Assets<Image>) -> Self {
-        let blank = |images: &mut Assets<Image>| {
-            images.add(Image::new_fill(
-                bevy::render::render_resource::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                bevy::render::render_resource::TextureDimension::D2,
-                &[0, 0, 0, 255],
-                TextureFormat::Rgba8UnormSrgb,
-                bevy::asset::RenderAssetUsages::default(),
-            ))
-        };
-        Self { source: Some(server.load(TEXTURE)), base: blank(images), glow: blank(images) }
+    pub fn load(server: &AssetServer) -> Self {
+        Self(Some(server.load(TEXTURE)))
     }
 }
 
-/// Once the faces' picture has loaded: its mipmapped colour and glow.
+/// What the faces show until their picture has loaded.
+pub fn blank_face(images: &mut Assets<Image>) -> Handle<Image> {
+    images.add(Image::new_fill(
+        bevy::render::render_resource::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+        bevy::render::render_resource::TextureDimension::D2,
+        &[0, 0, 0, 255],
+        TextureFormat::Rgba8UnormSrgb,
+        bevy::asset::RenderAssetUsages::default(),
+    ))
+}
+
+/// Once the faces' picture has loaded, their material shows it: its colour with its mipmaps,
+/// and what glows of it (the colour times its alpha).
 pub(super) fn prepare_texture(
     mut tex: ResMut<InstrumentTexture>,
     mut images: ResMut<Assets<Image>>,
+    mats: Res<super::CockpitMaterials>,
+    mut materials: ResMut<Assets<super::shading::CockpitMaterial>>,
 ) {
-    let Some(source) = tex.source.as_ref() else { return };
+    let Some(source) = tex.0.as_ref() else { return };
     let Some(image) = images.get(source) else { return };
     let (w, h) = (image.width() as usize, image.height() as usize);
     let Some(data) = image.data.as_ref().filter(|d| d.len() == w * h * 4) else {
         warn!("instruments: {TEXTURE} is not 8-bit RGBA");
-        tex.source = None;
+        tex.0 = None;
         return;
     };
     let mut colour = data.clone();
@@ -724,12 +720,16 @@ pub(super) fn prepare_texture(
         c[3] = 255;
         g[3] = 255;
     }
-    let base = mipmapped(&image.clone(), colour, w, h);
+    let base = mipmapped(image, colour, w, h);
     let glow = mipmapped(image, glow, w, h);
-    let (b, g) = (tex.base.clone(), tex.glow.clone());
-    let _ = images.insert(&b, base);
-    let _ = images.insert(&g, glow);
-    tex.source = None;
+    // New images, not new data in the blank ones: a material keeps the textures it was made
+    // with, so its dials stayed blank until the light in the cockpit changed. It waits for
+    // images it does not have yet.
+    if let Some(mut m) = materials.get_mut(&mats.inst_face) {
+        m.base.base_color_texture = Some(images.add(base));
+        m.base.emissive_texture = Some(images.add(glow));
+    }
+    tex.0 = None;
 }
 
 /// `like` with `data` as its first level and the mip levels after it, sampled trilinear and
@@ -787,6 +787,46 @@ mod tests {
 
     fn readings(feet: f32, radar: Option<f32>, powered: bool) -> Readings {
         Readings { feet, radar, powered, sound: 661.0, ..default() }
+    }
+
+    #[test]
+    fn the_faces_picture_reaches_their_material() {
+        use super::super::{CockpitMaterials, setup_materials, shading::CockpitMaterial};
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<Image>().init_asset::<CockpitMaterial>();
+        app.add_systems(Startup, setup_materials).add_systems(Update, prepare_texture);
+        app.update();
+        let shown = |app: &App| {
+            let mats = app.world().resource::<CockpitMaterials>();
+            let m = app.world().resource::<Assets<CockpitMaterial>>().get(&mats.inst_face);
+            let m = &m.unwrap().base;
+            [m.base_color_texture.clone().unwrap(), m.emissive_texture.clone().unwrap()]
+        };
+        let blank = shown(&app);
+
+        // The picture loads after the material was first drawn.
+        let source = app.world().resource::<InstrumentTexture>().0.clone().unwrap();
+        let picture = Image::new_fill(
+            bevy::render::render_resource::Extent3d { width: 64, height: 64, ..default() },
+            bevy::render::render_resource::TextureDimension::D2,
+            &[200, 100, 50, 51],
+            TextureFormat::Rgba8UnormSrgb,
+            bevy::asset::RenderAssetUsages::default(),
+        );
+        app.world_mut().resource_mut::<Assets<Image>>().insert(&source, picture).unwrap();
+        app.update();
+
+        let faces = shown(&app);
+        let images = app.world().resource::<Assets<Image>>();
+        for (face, first) in faces.iter().zip([[200, 100, 50, 255], [40, 20, 10, 255]]) {
+            // Other images than the blank ones: the material is drawn anew with them.
+            assert!(!blank.contains(face));
+            let face = images.get(face).unwrap();
+            assert_eq!(face.data.as_ref().unwrap()[..4], first);
+            assert!(face.texture_descriptor.mip_level_count > 1);
+        }
+        assert!(app.world().resource::<InstrumentTexture>().0.is_none());
     }
 
     #[test]
