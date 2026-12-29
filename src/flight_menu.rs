@@ -348,6 +348,7 @@ impl Page {
                     Effect(E::CloudShadows),
                     Effect(E::Sunbeams),
                     Effect(E::Vapour),
+                    Effect(E::PolygonBlasts),
                     Effect(E::NightSky),
                     Back,
                 ]
