@@ -505,3 +505,29 @@ fn follows_a_path_angle_slow_and_heavy() {
         assert!(high - low < 0.3, "{name} swings: {low:.2}..{high:.2} g");
     }
 }
+
+/// The player's aircraft from an old save, written without this model's state, flies on as it
+/// was: at its speed, attitude and load.
+#[test]
+fn flies_on_from_old_saves() {
+    for old in [
+        include_str!("../../../tests/saves/2026-10-30.json"),
+        include_str!("../../../tests/saves/2026-12-07.json"),
+    ] {
+        let save: serde_json::Value = serde_json::from_str(old).unwrap();
+        assert!(save["aircraft"].get("fdm").is_none());
+        let mut a: Aircraft = serde_json::from_value(save["aircraft"].clone()).unwrap();
+        // (The saves' flights are not under way: in the air, with the engine running.)
+        (a.altitude, a.on_ground, a.gear_down) = (3000.0, false, false);
+        (a.set_thrust, a.thrust) = (80.0, 80.0);
+        let (before, knots) = (a.orientation, a.knots());
+        let mut f = Flight::new(crate::aircraft::AircraftKind::F16.spec().flight(), a);
+        f.run(0.5);
+        println!("{}", f.report());
+        assert!((f.a.knots() - knots).abs() < 15.0, "{}", f.report());
+        assert!(f.a.orientation.angle_between(before) < 0.1, "{}", f.report());
+        f.run(5.0);
+        println!("{}", f.report());
+        assert!((0.0..3.0).contains(&(f.a.gees / 16.0)), "{}", f.report());
+    }
+}
