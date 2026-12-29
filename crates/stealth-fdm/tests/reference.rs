@@ -43,7 +43,7 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
     let mut report = String::new();
     for pair in rows.windows(2) {
         let (r, next) = (&pair[0], &pair[1]);
-        let fuel = (r["weight"] - model.mass(0.0, 0.0).0) / model.fuel_capacity();
+        let fuel = r["weight"] - model.mass(0.0, 0.0).0;
         let throttle = r["throttle"];
         let engine = EngineInput {
             running: throttle > 0.0,

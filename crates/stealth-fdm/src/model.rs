@@ -225,13 +225,14 @@ impl Model {
         self.engines.len()
     }
 
-    /// Weight (lbs), centre of gravity (structural, inches) and the inertia about it with
-    /// `fuel` of the tanks' capacity (0..1) and `stores` lbs under the wings and in the bays
-    /// (FGMassBalance::Run).
+    /// Weight (lbs), centre of gravity (structural, inches) and the inertia about it with `fuel`
+    /// lbs in the tanks (each as full as the others) and `stores` lbs under the wings and in the
+    /// bays (FGMassBalance::Run).
     pub fn mass(&self, fuel: f64, stores: f64) -> (f64, DVec3, DMat3) {
         let empty = [Mass { weight: self.empty_weight, at: self.empty_cg }];
         let fixed = [Mass { weight: stores, at: self.empty_cg }];
-        let tanks = self.tanks.iter().map(|t| Mass { weight: t.weight * fuel, at: t.at });
+        let full = fuel / self.fuel_capacity().max(1.0);
+        let tanks = self.tanks.iter().map(|t| Mass { weight: t.weight * full, at: t.at });
         let all = || empty.iter().chain(&fixed).chain(&self.masses).copied().chain(tanks.clone());
         let weight: f64 = all().map(|m| m.weight).sum();
         let cg = all().map(|m| m.weight * m.at).sum::<DVec3>() / weight;
@@ -244,6 +245,29 @@ impl Model {
                 - DMat3::from_cols(sr * r.x, sr * r.y, sr * r.z);
         }
         (weight, cg, j)
+    }
+
+    /// How the aircraft stands on its wheels on level ground: the centre of gravity's height (ft)
+    /// and the pitch (rad, nose up).
+    pub fn at_rest(&self, fuel: f64, stores: f64) -> (f64, f64) {
+        let (weight, cg, _) = self.mass(fuel, stores);
+        // A wheel at x ahead and z below is pressed in by z - height - pitch * x: the springs
+        // carry the weight without turning the aircraft.
+        let (mut k, mut kx, mut kxx, mut kz, mut kxz) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for c in self.contacts.iter().filter(|c| c.wheel) {
+            let r = to_body(c.at, cg);
+            k += c.spring;
+            kx += c.spring * r.x;
+            kxx += c.spring * r.x * r.x;
+            kz += c.spring * r.z;
+            kxz += c.spring * r.x * r.z;
+        }
+        let d = k * kxx - kx * kx;
+        if d.abs() < 1e-9 {
+            return (0.0, 0.0);
+        }
+        let (a, b) = (kz - weight, kxz);
+        ((a * kxx - b * kx) / d, (b * k - a * kx) / d)
     }
 }
 

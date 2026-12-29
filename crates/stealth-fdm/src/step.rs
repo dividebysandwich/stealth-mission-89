@@ -59,7 +59,7 @@ pub struct Controls {
     pub brakes: [f64; 3],
     /// The nose wheel, -1..1 (right) of what it turns.
     pub steer: f64,
-    /// The share of the tanks' capacity that is full, and lbs of stores.
+    /// lbs of fuel and of stores.
     pub fuel: f64,
     pub stores: f64,
     /// The air's motion: ft/s in local axes, and its turning (rad/s, body axes).
@@ -87,12 +87,13 @@ pub struct State {
     pub felt: DVec3,
     /// The change of the body-axes velocity and rates, and of the velocity in local axes.
     uvw_dot: DVec3,
-    pqr_dot: DVec3,
-    accel: DVec3,
-    /// The step before's acceleration, and the two steps before's velocity, for the
-    /// Adams-Bashforth integration.
+    pub pqr_dot: DVec3,
+    pub accel: DVec3,
+    /// The step before's acceleration, the two steps before's velocity and the last two steps'
+    /// lengths (s), for the Adams-Bashforth integration.
     past_accel: DVec3,
     past_velocity: [DVec3; 2],
+    past_dt: [f64; 2],
     /// Lift coefficient squared, stall hysteresis.
     cl_squared: f64,
     stalled: f64,
@@ -157,6 +158,7 @@ impl Model {
         if !s.ready {
             s.cg = self.mass(c.fuel, c.stores).1;
             s.past_velocity = [s.velocity; 2];
+            s.past_dt = [dt; 2];
             self.accelerate(s, c, ground, 0.0);
             s.past_accel = s.accel;
             s.ready = true;
@@ -166,10 +168,17 @@ impl Model {
         let dq = q * DQuat::from_xyzw(s.rates.x, s.rates.y, s.rates.z, 0.0);
         s.attitude = (q + dq * (0.5 * dt)).normalize();
         s.rates += s.pqr_dot * dt;
+        // Adams-Bashforth of the third order for the position and of the second for the velocity,
+        // written for steps of any length (JSBSim's are all the same).
         let [v1, v2] = s.past_velocity;
+        let [h1, h2] = s.past_dt;
+        let slope = (s.velocity - v1) / h1;
+        let curve = (slope - (v1 - v2) / h2) / (h1 + h2);
         s.past_velocity = [s.velocity, v1];
-        s.position += (23.0 * s.velocity - 16.0 * v1 + 5.0 * v2) * (dt / 12.0);
-        s.velocity += (1.5 * s.accel - 0.5 * s.past_accel) * dt;
+        s.position +=
+            (s.velocity + slope * (dt / 2.0) + curve * (dt * dt / 3.0 + h1 * dt / 2.0)) * dt;
+        s.velocity += (s.accel + (s.accel - s.past_accel) * (dt / (2.0 * h1))) * dt;
+        s.past_dt = [dt, h1];
         s.past_accel = s.accel;
 
         self.accelerate(s, c, ground, dt);
@@ -189,9 +198,7 @@ impl Model {
         let mut p = std::mem::take(&mut s.props);
         p.clear();
         p.extend_from_slice(&self.defaults);
-        for (surface, v) in &c.surfaces {
-            p[*surface as usize] = *v;
-        }
+        set_surfaces(&mut p, &c.surfaces);
 
         // The air the aircraft meets.
         let v = uvw - body * c.wind;
@@ -212,7 +219,7 @@ impl Model {
         let air = atmosphere::air(altitude);
         let half_rho = 0.5 * air.density;
         let qbar = half_rho * speed * speed;
-        let agl = altitude - ground.at(s.position.x, s.position.y).height;
+        let agl = (altitude - ground.at(s.position.x, s.position.y).height).min(1e6);
         let aero_ref = to_body(self.aero_ref, cg);
         // (Standing still, JSBSim keeps the last values; the coefficients have no pressure to
         // act with either way.)
@@ -274,41 +281,12 @@ impl Model {
             moment += to_body(engine.at, cg).cross(thrust * dir);
         }
 
-        // Aerodynamics: from the file's axes into the body's.
-        let (sa, ca) = alpha.sin_cos();
-        let (sb, cb) = beta.sin_cos();
-        let stability =
-            DMat3::from_cols(DVec3::new(ca, 0.0, sa), DVec3::Y, DVec3::new(-sa, 0.0, ca));
-        let wind = DMat3::from_cols(
-            DVec3::new(ca * cb, sb, sa * cb),
-            DVec3::new(-ca * sb, cb, -sa * sb),
-            DVec3::new(-sa, 0.0, ca),
-        );
-        for f in &self.pre {
-            f.run(&mut p);
-        }
-        let mut sums = [0.0; 6];
-        for (sum, axis) in sums.iter_mut().zip(&self.aero) {
-            *sum = axis.iter().map(|f| f.run(&mut p)).sum();
-        }
-        let [x, y, z, l, m, n] = sums;
-        let aft = DVec3::new(-x, y, -z);
-        let aero = match self.force_axes {
-            Axes::Body => DVec3::new(x, y, z),
-            Axes::Wind => wind * aft,
-            Axes::Stability => stability * aft,
-            Axes::AxialNormal => aft,
-        };
-        let twist = DVec3::new(l, m, n);
-        moment += match self.moment_axes {
-            Axes::Wind => wind * twist,
-            Axes::Stability => stability * twist,
-            _ => twist,
-        };
-        moment += aero_ref.cross(aero);
+        let (aero, twist) = self.aerodynamics(&mut p, cg);
         force += aero;
+        moment += twist;
         if qbar > 1.0 {
-            s.cl_squared = ((wind.transpose() * aero).z / (self.wing_area * qbar)).powi(2);
+            let lift = (wind_axes(alpha, beta).transpose() * aero).z;
+            s.cl_squared = (lift / (self.wing_area * qbar)).powi(2);
         }
 
         for e in &c.external {
@@ -362,5 +340,99 @@ impl Model {
         }
         s.accel = to_local * s.felt + DVec3::new(0.0, 0.0, G);
         s.props = p;
+    }
+
+    /// The air's force and moment about the centre of gravity `cg`, in body axes, by the
+    /// properties: from the file's axes into the body's.
+    fn aerodynamics(&self, p: &mut [f64], cg: DVec3) -> (DVec3, DVec3) {
+        let (alpha, beta) = (p[P::Alpha as usize], p[P::Beta as usize]);
+        let (sa, ca) = alpha.sin_cos();
+        let stability =
+            DMat3::from_cols(DVec3::new(ca, 0.0, sa), DVec3::Y, DVec3::new(-sa, 0.0, ca));
+        let wind = wind_axes(alpha, beta);
+        for f in &self.pre {
+            f.run(p);
+        }
+        let mut sums = [0.0; 6];
+        for (sum, axis) in sums.iter_mut().zip(&self.aero) {
+            *sum = axis.iter().map(|f| f.run(p)).sum();
+        }
+        let [x, y, z, l, m, n] = sums;
+        let aft = DVec3::new(-x, y, -z);
+        let force = match self.force_axes {
+            Axes::Body => DVec3::new(x, y, z),
+            Axes::Wind => wind * aft,
+            Axes::Stability => stability * aft,
+            Axes::AxialNormal => aft,
+        };
+        let twist = DVec3::new(l, m, n);
+        let moment = match self.moment_axes {
+            Axes::Wind => wind * twist,
+            Axes::Stability => stability * twist,
+            _ => twist,
+        };
+        (force, moment + to_body(self.aero_ref, cg).cross(force))
+    }
+
+    /// The air's moment (ft lbs, body axes) in the last step's flight had the surfaces been set
+    /// like this.
+    pub fn moment_with(&self, s: &State, surfaces: &[(P, f64)]) -> DVec3 {
+        let mut p = s.props.clone();
+        if p.is_empty() {
+            return DVec3::ZERO;
+        }
+        set_surfaces(&mut p, surfaces);
+        self.aerodynamics(&mut p, s.cg).1
+    }
+
+    /// How much more lift (lbs) a radian more angle of attack gives in the last step's flight.
+    pub fn lift_slope(&self, s: &State) -> f64 {
+        const BY: f64 = 0.02;
+        if s.props.is_empty() {
+            return 0.0;
+        }
+        let lift = |by: f64| {
+            let mut p = s.props.clone();
+            let alpha = p[P::Alpha as usize] + by;
+            p[P::Alpha as usize] = alpha;
+            p[P::AlphaDeg as usize] = alpha.to_degrees();
+            let force = self.aerodynamics(&mut p, s.cg).0;
+            -(wind_axes(alpha, p[P::Beta as usize]).transpose() * force).z
+        };
+        (lift(BY) - lift(-BY)) / (2.0 * BY)
+    }
+
+    /// The forces on the aircraft as it is in the air, without moving it: its accelerations and
+    /// properties are filled in.
+    pub fn weigh(&self, s: &mut State, c: &Controls) {
+        s.restart();
+        s.cg = self.mass(c.fuel, c.stores).1;
+        self.accelerate(s, c, &Level(f64::NEG_INFINITY), 0.0);
+    }
+}
+
+/// Wind axes into body axes.
+fn wind_axes(alpha: f64, beta: f64) -> DMat3 {
+    let (sa, ca) = alpha.sin_cos();
+    let (sb, cb) = beta.sin_cos();
+    DMat3::from_cols(
+        DVec3::new(ca * cb, sb, sa * cb),
+        DVec3::new(-ca * sb, cb, -sa * sb),
+        DVec3::new(-sa, 0.0, ca),
+    )
+}
+
+/// Sets the surfaces, and what goes with them: the ailerons' two sides.
+fn set_surfaces(p: &mut [f64], surfaces: &[(P, f64)]) {
+    for &(surface, v) in surfaces {
+        p[surface as usize] = v;
+        match surface {
+            P::Aileron => {
+                p[P::LeftAileron as usize] = v;
+                p[P::RightAileron as usize] = -v;
+            }
+            P::Elevator => p[P::MagElevator as usize] = v.abs(),
+            _ => {}
+        }
     }
 }

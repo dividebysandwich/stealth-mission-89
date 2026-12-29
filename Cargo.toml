@@ -39,6 +39,7 @@ glvr = ["xr", "dep:glow", "dep:khronos-egl", "dep:libloading"]
 webgpu = ["bevy/webgpu"]
 
 [dependencies]
+stealth-fdm.workspace = true
 # trace: spans for every system and render node (timed with SM89_PROFILE, see src/profile.rs).
 bevy = { version = "0.19.1", features = ["flac", "trace"] }
 bevy_egui = "0.42"

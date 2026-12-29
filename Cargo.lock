@@ -6826,6 +6826,7 @@ dependencies = [
  "sha2",
  "softbuffer",
  "stealth-campaign",
+ "stealth-fdm",
  "stealth-formats",
  "stealth-host",
  "stealth-i18n",
