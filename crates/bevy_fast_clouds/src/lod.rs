@@ -8,8 +8,8 @@ pub enum CloudMode {
     /// Each [`crate::CloudVolume`] marched within its box, from the baked shapes.
     #[default]
     Hulls,
-    /// One march through the whole sky ([`crate::layered`]): the deck and the convective
-    /// clouds of [`crate::layered::LayeredClouds`]; the volumes are not drawn.
+    /// One march through the whole sky ([`crate::layered`]): the deck and the storm
+    /// cells of [`crate::layered::LayeredClouds`]; of the volumes only the cumulus are drawn.
     Layered,
 }
 

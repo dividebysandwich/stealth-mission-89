@@ -1125,8 +1125,8 @@ pub fn layered_on(settings: &crate::settings::Settings) -> bool {
     bevy_fast_clouds::layered::noise::ready()
 }
 
-/// The layered clouds' deck and convective clouds (`CloudQuality::Ultra`): the streamed
-/// clouds and the stratus layer as the simulation has them. The deck's planes are hidden
+/// The layered clouds' deck and storm cells (`CloudQuality::Ultra`): the streamed storms and the
+/// stratus layer as the simulation has them. The cumulus are drawn one by one as on High. The deck's planes are hidden
 /// meanwhile, and the sky leaves the deck out (`WeatherState::deck_volumetric`).
 #[allow(clippy::too_many_arguments)]
 fn layered_clouds(
@@ -1163,20 +1163,11 @@ fn layered_clouds(
     });
     layered.clouds = clouds
         .iter()
-        .map(|(p, s, v)| ConvectiveCloud {
-            base: p.0,
-            radius: s.r,
-            height: s.h,
-            storm: s.storm,
-            fill: v.fill,
-        })
+        .filter(|(_, s, _)| s.storm)
+        .map(|(p, s, v)| ConvectiveCloud { base: p.0, radius: s.r, height: s.h, fill: v.fill })
         .collect();
     layered.darken = darken(&state, CloudKind::Cumulus);
     layered.storm_darken = STORM_DARKEN;
-    layered.cumulus_cover = state.cover[0] / 100.0;
-    let cu = w.cumulus;
-    layered.cumulus_layer = (cu.present() && state.cover[0] > 0.0)
-        .then_some(((cu.base_ft as f64 * WU) as f32, (cu.top_ft as f64 * WU) as f32));
     // The clouds' texture drifts at a quarter of the wind (knots to m/s; east +x, north -z).
     let (e, n) = state.wind.velocity();
     // Anvils lean downwind (a calm day: still a direction).
@@ -1199,8 +1190,9 @@ pub enum CloudQuality {
     Low,
     Medium,
     High,
-    /// The layered clouds: the deck, cumulus and cumulonimbus marched as one sky
-    /// (`bevy_fast_clouds::layered`); High's hull march where those can't draw.
+    /// The layered clouds: the deck and cumulonimbus marched as one sky
+    /// (`bevy_fast_clouds::layered`), the cumulus as on High in more steps; High's hull march
+    /// for all where those can't draw.
     Ultra,
 }
 
