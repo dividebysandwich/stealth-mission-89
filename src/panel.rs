@@ -1068,7 +1068,10 @@ impl PanelParams<'_, '_> {
             c.clear(5);
             return;
         }
-        crate::rwr::draw_rwr(c, &self.emitters.list, *self.rwr_mode, crate::hud::blink(&self.time));
+        // The F-4E's Shrike: the radar its seeker has.
+        let locked = self.phantom_status.shrike.map(stealth_sim::EmitterSource::Site);
+        let blink = crate::hud::blink(&self.time);
+        crate::rwr::draw_rwr(c, &self.emitters.list, *self.rwr_mode, blink, locked);
     }
 
     /// Angle of attack (degrees) from the flight path in the body frame.

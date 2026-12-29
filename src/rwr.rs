@@ -279,8 +279,15 @@ pub fn draw_symbols(
 }
 
 /// The F-16's RWR scope filling a square canvas: rings, the centre cross and the emitters (in
-/// the priority mode the most dangerous few, with target separate moved apart).
-pub fn draw_rwr(c: &mut Canvas, emitters: &[EmitterView], mode: RwrMode, blink: bool) {
+/// the priority mode the most dangerous few, with target separate moved apart). `locked`: the
+/// radar an anti-radiation missile has, boxed (shown in the priority mode too).
+pub fn draw_rwr(
+    c: &mut Canvas,
+    emitters: &[EmitterView],
+    mode: RwrMode,
+    blink: bool,
+    locked: Option<EmitterSource>,
+) {
     c.px.fill(0);
     let n = c.w.min(c.h) as f32;
     let centre = Vec2::new(c.w as f32 / 2.0, c.h as f32 / 2.0);
@@ -307,9 +314,11 @@ pub fn draw_rwr(c: &mut Canvas, emitters: &[EmitterView], mode: RwrMode, blink: 
         let d = Vec2::new(a.sin(), -a.cos());
         c.stroke(centre + d * (r - w * 2.0), centre + d * (r * 0.9), w, DIM);
     }
-    let shown =
-        if mode.priority { &emitters[..emitters.len().min(PRIORITY_THREATS)] } else { emitters };
-    draw_symbols(c, shown, centre, r, blink, None, mode.separate, |_| true);
+    let top = if mode.priority { PRIORITY_THREATS.min(emitters.len()) } else { emitters.len() };
+    let shown = |e: &EmitterView| {
+        locked == Some(e.source) || emitters[..top].iter().any(|t| t.source == e.source)
+    };
+    draw_symbols(c, emitters, centre, r, blink, locked, mode.separate, shown);
 }
 
 #[cfg(test)]

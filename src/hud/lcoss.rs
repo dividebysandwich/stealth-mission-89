@@ -9,9 +9,12 @@
 //!   it is in or near the ring, the ring heavier while it is in the missile's range.
 //! - Air-to-ground: the pipper depressed onto the bombs' (or the rockets') impact point (the
 //!   CCIP solution; in CCRP on the target).
+//! - The Shrike: the reticle stays caged; a small circle marks the radar its seeker has, on the
+//!   ring's rim towards it while it is outside the ring (steer that way), the ring heavier
+//!   when the missile can be fired. No circle: the seeker hears no radar ahead.
 //!
 //! Altitude, speed and attitude are on the round instruments. A small letter under the ring
-//! tells the sight's mode (G gun, M missiles, B bombs, R rockets).
+//! tells the sight's mode (G gun, M missiles, B bombs, R rockets, S the Shrike).
 
 use bevy::prelude::*;
 
@@ -41,6 +44,7 @@ pub enum Mode {
     Missile,
     Bomb,
     Rocket,
+    Shrike,
     Off,
 }
 
@@ -51,6 +55,7 @@ impl Mode {
             Mode::Missile => "M",
             Mode::Bomb => "B",
             Mode::Rocket => "R",
+            Mode::Shrike => "S",
             Mode::Off => "",
         }
     }
@@ -64,6 +69,9 @@ pub fn aim(f: &HudFrame) -> (Mode, Option<Vec3>) {
         return (Mode::Gun, cues.gun.map(|g| g.dir));
     }
     if f.state.mode == HudMode::Gnd {
+        if cues.shrike {
+            return (Mode::Shrike, None);
+        }
         if let Some(r) = cues.rocket {
             return (Mode::Rocket, Some(r.dir));
         }
@@ -85,6 +93,15 @@ pub fn reticle(dir: Option<Vec3>) -> Vec2 {
     Vec2::new(mils.x.clamp(-TRAVEL.2, TRAVEL.2), mils.y.clamp(TRAVEL.0, TRAVEL.1))
 }
 
+/// Where the Shrike's radar at direction `d` is marked, in mils from the caged reticle's
+/// middle: on the radar inside the ring, else on the ring's rim towards it.
+pub fn steer(d: Vec3) -> Vec2 {
+    // (Beside or behind: far out to its side.)
+    let ahead = (-d.z).max(0.05);
+    let off = Vec2::new(d.x / ahead, -d.y / ahead) * 1000.0 - Vec2::new(0.0, CAGED);
+    off.clamp_length_max(RING)
+}
+
 pub fn draw(c: &mut Canvas, f: &HudFrame) {
     let mil = f.scale * 0.001;
     let bore = project(Vec3::NEG_Z, f.scale).unwrap_or(Vec2::new(CX, CY));
@@ -94,6 +111,7 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
     let hot = match mode {
         Mode::Gun => cues.gun.is_some_and(|g| g.in_range),
         Mode::Missile => cues.lock && cues.in_range,
+        Mode::Shrike => cues.launch_zone.is_some_and(|z| z.shoot),
         _ => false,
     };
     // The ring with its four ticks, the pipper.
@@ -120,6 +138,13 @@ pub fn draw(c: &mut Canvas, f: &HudFrame) {
             c.ring(p, 6.0 * mil, PEN, INK);
         }
     }
+    // (No launch zone: what is locked is no radar, or destroyed.)
+    if mode == Mode::Shrike
+        && cues.launch_zone.is_some()
+        && let Some(d) = cues.target_dir
+    {
+        c.ring(at + steer(d) * mil, 6.0 * mil, PEN * 1.4, INK);
+    }
     let letter = mode.letter();
     if !letter.is_empty() {
         let p = at + Vec2::new(RING * 0.8, RING * 0.95) * mil;
@@ -141,6 +166,19 @@ mod tests {
         assert_eq!(reticle(Some(Vec3::new(0.0, 1.0, -1.0))).y, TRAVEL.0);
         assert_eq!(reticle(Some(Vec3::new(1.0, 0.0, -1.0))).x, TRAVEL.2);
         assert_eq!(reticle(Some(Vec3::new(0.0, 0.0, 1.0))), Vec2::new(0.0, CAGED));
+    }
+
+    /// The Shrike's radar is marked where it is inside the ring, on the rim towards it outside.
+    #[test]
+    fn shrike_steering() {
+        let at = |x: f32, down: f32| steer(Vec3::new(x, -down, -1.0));
+        assert!(at(0.0, CAGED / 1000.0).length() < 0.01);
+        assert!((at(0.02, CAGED / 1000.0) - Vec2::new(20.0, 0.0)).length() < 0.01);
+        let right = at(0.6, CAGED / 1000.0);
+        assert!((right - Vec2::new(RING, 0.0)).length() < 0.01, "{right}");
+        let below = at(0.0, 0.4);
+        assert!((below - Vec2::new(0.0, RING)).length() < 0.01, "{below}");
+        assert!(steer(Vec3::new(-1.0, 0.0, 0.5)).x < -0.9 * RING);
     }
 
     /// The whole reticle at its travel's ends stays on the canvas at the F-4E's scale.

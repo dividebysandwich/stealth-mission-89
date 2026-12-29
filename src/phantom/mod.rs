@@ -644,6 +644,9 @@ pub struct PhantomStatus {
     pub in_range: bool,
     pub shoot: bool,
     pub hold_alt: bool,
+    /// The Shrike selected: the radar site its seeker has (the simulation's object), boxed on
+    /// the RWR scope.
+    pub shrike: Option<usize>,
     /// The scope's range (nautical miles).
     pub range_nm: f32,
     /// The pod's slant range (feet).
@@ -747,6 +750,14 @@ fn gather(
             let above_ft = t.alt * 3.28084 - own_ft;
             let beyond = z.zone_km.is_none_or(|(_, hi)| z.range_km > hi);
             s.hold_alt = own_ft > 32_000.0 && above_ft > 8_000.0 && beyond;
+        }
+    }
+    // The Shrike's radar: heard by its seeker, not the F-4's radar (no track light).
+    if cues.shrike {
+        s.shrike = combat.as_deref().and_then(|c| c.sim.targeting().ground);
+        if let Some(z) = cues.launch_zone {
+            s.in_range = z.zone_km.is_some_and(|(lo, hi)| (lo..=hi).contains(&z.range_km));
+            s.shoot = z.shoot;
         }
     }
     if *status != s {

@@ -2484,6 +2484,7 @@ fn publish(
             new_cues.bomb = Some(cue);
         }
         if hud.mode == HudMode::Gnd {
+            new_cues.shrike = spec == stealth_sim::SHRIKE_SPEC && !sim.gun_selected();
             new_cues.sfw = sim.sfw_solution();
         }
         new_cues.ranging_bar = t.ranging_bar;

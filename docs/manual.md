@@ -1829,8 +1829,16 @@ meet the target, and once the radar has locked a range arc unwinds inside the ri
 2,000 m); the ring grows heavier when the target is in range. With missiles the ring stays put and a
 small circle marks the locked target. With bombs the pipper drops to where they would hit: it can
 only go so far down, so dive until the pipper comes up to the target and release. A small letter
-under the ring shows the mode: **G**un, **M**issile, **B**omb or **R**ocket. Speed, height and
-attitude are on the round dials below.
+under the ring shows the mode: **G**un, **M**issile, **B**omb, **R**ocket or **S**hrike. Speed,
+height and attitude are on the round dials below.
+
+**Firing the Shrike.** Select it in A/G. Its seeker listens for radars that are transmitting within
+45 degrees of the nose and takes the nearest by itself; the one it has is boxed on the **RWR**. To
+choose another, press **B**: each press steps to the next radar farther out, then round to the
+nearest again. **T** goes straight back to the nearest. In the gunsight a small circle shows where
+the radar is: on the rim of the ring, turn or dive that way; inside the ring, you are pointing at
+it. No circle means the seeker hears no radar ahead. Fire when the ring grows heavier; the **IN
+RANGE** light by the scope tells you the distance is right.
 
 **Cockpit.** Analog, without MFDs. In front of the pilot, under the sight: the **radar scope**
 with its keys **A/A** (the air-to-air radar), **MAP** (the ground map) and **TV** (the Pave Spike's
@@ -5791,8 +5799,9 @@ nothing else. It reaches about 40 % as far as the HARM and its warhead is lighte
 from inside the range of most of the sites it is meant for.
 
 1. Select it; its stations go to ROCKETS. Arm.
-2. Lock a radar site: **T** (nearest target ahead) or **B**, in A-G. The target's square
-   shows on the VDI, and TRACK lights on the B/N's indicator.
+2. In A-G its seeker takes the nearest transmitting radar ahead by itself. **B** steps to the next
+   one farther out, **T** goes back to the nearest. The target's square shows on the VDI, and
+   TRACK lights on the B/N's indicator.
 3. Fire when IN RANGE lights. A high, fast launch reaches farthest.
 
 A radar that stops transmitting is lost to it. Fire it at a site that is looking at you.

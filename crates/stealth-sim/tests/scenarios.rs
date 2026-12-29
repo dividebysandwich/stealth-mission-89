@@ -6923,6 +6923,51 @@ fn shrike_picks_the_radar_the_pod_points_at() {
     assert_eq!(shrike_pick((400, -400), (2500, -2500), lock6), Some(5), "pod radar too far");
 }
 
+/// With the Shrike selected the target keys choose among the radars on the air ahead: the
+/// next-target key steps outwards (round to the nearest again), the nearest-target key goes
+/// back to the nearest. The choice stays; the HUD's mode changed and back, the seeker looks by
+/// itself again. The same with the realistic avionics and without a camera page (the F-4E's
+/// radar scope).
+#[test]
+fn the_target_keys_step_through_the_shrikes_radars() {
+    use stealth_sim::SHRIKE_WEAPON;
+    let d = data();
+    for modern in [false, true] {
+        let m = mission(d, 3, 0x1234, 1);
+        let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(SHRIKE_WEAPON, 2)]);
+        place_site(&mut sim, 5, 1, mx + 400, my - 400);
+        place_site(&mut sim, 6, 1, mx + 600, my - 600);
+        // Off to the side: no choice of the keys'.
+        place_site(&mut sim, 7, 1, mx + 283, my + 283);
+        let mut p = player_at(mx, my, 3000, 0x2000, 450);
+        p.hud_mode = HudMode::Gnd;
+        p.mode_weapons = modern;
+        p.camera_mfd = false;
+        let mut press = |hud_mode, cmd| {
+            p.hud_mode = hud_mode;
+            p.cmd = cmd;
+            for _ in 0..8 {
+                sim.step(&p, 15);
+                p.cmd = Commands::default();
+            }
+            sim.targeting().ground
+        };
+        let next = || Commands { next_target: true, ..Default::default() };
+        let nearest = || Commands { nearest_target: true, ..Default::default() };
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(5), "by itself, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(6), "next, {modern}");
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(6), "it stays, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(5), "round again, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(6), "next again, {modern}");
+        assert_eq!(press(HudMode::Gnd, nearest()), Some(5), "nearest, {modern}");
+        press(HudMode::Nav, Commands::default());
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(5), "back in GND, {modern}");
+    }
+}
+
 /// What became of an ALARM fired from 2,000 ft at 450 kt heading north, with an SA-2 site
 /// (`radar`: map units east and north of the point straight ahead it loiters over without a
 /// lock) and how it was aimed: at the locked radar itself, at a targeting pod's ground point
