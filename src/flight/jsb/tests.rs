@@ -337,6 +337,20 @@ fn catapult_and_wire() {
         assert!(f.a.velocity > 1.15 * f.a.stall_speed, "{name} too slow");
         assert!(f.a.euler().1.abs() < 0.06, "{name} pitched");
 
+        // Off any other way than north it rolls on as it was thrown.
+        let mut a = Aircraft::new_on_runway(k.fuel);
+        a.orientation = Aircraft::from_euler(1.2, 0.0, 0.0);
+        a.catapult = Some(CatLaunch { cat: 0, carrier: 0, phase: CatPhase::Tension });
+        let mut f = Flight::new(k.clone(), a);
+        f.c.throttle = Some(1.0);
+        while f.a.catapult.is_some() && f.t < 40.0 {
+            f.step(1.0 / 120.0);
+        }
+        f.run(0.7);
+        let off = (f.a.euler().0 - 1.2).to_degrees();
+        println!("{name}: {off:.2} deg off");
+        assert!(off.abs() < 0.5, "{name} turned: {off} deg");
+
         let mut a = airborne(20.0, 135.0, 30.0);
         (a.flaps, a.gear_down) = (true, true);
         a.orientation = Aircraft::from_euler(0.0, -0.05, 0.0);

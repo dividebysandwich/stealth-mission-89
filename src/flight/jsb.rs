@@ -711,6 +711,10 @@ pub(super) fn step(
             let most = f.model.contacts.iter().map(|c| c.max_steer).fold(0.01, f64::max);
             let angle = (rate as f64 * base / v as f64).atan() + a.fdm.crabbed as f64;
             c.steer = (angle / most).clamp(-1.0, 1.0);
+        } else {
+            // It rolls on the way the catapult or the wire leaves it.
+            a.fdm.heading = heading;
+            a.fdm.crabbed = 0.0;
         }
         let idle = a.set_thrust <= 0.0 && a.catapult.is_none();
         if a.brakes || (idle && vel.length() < PARKED) {
