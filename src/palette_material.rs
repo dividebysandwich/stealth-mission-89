@@ -63,6 +63,9 @@ pub const FLAG_DECK_THIN: u32 = 8192;
 /// With `FLAG_CLOUD` and `FLAG_DECK_THIN`: the cirrus sheet seen from above it (from below the
 /// background draws it, behind all other clouds).
 pub const FLAG_CIRRUS: u32 = 16384;
+/// With `FLAG_CLOUD`: polygon clouds, opaque faces each in one shade of the cloud ramp
+/// (weather/polygon.rs; the vertices' words give the shade added).
+pub const FLAG_CLOUD_FACETS: u32 = 32768;
 /// Mesh tag bit of warm objects (aircraft, vehicles, buildings, fires): lighter than the cold
 /// ground in the FLIR picture.
 pub const TAG_WARM: u32 = 1 << 11;

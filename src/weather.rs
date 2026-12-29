@@ -39,6 +39,7 @@ use crate::settings::{AppState, SetupSet};
 use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
 
 mod billboard;
+mod polygon;
 
 pub struct WeatherPlugin;
 
@@ -50,10 +51,11 @@ impl Plugin for WeatherPlugin {
         ))
         .init_resource::<WeatherState>()
         .init_resource::<billboard::Billboards>()
+        .init_resource::<polygon::Polygons>()
         .add_systems(OnEnter(AppState::Flight), setup_weather.in_set(SetupSet::Spawn))
-        .add_systems(OnExit(AppState::Flight), (teardown_weather, billboard::reset))
+        .add_systems(OnExit(AppState::Flight), (teardown_weather, billboard::reset, polygon::reset))
         // The menu's scenes show a weather of theirs (`SceneWeather`).
-        .add_systems(OnExit(AppState::Menu), (teardown_weather, billboard::reset))
+        .add_systems(OnExit(AppState::Menu), (teardown_weather, billboard::reset, polygon::reset))
         .add_systems(
             Update,
             scene_weather
@@ -89,7 +91,12 @@ impl Plugin for WeatherPlugin {
         )
         .add_systems(
             PostUpdate,
-            (shade_clouds, billboard::hide_volumes, billboard::draw_billboards)
+            (
+                shade_clouds,
+                billboard::hide_volumes,
+                billboard::draw_billboards,
+                polygon::draw_polygons,
+            )
                 .chain()
                 .after(crate::lighting::LightingSystems)
                 .before(CloudSystems)
@@ -178,6 +185,8 @@ pub struct WeatherState {
     /// The deck is drawn by the layered clouds (`CloudQuality::Ultra`), not by its planes and
     /// the sky.
     pub deck_volumetric: bool,
+    /// Flat shaded polygons (`CloudQuality::Polygon`): the deck in triangles, no cirrus.
+    pub polygons: bool,
 }
 
 impl WeatherState {
@@ -207,12 +216,13 @@ impl WeatherState {
 
     /// Shader `storm_haze`: in a storm, haze in the air under the deck as thick as the deck
     /// covers the sky (x), reaching the visibility in metres (y).
-    /// z: 1 while the layered clouds draw the deck (the sky leaves it out).
+    /// z: 1 while the layered clouds draw the deck (the sky leaves it out), 2 while it is cut into
+    /// flat triangles (`WeatherState::polygons`).
     pub fn storm_haze(&self) -> Vec4 {
         Vec4::new(
             self.storm * self.cover[1] / 100.0,
             (self.vis_km * 1000.0).max(1000.0),
-            self.deck_volumetric as u32 as f32,
+            if self.polygons { 2.0 } else { self.deck_volumetric as u32 as f32 },
             0.0,
         )
     }
@@ -310,7 +320,7 @@ impl WeatherState {
     /// `Globals::cirrus`: the least of it under a clear sky, the most round storms.
     pub fn cirrus(&self, origin: DVec3, modern: bool) -> Vec4 {
         use stealth_mission::Sky;
-        if !modern {
+        if !modern || self.polygons {
             return Vec4::ZERO;
         }
         let (least, most) = match self.weather.sky {
@@ -460,7 +470,7 @@ fn scene_weather(
     mut materials: ResMut<Assets<PaletteMaterial>>,
     mut state: ResMut<WeatherState>,
     clouds: Query<Entity, With<CloudEntity>>,
-    mut billboards: ResMut<billboard::Billboards>,
+    (mut billboards, mut polygons): (ResMut<billboard::Billboards>, ResMut<polygon::Polygons>),
 ) {
     if !want.is_changed() && !palette.is_changed() {
         return;
@@ -469,6 +479,7 @@ fn scene_weather(
         commands.entity(e).try_despawn();
     }
     *billboards = billboard::Billboards::default();
+    *polygons = polygon::Polygons::default();
     let assets = (&mut *meshes, &mut *materials);
     let calm = stealth_mission::Wind::default();
     start(&mut commands, want.0, calm, None, &palette, assets, &mut state);
@@ -680,17 +691,19 @@ fn track_eye(
     state.gloom += (gloom - state.gloom) * (dt * 0.3).min(1.0);
 }
 
-/// The cirrus plane under the viewpoint, only while that is over it (modern shading).
+/// The cirrus plane under the viewpoint, only while that is over it (modern shading, and not with
+/// polygon clouds).
 fn follow_cirrus(
     origin: Res<FloatingOrigin>,
     eyes: Eyes,
-    state: Res<WeatherState>,
+    mut state: ResMut<WeatherState>,
     settings: Res<crate::settings::Settings>,
     mut planes: Query<(&mut WorldPos, &mut Visibility), With<CirrusPlane>>,
 ) {
+    state.polygons = settings.cloud_quality == CloudQuality::Polygon;
     let Some(p) = eye_position(&eyes, &origin) else { return };
     let height = state.cirrus_ft() as f64 * WU;
-    let above = settings.modern_shading && p.y > height;
+    let above = settings.modern_shading && !state.polygons && p.y > height;
     for (mut pos, mut vis) in &mut planes {
         vis.set_if_neq(if above { Visibility::Inherited } else { Visibility::Hidden });
         if above {
@@ -1177,8 +1190,8 @@ fn layered_clouds(
     layered.drift = Vec2::new(drift.x.rem_euclid(period), drift.y.rem_euclid(period));
 }
 
-/// How the clouds are drawn (`Settings::cloud_quality`, OPTIONS): as billboards, how finely
-/// the volumetric clouds are marched, or (Ultra) as one layered sky with the deck.
+/// How the clouds are drawn (`Settings::cloud_quality`, OPTIONS): as billboards or polygons, how
+/// finely the volumetric clouds are marched, or (Ultra) as one layered sky with the deck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CloudQuality {
     /// Low in VR, high on the screen.
@@ -1186,6 +1199,9 @@ pub enum CloudQuality {
     /// Camera-facing puffs instead of the volumetric clouds (weather/billboard.rs): the
     /// Android app's default.
     Billboard,
+    /// Flat shaded polygons, the deck too, and no cirrus (weather/polygon.rs), as in the DOS
+    /// flight simulators.
+    Polygon,
     /// The Steam Frame's default.
     Low,
     Medium,
@@ -1218,16 +1234,17 @@ pub struct CloudLevel {
 }
 
 impl CloudQuality {
-    pub const ALL: [CloudQuality; 6] = [
+    pub const ALL: [CloudQuality; 7] = [
         CloudQuality::Auto,
         CloudQuality::Billboard,
+        CloudQuality::Polygon,
         CloudQuality::Low,
         CloudQuality::Medium,
         CloudQuality::High,
         CloudQuality::Ultra,
     ];
 
-    /// `--clouds <name>`: auto, billboard, low, medium, high or ultra.
+    /// `--clouds <name>`: auto, billboard, polygon, low, medium, high or ultra.
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|q| q.id().strip_prefix("cloud-quality-") == Some(name))
     }
@@ -1237,10 +1254,16 @@ impl CloudQuality {
         self == CloudQuality::Billboard
     }
 
+    /// Marched through, not billboards or polygons.
+    pub fn volumetric(self) -> bool {
+        !matches!(self, CloudQuality::Billboard | CloudQuality::Polygon)
+    }
+
     fn id(self) -> &'static str {
         match self {
             CloudQuality::Auto => "cloud-quality-auto",
             CloudQuality::Billboard => "cloud-quality-billboard",
+            CloudQuality::Polygon => "cloud-quality-polygon",
             CloudQuality::Low => "cloud-quality-low",
             CloudQuality::Medium => "cloud-quality-medium",
             CloudQuality::High => "cloud-quality-high",
@@ -1262,7 +1285,7 @@ impl CloudQuality {
             CloudQuality::Auto => {
                 return (if vr { CloudQuality::Low } else { CloudQuality::High }).blast_level(vr);
             }
-            CloudQuality::Billboard => return None,
+            CloudQuality::Billboard | CloudQuality::Polygon => return None,
             CloudQuality::Low => (14, 3, 6, 4, false, false),
             CloudQuality::Medium => (24, 2, 9, 8, true, false),
             CloudQuality::High => (40, 2, 12, 12, true, true),
@@ -1278,7 +1301,7 @@ impl CloudQuality {
             CloudQuality::Auto => {
                 (if vr { CloudQuality::Low } else { CloudQuality::High }).level(vr)
             }
-            CloudQuality::Low | CloudQuality::Billboard => {
+            CloudQuality::Low | CloudQuality::Billboard | CloudQuality::Polygon => {
                 CloudLevel { step_count: 16, relief: false, fine: false, resolution_scale: 3 }
             }
             CloudQuality::Medium => {

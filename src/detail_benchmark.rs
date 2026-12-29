@@ -367,7 +367,7 @@ const STEPS: usize = 3;
 fn lower(g: &mut Graphics, step: usize) {
     let clouds = |g: &mut Graphics, q: CloudQuality| {
         let rank = |q: CloudQuality| match q {
-            CloudQuality::Billboard => 0,
+            CloudQuality::Billboard | CloudQuality::Polygon => 0,
             CloudQuality::Low => 1,
             CloudQuality::Medium => 2,
             CloudQuality::High | CloudQuality::Auto => 3,

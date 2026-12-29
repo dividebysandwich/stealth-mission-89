@@ -42,14 +42,17 @@ pub(super) struct Billboards {
 #[derive(Component)]
 pub(super) struct BillboardBatch;
 
-/// Hides the streamed clouds from the volumetric renderer while billboards draw them (and
+/// Hides the streamed clouds from the volumetric renderer while billboards or polygons draw them (and
 /// shows them again when the volumetric clouds are chosen).
 pub(super) fn hide_volumes(
     settings: Res<crate::settings::Settings>,
     mut q: Query<&mut Visibility, With<CloudShade>>,
 ) {
-    let want =
-        if settings.cloud_quality.billboard() { Visibility::Hidden } else { Visibility::Inherited };
+    let want = if settings.cloud_quality.volumetric() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
     for mut v in &mut q {
         v.set_if_neq(want);
     }
@@ -319,7 +322,7 @@ fn ramp_moved(a: &[Vec4; 16], b: &[Vec4; 16]) -> bool {
 }
 
 /// 0..1 from a number.
-fn hash(mut z: u64) -> f32 {
+pub(super) fn hash(mut z: u64) -> f32 {
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     ((z ^ (z >> 31)) & 0xFFFF) as f32 / 65535.0
