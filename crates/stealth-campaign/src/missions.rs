@@ -1,5 +1,6 @@
 //! The players' sorties: taking a mission, following its objective, ending it.
 
+use crate::ai_missions::pick_blue;
 use crate::flow::divertible;
 use crate::record::{flight_points, settle};
 use crate::state::*;
@@ -43,6 +44,23 @@ impl CampaignState {
             }
         }
         Ok(())
+    }
+
+    /// The aircraft the briefing of offer `o` starts with, whatever the player flew last: as the
+    /// AI's flights are fragged, by its kind and the air defences there (never a helicopter only
+    /// because the target is close); not in service in the era, the one of those made for the
+    /// mission that came first. The player may change it.
+    pub fn fragged_aircraft(&self, o: &MissionOffer) -> Aircraft {
+        let suited = o.kind.suited();
+        // (A rescue is the UH-60's, though the AI's jets may cover it.)
+        let pick = Some(pick_blue(o.kind, o.threat, 0, false)).filter(|a| suited.contains(a));
+        let pick = pick.unwrap_or(suited[0]);
+        let fits = |a: Aircraft| self.era_flies(o.kind, a) && self.offer_flyable(o, a).is_ok();
+        if fits(pick) {
+            return pick;
+        }
+        let in_service = suited.iter().copied().filter(|&a| fits(a));
+        in_service.min_by_key(|a| a.years().from).unwrap_or(pick)
     }
 
     pub(crate) fn take_mission(

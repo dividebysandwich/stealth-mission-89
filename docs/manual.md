@@ -3957,8 +3957,9 @@ for RECON, when new photos come in. When nobody flies or briefs a frag for 30 mi
 
 The **briefing** has two pages. ROUTE & THREATS plans the route as the mission planner does (chapter 8.2),
 showing only the radars your side has found. LOADOUT lists every aircraft allowed on the mission and
-chooses its stores (BRIEFED restores the mission's). It offers the aircraft you flew last if it suits the
-mission, else the best one. TAKE OFF puts you on the chosen base's runway or deck.
+chooses its stores (BRIEFED restores the mission's). Each mission starts with
+the aircraft that fits it best, by its kind, the air defences at the target and the era, whatever you flew
+last; you can change it. TAKE OFF puts you on the chosen base's runway or deck.
 
 | Mission | Suited aircraft, best first |
 |---|---|

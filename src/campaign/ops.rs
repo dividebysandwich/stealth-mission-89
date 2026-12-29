@@ -1472,9 +1472,8 @@ fn offer_detail(
             t!("ops-order-insertion.facts"),
         ));
     }
-    // The aircraft that flies it: the one last flown if it is made for it, else the best
-    // one for it.
-    let aircraft = o.kind.pick(c.aircraft);
+    // The aircraft it is fragged for, by the mission and the era.
+    let aircraft = c.state().fragged_aircraft(&o);
     // From which base (a helicopter: the forward arming and refuelling points too).
     let mut bases: Vec<(u16, String, i32)> = c
         .state()
