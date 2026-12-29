@@ -13,7 +13,7 @@
 //!   model makes thrust of them.
 //! - The ground is the plane under the aircraft (runway, hill, a carrier's moving deck), its
 //!   struts and tyres are the model's; landings, crashes and the mission's end are judged as in
-//!   the other models (`judge_contact`). The catapult and the wire pull with the force that
+//!   the classic model (`judge_contact`). The catapult and the wire pull with the force that
 //!   gives the speeds `catapult_speed` and `wire_speed` ask for.
 //!
 //! The model works in feet, 1 to a world unit; its axes are north, east, down and forward,
@@ -491,7 +491,7 @@ fn set_up(a: &mut Aircraft, ae: &Aero, f: &Airframe, north: f64, east: f64, c: &
             for _ in 0..12 {
                 a.orientation = (flat * Quat::from_rotation_x(alpha)).normalize();
                 s.motion.attitude = attitude_ned(a.orientation);
-                let d = AirData { alpha, ..air_data(a, ae, &s, vel) };
+                let d = AirData { alpha, ..air_data(a, ae, f, &s, vel) };
                 let mut others = Vec::new();
                 (f.others)(a, &d, &mut others);
                 c.surfaces = positions(s.surfaces, &others);
@@ -528,7 +528,7 @@ pub(super) fn foot(f: &Airframe, c: &Controls) -> DVec3 {
 }
 
 /// The air the aircraft flies in, at velocity `vel` over the ground.
-fn air_data(a: &Aircraft, ae: &Aero, s: &State, vel: Vec3) -> AirData {
+fn air_data(a: &Aircraft, ae: &Aero, f: &Airframe, s: &State, vel: Vec3) -> AirData {
     let through = vel - a.wind;
     let speed = through.length();
     let vhat = if speed > 1.0 { through / speed } else { a.orientation * Vec3::NEG_Z };
@@ -543,6 +543,9 @@ fn air_data(a: &Aircraft, ae: &Aero, s: &State, vel: Vec3) -> AirData {
     let up = a.orientation * Vec3::Y;
     let lift = (up - vhat * up.dot(vhat)).normalize_or(up);
     let felt = to_bevy(s.motion.attitude * s.motion.felt);
+    // In thin air no quicker than the elevator can follow: it moves far there, and would still be
+    // on its way back long after the stick is let go, the nose going on up.
+    let rate = (s.effect.x_axis.y.abs() * f.speeds.x) as f32;
     AirData {
         speed,
         vhat,
@@ -554,6 +557,7 @@ fn air_data(a: &Aircraft, ae: &Aero, s: &State, vel: Vec3) -> AirData {
         per_alpha,
         load: Some(felt.dot(lift) / G as f32),
         pitch_power: (s.pitch_power * PITCH_SHARE) as f32,
+        quickness: (rate / QUICK_STEP).sqrt().clamp(1.5, modern::PITCH_OMEGA),
         jet: ae.vtol.map_or(0.0, |v| v.jet_borne(a.nozzle, qbar)),
         stall_1g,
     }
@@ -602,7 +606,7 @@ pub(super) fn step(
     // --- the controls
     let was_on_ground = a.on_ground;
     let vel = a.modern.vel;
-    let mut d = air_data(a, ae, &a.fdm, vel);
+    let mut d = air_data(a, ae, f, &a.fdm, vel);
     let load = (a.gees / 16.0).max(1.0);
     // (Jet-borne the engine holds it up: no stall warnings.)
     a.stall_speed = d.stall_1g * load.sqrt() * 16.0 * (1.0 - 2.0 * d.jet).max(0.0);
@@ -796,9 +800,9 @@ pub(super) fn step(
     a.gees = if touching { 16.0 } else { (felt * 16.0).clamp(-k.max_gees, k.max_gees) };
     let (_, _, roll) = a.euler();
     judge_contact(a, k, &under, touching, touched, roll, east, north, theater, dt);
-    d = air_data(a, ae, &a.fdm, vel);
+    d = air_data(a, ae, f, &a.fdm, vel);
     a.velocity = if a.on_ground {
-        // On its wheels the airspeed is the air's along the nose, as in the other models.
+        // On its wheels the airspeed is the air's along the nose, as in the classic model.
         let nose = (a.orientation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
         (vel - a.wind).dot(nose).max(0.0) * 16.0
     } else {
@@ -819,10 +823,7 @@ pub(super) fn step(
 fn follow(a: &mut Aircraft, f: &Airframe, want: &RateCommand, d: &AirData, dt: f32) {
     // Their response: pitch of the second order, roll and yaw with a short lag, as the point-mass
     // model's.
-    // In thin air no quicker than the elevator can follow: it moves far there, and would still be
-    // on its way back long after the stick is let go, the nose going on up.
-    let follow = (a.fdm.effect.x_axis.y.abs() * f.speeds.x) as f32;
-    let omega = (follow / QUICK_STEP).sqrt().clamp(1.5, modern::PITCH_OMEGA);
+    let omega = d.quickness;
     let st = &mut a.modern;
     st.q_dot +=
         (omega * omega * (want.q - st.rates.y) - 2.0 * modern::PITCH_ZETA * omega * st.q_dot) * dt;

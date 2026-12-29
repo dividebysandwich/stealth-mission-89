@@ -97,9 +97,6 @@ pub struct Settings {
     /// `--classic-flight`: the classic flight model instead of the modern aerodynamic one
     /// (the default for `--script` runs unless `--modern-flight` is given).
     pub classic_flight: bool,
-    /// Test flag (`--jsb`): the six-degree-of-freedom flight model (`flight::jsb`) for the
-    /// aircraft that have it.
-    pub jsb: bool,
     /// Auto trim, on unless `--no-auto-trim`: with the stick released, the trim holds the
     /// attitude (helicopters, the classic model) or takes out what damage puts out of trim.
     pub auto_trim: bool,
@@ -603,7 +600,6 @@ impl Settings {
             classic_hud: has("--classic-hud"),
             classic_avionics: has("--classic-avionics"),
             classic_flight: has("--classic-flight") || (has("--script") && !has("--modern-flight")),
-            jsb: has("--jsb"),
             auto_trim: !has("--no-auto-trim"),
             no_crashes: has("--no-crashes"),
             keep_time_accel: has("--keep-time-accel"),

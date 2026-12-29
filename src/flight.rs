@@ -1,5 +1,5 @@
 //! Player flight models. The classic one is a frame-based F-117A flight step, integrated per
-//! second instead of per frame; the modern one (`modern`) is a point-mass aerodynamic model with
+//! second instead of per frame; the modern one (`jsb`, `modern`) is a six-degree-of-freedom model with
 //! fly-by-wire control laws, tuned to the same performance. Both share the engine, fuel and
 //! ground contact rules below.
 //!
@@ -159,7 +159,7 @@ pub struct FlightConstants {
     /// Modern model airframe.
     pub aero: modern::Aero,
     /// The aircraft's file for the six-degree-of-freedom model (`jsb::airframe`), if it has one.
-    pub fdm: Option<&'static str>,
+    pub fdm: &'static str,
     /// Helicopters: the rotor, flown by the helicopter model (`heli`) instead.
     pub heli: Option<heli::Rotor>,
     /// The autopilot follows the terrain (`terrain_follow`) instead of holding the altitude.
@@ -187,7 +187,7 @@ impl Default for FlightConstants {
             max_gees: 128.0,
             roll_rate: 1.0,
             aero: modern::Aero::F117,
-            fdm: None,
+            fdm: "f117",
             heli: None,
             terrain_following: false,
             modern_only: false,
@@ -203,7 +203,7 @@ impl FlightConstants {
 
     /// F-117A: the classic game's figures.
     pub fn f117() -> Self {
-        Self { fdm: Some("f117"), ..default() }
+        Self { fdm: "f117", ..default() }
     }
 
     /// F-16C: the F-15's gravity term, faster, 9 g and a quicker roll.
@@ -219,7 +219,7 @@ impl FlightConstants {
             roll_rate: 1.6,
             start: Some(start::StartSpec::F16),
             aero: modern::Aero::F16,
-            fdm: Some("f16"),
+            fdm: "f16",
             ..default()
         }
     }
@@ -238,7 +238,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.6,
             aero: modern::Aero::F22,
-            fdm: Some("f22"),
+            fdm: "f22",
             ..default()
         }
     }
@@ -257,7 +257,7 @@ impl FlightConstants {
             max_gees: 120.0,
             roll_rate: 1.4,
             aero: modern::Aero::F35C,
-            fdm: Some("f35c"),
+            fdm: "f35c",
             ..default()
         }
     }
@@ -277,7 +277,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.7,
             aero: modern::Aero::RAFALE,
-            fdm: Some("rafale"),
+            fdm: "rafale",
             terrain_following: true,
             ..default()
         }
@@ -297,7 +297,7 @@ impl FlightConstants {
             max_gees: 144.0,
             roll_rate: 1.8,
             aero: modern::Aero::TYPHOON,
-            fdm: Some("typhoon"),
+            fdm: "typhoon",
             ..default()
         }
     }
@@ -317,7 +317,7 @@ impl FlightConstants {
             roll_rate: 1.4,
             start: Some(crate::cold::hornet::F414),
             aero: modern::Aero::FA18E,
-            fdm: Some("fa18e"),
+            fdm: "fa18e",
             ..default()
         }
     }
@@ -338,7 +338,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::tomcat::F110),
             aero: modern::Aero::F14B,
-            fdm: Some("f14b"),
+            fdm: "f14b",
             ..default()
         }
     }
@@ -358,7 +358,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::phantom::J79),
             aero: modern::Aero::F4E,
-            fdm: Some("f4e"),
+            fdm: "f4e",
             ..default()
         }
     }
@@ -379,7 +379,7 @@ impl FlightConstants {
             roll_rate: 1.4,
             start: Some(crate::cold::strike_eagle::F100),
             aero: modern::Aero::F15E,
-            fdm: Some("f15e"),
+            fdm: "f15e",
             terrain_following: true,
             ..default()
         }
@@ -400,7 +400,7 @@ impl FlightConstants {
             max_gees: 110.0,
             roll_rate: 1.1,
             aero: modern::Aero::F111,
-            fdm: Some("f111"),
+            fdm: "f111",
             terrain_following: true,
             ..default()
         }
@@ -420,7 +420,7 @@ impl FlightConstants {
             max_gees: 120.0,
             roll_rate: 1.3,
             aero: modern::Aero::TORNADO,
-            fdm: Some("tornado"),
+            fdm: "tornado",
             terrain_following: true,
             ..default()
         }
@@ -440,7 +440,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::a10::TF34),
             aero: modern::Aero::A10,
-            fdm: Some("a10"),
+            fdm: "a10",
             ..default()
         }
     }
@@ -459,7 +459,7 @@ impl FlightConstants {
             max_gees: 104.0,
             roll_rate: 1.2,
             aero: modern::Aero::A6,
-            fdm: Some("a6"),
+            fdm: "a6",
             terrain_following: true,
             ..default()
         }
@@ -481,7 +481,7 @@ impl FlightConstants {
             roll_rate: 1.5,
             start: Some(crate::cold::av8b::PEGASUS),
             aero: modern::Aero::AV8B,
-            fdm: Some("av8b"),
+            fdm: "av8b",
             ..default()
         }
     }
@@ -499,7 +499,7 @@ impl FlightConstants {
             max_gees: 40.0,
             roll_rate: 0.4,
             aero: modern::Aero::C5,
-            fdm: Some("c5"),
+            fdm: "c5",
             modern_only: true,
             ..default()
         }
@@ -518,7 +518,7 @@ impl FlightConstants {
             max_gees: 48.0,
             roll_rate: 0.6,
             aero: modern::Aero::C130,
-            fdm: Some("c130"),
+            fdm: "c130",
             modern_only: true,
             ..default()
         }
@@ -526,24 +526,12 @@ impl FlightConstants {
 
     /// UH-60A: the helicopter model; 2400 lb of fuel, bingo 400.
     pub fn uh60() -> Self {
-        Self {
-            fuel: 2400.0,
-            bingo: 400.0,
-            heli: Some(heli::Rotor::UH60),
-            fdm: Some("uh60"),
-            ..default()
-        }
+        Self { fuel: 2400.0, bingo: 400.0, heli: Some(heli::Rotor::UH60), fdm: "uh60", ..default() }
     }
 
     /// AH-1Z: the helicopter model; 2600 lb of fuel, bingo 400.
     pub fn ah1z() -> Self {
-        Self {
-            fuel: 2600.0,
-            bingo: 400.0,
-            heli: Some(heli::Rotor::AH1Z),
-            fdm: Some("ah1z"),
-            ..default()
-        }
+        Self { fuel: 2600.0, bingo: 400.0, heli: Some(heli::Rotor::AH1Z), fdm: "ah1z", ..default() }
     }
 
     /// RAH-66: the helicopter model; 2600 lb of fuel, bingo 400.
@@ -552,20 +540,14 @@ impl FlightConstants {
             fuel: 2600.0,
             bingo: 400.0,
             heli: Some(heli::Rotor::RAH66),
-            fdm: Some("rah66"),
+            fdm: "rah66",
             ..default()
         }
     }
 
     /// OH-58D: the helicopter model; 750 lb of fuel, bingo 150.
     pub fn oh58() -> Self {
-        Self {
-            fuel: 750.0,
-            bingo: 150.0,
-            heli: Some(heli::Rotor::OH58),
-            fdm: Some("oh58"),
-            ..default()
-        }
+        Self { fuel: 750.0, bingo: 150.0, heli: Some(heli::Rotor::OH58), fdm: "oh58", ..default() }
     }
 
     /// MH-60R: the helicopter model; 4000 lb of fuel (with the cabin tank), bingo 600.
@@ -574,7 +556,7 @@ impl FlightConstants {
             fuel: 4000.0,
             bingo: 600.0,
             heli: Some(heli::Rotor::MH60R),
-            fdm: Some("mh60r"),
+            fdm: "mh60r",
             ..default()
         }
     }
@@ -585,7 +567,7 @@ impl FlightConstants {
             fuel: 2500.0,
             bingo: 400.0,
             heli: Some(heli::Rotor::AH64),
-            fdm: Some("ah64"),
+            fdm: "ah64",
             start: Some(crate::cold::apache::T700),
             ..default()
         }
@@ -597,7 +579,7 @@ impl FlightConstants {
             fuel: 6800.0,
             bingo: 1200.0,
             heli: Some(heli::Rotor::CH47),
-            fdm: Some("ch47"),
+            fdm: "ch47",
             ..default()
         }
     }
@@ -1396,7 +1378,8 @@ fn step_flight(
     // heavy.
     let classic =
         settings.classic_flight && k.heli.is_none() && k.aero.vtol.is_none() && !k.modern_only;
-    let airframe = if classic || !settings.jsb { None } else { k.fdm.and_then(jsb::airframe) };
+    // (In the browser its file may still be on its way: the aircraft waits for it.)
+    let airframe = if classic { None } else { jsb::airframe(k.fdm) };
     let max_dt = if classic { 1.0 / 60.0 } else { 1.0 / 120.0 };
     let pivot = settings.aircraft.spec().pivot_height();
     for (mut a, mut pos, mut tf) in &mut q {
@@ -1408,34 +1391,18 @@ fn step_flight(
             if a.ended.is_none() {
                 a.move_trim(controls.trim.clamp(Vec2::NEG_ONE, Vec2::ONE) * TRIM_RATE * dt);
             }
-            if let (Some(f), Some(r)) = (airframe, &k.heli) {
-                heli::rotors::step(
-                    &mut a,
-                    &mut pos,
-                    &mut tf,
-                    dt,
-                    controls,
-                    &k,
-                    r,
-                    f,
-                    theater.as_deref(),
-                );
-                continue;
-            }
-            if let Some(f) = airframe {
-                jsb::step(&mut a, &mut pos, &mut tf, dt, controls, &k, f, theater.as_deref());
-                a.sweep_wing(&k, dt);
-                continue;
-            }
-            let before = a.orientation;
-            if let Some(r) = &k.heli {
-                heli::step(&mut a, &mut pos, &mut tf, dt, controls, &k, r, theater.as_deref());
-            } else if classic {
+            if classic {
+                let before = a.orientation;
                 step_one(&mut a, &mut pos, &mut tf, dt, controls, &k, &tables, theater.as_deref());
-            } else {
-                modern::step(&mut a, &mut pos, &mut tf, dt, controls, &k, theater.as_deref());
+                turn_about_pivot(&mut a, &mut pos, before, pivot);
+            } else if let Some(f) = airframe {
+                let theater = theater.as_deref();
+                if let Some(r) = &k.heli {
+                    heli::rotors::step(&mut a, &mut pos, &mut tf, dt, controls, &k, r, f, theater);
+                } else {
+                    jsb::step(&mut a, &mut pos, &mut tf, dt, controls, &k, f, theater);
+                }
             }
-            turn_about_pivot(&mut a, &mut pos, before, pivot);
             a.sweep_wing(&k, dt);
         }
     }
@@ -2112,11 +2079,9 @@ pub(crate) mod tests {
             ctl(&a, &mut c);
             if classic {
                 step_one(&mut a, &mut pos, &mut tf, dt, &c, &k, &tables, None);
-            } else if let Some(name) = k.fdm {
-                let f = jsb::airframe(name).expect("a file the model reads");
-                jsb::step(&mut a, &mut pos, &mut tf, dt, &c, &k, f, None);
             } else {
-                modern::step(&mut a, &mut pos, &mut tf, dt, &c, &k, None);
+                let f = jsb::airframe(k.fdm).expect("a file the model reads");
+                jsb::step(&mut a, &mut pos, &mut tf, dt, &c, &k, f, None);
             }
             a.sweep_wing(&k, dt);
         }
@@ -2206,7 +2171,8 @@ pub(crate) mod tests {
                             * Quat::from_rotation_z(r * dt)
                             * Quat::from_rotation_x(p * dt))
                         .normalize();
-                        modern::step(&mut a, &mut pos, &mut tf, dt, &c, &k, None);
+                        let f = jsb::airframe(k.fdm).unwrap();
+                        jsb::step(&mut a, &mut pos, &mut tf, dt, &c, &k, f, None);
                         if t > 10.0 {
                             let v = [a.altitude, a.euler().2.to_degrees(), a.gees / 16.0];
                             for n in 0..3 {

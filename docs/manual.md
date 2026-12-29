@@ -21,7 +21,7 @@ the options brings back the DOS era version of individual game aspects: the cock
 flight model, the missiles, even the VGA palette, scanlines and pixelize effects.
 
 But while you can visit the past in SM89, you are not stuck there. The *Modern* options give you F-16 style 
-avionics with a targeting pod, an aerodynamic flight model, missiles that use proportial navigation, a sky 
+avionics with a targeting pod, a flight model with six degrees of freedom, missiles that use proportial navigation, a sky 
 with the accurate stars and moon of the mission's date. Many more aircraft stand beside the F-117A, a modern 
 war in Ukraine joins the old theaters, and the dynamic campaign turns the missions into a war that runs on in 
 real time, with armour, helicopters, drones and multiplayer up to 64 players. On top of it all, you can fly 
@@ -269,7 +269,7 @@ stay as they are.
 
 | Tab | Settings |
 |---|---|
-| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model is aerodynamic with fly-by-wire (released, the stick holds the attitude), and the helicopters and the AV-8B always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *Other players' own liveries* (multiplayer, chapter 1.2a). *VR cockpit size*. *Record every flight* (on by default) and *Tacview* real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
+| **Game** | *HUD*, *Avionics*, *Flight model*: Classic (DOS era) or Modern (the classic cockpit is the Retro F-117's). This manual describes the modern ones; the modern flight model has six degrees of freedom (chapter 3 tells how each kind of aircraft handles), and the helicopters, the AV-8B, the C-5M and the AC-130 always fly it. *Auto trim*. *Keep time acceleration* (the acceleration is no longer cut by a detection, a weapon release or being shot down). *Cockpit tooltips*. *Kill camera* (off by default): for three seconds after your weapon destroys an aircraft, vehicle or site, the observer camera shows it, then your view comes back; not from the weapon, free, observer or fly-by views, not below 150 m, not while a missile is in the air at you, nor in VR. *Player labels* (multiplayer) and *Unit icons* with their size: the icons mark the aircraft, vehicles, air defences and ships in sight in the 3D world, blue for friends and red for enemies, with their type and distance (km), so they are easier to spot at low resolutions; nothing behind a hill or in a cloud is marked. The flight menu switches them too. *Other players' own liveries* (multiplayer, chapter 1.2a). *VR cockpit size*. *Record every flight* (on by default) and *Tacview* real-time telemetry (chapter 8.3). *GIF recording*: size and frame rate; **F12** starts and stops a recording, saved in your Pictures folder. |
 | **Graphics** | **Display** (on the desktop): *Fullscreen* (also Alt Enter or F11), *Vertical sync*, *Frame rate limit* (off, 30 to 144 frames a second; not in VR, where the headset sets the pace) and *Menu size* (75–200 %: larger menus and windows where the screen has room for them, e.g. on a 4K screen). **Rendering**: *Preset* LOW, MEDIUM, HIGH (a new player's) or ULTRA sets the costly settings below at once (shown as *your own* once you change one); *DETECT* (desktop) measures the frame rate behind the menu from HIGH and steps down to MEDIUM or LOW while it is under 40 frames a second (a new player's first start does this by itself); *Shaders*, *Shadows*, *Point lights* (cockpit lamps, flares, explosions and runway lights light the scene), *Time of day* (the sun, moon and the real stars of the mission's date and place move with the clock), *Anti-aliasing*, *Automatic scenery detail* in VR. **Effects**: camera shake, combat flashes, night barrage, cockpit night lighting, night vision goggles, snow, ground mist, cloud shadows, sunbeams, vapour and downwash, polygonal explosions (off at first: the big explosions as flat yellow, red and grey polygons, as in the first 3D flight simulators, whatever the cloud quality), night sky. **Retro**: VGA colours, scanlines and *Pixelize* (the whole 3D view in big square pixels like an MS-DOS game; the menus and tooltips stay sharp, the anti-aliasing is off while it is on; a slider sets the size of the blocks, 2 to 5 screen pixels; the switches *Exclude HUD*, *Exclude cockpit* and *Exclude MFDs, gauges, kneeboard* leave those parts of the cockpit view sharp, so the thin HUD symbols, the displays and the kneeboard stay readable), for the full 1991 look. |
 | **Sound** | *Master*, *Engine*, *Effects*, *Warnings* and *RWR* volumes; *Radio ducking* (50 % by default): how far the engine and the effects go down while a voice is on the radio (the spoken ATC, your wingman, other players), quickly when it starts and back up gently after; *Radar warning tones*: all, detections only, launches only, or off. *Engine low-pass* muffles the engines inside the cockpit. The spoken ATC's voices, the coop radio's microphone and the *Voice orders* (4.7b). |
 | **Controls** | *Keys and joystick* (1.4). *Head/Eye tracking*. |
@@ -528,6 +528,20 @@ Many types of aircraft stand ready on the flight line. Choose yours in the singl
 section, in the career's options, or on a campaign briefing's LOADOUT page. Each has its own
 cockpit, its own flight model and its own place in the war. This chapter tells where each one came
 from, and what it does in the game.
+
+How they handle, in the modern flight model:
+
+- **Fly-by-wire** (F-117A, F-16C, F-22A, F-35C, F/A-18E, Rafale, Typhoon, Tornado): the stick asks for
+  a turn rate and the computer moves the surfaces. Let go and the nose stays where it is. The computer
+  keeps you from stalling and from pulling too many g.
+- **Direct controls** (F-4E, F-14B, F-15E, F-111F, A-6C, A-10C, AV-8B, C-5M, AC-130): the stick moves the
+  surfaces, with dampers against the wobble. The nose follows the speed and the power, so trim, or
+  leave *Auto trim* on. Nothing stops you from pulling into a stall: ease the stick forward to get out of it.
+- **Helicopters** fly on their rotors. Close to the ground the air carries them, above some 20 kt they need
+  less power, and in a steep turn or a sharp pull the rotor lifts harder for a moment. Pulling the
+  collective past the torque limit slows the rotor. Too fast, the blade going back stalls, the nose
+  rises and the helicopter sinks. Without fuel, lower the collective at once: the air keeps the rotor
+  turning on the way down, and raising it just above the ground cushions the landing.
 
 | | Aircraft | In one line |
 |---|---|---|
@@ -3384,8 +3398,8 @@ dark is the F-117A's best armour; by day, stay above 4,500 m or below the horizo
 
 Low level is where the strike aircraft live, and where most of them die. A few rules:
 
-- **Trim and let go.** With the modern flight model the fly-by-wire holds the attitude when you
-  release the stick; *Auto trim* holds it for you.
+- **Trim and let go.** With the modern flight model a fly-by-wire aircraft holds the attitude when you
+  release the stick; in the others *Auto trim* holds it for you.
 - **Watch the radar altitude**, the "R" below the HUD's altitude box under 5,000 ft. The barometric
   altitude doesn't know about the hill in front of you.
 - **Let the autopilot fly the route.** Key 7 follows the waypoints; in the Tornado it also follows

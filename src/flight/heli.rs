@@ -1,22 +1,16 @@
-//! Helicopter flight model (UH-60A): the main rotor's thrust along the mast, set by the
-//! collective (the throttle controls), tilted by the cyclic (the stick); the pedals (rudder)
-//! against the rotor's torque.
+//! Helicopters: how each type handles (`Rotor`), and who holds its controls: the pilot, the
+//! keys, the autopilot or the AI's hands. What they ask for the rotors do in `rotors`, on the
+//! six-degree-of-freedom model (`jsb`).
 //!
-//! - Thrust: linear in the collective, times rotor speed squared, with translational lift
-//!   (more thrust once the rotor flies into clean air, 12..30 kt) and ground effect (within about
-//!   one rotor diameter of the ground). The inflow damps the speed along the mast: climbs and
-//!   descents, and at speed the disc tilted forward loses thrust (more collective to hold the
-//!   altitude), tilted back gains it.
-//! - Rotation: the cyclic and pedals command angular accelerations; a stability augmentation
-//!   damps the rates but holds no attitude (released, the helicopter stays where it was left
-//!   and drifts). Flapback pitches the nose up with forward speed and rolls away from sideways
-//!   drift; the tail fin weathervanes the nose into the wind with speed, so turns coordinate.
-//! - Speed: past about 140 kt the retreating blade stalls: thrust falls away (full collective no
-//!   longer holds the altitude), the nose pitches up and rolls left.
-//! - Torque: grows with the collective (less in translational lift); its reaction yaws the nose
-//!   right (the rotor turns anticlockwise seen from above) beyond the tail rotor's rigging, so
-//!   raising the collective needs left pedal. Past the torque limit the rotor speed droops. Out
-//!   of fuel, the rotor keeps turning only in a descent with the collective down.
+//! - The cyclic and pedals command angular accelerations; a stability augmentation damps the
+//!   rates but holds no attitude (released, the helicopter stays where it was left and drifts).
+//!   Flapback pitches the nose up with forward speed and rolls away from sideways drift. At
+//!   speed the nose follows a turn.
+//! - Raising the collective needs left pedal against the rotor's torque. Past the torque limit
+//!   the rotor speed droops. Out of fuel, the rotor keeps turning only in a descent with the
+//!   collective down.
+//! - Fast, the retreating blade stalls: thrust falls away (full collective no longer holds the
+//!   altitude), the nose pitches up and rolls left.
 //! - Autopilot (`Aircraft::autopilot`): flies to the waypoint at the speed it was engaged at
 //!   (within `AP_KNOTS`) and holds the altitude it was engaged at with the collective; slow, it
 //!   turns on the pedals before it picks up speed. The cyclic, the collective keys or the lever
@@ -39,7 +33,7 @@ pub(super) mod rotors;
 
 use super::{
     Aircraft, FlightConstants, FlightControls, FlightEnd, Theater, WorldPos, bam, bevy_to_wu,
-    ground_contact, stick_released, wu_to_bevy,
+    stick_released, wu_to_bevy,
 };
 
 const G: f32 = 32.174;
@@ -48,15 +42,16 @@ const KNOT: f32 = 27.0 / 16.0;
 /// Rotor revolutions per second drawn at 100% rotor speed (the AI helicopters' rate).
 pub(super) const DRAWN_REVS: f32 = 0.94;
 
-/// Rotor and airframe constants.
+/// Rotor and airframe constants: how it handles, and what `tools/flight/make_helicopters.py`
+/// makes its file in `assets/fdm` of (run it after a change; some only it reads).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub struct Rotor {
     /// Thrust to weight at flat pitch and its rise to full collective (out of ground effect,
     /// no wind, 100% rotor speed): hovers at about 0.58 collective.
     pub thrust_flat: f32,
     pub thrust_slope: f32,
-    /// Translational lift: thrust gained, between these airspeeds (knots).
-    pub etl_gain: f32,
+    /// The rotor flies into clean air between these airspeeds (knots), with a shudder.
     pub etl_knots: (f32, f32),
     /// Ground effect: thrust gained on the ground, fading out by this wheel height (wu, about
     /// one rotor diameter as drawn).
@@ -83,12 +78,9 @@ pub struct Rotor {
     pub stall_loss: f32,
     pub stall_pitch: f32,
     pub stall_roll: f32,
-    /// Torque reaction: yaw (nose right) per torque fraction beyond the tail rotor's rigging.
+    /// Torque reaction: yaw (nose right) per torque fraction beyond the hover's.
     pub torque_yaw: f32,
-    pub torque_rigging: f32,
-    /// Torque at flat pitch and its rise to full collective; the torque limit (fractions).
-    pub torque_flat: f32,
-    pub torque_slope: f32,
+    /// The torque limit (fraction).
     pub torque_limit: f32,
     /// Tail fin: yaw towards sideways airflow per ft/s, at speed (rad/s^2).
     pub weathervane: f32,
@@ -111,10 +103,9 @@ pub struct Rotor {
 
 impl Rotor {
     pub const UH60: Rotor = Rotor {
+        etl_knots: (12.0, 30.0),
         thrust_flat: 0.38,
         thrust_slope: 1.07,
-        etl_gain: 0.15,
-        etl_knots: (12.0, 30.0),
         ge_gain: 0.12,
         ge_height: 34.0,
         heave_damping: 0.3,
@@ -129,9 +120,6 @@ impl Rotor {
         stall_pitch: 1.2,
         stall_roll: 1.5,
         torque_yaw: 1.2,
-        torque_rigging: 0.55,
-        torque_flat: 0.12,
-        torque_slope: 0.88,
         torque_limit: 1.05,
         weathervane: 0.025,
         drag_linear: 0.01,
@@ -214,7 +202,6 @@ impl Rotor {
     /// rotor speed; ground effect reaches higher under the wide discs; it cruises fast for its
     /// size (the level speed tops out near 160 kt); two big turbines that burn a lot.
     pub const CH47: Rotor = Rotor {
-        etl_gain: 0.12,
         ge_height: 60.0,
         pitch_accel: 1.8,
         roll_accel: 3.4,
@@ -260,10 +247,10 @@ pub(super) struct State {
     pub(super) nr: f32,
     /// Torque (1 = 100%).
     pub(super) torque: f32,
-    /// Main rotor angle (rad), as drawn.
-    pub(super) angle: f32,
     /// Translational lift 0..1, for the blade slap.
     pub(super) etl: f32,
+    /// Main rotor angle (rad), as drawn.
+    pub(super) angle: f32,
     /// Auto trim: the pitch and bank (rad) the cyclic was released at.
     trim_hold: (Option<f32>, Option<f32>),
     init: bool,
@@ -351,10 +338,6 @@ fn collective(a: &mut Aircraft, controls: &FlightControls, dt: f32) -> f32 {
 /// attitude the cyclic was released at.
 const TRIM_GAIN: f32 = 2.5;
 const TRIM_HOLD_GAIN: f32 = 2.0;
-
-/// Yaw acceleration the wheels' grip holds against the torque with the full weight on them
-/// (rad/s^2).
-const WHEEL_YAW_GRIP: f32 = 2.0;
 
 /// Collective travel per second with the keys held (percent).
 pub const COLLECTIVE_RATE: f32 = 40.0;
@@ -596,210 +579,6 @@ fn hands(a: &mut Aircraft, controls: &FlightControls, r: &Rotor, dt: f32) -> Han
     Hands { moves, fault, collective: c, automatic: flown.is_some() }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn step(
-    a: &mut Aircraft,
-    pos: &mut WorldPos,
-    tf: &mut Transform,
-    dt: f32,
-    controls: &FlightControls,
-    k: &FlightConstants,
-    r: &Rotor,
-    theater: Option<&Theater>,
-) {
-    a.time += dt;
-    if a.ended.is_some() {
-        return;
-    }
-    if !a.heli.init {
-        a.heli.init = true;
-        a.heli.vel = a.orientation * Vec3::NEG_Z * (a.velocity / 16.0);
-        if a.on_ground {
-            a.heli.vel = Vec3::ZERO;
-        } else {
-            // Airborne start: the collective that holds the altitude.
-            a.set_thrust = (r.hover_collective() * 100.0).round();
-        }
-    }
-    let hands = hands(a, controls, r, dt);
-    let c = hands.collective;
-    let (roll, pitch, pedal) = match hands.moves {
-        Moves::Sticks(s) => (s.x, s.y, s.z),
-        Moves::Turn(t) => {
-            // The sticks that turn it so, over the SAS's own damping, with the flapback, the roll
-            // away from sideways drift and the torque taken out.
-            let nr2 = (a.heli.nr * a.heli.nr).max(0.25);
-            let vb = a.orientation.inverse() * (a.heli.vel - a.wind);
-            let w = a.heli.rates;
-            let torque = -r.torque_yaw * (a.heli.torque - r.torque_rigging) / r.pedal_accel;
-            (
-                (r.dihedral * vb.x - t.z - r.sas.z * w.z) / (r.roll_accel * nr2),
-                (t.x + r.sas.x * w.x + r.flapback * vb.z) / (r.pitch_accel * nr2),
-                torque - (t.y + r.sas.y * w.y + r.weathervane * vb.x) / (r.pedal_accel * nr2),
-            )
-        }
-    };
-    let (roll, pitch) = (roll + hands.fault.x, pitch + hands.fault.y);
-    let (mut roll, mut pitch, pedal) =
-        (roll.clamp(-1.0, 1.0), pitch.clamp(-1.0, 1.0), pedal.clamp(-1.0, 1.0));
-    if a.damage.stick_jitter > 0.0 && !a.on_ground {
-        let j = a.damage.stick_jitter / 126.0;
-        roll += rand::random_range(-j..j);
-        pitch += rand::random_range(-j..j);
-    }
-
-    // --- air data: the rotor and the body meet the moving air (`vel` is over the ground; the
-    // hover autopilot holds that against the wind).
-    let mut vel = a.heli.vel;
-    let mut rates = a.heli.rates;
-    let wind = if a.on_ground { Vec3::new(a.wind.x, 0.0, a.wind.z) } else { a.wind };
-    let v_air = vel - wind;
-    let inv = a.orientation.inverse();
-    let vb = inv * v_air;
-    let horizontal = Vec3::new(v_air.x, 0.0, v_air.z).length() / KNOT;
-    let etl = smoothstep(r.etl_knots.0, r.etl_knots.1, horizontal);
-    let height = (a.altitude - a.ground_altitude).max(0.0);
-    let ge = 1.0 - (height / r.ge_height).clamp(0.0, 1.0);
-    let ge = 1.0 + r.ge_gain * ge * ge;
-
-    // --- engines and rotor speed
-    let torque_need = (r.torque_flat + r.torque_slope * c) * (1.0 - 0.18 * etl)
-        + 0.25 * smoothstep(110.0, 170.0, horizontal);
-    let limit = a.damage.throttle_cap.map_or(r.torque_limit, |cap| r.torque_limit.min(cap / 100.0));
-    let nr_target = if a.fuel <= 0.0 {
-        // Engines out: the airflow up through a descending rotor keeps it turning, the
-        // collective's pitch slows it.
-        let up_flow = (-vb.y / 40.0).clamp(0.0, 1.2);
-        (0.25 + 0.9 * up_flow - 0.6 * c).clamp(0.0, 1.05)
-    } else if torque_need > limit {
-        (1.0 - (torque_need - limit) * 1.5).max(0.6)
-    } else {
-        1.0
-    };
-    // Engines being started or held back drive it only so fast (`Aircraft::rotor_drive`).
-    let nr_target = match a.rotor_drive {
-        Some(drive) if a.fuel > 0.0 => nr_target.min(drive),
-        _ => nr_target,
-    };
-    let st = &mut a.heli;
-    st.nr += (nr_target - st.nr) * (dt / r.rotor_lag).min(1.0);
-    st.torque = if a.fuel <= 0.0 { 0.0 } else { torque_need.min(limit) };
-    st.etl = etl;
-    let nr2 = st.nr * st.nr;
-    st.angle = (st.angle + st.nr * DRAWN_REVS * std::f32::consts::TAU * dt)
-        .rem_euclid(std::f32::consts::TAU);
-    let torque = st.torque;
-
-    // --- forces (accelerations, ft/s^2)
-    let stall = smoothstep(r.stall_knots.0, r.stall_knots.1, v_air.length() / KNOT);
-    let thrust = (r.thrust_flat + r.thrust_slope * c).max(0.0)
-        * nr2
-        * (1.0 + r.etl_gain * etl)
-        * ge
-        * (1.0 - r.stall_loss * stall);
-    let up = a.orientation * Vec3::Y;
-    let mut accel_body = Vec3::Y * thrust * G;
-    // Drag along the body's side and fore-aft axes.
-    accel_body.x -= r.drag_linear * vb.x + r.drag.x * vb.x * vb.x.abs();
-    let gear_drag = 1.0 + r.retract_gear.filter(|_| a.gear_down).unwrap_or(0.0);
-    accel_body.z -= r.drag_linear * vb.z + r.drag.z * gear_drag * vb.z * vb.z.abs();
-    // The inflow: air flowing down through the disc costs thrust, up through it adds some. It
-    // damps climbs and descents, and at speed the disc tilted forward meets the air from above:
-    // pitching forward sinks unless the collective comes up (a flare lifts).
-    accel_body.y -= r.heave_damping * vb.y;
-    let mut accel = a.orientation * accel_body - Vec3::Y * G;
-
-    // --- rotation
-    let fin = smoothstep(15.0, 60.0, horizontal);
-    let pedal_yaw = -r.pedal_accel * pedal * nr2;
-    let torque_yaw = -r.torque_yaw * (torque - r.torque_rigging) * nr2;
-    let mut rate_dot = Vec3::new(
-        r.pitch_accel * pitch * nr2 + r.flapback * (-vb.z) + r.stall_pitch * stall * nr2
-            - r.sas.x * rates.x,
-        pedal_yaw + torque_yaw + r.weathervane * fin * (-vb.x) - r.sas.y * rates.y,
-        -r.roll_accel * roll * nr2 + r.dihedral * vb.x + r.stall_roll * stall * nr2
-            - r.sas.z * rates.z,
-    );
-
-    // --- ground: the wheels hold it at the ground's slope and stop it sliding
-    if a.on_ground {
-        let (_, p, b) = a.euler();
-        let (p, b) = (p - a.ground_slope.0, b - a.ground_slope.1);
-        // Weight on the wheels: what the rotor does not lift.
-        let wow = (1.0 - thrust * up.y).clamp(0.0, 1.0);
-        rate_dot.x += wow * (-60.0 * p - 12.0 * rates.x);
-        rate_dot.z += wow * (60.0 * b - 12.0 * rates.z);
-        // The wheels hold the heading against the torque (as much as the weight on them
-        // grips: lifting off, the pedals take over); the pedals still turn it slowly. Held and
-        // without pedals, a slow turn stops dead.
-        let hold = wow * WHEEL_YAW_GRIP;
-        let torque_left = torque_yaw - torque_yaw.clamp(-hold, hold);
-        rate_dot.y =
-            pedal_yaw * (1.0 - 0.8 * wow) + torque_left - r.sas.y * rates.y - wow * 20.0 * rates.y;
-        if pedal.abs() < 0.05 && torque_left == 0.0 && (rates.y + rate_dot.y * dt).abs() < 0.05 {
-            rates.y = 0.0;
-            rate_dot.y = 0.0;
-        }
-        let flat = Vec3::new(vel.x, 0.0, vel.z);
-        let fwd = (a.orientation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
-        let side = Vec3::new(-fwd.z, 0.0, fwd.x);
-        let along = flat.dot(fwd);
-        let across = flat.dot(side);
-        let roll_friction = if a.brakes { 0.5 } else { 0.03 } * G * wow;
-        let side_friction = 0.8 * G * wow;
-        let stop = |v: f32, f: f32| if v.abs() <= f * dt { -v / dt } else { -f * v.signum() };
-        accel += fwd * stop(along, roll_friction) + side * stop(across, side_friction);
-        if accel.y < 0.0 && vel.y <= 0.0 {
-            accel.y = 0.0;
-        }
-    }
-
-    rates += rate_dot * dt;
-    a.orientation = (a.orientation * Quat::from_scaled_axis(rates * dt)).normalize();
-    vel += accel * dt;
-    let (_, _, roll_now) = a.euler();
-    a.gees = ((accel + Vec3::Y * G).dot(up) / G * 16.0).clamp(-64.0, 64.0);
-    a.roll_input = roll * 126.0;
-    a.pitch_input = pitch * 42.0;
-
-    // --- fuel
-    if a.fuel > 0.0 {
-        let leak = if c > 0.0 { a.damage.fuel_leak / 2.0 } else { 0.0 };
-        a.burn((r.fuel_burn * torque + leak) * dt);
-        a.fuel = a.fuel.max(0.0);
-    }
-
-    // --- integration and the ground
-    let prev_alt = a.altitude;
-    let was_on_ground = a.on_ground;
-    a.altitude += vel.y * dt;
-    a.climb_rate = vel.y;
-    let (mut east, mut north, _) = bevy_to_wu(pos.0);
-    east += (vel.x * dt) as f64;
-    north += (-vel.z * dt) as f64;
-    // Touchdown: judged before the ground contact rules see it.
-    if a.altitude <= a.ground_altitude && prev_alt > a.ground_altitude && !was_on_ground {
-        touchdown(a, k, r, vel, roll_now);
-    }
-    ground_contact(a, k, true, roll_now, prev_alt, east, north, theater, dt);
-    if a.on_ground && vel.y < 0.0 {
-        vel.y = 0.0;
-    }
-    a.heli.vel = vel;
-    a.heli.rates = rates;
-    a.ground_vel = vel;
-    // Through the air; on the wheels over the ground (the airspeed reads nothing useful there).
-    let speed = if a.on_ground { vel.length() } else { (vel - wind).length() };
-    a.velocity = speed * 16.0;
-    a.thrust = torque * 100.0;
-    a.stall_speed = 0.0;
-    a.fpm = 0.0;
-    a.trim = 0.0;
-    a.lift = 512.0;
-    pos.0 = wu_to_bevy(east, north, a.view_z() as f64);
-    tf.rotation = a.orientation;
-}
-
 /// A hard, fast or tilted touchdown, or one with the retractable wheels up, wrecks the
 /// helicopter (not with the "no crashes" skill).
 fn touchdown(a: &mut Aircraft, k: &FlightConstants, r: &Rotor, vel: Vec3, roll: f32) {
@@ -849,7 +628,7 @@ mod tests {
     ) -> (Aircraft, Vec3) {
         k.landing = landing;
         let r = k.heli.unwrap();
-        let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+        let f = super::super::jsb::airframe(k.fdm).unwrap();
         // (No more than fits in.)
         a.fuel = a.fuel.min(k.fuel);
         let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
@@ -1877,7 +1656,7 @@ mod tests {
             let r = k.heli.unwrap();
             let mut a = Aircraft::new_on_runway(k.fuel);
             a.heli = State::turning();
-            let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+            let f = super::super::jsb::airframe(k.fdm).unwrap();
             let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
             let mut tf = Transform::default();
             let dt = 1.0 / 120.0;
@@ -1968,7 +1747,7 @@ mod tests {
         for (name, mut k) in every_type() {
             k.landing = 0;
             let r = k.heli.unwrap();
-            let f = super::super::jsb::airframe(k.fdm.unwrap()).unwrap();
+            let f = super::super::jsb::airframe(k.fdm).unwrap();
             let mut a = hovering(1500.0);
             a.fuel = 300.0;
             let mut pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));

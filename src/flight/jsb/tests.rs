@@ -12,7 +12,7 @@ fn kinds() -> Vec<(&'static str, FlightConstants)> {
         .map(|kind| kind.spec().flight())
         // (The helicopters have tests of their own, `heli`.)
         .filter(|k| k.heli.is_none())
-        .filter_map(|k| Some((k.fdm?, k)))
+        .map(|k| (k.fdm, k))
         .filter(|(name, _)| {
             !seen.contains(name) && {
                 seen.push(name);
@@ -41,7 +41,7 @@ impl Flight {
     fn new(mut k: FlightConstants, a: Aircraft) -> Self {
         k.landing = 0;
         let pos = WorldPos(wu_to_bevy(0.0, 0.0, a.view_z() as f64));
-        let f = airframe(k.fdm.unwrap()).unwrap();
+        let f = airframe(k.fdm).unwrap();
         // (On unless the player switches it off.)
         let a = Aircraft { auto_trim: f.by_hand, ..a };
         Self { a, pos, tf: default(), k, c: default(), f, t: 0.0 }
@@ -382,122 +382,6 @@ fn survives_anything() {
     }
 }
 
-/// The point-mass model and this one side by side (for tuning the files: `--nocapture`): level
-/// speeds, climb, turn, roll and take-off run.
-#[test]
-fn compared_with_the_point_mass_model() {
-    for (name, k) in kinds() {
-        let fly = |old: bool,
-                   a: Aircraft,
-                   secs: f32,
-                   ctl: &mut dyn FnMut(&Aircraft, &mut FlightControls)| {
-            let mut f = Flight::new(k.clone(), a);
-            for _ in 0..(secs * 120.0) as usize {
-                ctl(&f.a, &mut f.c);
-                let (dt, c) = (1.0 / 120.0, f.c.clone());
-                if old {
-                    modern::step(&mut f.a, &mut f.pos, &mut f.tf, dt, &c, &f.k, None);
-                } else {
-                    f.step(dt);
-                }
-                f.a.sweep_wing(&f.k, dt);
-            }
-            f
-        };
-        let both = |what: &str, run: &dyn Fn(bool) -> f32| {
-            println!("{name:8} {what:28} old {:7.1} new {:7.1}", run(true), run(false));
-        };
-        let level = |alt: f32, kts: f32, thrust: f32, ab: bool| {
-            let mut a = airborne(alt, kts, thrust);
-            a.fuel = k.fuel;
-            a.autopilot_alt = a.view_z();
-            if ab {
-                (a.set_afterburner, a.afterburner) = (Some(1.0), 1.0);
-            }
-            a
-        };
-        for (alt, kts) in [(1000.0, 450.0), (20000.0, 450.0), (36000.0, 480.0)] {
-            for (thrust, ab) in [(50.0, false), (100.0, false), (100.0, true)] {
-                if ab && !k.afterburner() {
-                    continue;
-                }
-                both(
-                    &format!("kt at {alt} thrust {thrust} {}", if ab { "ab" } else { "" }),
-                    &|old| fly(old, level(alt, kts, thrust, ab), 200.0, &mut |_, _| {}).a.knots(),
-                );
-            }
-        }
-        both("kt after 20 s idle", &|old| {
-            fly(old, level(5000.0, 400.0, 0.0, false), 20.0, &mut |_, _| {}).a.knots()
-        });
-        both("kt after 20 s idle, brake", &|old| {
-            let mut a = level(5000.0, 400.0, 0.0, false);
-            a.brakes = true;
-            fly(old, a, 20.0, &mut |_, _| {}).a.knots()
-        });
-        both("kt after 20 s idle, gear flaps", &|old| {
-            let mut a = level(5000.0, 250.0, 0.0, false);
-            (a.gear_down, a.flaps) = (true, true);
-            fly(old, a, 12.0, &mut |_, _| {}).a.knots()
-        });
-        both("s from 300 to 450 kt", &|old| {
-            let mut t = 0.0;
-            fly(old, level(1000.0, 300.0, 100.0, k.afterburner()), 60.0, &mut |a, _| {
-                if a.knots() < 450.0 {
-                    t += 1.0 / 120.0;
-                }
-            });
-            t
-        });
-        both("kt after 5 s full pull", &|old| {
-            let mut a = level(5000.0, 400.0, 100.0, k.afterburner());
-            a.autopilot_alt = 0.0;
-            a.orientation = Aircraft::from_euler(0.0, 0.0, 75f32.to_radians());
-            fly(old, a, 5.0, &mut |_, c| c.pitch = 1.0).a.knots()
-        });
-        for kts in [250.0, 400.0, 550.0] {
-            both(&format!("most g at {kts}"), &|old| {
-                let mut most: f32 = 0.0;
-                let mut a = level(8000.0, kts, 100.0, false);
-                a.autopilot_alt = 0.0;
-                fly(old, a, 3.0, &mut |a, c| {
-                    c.pitch = 1.0;
-                    most = most.max(a.gees / 16.0);
-                });
-                most
-            });
-            both(&format!("roll rate at {kts}"), &|old| {
-                let mut most: f32 = 0.0;
-                let (mut last, mut a) = (0.0, level(8000.0, kts, 100.0, false));
-                a.autopilot_alt = 0.0;
-                fly(old, a, 1.5, &mut |a, c| {
-                    c.roll = 1.0;
-                    let r = a.euler().2;
-                    most = most.max(bam(bam_diff(to_bam(r), to_bam(last))) * 120.0);
-                    last = r;
-                });
-                most.to_degrees()
-            });
-        }
-        both("aoa at 200 kt", &|old| {
-            bam(fly(old, level(1000.0, 200.0, 40.0, false), 3.0, &mut |_, _| {}).a.fpm).to_degrees()
-        });
-        both("take-off run (ft)", &|old| {
-            let mut a = Aircraft::new_on_runway(k.fuel);
-            a.flaps = true;
-            let mut run = 0.0;
-            fly(old, a, 45.0, &mut |a, c| {
-                c.throttle = Some(1.0);
-                c.pitch = if a.velocity > a.stall_speed { 0.5 } else { 0.0 };
-                if a.on_ground {
-                    run += a.ground_vel.length() / 120.0;
-                }
-            });
-            run
-        });
-    }
-}
-
 /// A full stick roll, step by step (for tuning).
 #[test]
 fn rolls() {
@@ -522,42 +406,6 @@ fn rolls() {
                     f.a.fdm.motion.pqr_dot,
                     f.a.fdm.effect,
                 );
-            }
-        }
-    }
-}
-
-/// A full pull, step by step (for tuning).
-#[test]
-fn pulls() {
-    for (name, k) in kinds() {
-        for kts in [300.0, 500.0] {
-            for old in [true, false] {
-                let mut f = Flight::new(k.clone(), airborne(10000.0, kts, 100.0));
-                f.c.pitch = 1.0;
-                for i in 0..480 {
-                    if old {
-                        let c = f.c.clone();
-                        modern::step(&mut f.a, &mut f.pos, &mut f.tf, 1.0 / 120.0, &c, &f.k, None);
-                    } else {
-                        f.step(1.0 / 120.0);
-                    }
-                    if i % 24 == 23 {
-                        let a = &f.a;
-                        println!(
-                            "{name} old {old} {:.1} s {:.0} kt aoa {:.1} g {:.2} want q {:.3} has {:.3} surfaces {:.2} per alpha {:.1} power {:.1}",
-                            i as f32 / 120.0,
-                            a.knots(),
-                            bam(a.fpm).to_degrees(),
-                            a.gees / 16.0,
-                            a.modern.rates.y,
-                            a.fdm.motion.rates.y,
-                            a.fdm.surfaces,
-                            a.fdm.per_alpha,
-                            a.fdm.pitch_power,
-                        );
-                    }
-                }
             }
         }
     }
@@ -623,4 +471,37 @@ fn rises_on_its_nozzles() {
         }
     }
     assert!(f.a.altitude > 85.0 && f.a.knots() < 5.0);
+}
+
+/// Heavy and slow, just off the runway with the wheels and the flaps down, the autopilot settles
+/// on the path angle the AI pilot gives it (by the speed, as `crew_takeoff` does) instead of
+/// swinging about it.
+#[test]
+fn follows_a_path_angle_slow_and_heavy() {
+    for (name, k) in kinds() {
+        let mut a = airborne(300.0, 200.0, 100.0);
+        a.fuel = k.fuel;
+        (a.gear_down, a.flaps) = (true, true);
+        let mut f = Flight::new(k.clone(), a);
+        f.run(0.1);
+        let stall = |a: &Aircraft| a.stall_speed / 27.0 / (a.gees / 16.0).max(1.0).sqrt();
+        let mut a = f.a.clone();
+        a.velocity = stall(&a) * 1.3 * 27.0;
+        a.restart_motion();
+        let mut f = Flight::new(k.clone(), a);
+        f.c.throttle = Some(1.0);
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        for i in 0..300 {
+            f.a.autopilot_alt = crate::flight::view_z(6000.0);
+            let fast = f.a.knots() / stall(&f.a);
+            f.a.tf_gamma = Some(0.1 * ((fast - 1.15) / 0.35).clamp(0.0, 1.0));
+            f.run(0.1);
+            if i >= 150 {
+                low = low.min(f.a.gees / 16.0);
+                high = high.max(f.a.gees / 16.0);
+            }
+        }
+        println!("{name}: {low:.2}..{high:.2} g, {}", f.report());
+        assert!(high - low < 0.3, "{name} swings: {low:.2}..{high:.2} g");
+    }
 }

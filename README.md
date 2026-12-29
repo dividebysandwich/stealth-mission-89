@@ -54,6 +54,7 @@ A Rust/Bevy 0.19 remake of DOS-era 3D flight simulations with VR support
 * **Reference** of every unit of both sides with 3D models to turn and zoom
 * **Controllable Air Defenses:** Gepard (manual and radar-guided), Patriot (radar)
 * **Ukraine theater** with drone defense missions and famous landmarks like the Zaporizhzhia NPP
+* **Six-degree-of-freedom flight model:** a Rust port of [JSBSim](https://github.com/JSBSim-Team/jsbsim) with fly-by-wire or direct controls as each aircraft has them, real landing gear, and helicopters that fly on their rotors
 * **Classic modes:** DOS era flight model, cockpit, HUD and rendering, switchable on their own
 
 See the [User Manual](docs/manual.md) for details.
@@ -182,7 +183,7 @@ NDK's `llvm-strip` first for a smaller APK.)
 | `--classic-avionics` | DOS era MFD pages instead of the F-16 style formats (HSD, HARM, targeting pod, map, stores on either MFD, with a slewable cursor) |
 | `--classic-hud` | DOS era low-resolution HUD instead of the green F-16 style one |
 | `--shadows` / `--local-lights` | sun shadows; local lights (cockpit lamps, explosions, flares, missile motors, runway lights) |
-| `--classic-flight` | DOS era flight model instead of the modern one (aerodynamic model with fly-by-wire: the stick commands pitch and roll rate, released the nose stays where it was left and the settled flight path is held); `--script` runs default to it, `--modern-flight` overrides |
+| `--classic-flight` | DOS era flight model instead of the modern one (six degrees of freedom, a port of JSBSim; fly-by-wire types: the stick commands pitch and roll rate, released the nose stays where it was left and the settled flight path is held; older types: the stick moves the surfaces, with dampers; helicopters, the AV-8B, the C-5M and the AC-130 always fly the modern one); `--script` runs default to it, `--modern-flight` overrides |
 | `--classic-guidance` | DOS era missile guidance instead of the default realistic guidance (proportional navigation, motors that burn out: the missiles glide on, smoke only while burning; lofted SAM and AIM-120 shots, a Hellfire flying straight for 1 s so it can be lobbed) |
 | `--classic-terrain` | The classic flat ground of the original game instead of the default rolling hills and highlands (also the Terrain switch under Realism) |
 | `--realistic-damage` | realistic weapon damage: missile hits can destroy the aircraft, start fires that burn out or blow it up, and bend control surfaces (out of trim, oscillating) |
@@ -311,6 +312,13 @@ Several of the game's models are based on the work of other artists:
 All six were recoloured to the game's palette and adapted to its models. The fonts, the
 pronouncing dictionary and the star catalogue the game uses are listed in
 [assets/LICENSE.md](assets/LICENSE.md).
+
+The modern flight model (`crates/stealth-fdm`) is a Rust port of parts of
+[JSBSim](https://github.com/JSBSim-Team/jsbsim) by Jon S. Berndt and the JSBSim team (GNU LGPL 2.1 or
+later). The F-16's, F-22's and AH-1Z's flight model files are based on JSBSim's by Erik Hofman, Brian
+Mills and Thomas Kreitler; the F-15E's, F-4E's and AC-130's, based on its F-15, F-4N and C-130 by Erik
+Hofman, David Culp and an unknown author, are **not to be sold** (`assets/fdm-nc`): whoever sells the
+game has to leave them out.
 
 
 ## Contributing, LLM Usage
