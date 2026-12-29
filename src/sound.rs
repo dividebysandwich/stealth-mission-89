@@ -86,10 +86,19 @@ use crate::world::{FloatingOrigin, WorldPos, wu_to_bevy};
 mod ambient;
 pub(crate) mod muffle;
 mod music;
+mod recorded;
 #[cfg_attr(not(target_arch = "wasm32"), allow(unused_imports))]
 pub use music::{MusicHold, MusicMuted};
 
 use muffle::{Muffler, Pitch};
+use recorded::Flown;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use recorded::CockpitLoops;
+pub(crate) use recorded::Recorded;
+
+/// The sounds of the flight.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct FlightSounds;
 
 pub struct SoundPlugin;
 
@@ -131,6 +140,7 @@ impl Plugin for SoundPlugin {
                     duck_under_radio,
                 )
                     .chain()
+                    .in_set(FlightSounds)
                     .run_if(in_state(AppState::Flight)),
             )
             .add_systems(
@@ -144,6 +154,7 @@ impl Plugin for SoundPlugin {
                     sounds_from_afar,
                 )
                     .chain()
+                    .in_set(FlightSounds)
                     .after(CombatSystems)
                     .run_if(in_state(AppState::Flight)),
             )
@@ -421,11 +432,15 @@ const EJECTED_SOUNDS: [u8; 4] = [4, 5, 0x14, 0x1C];
 const COCKPIT_SOUNDS: [u8; 3] = [7, 0x12, 0x20];
 
 /// Sound id of an explosion (through the cockpit's low-pass).
-const EXPLOSION: u8 = 5;
+pub(crate) const EXPLOSION: u8 = 5;
 
 /// The sounds that play again over themselves: a missile launch and a bomb release, one for
 /// each store however fast they go.
-const OVERLAPPING: [u8; 2] = [0x0D, 0x10];
+pub(crate) const OVERLAPPING: [u8; 2] = [MISSILE_LAUNCH, BOMB_RELEASE];
+pub(crate) const MISSILE_LAUNCH: u8 = 0x0D;
+pub(crate) const BOMB_RELEASE: u8 = 0x10;
+/// Sound id of the landing gear moving.
+pub(crate) const GEAR_MOVES: u8 = 19;
 
 /// Fire warning siren volume.
 const SIREN_VOLUME: f32 = 0.35;
@@ -579,7 +594,7 @@ struct FireSiren;
 
 /// What another aircraft sounds like (`SoundBank::distant` index).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Engine {
+pub(crate) enum Engine {
     Jet,
     Propeller,
     Helicopter,
@@ -803,6 +818,7 @@ struct EngineDistance<'w, 's> {
     origin: Res<'w, FloatingOrigin>,
     eye: Query<'w, 's, &'static GlobalTransform, With<EyeCamera>>,
     player: Query<'w, 's, &'static WorldPos, With<Player>>,
+    recorded: Option<Res<'w, Recorded>>,
 }
 
 impl EngineDistance<'_, '_> {
@@ -810,8 +826,12 @@ impl EngineDistance<'_, '_> {
         if !external(self.view.as_deref()) {
             return 1.0;
         }
-        let (Ok(eye), Ok(pos)) = (self.eye.single(), self.player.single()) else { return 1.0 };
-        let d = (self.origin.origin + eye.translation().as_dvec3()).distance(pos.0) as f32;
+        let at = match &self.recorded {
+            Some(r) => Some(r.at),
+            None => self.player.single().ok().map(|p| p.0),
+        };
+        let (Ok(eye), Some(at)) = (self.eye.single(), at) else { return 1.0 };
+        let d = (self.origin.origin + eye.translation().as_dvec3()).distance(at) as f32;
         (ENGINE_REF / d.max(1.0)).min(1.0)
     }
 }
@@ -892,6 +912,7 @@ fn play_sounds(
     view: Option<Res<ViewState>>,
     manning: Option<Res<crate::station::Manning>>,
     mut muffler: Muffler,
+    recorded: Option<Res<Recorded>>,
 ) {
     let now = real.elapsed_secs_f64();
     // At a gunner's console (the AC-130's, the MH-60R's sensor station) no radar warning or
@@ -935,8 +956,9 @@ fn play_sounds(
         requests.clear();
         return;
     };
-    // Out in the external views the cockpit's own sounds go quiet.
-    let outside = external(view.as_deref());
+    // Out in the external views the cockpit's own sounds go quiet (a recording's, which is only
+    // seen from outside, when the camera is not with the player's aircraft).
+    let outside = recorded.map_or(external(view.as_deref()), |r| !r.cockpit);
     let cockpit_only = |id: u8| {
         ALARM_TONES.contains(&id) || COCKPIT_SOUNDS.contains(&id) || bank.speech.contains(&id)
     };
@@ -994,9 +1016,11 @@ fn cannon(
     virt: Res<Time<Virtual>>,
     playing: Query<(Entity, Option<&AudioSink>), With<CannonLoop>>,
     settings: Res<crate::settings::Settings>,
+    recorded: Option<Res<Recorded>>,
+    flown: Flown,
 ) {
     let mix = || Mixed(Channel::Effects, 1.0);
-    let thirty = settings.aircraft.apache();
+    let thirty = flown.kind(&settings).apache();
     let Some((looped, tail)) = bank.as_ref().and_then(|b| {
         if thirty { b.cannon30.clone().or(b.cannon.clone()) } else { b.cannon.clone() }
     }) else {
@@ -1008,9 +1032,11 @@ fn cannon(
         let me = c.sim.active_pilot();
         c.sim.crew_view(me).is_some_and(|v| v.owner != me && v.gun_firing)
     };
-    let firing = combat.as_deref().is_some_and(|c| {
-        c.end.is_none() && ((c.sim.gun_firing() && !c.sim.player_absent()) || crew_gun(c))
-    }) && !ejected
+    let firing = (recorded.is_some_and(|r| r.gun)
+        || combat.as_deref().is_some_and(|c| {
+            c.end.is_none() && ((c.sim.gun_firing() && !c.sim.player_absent()) || crew_gun(c))
+        }))
+        && !ejected
         && level.0 > 0;
     if !firing {
         if !playing.is_empty() && !ejected && level.0 > 0 {
@@ -1067,7 +1093,7 @@ fn flight_sounds(
     for ActionEvent(act) in actions.read() {
         match act {
             Action::Gear if !a.on_ground => {
-                out.write(PlaySound { id: 19, priority: DIRECT });
+                out.write(PlaySound { id: GEAR_MOVES, priority: DIRECT });
             }
             _ => {}
         }
@@ -1144,13 +1170,14 @@ fn heard_helicopter(
     settings: &crate::settings::Settings,
     manning: Option<&crate::station::Manning>,
     combat: Option<&crate::combat::Combat>,
+    flown: &Flown,
 ) -> bool {
     if let (Some(m), Some(c)) = (manning.filter(|m| m.remote_gunner()), combat)
         && let Some(p) = c.sim.remote_pilots().into_iter().find(|p| p.id == m.unit as u8)
     {
         return p.helicopter;
     }
-    settings.aircraft.spec().helicopter
+    flown.kind(settings).spec().helicopter
 }
 
 /// The engines of the aircraft the player is in are to be heard: not those of his own one
@@ -1173,7 +1200,7 @@ fn heli_sounds(
     mut commands: Commands,
     bank: Option<Res<SoundBank>>,
     level: Res<SoundLevel>,
-    player: Query<&Aircraft, With<Player>>,
+    flown: Flown,
     combat: Option<Res<crate::combat::Combat>>,
     settings: Res<crate::settings::Settings>,
     mut loops: Query<(Entity, &HeliLoop, &Pitch, Option<&mut AudioSink>)>,
@@ -1182,10 +1209,15 @@ fn heli_sounds(
     manning: Option<Res<crate::station::Manning>>,
 ) {
     let Some(bank) = bank else { return };
-    let Ok(a) = player.single() else { return };
+    let Some(a) = flown.aircraft() else {
+        for (e, ..) in &loops {
+            commands.entity(e).despawn();
+        }
+        return;
+    };
     let nr = a.rotor_speed();
     let on = level.0 == 3
-        && heard_helicopter(&settings, manning.as_deref(), combat.as_deref())
+        && heard_helicopter(&settings, manning.as_deref(), combat.as_deref(), &flown)
         && aboard(manning.as_deref(), combat.as_deref())
         && nr > 0.05
         && a.ended.is_none()
@@ -1214,7 +1246,7 @@ fn heli_sounds(
             sink.set_volume(Volume::Linear(volume));
         }
     }
-    let (rotor_loop, turbine_loop) = match settings.aircraft {
+    let (rotor_loop, turbine_loop) = match flown.kind(&settings) {
         crate::aircraft::AircraftKind::CH47 => (&bank.ch47_rotor, &bank.ch47_turbine),
         _ => (&bank.heli_rotor, &bank.heli_turbine),
     };
@@ -1232,7 +1264,7 @@ fn jet_sounds(
     mut commands: Commands,
     bank: Option<Res<SoundBank>>,
     level: Res<SoundLevel>,
-    player: Query<&Aircraft, With<Player>>,
+    flown: Flown,
     combat: Option<Res<crate::combat::Combat>>,
     settings: Res<crate::settings::Settings>,
     time: Res<Time>,
@@ -1245,9 +1277,14 @@ fn jet_sounds(
     k: Option<Res<crate::flight::FlightConstants>>,
 ) {
     let Some((engine, wind)) = bank.as_ref().and_then(|b| b.jet_loops.clone()) else { return };
-    let Ok(a) = player.single() else { return };
+    let Some(a) = flown.aircraft() else {
+        for (e, ..) in &loops {
+            commands.entity(e).despawn();
+        }
+        return;
+    };
     let on = level.0 == 3
-        && !heard_helicopter(&settings, manning.as_deref(), combat.as_deref())
+        && !heard_helicopter(&settings, manning.as_deref(), combat.as_deref(), &flown)
         && aboard(manning.as_deref(), combat.as_deref())
         && a.ended.is_none()
         && !has_ejected(combat.as_deref());
@@ -1383,6 +1420,7 @@ fn fire_siren(
     mut alarms: ResMut<Alarms>,
     settings: Res<crate::settings::Settings>,
     view: Option<Res<ViewState>>,
+    recorded: Option<Res<Recorded>>,
 ) {
     // In another's aircraft (the MH-60R's cabin too): its fire.
     let ridden = ridden_view(combat.as_deref());
@@ -1405,6 +1443,7 @@ fn fire_siren(
         && player.single().is_ok_and(|a| a.ended.is_none())
         && !external(view.as_deref())
         && level.0 > 0;
+    let burning = recorded.map_or(burning, |r| r.fire && level.0 > 0);
     let Some(handle) = bank.as_ref().and_then(|b| b.siren.clone()).filter(|_| burning) else {
         for (e, _) in &siren {
             commands.entity(e).despawn();
@@ -1443,6 +1482,7 @@ fn sidewinder_tones(
     settings: Res<crate::settings::Settings>,
     view: Option<Res<ViewState>>,
     manning: Option<Res<crate::station::Manning>>,
+    recorded: Option<Res<Recorded>>,
 ) {
     let outside = external(view.as_deref());
     // In another's aircraft: its pilot's seeker, as the crew is told.
@@ -1479,6 +1519,11 @@ fn sidewinder_tones(
             on.then_some((t.lock_valid, t.lock_valid && t.in_range))
         })
     });
+    // A recording's tone: 0 nothing seen, 1 seen, 2 locked.
+    let state = match recorded {
+        Some(r) => r.seeker.filter(|_| level.0 > 0).map(|tone| (tone > 0, tone > 1)),
+        None => state,
+    };
     let Some(now) = state else {
         *held = default();
         for (e, ..) in &loops {
@@ -1544,90 +1589,98 @@ fn distant_aircraft(
     mut muffler: Muffler,
     manning: Option<Res<crate::station::Manning>>,
     campaign: Option<Res<crate::campaign::ActiveCampaign>>,
+    recorded: Option<Res<Recorded>>,
 ) {
     let gain = Channel::Engine.gain(&settings);
     // A gunner riding in another's aircraft hears its engines as his own (`jet_sounds`).
     let ridden = manning.filter(|m| m.remote_gunner()).map(|m| m.unit as u8);
     // (None at the campaign's map, over the base the player's aircraft waits at.)
     let heard = level.0 == 3
-        && combat.as_ref().is_some_and(|c| c.end.is_none())
+        && (recorded.is_some() || combat.as_ref().is_some_and(|c| c.end.is_none()))
         && !campaign.is_some_and(|c| c.screen_open());
-    let (Some(bank), Some(combat), Ok(eye_tf)) = (bank.filter(|_| heard), combat, eye.single())
-    else {
+    let (Some(bank), Ok(eye_tf)) = (bank.filter(|_| heard), eye.single()) else {
         for (e, ..) in &playing {
             commands.entity(e).despawn();
         }
         return;
     };
     let ear = origin.origin + eye_tf.translation().as_dvec3();
-    let sim = &combat.sim;
     // The nearest aircraft in range: (who, engine, position, distance, the engine's pitch).
     let in_range = |who, engine: Engine, p: bevy::math::DVec3, rev: f32| {
         let d = (p - ear).length() as f32;
         (d < engine.reach().0).then_some((who, engine, p, d, rev))
     };
-    let mut heard: Vec<(Heard, Engine, bevy::math::DVec3, f32, f32)> = sim
-        .active_aircraft()
-        .into_iter()
-        .filter(|(_, u, _)| {
-            u.flags & fflags::DESTROYED == 0
-                && (u.wx != 0 || u.wy != 0)
-                // Parked (speed 0, the AI never stops in the air): engines off.
-                && u.speed > 0
-        })
-        .filter_map(|(i, u, _)| {
-            let quad =
-                sim.uav_of_flight(i).filter(|d| d.kind == stealth_sim::uav::UavKind::Interceptor);
-            let x12 = sim.uav_of_flight(i).filter(|d| d.kind == stealth_sim::uav::UavKind::X12);
-            let engine = match sim.aircraft_kind(u.spec) {
-                AircraftKind::Plane => Engine::Jet,
-                AircraftKind::Helicopter => Engine::Helicopter,
-                AircraftKind::Drone if u.spec == stealth_mission::drones::GERAN3 as i32 => {
-                    Engine::Jet
-                }
-                AircraftKind::Drone if quad.is_some() => Engine::Quad,
-                AircraftKind::Drone if x12.is_some() => Engine::MicroJet,
-                AircraftKind::Drone => Engine::Propeller,
-            };
-            // An interceptor's motors spin up with the throttle (the loop is at its hover
-            // throttle, 20%; two octaves up at full), and stop with its battery flat.
-            let rev = match quad {
-                Some(d) if d.battery <= 0.0 => return None,
-                Some(d) => {
-                    let hover = d.kind.perf().hover;
-                    4f32.powf(((d.throttle() - hover) / (1.0 - hover)) as f32)
-                }
-                // An X-12's turbojet (the loop is at cruise) winds up a fifth with the throttle,
-                // and flames out with its tank empty.
-                None => match x12 {
+    let mut heard: Vec<(Heard, Engine, bevy::math::DVec3, f32, f32)> = Vec::new();
+    if let Some(r) = &recorded {
+        let others = r.others.iter();
+        heard.extend(others.filter_map(|&(i, e, at)| in_range(Heard::Unit(i), e, at, 1.0)));
+    } else if let Some(combat) = &combat {
+        let sim = &combat.sim;
+        let units = sim
+            .active_aircraft()
+            .into_iter()
+            .filter(|(_, u, _)| {
+                u.flags & fflags::DESTROYED == 0
+                    && (u.wx != 0 || u.wy != 0)
+                    // Parked (speed 0, the AI never stops in the air): engines off.
+                    && u.speed > 0
+            })
+            .filter_map(|(i, u, _)| {
+                let quad = sim
+                    .uav_of_flight(i)
+                    .filter(|d| d.kind == stealth_sim::uav::UavKind::Interceptor);
+                let x12 = sim.uav_of_flight(i).filter(|d| d.kind == stealth_sim::uav::UavKind::X12);
+                let engine = match sim.aircraft_kind(u.spec) {
+                    AircraftKind::Plane => Engine::Jet,
+                    AircraftKind::Helicopter => Engine::Helicopter,
+                    AircraftKind::Drone if u.spec == stealth_mission::drones::GERAN3 as i32 => {
+                        Engine::Jet
+                    }
+                    AircraftKind::Drone if quad.is_some() => Engine::Quad,
+                    AircraftKind::Drone if x12.is_some() => Engine::MicroJet,
+                    AircraftKind::Drone => Engine::Propeller,
+                };
+                // An interceptor's motors spin up with the throttle (the loop is at its hover
+                // throttle, 20%; two octaves up at full), and stop with its battery flat.
+                let rev = match quad {
                     Some(d) if d.battery <= 0.0 => return None,
                     Some(d) => {
-                        let cruise = d.kind.perf().level_throttle(d.kind.perf().cruise);
-                        1.0 + 0.25 * (d.throttle() - cruise) as f32
+                        let hover = d.kind.perf().hover;
+                        4f32.powf(((d.throttle() - hover) / (1.0 - hover)) as f32)
                     }
-                    None => 1.0,
-                },
+                    // An X-12's turbojet (the loop is at cruise) winds up a fifth with the throttle,
+                    // and flames out with its tank empty.
+                    None => match x12 {
+                        Some(d) if d.battery <= 0.0 => return None,
+                        Some(d) => {
+                            let cruise = d.kind.perf().level_throttle(d.kind.perf().cruise);
+                            1.0 + 0.25 * (d.throttle() - cruise) as f32
+                        }
+                        None => 1.0,
+                    },
+                };
+                let (east, north, alt) =
+                    unit_position(combat.prev_flights.get(i), &u, combat.alpha);
+                in_range(Heard::Unit(i), engine, wu_to_bevy(east, north, alt), rev)
+            });
+        heard.extend(units);
+        let me = sim.active_pilot();
+        for p in sim.remote_pilots().iter().filter(|p| p.id != me && Some(p.id) != ridden) {
+            if p.chute.is_some() {
+                continue;
+            }
+            let v = combat.remote_track.view_at(p.id, combat.remote_time, p.view);
+            if p.on_ground && v.knots == 0 {
+                continue;
+            }
+            let engine = match (p.helicopter, p.chinook) {
+                (true, true) => Engine::Tandem,
+                (true, false) => Engine::Helicopter,
+                _ => Engine::Jet,
             };
-            let (east, north, alt) = unit_position(combat.prev_flights.get(i), &u, combat.alpha);
-            in_range(Heard::Unit(i), engine, wu_to_bevy(east, north, alt), rev)
-        })
-        .collect();
-    let me = sim.active_pilot();
-    for p in sim.remote_pilots().iter().filter(|p| p.id != me && Some(p.id) != ridden) {
-        if p.chute.is_some() {
-            continue;
+            let at = wu_to_bevy(v.wx as f64, v.wy as f64, v.alt as f64);
+            heard.extend(in_range(Heard::Pilot(p.id), engine, at, 1.0));
         }
-        let v = combat.remote_track.view_at(p.id, combat.remote_time, p.view);
-        if p.on_ground && v.knots == 0 {
-            continue;
-        }
-        let engine = match (p.helicopter, p.chinook) {
-            (true, true) => Engine::Tandem,
-            (true, false) => Engine::Helicopter,
-            _ => Engine::Jet,
-        };
-        let at = wu_to_bevy(v.wx as f64, v.wy as f64, v.alt as f64);
-        heard.extend(in_range(Heard::Pilot(p.id), engine, at, 1.0));
     }
     heard.sort_by(|a, b| a.3.total_cmp(&b.3));
     heard.truncate(DISTANT_MAX);
@@ -1747,13 +1800,21 @@ fn sam_launches(
     mut muffler: Muffler,
     // Launches on their way: seconds until heard, position (Bevy world).
     mut coming: Local<Vec<(f32, bevy::math::DVec3)>>,
+    recorded: Option<Res<Recorded>>,
 ) {
-    let (Some(bank), Some(combat), Ok(eye_tf)) = (bank, combat, eye.single()) else {
+    let launches = match (&recorded, &combat) {
+        (Some(r), _) => Some(&r.launches),
+        (None, c) => c.as_ref().map(|c| &c.sam_launches),
+    };
+    let (Some(bank), Some(launches), Ok(eye_tf)) = (bank, launches, eye.single()) else {
         coming.clear();
         return;
     };
+    if recorded.as_ref().is_some_and(|r| r.jumped) {
+        coming.clear();
+    }
     let ear = origin.origin + eye_tf.translation().as_dvec3();
-    for &p in &combat.sam_launches {
+    for &p in launches {
         let d = (p - ear).length() as f32;
         debug!("SAM launch {d:.0} m away");
         if d < LAUNCH_RANGE {
@@ -1813,13 +1874,21 @@ fn sounds_from_afar(
     mut sounds: MessageWriter<PlaySound>,
     // On their way: seconds until heard, id, priority.
     mut coming: Local<Vec<(f32, u8, u8)>>,
+    recorded: Option<Res<Recorded>>,
 ) {
-    let (Some(mut combat), Ok(eye_tf)) = (combat, eye.single()) else {
+    let made = match (&recorded, combat) {
+        (Some(r), _) => Some(r.booms.iter().map(|&at| (EXPLOSION, 2, at)).collect()),
+        (None, c) => c.map(|mut c| std::mem::take(&mut c.sounds_at)),
+    };
+    let (Some(made), Ok(eye_tf)) = (made, eye.single()) else {
         coming.clear();
         return;
     };
+    if recorded.is_some_and(|r| r.jumped) {
+        coming.clear();
+    }
     let ear = origin.origin + eye_tf.translation().as_dvec3();
-    for (id, priority, at) in std::mem::take(&mut combat.sounds_at) {
+    for (id, priority, at) in made {
         let dist = (at - ear).length();
         if let Some(t) = arrival_secs(dist) {
             debug!("sound {id} made {dist:.0} m away, heard in {t:.1} s");
@@ -1854,7 +1923,11 @@ fn gun_reports(
     // Reports on their way: seconds until heard, position (Bevy world), calibre, a shell's
     // burst (not a gun firing).
     mut coming: Local<Vec<(f32, bevy::math::DVec3, crate::explosions::Calibre, bool)>>,
+    recorded: Option<Res<Recorded>>,
 ) {
+    if recorded.is_some_and(|r| r.jumped) {
+        coming.clear();
+    }
     use crate::explosions::Calibre;
     let (Some(bank), Ok(eye_tf)) = (bank.filter(|_| level.0 >= 1), eye.single()) else {
         fired.clear();

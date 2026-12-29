@@ -8,12 +8,14 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 
+use super::acmi::{Cockpit, cockpit_line, gun_line, sound_line};
 use super::{GameType, Named};
 use crate::campaign::{ActiveCampaign, Phase};
 use crate::combat::{Combat, CombatSystems};
 use crate::mfd::MissionClock;
 use crate::mission::ActiveMission;
 use crate::settings::{AppState, Settings};
+use crate::sound::{CiwsReport, CockpitLoops, GunReport, PlaySound};
 use crate::tacview::{AcmiWriter, OWN};
 use crate::world::TileOverrides;
 
@@ -53,6 +55,9 @@ struct Tape {
     flown: f32,
     flushed: f32,
     clocked: f32,
+    /// The cockpit's lasting sounds written, and when (flown) each other sound was.
+    cockpit: Option<Cockpit>,
+    sounded: HashMap<u8, f32>,
 }
 
 impl Tape {
@@ -84,6 +89,8 @@ impl Tape {
             flown: 0.0,
             flushed: 0.0,
             clocked: f32::INFINITY,
+            cockpit: None,
+            sounded: HashMap::new(),
         })
     }
 
@@ -112,6 +119,43 @@ fn mission_lines(m: &stealth_mission::Mission, out: &mut String) {
     let _ = writeln!(out, "{OWN}flown");
 }
 
+/// A sound asked for again and again (the alarms) is written this often (s).
+const SOUND_AGAIN: f32 = 0.25;
+
+/// What the player hears: read every frame, written or not.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Heard<'w, 's> {
+    sounds: MessageReader<'w, 's, PlaySound>,
+    guns: MessageReader<'w, 's, GunReport>,
+    ciws: MessageReader<'w, 's, CiwsReport>,
+    loops: CockpitLoops<'w, 's>,
+    player: Query<'w, 's, &'static crate::flight::Aircraft, With<crate::flight::Player>>,
+    engines: Option<Res<'w, crate::flight::FlightConstants>>,
+}
+
+impl Heard<'_, '_> {
+    fn sounds(&mut self) -> Vec<PlaySound> {
+        // (The explosions are heard from the blasts, wherever the camera is.)
+        self.sounds.read().copied().filter(|s| s.id != crate::sound::EXPLOSION).collect()
+    }
+
+    fn gun_lines(&mut self) -> String {
+        let guns = self.guns.read().map(|g| gun_line(Some(g.calibre), g.at));
+        let ciws = self.ciws.read().map(|c| gun_line(None, c.at));
+        guns.chain(ciws).collect()
+    }
+
+    fn cockpit(&self, helicopter: bool) -> Cockpit {
+        let (gun, fire, seeker) = self.loops.now();
+        let start = self.engines.as_ref().and_then(|k| k.start.as_ref());
+        let engine = self.player.single().is_ok_and(|a| match helicopter {
+            true => a.rotor_speed() > 0.05,
+            false => a.any_engine_running(start),
+        });
+        Cockpit { gun, fire, seeker, engine }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record(
     mut recorder: ResMut<Recorder>,
@@ -124,8 +168,10 @@ fn record(
     clock: Res<MissionClock>,
     tiles: Res<TileOverrides>,
     time: Res<Time>,
+    mut heard: Heard,
 ) {
     let recorder = &mut *recorder;
+    let (sounds, guns) = (heard.sounds(), heard.gun_lines());
     // On a campaign's board nothing is flown.
     let flying = campaign.as_ref().is_none_or(|c| !matches!(c.phase, Phase::Ops));
     let (Some(combat), Some(mission)) = (combat, mission) else { return };
@@ -195,6 +241,19 @@ fn record(
     }
     for &(x, y, alt, kind) in &combat.explosions {
         let _ = writeln!(text, "{OWN}blast {x} {y} {alt} {kind}");
+    }
+    for s in sounds {
+        let last = tape.sounded.get(&s.id).copied();
+        let again = last.is_none_or(|t| tape.flown - t >= SOUND_AGAIN);
+        if again || crate::sound::OVERLAPPING.contains(&s.id) {
+            tape.sounded.insert(s.id, tape.flown);
+            text.push_str(&sound_line(s.id, s.priority));
+        }
+    }
+    text.push_str(&guns);
+    let cockpit = heard.cockpit(settings.aircraft.spec().helicopter);
+    if tape.cockpit.replace(cockpit) != Some(cockpit) {
+        text.push_str(&cockpit_line(cockpit));
     }
     let mut done = tape.file.write_all(text.as_bytes());
     if done.is_ok() && tape.flushed >= FLUSH_EVERY {

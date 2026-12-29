@@ -885,8 +885,8 @@ impl Aircraft {
         self.heli.torque
     }
 
-    /// A helicopter's rotor speed and torque (fractions of 100%), for tests of what shows them.
-    #[cfg(test)]
+    /// A helicopter's rotor speed and torque (fractions of 100%), for what only shows or sounds
+    /// them.
     pub fn set_rotor(&mut self, nr: f32, torque: f32) {
         (self.heli.nr, self.heli.torque) = (nr, torque);
     }

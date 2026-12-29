@@ -12,6 +12,7 @@ use bevy::math::{DVec3, Quat, Vec3};
 use stealth_mission::Mission;
 use stealth_sim::aaa::GroundKind;
 
+use crate::explosions::Calibre;
 use crate::flight::Aircraft;
 use crate::tacview::OWN;
 use crate::world::WU;
@@ -70,6 +71,10 @@ pub struct Object {
     pub destroyed: bool,
     /// Its gear going down or up.
     gear: Vec<(f64, bool)>,
+    /// The player's throttle (0..1) and afterburner (0..1).
+    power: Vec<(f64, f32, f32)>,
+    /// Who fired it (0: nobody said).
+    pub parent: u64,
     /// Its altitudes are metres as drawn, not the simulation's feet drawn compressed.
     metres: bool,
 }
@@ -153,6 +158,12 @@ impl Object {
         let i = self.gear.partition_point(|g| g.0 <= t);
         self.gear.get(i.saturating_sub(1)).map(|g| g.1)
     }
+
+    /// Its throttle and afterburner (0..1) at `t`; cruising if it never said.
+    pub fn power(&self, t: f64) -> (f32, f32) {
+        let i = self.power.partition_point(|p| p.0 <= t);
+        self.power.get(i.saturating_sub(1)).map_or((0.7, 0.0), |p| (p.1, p.2))
+    }
 }
 
 /// Two keys of one movement: close in time, no jump between them.
@@ -177,6 +188,48 @@ pub struct Blast {
     pub kind: i32,
 }
 
+/// The lasting sounds in the player's cockpit: his gun, the fire siren, the Sidewinder seeker's
+/// tone (`sound::SeekerTone`), his engines running.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cockpit {
+    pub gun: bool,
+    pub fire: bool,
+    pub seeker: Option<usize>,
+    pub engine: bool,
+}
+
+impl Cockpit {
+    const QUIET: Self = Self { gun: false, fire: false, seeker: None, engine: true };
+}
+
+/// The words for the guns heard firing (None: a ship's Phalanx).
+const GUNS: [(&str, Option<Calibre>); 6] = [
+    ("small", Some(Calibre::Small)),
+    ("cannon", Some(Calibre::Cannon)),
+    ("tank", Some(Calibre::Tank)),
+    ("40mm", Some(Calibre::Mm40)),
+    ("105mm", Some(Calibre::Mm105)),
+    ("phalanx", None),
+];
+
+/// The lines of what is heard (`own_line` reads them).
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub fn sound_line(id: u8, priority: u8) -> String {
+    format!("{OWN}sound {id} {priority}\n")
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub fn gun_line(calibre: Option<Calibre>, at: DVec3) -> String {
+    let word = GUNS.iter().find(|g| g.1 == calibre).map_or("small", |g| g.0);
+    format!("{OWN}gun {word} {:.1} {:.1} {:.1}\n", at.x, at.y, at.z)
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub fn cockpit_line(c: Cockpit) -> String {
+    let seeker = c.seeker.map_or(-1, |s| s as i32);
+    format!("{OWN}cockpit {} {} {seeker} {}\n", c.gun as u8, c.fire as u8, c.engine as u8)
+}
+
 #[derive(Debug, Default)]
 pub struct Recording {
     /// The theater's code.
@@ -193,6 +246,11 @@ pub struct Recording {
     pub blasts: Vec<Blast>,
     /// The tile objects' changes: the shape drawn, None as built.
     pub tiles: Vec<(f64, Tile, Option<i32>)>,
+    /// The player's sounds (`sound::PlaySound`: id, priority), the guns heard firing (None: a
+    /// Phalanx) and where, and what lasts in his cockpit.
+    pub sounds: Vec<(f64, u8, u8)>,
+    pub guns: Vec<(f64, Option<Calibre>, DVec3)>,
+    pub cockpit: Vec<(f64, Cockpit)>,
 }
 
 impl Recording {
@@ -203,6 +261,59 @@ impl Recording {
             Some(c) => c.seconds + (t - c.t) * c.rate,
             None => self.hour.unwrap_or(12.0) * 3600.0 + t,
         }
+    }
+
+    pub fn cockpit_at(&self, t: f64) -> Cockpit {
+        let i = self.cockpit.partition_point(|c| c.0 <= t);
+        self.cockpit.get(i.saturating_sub(1)).map_or(Cockpit::QUIET, |c| c.1)
+    }
+
+    /// A recording that does not say what was heard: the weapons and the gear from the tracks.
+    fn sounds_from_tracks(&mut self) {
+        use crate::sound::{BOMB_RELEASE, GEAR_MOVES, MISSILE_LAUNCH};
+        /// Gun rounds of the player's leave this near him (m); a burst goes on over a gap (s)
+        /// between two of them.
+        const OWN_ROUND: f64 = 300.0;
+        const BURST: f64 = 0.5;
+        let mut rounds = Vec::new();
+        for o in &self.objects {
+            let (t, at) = (o.from(), o.pose(o.from()).0);
+            match o.kind {
+                Kind::Missile if o.parent == PLAYER => self.sounds.push((t, MISSILE_LAUNCH, 2)),
+                Kind::Bomb if o.parent == PLAYER => self.sounds.push((t, BOMB_RELEASE, 2)),
+                Kind::Pilot if o.id == PLAYER => {
+                    let moves = o.gear.windows(2).filter(|g| g[0].1 != g[1].1);
+                    self.sounds.extend(moves.map(|g| (g[1].0, GEAR_MOVES, crate::sound::DIRECT)));
+                }
+                Kind::Round => {
+                    let calibre = match o.name.as_str() {
+                        "Tank round" => Calibre::Tank,
+                        "Autocannon round" => Calibre::Cannon,
+                        "Flak round" => Calibre::Small,
+                        _ => {
+                            let own = |p: &&Object| p.id == PLAYER && p.there(t);
+                            let near = |p: &Object| p.pose(t).0.distance(at) < OWN_ROUND;
+                            if o.blue && self.objects.iter().find(own).is_some_and(near) {
+                                rounds.push(t);
+                            }
+                            continue;
+                        }
+                    };
+                    self.guns.push((t, Some(calibre), at));
+                }
+                _ => {}
+            }
+        }
+        self.sounds.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.guns.sort_by(|a, b| a.0.total_cmp(&b.0));
+        rounds.sort_by(f64::total_cmp);
+        for burst in rounds.chunk_by(|a, b| b - a <= BURST) {
+            let (first, last) = (burst[0], burst[burst.len() - 1]);
+            self.cockpit.push((first, Cockpit { gun: true, ..Cockpit::QUIET }));
+            self.cockpit.push((last + 0.1, Cockpit::QUIET));
+        }
+        // (Before the first burst too.)
+        self.cockpit.insert(0, (0.0, Cockpit::QUIET));
     }
 }
 
@@ -260,6 +371,8 @@ struct Open {
     gone: Option<f64>,
     destroyed: bool,
     gear: Vec<(f64, bool)>,
+    power: Vec<(f64, f32, f32)>,
+    parent: u64,
 }
 
 pub fn parse(mut input: impl BufRead, progress: &Progress) -> Result<Recording, Error> {
@@ -376,6 +489,16 @@ pub fn parse(mut input: impl BufRead, progress: &Progress) -> Result<Recording, 
                     "LandingGear" => {
                         o.gear.push((now, value.parse::<f32>().is_ok_and(|v| v > 0.5)))
                     }
+                    "Throttle" if id == PLAYER => {
+                        o.power.push((now, share(&value), 0.0));
+                    }
+                    // (On the throttle's line, after it.)
+                    "Afterburner" if id == PLAYER => {
+                        if let Some(p) = o.power.last_mut() {
+                            p.2 = share(&value);
+                        }
+                    }
+                    "Parent" => o.parent = u64::from_str_radix(&value, 16).unwrap_or(0),
                     _ => {}
                 }
             }
@@ -393,10 +516,18 @@ pub fn parse(mut input: impl BufRead, progress: &Progress) -> Result<Recording, 
     rec.hour = local_hour(&reference, lon0);
     let end = rec.end;
     rec.objects = objects.into_iter().filter_map(|o| object(o, lat0, end)).collect();
+    if rec.cockpit.is_empty() {
+        rec.sounds_from_tracks();
+    }
     if rec.objects.iter().all(|o| o.kind == Kind::Unseen) || end <= 0.0 {
         return Err(Error::Empty);
     }
     Ok(rec)
+}
+
+/// A property from 0 to 1.
+fn share(value: &str) -> f32 {
+    value.parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 1.0)
 }
 
 /// A line of the game's own.
@@ -435,6 +566,28 @@ fn own_line<'a>(
                 && let (Ok(lod), Ok(index)) = (usize::try_from(lod), u16::try_from(index))
             {
                 rec.tiles.push((now, (lod, col, row, index), shape.first().copied()));
+            }
+        }
+        "sound" => {
+            let v: Vec<u8> = words.map_while(|w| w.parse().ok()).collect();
+            if let [id, priority] = v[..] {
+                rec.sounds.push((now, id, priority));
+            }
+        }
+        "gun" => {
+            let gun = words.next().and_then(|w| GUNS.iter().find(|g| g.0 == w));
+            let v: Vec<f64> =
+                words.map_while(|w| w.parse::<f64>().ok().filter(|v| v.is_finite())).collect();
+            if let (Some(gun), [x, y, z]) = (gun, &v[..]) {
+                rec.guns.push((now, gun.1, DVec3::new(*x, *y, *z)));
+            }
+        }
+        "cockpit" => {
+            let v: Vec<i32> = words.map_while(|w| int(Some(w))).collect();
+            if let [gun, fire, seeker, engine] = v[..] {
+                let seeker = usize::try_from(seeker).ok().filter(|s| *s < 3);
+                let c = Cockpit { gun: gun != 0, fire: fire != 0, seeker, engine: engine != 0 };
+                rec.cockpit.push((now, c));
             }
         }
         "model" => {
@@ -599,6 +752,8 @@ fn object(o: Open, lat0: f64, end: f64) -> Option<Object> {
         gone: o.gone.unwrap_or(end + 1.0),
         destroyed: o.destroyed,
         gear: o.gear,
+        power: o.power,
+        parent: o.parent,
         metres,
     };
     // The simulation turns a missile a step at a time: it is drawn along its path.
@@ -700,6 +855,46 @@ mod tests {
         assert_eq!(r.tiles, [(0.0, (1, 2, -3, 4), Some(261)), (10.0, (1, 2, -3, 4), None)]);
     }
 
+    /// What was heard reads back as it was written.
+    #[test]
+    fn sound_lines_round_trip() {
+        let siren = Cockpit { gun: false, fire: true, seeker: Some(2), engine: false };
+        let at = DVec3::new(1.5, 2.0, -300.0);
+        let lines = "#0\n100,T=1|1|900|0|0|0,Type=Air+FixedWing,Name=F-16C\n\
+             100,Throttle=0.50,Afterburner=0.00\n#1\n100,Throttle=1.00,Afterburner=0.75\n"
+            .to_string()
+            + &cockpit_line(siren)
+            + &sound_line(103, 1)
+            + &gun_line(Some(Calibre::Tank), at)
+            + &gun_line(None, at)
+            + "#2\n";
+        let r = text(&lines).unwrap();
+        assert_eq!(r.sounds, [(1.0, 103, 1)]);
+        assert_eq!(r.guns, [(1.0, Some(Calibre::Tank), at), (1.0, None, at)]);
+        assert_eq!(r.cockpit_at(1.5), siren);
+        assert_eq!((r.objects[0].power(0.5), r.objects[0].power(1.5)), ((0.5, 0.0), (1.0, 0.75)));
+    }
+
+    /// A recording from before the sounds were in it: the weapons from the tracks.
+    #[test]
+    fn older_recordings_have_their_weapons_heard() {
+        use crate::sound::{GEAR_MOVES, MISSILE_LAUNCH};
+        let round = "Type=Weapon+Projectile+Bullet,Name=Gun round,Color=Blue";
+        let r = text(&format!(
+            "#0\n100,T=1|1|900|0|0|0,Type=Air+FixedWing,Name=F-16C,Color=Blue,LandingGear=1\n\
+             #2\n100,LandingGear=0\n\
+             #5\n2000,T=1|1|900|0|0|0,Type=Weapon+Missile,Name=AIM-9,Parent=100\n\
+             2001,T=2|2|0|0|0|0,Type=Weapon+Missile,Name=SA-2,Parent=8003\n\
+             #8\n100001,T=1|1|900,{round}\n#8.2\n100002,T=1|1|900,{round}\n\
+             100003,T=2|2|0,Type=Weapon+Projectile+Shell,Name=Tank round\n#20\n",
+        ))
+        .unwrap();
+        assert_eq!(r.sounds, [(2.0, GEAR_MOVES, crate::sound::DIRECT), (5.0, MISSILE_LAUNCH, 2)]);
+        let gun = |t: f64| r.cockpit_at(t).gun;
+        assert_eq!([gun(7.9), gun(8.1), gun(8.25), gun(8.5)], [false, true, true, false]);
+        assert_eq!((r.guns.len(), r.guns[0].1), (1, Some(Calibre::Tank)));
+    }
+
     #[test]
     fn what_is_no_recording_is_refused() {
         let p = Progress::default();
@@ -735,6 +930,8 @@ mod tests {
             destroyed: false,
             metres: false,
             gear: vec![],
+            power: vec![],
+            parent: 0,
         };
         for i in 100..800 {
             let t = i as f64 * 0.01;
