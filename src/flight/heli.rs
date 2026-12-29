@@ -1922,6 +1922,45 @@ mod tests {
         }
     }
 
+    /// Pulled round a steep turn at speed with the feet off the pedals and the collective left
+    /// alone, the nose follows the turn: it does not rear up and climb.
+    #[test]
+    fn every_helicopter_turns_with_its_nose() {
+        for (name, k) in every_type() {
+            let mut a = hovering(2000.0);
+            a.velocity = 85.0 * 27.0;
+            a.auto_trim = true;
+            let (mut coll, mut t, mut highest, mut top) = (0.5f32, 0.0f32, 0.0f32, 0.0f32);
+            let (a, _) = fly_as(k, a, 22.0, 1, |a, c| {
+                let (_, p, b) = a.euler();
+                let w = a.heli.rates;
+                t += 1.0 / 120.0;
+                if t < 12.0 {
+                    coll -= (a.climb_rate + (a.altitude - 2000.0) * 0.2) * 0.0002;
+                    pilot(a, c, 0.0);
+                    let want = ((a.knots() - 85.0) * 0.01).clamp(-0.3, 0.2);
+                    c.pitch = (3.0 * (want - p) - w.x).clamp(-1.0, 1.0);
+                    highest = a.altitude;
+                } else {
+                    c.yaw = 0.0;
+                    c.roll = (2.0 * (60f32.to_radians() - b) + 0.5 * w.z).clamp(-1.0, 1.0);
+                    c.pitch = 0.3;
+                    top = top.max(p);
+                    highest = highest.max(a.altitude);
+                }
+                c.throttle = Some(coll.clamp(0.0, 1.0));
+            });
+            println!(
+                "{name}: nose up to {:.0} deg, highest {highest:.0}, then {:.0} ft, climb {:.0}",
+                top.to_degrees(),
+                a.altitude,
+                a.climb_rate
+            );
+            assert!(top < 20f32.to_radians(), "{name} reared up {:.0}", top.to_degrees());
+            assert!(highest < 2050.0 && a.climb_rate < 0.0, "{name} climbs in the turn");
+        }
+    }
+
     /// The controls thrown about, in gusts, with steps of any length, the fuel running out and the
     /// skill without crashes: the numbers stay numbers.
     #[test]

@@ -59,6 +59,8 @@ const MOST_FORWARD: f32 = 0.12;
 /// On the ground: how far full cyclic leans it (rad), how firmly (1/s^2, 1/s).
 const LEAN: f64 = 0.05;
 const STAND: (f64, f64) = (8.0, 4.0);
+/// Between these speeds (knots) the stability augmentation starts coordinating turns.
+const COORDINATED: (f32, f32) = (30.0, 60.0);
 /// Taken over by hand, what the autopilot or the ground held beyond the sticks fades away (s).
 const FADE: f32 = 1.5;
 /// The push sideways is averaged over this (s).
@@ -399,7 +401,9 @@ pub(in crate::flight) fn step(
             let own = swash.natural.to_cols_array_2d();
             let own = -DVec3::new(own[0][0], own[1][1], own[2][2]);
             let damping = own.max(sas);
-            let still = -damping * rates - swash.natural * rates - swash.blown;
+            // (Banked at speed the yaw damper lets the nose go round with the turn.)
+            let still =
+                -damping * (rates - coordinated(a, through)) - swash.natural * rates - swash.blown;
             if !swash.by_hand {
                 // Taken over: with the stick let go the controls stay where they are. From the
                 // autopilot the trim holds them (the pedals fade), off the ground they fade.
@@ -543,6 +547,16 @@ pub(in crate::flight) fn step(
 
 fn plane_height(p: &Plane, north: f64, east: f64) -> f32 {
     stealth_fdm::Ground::at(p, north, east).height as f32
+}
+
+/// The yaw rate (rad/s, about the body's axis) of a turn without sideslip at this bank and speed:
+/// from 60 knots on, none below 30.
+fn coordinated(a: &Aircraft, through: Vec3) -> DVec3 {
+    let speed = through.with_y(0.0).length();
+    let fast = smoothstep(COORDINATED.0, COORDINATED.1, speed / KNOT);
+    let (_, pitch, roll) = a.euler();
+    let rate = super::G * roll.sin() * pitch.cos() / speed.max(COORDINATED.0 * KNOT);
+    DVec3::Z * (rate * fast) as f64
 }
 
 /// Damaged controls jitter in flight (roll, pitch stick).
