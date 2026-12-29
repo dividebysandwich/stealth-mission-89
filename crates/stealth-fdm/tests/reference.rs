@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use glam::{DQuat, DVec3, EulerRot};
-use stealth_fdm::{Controls, EngineInput, Level, Model, P, State};
+use stealth_fdm::{Controls, EngineInput, Level, Model, P, PropellerState, State};
 
 fn data(name: &str) -> Option<String> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
@@ -39,6 +39,7 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
     let place = |r: &HashMap<&str, f64>| DVec3::new(r["north"], r["east"], -r["h"]);
     let mut s = State::new(place(first), q * v(first, "u", "v", "w"), q);
     s.rates = v(first, "p", "q", "r");
+    s.propellers = vec![Some(PropellerState { pitch: 85.0, ..Default::default() })];
     let mut worst = [0.0f64; 4];
     let mut report = String::new();
     for pair in rows.windows(2) {
@@ -46,7 +47,7 @@ fn compare(aircraft: &str, flight: &str, off: Off) {
         let fuel = r["weight"] - model.mass(0.0, 0.0).0;
         let throttle = r["throttle"];
         let engine = EngineInput {
-            running: throttle > 0.0,
+            running: throttle > 0.0 || flight == "propeller",
             spool: throttle.min(1.0),
             augment: (throttle - 1.0).max(0.0),
             health: 1.0,
@@ -113,6 +114,12 @@ fn answers_its_surfaces() {
 #[test]
 fn flies_supersonic_in_reheat() {
     compare("f16", "f16_reheat", CLOSE);
+}
+
+/// Turned up by the air, then by the engine, pulling askew.
+#[test]
+fn turns_a_propeller() {
+    compare("f16prop", "propeller", CLOSE);
 }
 
 #[test]

@@ -129,8 +129,19 @@ impl Model {
                 let text = engine(file).with_context(|| format!("no engine file {file}"))?;
                 let doc = document(&text).with_context(|| format!("engine {file}"))?;
                 let n = doc.root_element();
+                let thruster = child(e, "thruster").and_then(|t| t.attribute("file"));
+                let thruster = thruster.filter(|&t| t != "direct");
+                let text = thruster
+                    .map(|f| engine(f).with_context(|| format!("no thruster file {f}")))
+                    .transpose()?;
+                let thruster = text.as_deref().map(document).transpose()?;
+                let propeller = thruster.as_ref().map(|d| d.root_element());
+                if let Some(t) = propeller {
+                    let tag = t.tag_name().name();
+                    ensure!(tag == "propeller", "thruster <{tag}> is not ported");
+                }
                 let engine = match n.tag_name().name() {
-                    "turbine_engine" => Engine::read(e, n, names),
+                    "turbine_engine" => Engine::read(e, n, propeller, names),
                     other => bail!("<{other}> is not ported"),
                 };
                 engines.push(engine.with_context(|| format!("engine {file}"))?);
@@ -252,22 +263,30 @@ impl Model {
     pub fn at_rest(&self, fuel: f64, stores: f64) -> (f64, f64) {
         let (weight, cg, _) = self.mass(fuel, stores);
         // A wheel at x ahead and z below is pressed in by z - height - pitch * x: the springs
-        // carry the weight without turning the aircraft.
-        let (mut k, mut kx, mut kxx, mut kz, mut kxz) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        for c in self.contacts.iter().filter(|c| c.wheel) {
-            let r = to_body(c.at, cg);
-            k += c.spring;
-            kx += c.spring * r.x;
-            kxx += c.spring * r.x * r.x;
-            kz += c.spring * r.z;
-            kxz += c.spring * r.x * r.z;
+        // carry the weight without turning the aircraft. Tilted, its wheels are elsewhere about
+        // the centre of gravity: a few times over.
+        let (mut height, mut pitch) = (0.0, 0.0f64);
+        for _ in 0..8 {
+            let (s, c) = pitch.sin_cos();
+            let (mut k, mut kx, mut kxx, mut kz, mut kxz) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for w in self.contacts.iter().filter(|c| c.wheel) {
+                let r = to_body(w.at, cg);
+                let (x, z) = (r.x * c + r.z * s, r.z * c - r.x * s);
+                k += w.spring;
+                kx += w.spring * x;
+                kxx += w.spring * x * x;
+                kz += w.spring * z;
+                kxz += w.spring * x * z;
+            }
+            let d = k * kxx - kx * kx;
+            if d.abs() < 1e-9 {
+                return (0.0, 0.0);
+            }
+            let (a, b) = (kz - weight, kxz);
+            height = (a * kxx - b * kx) / d;
+            pitch += (b * k - a * kx) / d;
         }
-        let d = k * kxx - kx * kx;
-        if d.abs() < 1e-9 {
-            return (0.0, 0.0);
-        }
-        let (a, b) = (kz - weight, kxz);
-        ((a * kxx - b * kx) / d, (b * k - a * kx) / d)
+        (height, pitch)
     }
 }
 

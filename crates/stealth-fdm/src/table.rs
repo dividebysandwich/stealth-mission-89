@@ -63,6 +63,20 @@ fn locate(xs: &[f64], v: f64) -> (usize, f64) {
     (i, (v - xs[i]) / (xs[i + 1] - xs[i]))
 }
 
+fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+/// Row by row values `z` at rows `x` and columns `c`.
+fn two(x: &[f64], c: &[f64], z: &[f64], row: f64, column: f64) -> f64 {
+    let (i, t) = locate(x, row);
+    let (j, u) = locate(c, column);
+    let w = c.len();
+    let (i1, j1) = ((i + 1).min(x.len() - 1), (j + 1).min(w - 1));
+    let at = |i: usize| lerp(z[i * w + j], z[i * w + j1], u);
+    lerp(at(i), at(i1), t)
+}
+
 fn increasing(xs: &[f64]) -> Result<()> {
     ensure!(xs.windows(2).all(|w| w[1] > w[0]), "table breakpoints not increasing: {xs:?}");
     Ok(())
@@ -73,6 +87,31 @@ fn numbers(s: &str) -> Result<Vec<f64>> {
 }
 
 impl Table {
+    /// A table without variables, looked up with [`Table::at`]: by row alone or with a column.
+    pub fn read_plain(n: Node) -> Result<Self> {
+        let data = children(n, "tableData").next().context("table without data")?;
+        let none = Var { slot: 0, sign: 1.0 };
+        let mut lines = text(data).lines().filter(|l| !l.trim().is_empty());
+        let c = numbers(lines.next().context("empty table")?)?;
+        increasing(&c)?;
+        let (mut x, mut z) = (Vec::new(), Vec::new());
+        for l in lines {
+            let r = numbers(l)?;
+            ensure!(r.len() == c.len() + 1, "table row {l:?} against {} columns", c.len());
+            x.push(r[0]);
+            z.extend_from_slice(&r[1..]);
+        }
+        increasing(&x)?;
+        ensure!(!x.is_empty(), "empty table");
+        Ok(Table::Two { row: none, col: none, x, c, z })
+    }
+
+    /// The value at a row and column.
+    pub fn at(&self, row: f64, column: f64) -> f64 {
+        let Table::Two { x, c, z, .. } = self else { return 0.0 };
+        two(x, c, z, row, column)
+    }
+
     pub fn read(n: Node, names: &mut Names) -> Result<Self> {
         let var = |names: &mut Names, lookup: &str| {
             children(n, "independentVar")
@@ -134,20 +173,12 @@ impl Table {
     }
 
     pub fn get(&self, p: &[f64]) -> f64 {
-        let lerp = |a: f64, b: f64, t: f64| a + (b - a) * t;
         match self {
             Table::One { row, x, y } => {
                 let (i, t) = locate(x, row.get(p));
                 if x.len() < 2 { y[0] } else { lerp(y[i], y[i + 1], t) }
             }
-            Table::Two { row, col, x, c, z } => {
-                let (i, t) = locate(x, row.get(p));
-                let (j, u) = locate(c, col.get(p));
-                let w = c.len();
-                let (i1, j1) = ((i + 1).min(x.len() - 1), (j + 1).min(w - 1));
-                let at = |i: usize| lerp(z[i * w + j], z[i * w + j1], u);
-                lerp(at(i), at(i1), t)
-            }
+            Table::Two { row, col, x, c, z } => two(x, c, z, row.get(p), col.get(p)),
             Table::Three { key, at, tables } => {
                 let (i, t) = locate(at, key.get(p));
                 let a = tables[i].get(p);

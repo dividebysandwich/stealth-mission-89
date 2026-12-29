@@ -58,7 +58,7 @@ const RHO0: f32 = 0.002_376_9;
 /// Seconds the flaps take to extend or retract.
 const FLAP_TIME: f32 = 3.0;
 /// Dynamic pressure (psf) below which the full stick roll rate fades.
-const ROLL_Q_FULL: f32 = 150.0;
+pub(super) const ROLL_Q_FULL: f32 = 150.0;
 /// Dry thrust goes with the throttle setting to this power (a turbofan's thrust rises steeply
 /// with its rpm: half throttle gives about a third of full thrust), and with the air density
 /// to this power (about a third of it left at 36,000 ft).
@@ -185,19 +185,19 @@ impl Vtol {
     }
 }
 
-fn smooth(t: f32) -> f32 {
+pub(super) fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// How far the reaction controls' bleed valves are open (0..1) at a nozzle angle.
-fn bleed_open(nozzle: f32) -> f32 {
+pub(super) fn bleed_open(nozzle: f32) -> f32 {
     smooth((nozzle - RCS_OPEN.0) / (RCS_OPEN.1 - RCS_OPEN.0))
 }
 
 /// Moves the nozzle lever: to an analog control's setting, or while the nozzle keys are held
 /// (stopping at the hover stop until pushed against it for a moment); the nozzles follow it.
-fn move_nozzles(a: &mut Aircraft, v: &Vtol, controls: &FlightControls, dt: f32) {
+pub(super) fn move_nozzles(a: &mut Aircraft, v: &Vtol, controls: &FlightControls, dt: f32) {
     if let Some(t) = controls.nozzle {
         a.nozzle_lever = t.clamp(0.0, 1.0);
         a.modern.stop_push = 0.0;
@@ -1124,7 +1124,7 @@ const LOAD_LEAD: f32 = 1.25;
 pub(super) const PITCH_OMEGA: f32 = 5.0;
 pub(super) const PITCH_ZETA: f32 = 0.7;
 /// Stick deflection (after shaping) below which the stick counts as released.
-const STICK_FREE: f32 = 0.003;
+pub(super) const STICK_FREE: f32 = 0.003;
 /// Flight path hold: earliest and latest seconds after the release it starts, the path rate
 /// (rad/s) below which it may start, and its gain (1/s).
 const HOLD_AFTER: f32 = 1.5;
@@ -1135,13 +1135,13 @@ const HOLD_GAIN: f32 = 0.5;
 /// path; in a dive, from there to `ONE_G_FROM` the fly-by-wire's neutral load goes over to 1 g, as a
 /// g-command system's: a dive rounds out by itself. (Held at any angle, a dive went on
 /// straight down as if on rails, ever faster.)
-const HOLD_STEEPEST: f32 = 0.26;
-const ONE_G_FROM: f32 = 0.52;
+pub(super) const HOLD_STEEPEST: f32 = 0.26;
+pub(super) const ONE_G_FROM: f32 = 0.52;
 /// With the stick released the fly-by-wire flies at most this angle of attack (rad, ~12
 /// degrees): slow, after a zoom climb or high up, the nose goes down and the speed comes back.
 /// (It asked for what the path hold or 1 g wanted up to the limiter, and the aircraft sank on
 /// nose up at 30 degrees as if gliding.)
-const ALPHA_FREE: f32 = 0.21;
+pub(super) const ALPHA_FREE: f32 = 0.21;
 /// Terrain following: pitch rate per radian of flight path error, the flight path angle led by
 /// its rate over `TF_LEAD` seconds (damping the bobbing the path's lag behind the nose gives).
 const TF_GAIN: f32 = 3.0;
@@ -1320,6 +1320,8 @@ pub(super) struct RateCommand {
     pub q: f32,
     pub r: f32,
     pub roll_axis: Vec3,
+    /// The autopilot or the crash protection asks for them, not the pilot.
+    pub automatic: bool,
 }
 
 /// The fly-by-wire control laws in the air (see the module's comment): the rates for the
@@ -1397,6 +1399,7 @@ pub(super) fn control_laws(
         let roll_trim = if roll_free { -roll_fault * TRIM_ROLL_GAIN } else { 0.0 };
         a.move_trim(Vec2::new(roll_trim, pitch_trim) * (1.0 - jet) * dt);
     }
+    let mut automatic = a.autopilot();
     if a.autopilot() {
         // Bank toward the waypoint bearing (at most 30 degrees, more in the AI pilot's hard
         // turns), hold the altitude.
@@ -1459,6 +1462,7 @@ pub(super) fn control_laws(
         p_cmd = (-roll * 3.0).clamp(-ae.roll_rate, ae.roll_rate);
         q_cmd = q_cmd.max(q_path + (4.0 - n0).max(0.0) * G / v);
         a.modern.hold = None;
+        automatic = true;
     }
     q_cmd += pitch_fault * ae.pitch_rate_max;
     // Stick released: no more than a moderate angle of attack, and no path hold that would
@@ -1526,7 +1530,7 @@ pub(super) fn control_laws(
         }
         _ => a.modern.attitude = None,
     }
-    RateCommand { p: p_cmd, q: q_cmd, r: r_cmd, roll_axis }
+    RateCommand { p: p_cmd, q: q_cmd, r: r_cmd, roll_axis, automatic }
 }
 
 /// Moves the flaps towards where their lever has them.
@@ -1716,7 +1720,7 @@ pub(super) fn step(
             jet,
             stall_1g: (2.0 * ae.wing_loading * mass / (RHO0 * sigma * cl_avail.max(1e-3))).sqrt(),
         };
-        let RateCommand { p: p_cmd, q: q_cmd, r: r_cmd, roll_axis } =
+        let RateCommand { p: p_cmd, q: q_cmd, r: r_cmd, roll_axis, .. } =
             control_laws(a, controls, k, ae, &d, sticks, dt);
         // Pitch rate: second-order response to its command.
         let st = &mut a.modern;

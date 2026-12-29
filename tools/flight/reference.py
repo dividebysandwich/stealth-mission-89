@@ -18,7 +18,8 @@ from pathlib import Path
 
 import jsbsim
 
-DATA = Path(__file__).resolve().parents[2] / "crates/stealth-fdm/tests/data"
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "crates/stealth-fdm/tests/data"
 DT = 1.0 / 120.0
 G = 32.174049
 RADIUS = 1.0e10
@@ -78,6 +79,15 @@ def declare(text):
     return text.replace("<aerodynamics>", f'<flight_control name="none">{names}</flight_control><aerodynamics>', 1)
 
 
+def with_propeller(text):
+    """The F-16 with the AC-130's engine and propeller, askew, in the place of its own."""
+    text = re.sub(r'<engine file="[^"]+"', '<engine file="T56-A-15"', text)
+    text = text.replace('<thruster file="direct">',
+                        '<thruster file="HS-54H60"> <sense> -1 </sense> <p_factor> 8 </p_factor>')
+    return re.sub(r'(<orient unit="DEG">.*?<pitch>)[^<]*(</pitch>.*?<yaw>)[^<]*(</yaw>)',
+                  r"\1 4 \2 3 \3", text, count=1, flags=re.S)
+
+
 # name: aircraft, seconds, start, inputs as {second: {column: value}}, lbs in each tank
 AIR = {"ic/vt-fps": 700.0, "ic/h-sl-ft": 15000.0, "ic/alpha-deg": 3.0, "ic/theta-deg": 3.0}
 FLIGHTS = {
@@ -113,6 +123,20 @@ FLIGHTS = {
         {0: {"gear": 1.0}, 2.0: {"steer": 3.0}, 4.0: {"steer": 0.0, "brake_l": 0.6, "brake_r": 0.6}},
         1500.0,
     ),
+    "propeller": (
+        "f16prop",
+        5,
+        {"ic/vt-fps": 420.0, "ic/h-sl-ft": 10000.0, "ic/alpha-deg": 5.0, "ic/theta-deg": 5.0},
+        # (It starts from a standstill, where power is a torque without end: gently.)
+        {
+            0: {"elevator": -0.05, "throttle": 0.02},
+            0.3: {"throttle": 0.1},
+            0.6: {"throttle": 0.4},
+            2.0: {"throttle": 1.0},
+            3.5: {"throttle": 0.3, "rudder": 0.05},
+        },
+        1500.0,
+    ),
     "f16_belly": (
         "f16", 5, {"ic/h-sl-ft": 5.0, "ic/u-fps": 150.0}, {0: {"gear": 0.0}}, 1500.0),
 }
@@ -135,11 +159,14 @@ def fly(root, planet, name):
         for column, prop in INPUTS.items():
             fdm[prop] = now[column]
         fdm["fcs/throttle-cmd-norm"] = now["throttle"]
+        if aircraft == "f16prop":
+            # The core follows at once, as the port is told.
+            fdm["propulsion/engine/n2"] = 60.0 + 40.0 * now["throttle"]
 
     for prop, value in {"ic/lat-geod-deg": 0.0, "ic/long-gc-deg": 0.0, "ic/terrain-elevation-ft": 0.0, **start}.items():
         fdm[prop] = value
     set_inputs()
-    if now["throttle"] > 0.0:
+    if now["throttle"] > 0.0 or aircraft == "f16prop":
         fdm["propulsion/set-running"] = -1
     fdm.run_ic()
     path = DATA / f"{name}.csv"
@@ -168,12 +195,19 @@ def main():
         planet.write_text(PLANET)
         (root / "engine").mkdir()
         for name in {f[0] for f in FLIGHTS.values()}:
-            text = strip((checkout / f"aircraft/{name}/{name}.xml").read_text(errors="replace"))
+            source = name.removesuffix("prop")
+            text = strip((checkout / f"aircraft/{source}/{source}.xml").read_text(errors="replace"))
+            if source != name:
+                text = with_propeller(text)
             (DATA / f"{name}.xml").write_text(text)
             (root / "aircraft" / name).mkdir(parents=True)
             (root / "aircraft" / name / f"{name}.xml").write_text(declare(text))
             for engine in set(re.findall(r'<(?:engine|thruster) file="([^"]+)"', text)):
-                source = (checkout / f"engine/{engine}.xml").read_text(errors="replace")
+                own = ROOT / f"assets/fdm/{engine}.xml"
+                source = checkout / f"engine/{engine}.xml"
+                source = (source if source.exists() else own).read_text(errors="replace")
+                if name == "f16prop":
+                    source = source.replace("<value> 0.06 </value>", "<value> 0 </value>")
                 (root / "engine" / f"{engine}.xml").write_text(source)
                 if engine != "direct":
                     (DATA / f"{engine}.xml").write_text(source)

@@ -35,7 +35,7 @@ pub use gear::{Contact, ContactState};
 pub use glam;
 pub use model::Model;
 pub use props::P;
-pub use propulsion::EngineInput;
+pub use propulsion::{EngineInput, PropellerState};
 pub use step::{Controls, External, Ground, GroundPoint, Level, State};
 
 /// JSBSim's slug to pound factor, and with it the standard gravity (ft/s^2).

@@ -9,7 +9,7 @@ use crate::atmosphere;
 use crate::gear::{ContactState, Friction, Situation, solve};
 use crate::model::{Axes, Model, to_body};
 use crate::props::P;
-use crate::propulsion::EngineInput;
+use crate::propulsion::{EngineInput, Flow, PropellerState};
 use crate::{G, SLUG_TO_LB};
 
 /// The ground (or the deck) under a point.
@@ -81,6 +81,8 @@ pub struct State {
     /// Roll, pitch and yaw rate, rad/s in body axes.
     pub rates: DVec3,
     pub contacts: Vec<ContactState>,
+    /// The engines' propellers, for those that have one.
+    pub propellers: Vec<Option<PropellerState>>,
     /// The centre of gravity in the structure (inches).
     pub cg: DVec3,
     /// What the pilot feels: ft/s^2 in body axes, gravity left out.
@@ -275,10 +277,15 @@ impl Model {
         }
 
         let (mut force, mut moment) = (DVec3::ZERO, DVec3::ZERO);
-        for (engine, input) in self.engines.iter().zip(&c.engines) {
-            let (thrust, dir) = engine.run(input, &mut p);
-            force += thrust * dir;
-            moment += to_body(engine.at, cg).cross(thrust * dir);
+        s.propellers.resize(self.engines.len(), None);
+        for ((engine, input), turning) in self.engines.iter().zip(&c.engines).zip(&mut s.propellers)
+        {
+            let at = to_body(engine.at, cg);
+            let flow =
+                Flow { velocity: v + rates.cross(at), rates: s.rates, density: air.density, dt };
+            let (thrust, off, twist) = engine.push(input, turning, &flow, &mut p);
+            force += thrust;
+            moment += (at + off).cross(thrust) + twist;
         }
 
         let (aero, twist) = self.aerodynamics(&mut p, cg);
@@ -382,6 +389,22 @@ impl Model {
             return DVec3::ZERO;
         }
         set_surfaces(&mut p, surfaces);
+        self.aerodynamics(&mut p, s.cg).1
+    }
+
+    /// The air's moment (ft lbs, body axes) in the last step's flight at `alpha` more angle of
+    /// attack, turning faster by `rates` (rad/s, body axes).
+    pub fn moment_at(&self, s: &State, alpha: f64, rates: DVec3) -> DVec3 {
+        let mut p = s.props.clone();
+        if p.is_empty() {
+            return DVec3::ZERO;
+        }
+        let a = p[P::Alpha as usize] + alpha;
+        p[P::Alpha as usize] = a;
+        p[P::AlphaDeg as usize] = a.to_degrees();
+        for (k, by) in [(P::PAero, rates.x), (P::QAero, rates.y), (P::RAero, rates.z)] {
+            p[k as usize] += by;
+        }
         self.aerodynamics(&mut p, s.cg).1
     }
 

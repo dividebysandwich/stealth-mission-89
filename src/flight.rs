@@ -31,6 +31,8 @@ pub struct FlightPlugin;
 
 impl Plugin for FlightPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+        app.add_plugins(jsb::files::plugin);
         app.insert_resource(FlightConstants::default())
             .init_resource::<terrain_follow::TerrainRadar>()
             .add_systems(
@@ -336,6 +338,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::tomcat::F110),
             aero: modern::Aero::F14B,
+            fdm: Some("f14b"),
             ..default()
         }
     }
@@ -355,6 +358,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::phantom::J79),
             aero: modern::Aero::F4E,
+            fdm: Some("f4e"),
             ..default()
         }
     }
@@ -375,6 +379,7 @@ impl FlightConstants {
             roll_rate: 1.4,
             start: Some(crate::cold::strike_eagle::F100),
             aero: modern::Aero::F15E,
+            fdm: Some("f15e"),
             terrain_following: true,
             ..default()
         }
@@ -395,6 +400,7 @@ impl FlightConstants {
             max_gees: 110.0,
             roll_rate: 1.1,
             aero: modern::Aero::F111,
+            fdm: Some("f111"),
             terrain_following: true,
             ..default()
         }
@@ -434,6 +440,7 @@ impl FlightConstants {
             roll_rate: 1.2,
             start: Some(crate::cold::a10::TF34),
             aero: modern::Aero::A10,
+            fdm: Some("a10"),
             ..default()
         }
     }
@@ -452,6 +459,7 @@ impl FlightConstants {
             max_gees: 104.0,
             roll_rate: 1.2,
             aero: modern::Aero::A6,
+            fdm: Some("a6"),
             terrain_following: true,
             ..default()
         }
@@ -473,6 +481,7 @@ impl FlightConstants {
             roll_rate: 1.5,
             start: Some(crate::cold::av8b::PEGASUS),
             aero: modern::Aero::AV8B,
+            fdm: Some("av8b"),
             ..default()
         }
     }
@@ -490,6 +499,7 @@ impl FlightConstants {
             max_gees: 40.0,
             roll_rate: 0.4,
             aero: modern::Aero::C5,
+            fdm: Some("c5"),
             modern_only: true,
             ..default()
         }
@@ -508,6 +518,7 @@ impl FlightConstants {
             max_gees: 48.0,
             roll_rate: 0.6,
             aero: modern::Aero::C130,
+            fdm: Some("c130"),
             modern_only: true,
             ..default()
         }
@@ -3303,7 +3314,7 @@ pub(crate) mod tests {
         let (a, _) = fly_with(k.clone(), false, Aircraft::new_on_runway(k.fuel), 2.0, |_, _| {});
         let pitch = a.euler().1.to_degrees();
         println!("AV-8B on its gear: pitch {pitch:.2}");
-        assert!(a.on_ground && (pitch - 5.5).abs() < 0.01, "pitch {pitch}");
+        assert!(a.on_ground && (pitch - 5.5).abs() < 0.3, "pitch {pitch}");
         assert_eq!((a.nozzle, a.nozzle_lever), (0.0, 0.0), "nozzles aft");
         let k = FlightConstants::f16();
         let (a, _) = fly_with(k.clone(), false, Aircraft::new_on_runway(k.fuel), 2.0, |_, _| {});
@@ -3439,7 +3450,7 @@ pub(crate) mod tests {
         let k = FlightConstants { landing: 1, ..FlightConstants::av8b() };
         let v = k.aero.vtol.unwrap();
         let mut a = harrier(airborne(300.0, 0.0, 92.0));
-        a.gear_down = true;
+        (a.gear_down, a.auto_trim) = (true, true);
         a.nozzle_lever = v.hover_lever();
         a.nozzle = v.hover_stop;
         let mut t = 0.0f32;

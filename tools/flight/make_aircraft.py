@@ -25,7 +25,10 @@ G = 32.174
 # Name: the `Aero` constant, a title, span and length (ft), mean chord (ft), engines and how far
 # from the middle they sit (ft), the wheelbase and track (ft), how high the centre of gravity is
 # (ft), what the pitch control is ("tail", "canard" or "elevon"), and a tail's volume (its area
-# times its arm, over the wing's area times the chord; 0.32 if not given).
+# times its arm, over the wing's area times the chord; 0.32 if not given). "stiff" is how the
+# aircraft turns back to its angle of attack (Cm per radian; about neutral if not given: a
+# fly-by-wire aircraft), "gyration" the radii of gyration as shares of the half span, half length
+# and their mean.
 AIRCRAFT = {
     "f117": dict(aero="F117", title="Lockheed F-117A", span=43.3, length=65.9, chord=22.0,
                  engines=2, engine_y=4.5, base=20.0, track=14.0, height=6.5, pitch="elevon"),
@@ -42,6 +45,27 @@ AIRCRAFT = {
                     engines=2, engine_y=1.8, base=20.3, track=10.2, height=6.5, pitch="tail",
                     # (Big tailerons far behind a small wing.)
                     tail=0.95),
+    "f14b": dict(aero="F14B", title="Grumman F-14B", span=64.1, length=62.7, chord=9.8,
+                 engines=2, engine_y=4.5, base=23.0, track=16.4, height=7.0, pitch="tail",
+                 tail=0.6, stiff=-0.45),
+    "f111": dict(aero="F111", title="General Dynamics F-111F", span=63.0, length=75.5, chord=9.0,
+                 engines=2, engine_y=2.2, base=24.4, track=10.0, height=7.0, pitch="tail",
+                 tail=0.8, stiff=-0.6),
+    "a6": dict(aero="A6", title="Grumman A-6C", span=53.0, length=54.8, chord=10.9,
+               engines=2, engine_y=2.5, base=17.2, track=10.9, height=6.5, pitch="tail",
+               tail=0.5, stiff=-0.4),
+    "a10": dict(aero="A10", title="Fairchild Republic A-10C", span=57.5, length=53.3, chord=8.8,
+                engines=2, engine_y=4.3, base=17.7, track=17.2, height=6.5, pitch="tail",
+                tail=0.6, stiff=-0.5),
+    "av8b": dict(aero="AV8B", title="McDonnell Douglas AV-8B", span=30.3, length=46.3, chord=8.3,
+                 engines=1, engine_y=0.0, base=11.4, track=12.0, height=5.5, pitch="tail",
+                 stiff=-0.25,
+                 # (Its thrust through the nozzles about the centre of gravity; nose up on the
+                 # ground as `Vtol::ground_pitch` has it.)
+                 nozzles=True, sits=5.86),
+    "c5": dict(aero="C5", title="Lockheed C-5M", span=222.8, length=247.8, chord=30.9,
+               engines=4, engine_y=[-62.0, -40.0, 40.0, 62.0], base=72.9, track=27.0, height=14.0,
+               pitch="tail", tail=0.7, tail_up=8.0, stiff=-1.0, gyration=(0.29, 0.33, 0.45)),
 }
 
 
@@ -62,6 +86,7 @@ def aero(name):
     m = re.search(rf"pub const {name}: Aero = Aero \{{(.*?)\n    \}};", src, re.S)
     body = re.sub(r"//.*", "", m.group(1))
     a = Fields(rise=None, wing=None)
+    body = re.sub(r"vtol: Some\(.*", "", body, flags=re.S)
     for part, key in [("DragRise::Supersonic", "rise"), ("SwingWing", "wing")]:
         inner = re.search(rf"{part} \{{(.*?)\}}", body, re.S)
         if inner:
@@ -245,13 +270,14 @@ def aerodynamics(a, s):
     need = max(rate * s["span"] / (2.0 * math.sqrt(2.0 * qbar / 0.0023769)) for rate, qbar in
                [(a.roll_rate, full), (a.roll_rate * 0.25, 50.0)])
     clda = 2.0 * need * -clp / ail
-    fade = [(-1.571, 0.2), (-0.5, 0.6), (-0.3, 1.0), (0.0, 1.0), (0.3, 1.0), (stall, 0.75),
+    near = min(0.3, stall - 0.05)
+    fade = [(-1.571, 0.2), (-0.5, 0.6), (-0.3, 1.0), (0.0, 1.0), (near, 1.0), (stall, 0.75),
             (0.8, 0.4), (1.571, 0.2)]
     aileron = prop("fcs/aileron-pos-rad")
     rolls = [
         function("turn", "Clb", "Dihedral effect", beta, value(-0.06)),
         function("turn", "Clp", "Roll damping", p, per_b,
-                 table(alpha, [(-1.571, -0.1), (-0.5, -0.2), (0.0, clp), (0.3, clp), (stall, -0.2),
+                 table(alpha, [(-1.571, -0.1), (-0.5, -0.2), (0.0, clp), (near, clp), (stall, -0.2),
                                (1.571, -0.1)])),
         function("turn", "Clr", "Roll of yawing", r, per_b, value(0.1)),
         function("turn", "Clda", "Ailerons", aileron, value(clda), table(alpha, fade)),
@@ -260,7 +286,8 @@ def aerodynamics(a, s):
 
     # --- pitch: about neutral slow, stable past the speed of sound (the centre of lift goes aft),
     # the nose dropping past the stall.
-    drop = lambda x: -0.05 * x - 0.6 * max(x - stall, 0.0) - 0.6 * min(x - neg, 0.0)
+    stiff = s.get("stiff", -0.05)
+    drop = lambda x: stiff * x - 0.6 * max(x - stall, 0.0) - 0.6 * min(x - neg, 0.0)
     power = [(0.0, 1.0), (0.85, 1.0), (1.1, 0.8), (1.6, 0.6), (2.5, 0.45)]
     pitches = [
         function("pitch", "Cmalpha", "Pitch stiffness",
@@ -268,6 +295,9 @@ def aerodynamics(a, s):
         function("pitch", "CmalphaM", "The centre of lift aft past the speed of sound",
                  prop(alpha), table("velocities/mach", [(0.0, 0.0), (0.85, 0.0), (1.1, -0.3),
                                                         (1.6, -0.4), (2.5, -0.4)])),
+        *([function("pitch", "Cmsweep", "The centre of lift aft with the wing",
+                    prop(alpha), prop("fcs/wing-sweep-norm"), value(-0.2))]
+          if a.wing and "stiff" in s else []),
         function("pitch", "Cmde", "Pitch control", prop("fcs/elevator-pos-rad"), value(turn_de),
                  table("velocities/mach", power)),
         function("pitch", "Cmq", "Pitch damping", q, per_c, value(damping)),
@@ -318,16 +348,26 @@ def ground(s, weight):
     behind = base / 8.0
     ahead = base - behind
     nose_k, main_k = 1.0 * weight, 1.3 * weight
+    if s.get("nozzles"):
+        # (All pressed in alike: rising off its nozzles it keeps its attitude.)
+        nose_k, main_k = weight / 8.0 / 0.3, weight * 7.0 / 16.0 / 0.3
     nose = height + weight / 8.0 / nose_k
     main = height + weight * 7.0 / 8.0 / (2.0 * main_k)
     tip, half = s["length"] * 0.5, s["span"] / 2.0
     body = [("NOSE", (tip, 0, -0.5)), ("BELLY_FRONT", (tip * 0.4, 0, -2.5)),
             ("BELLY_LEFT", (-tip * 0.3, -2.5, -2.5)), ("BELLY_RIGHT", (-tip * 0.3, 2.5, -2.5)),
-            ("TAIL", (-tip * 0.9, 0, -0.5)), ("LEFT_TIP", (-3, -half, 0)),
+            ("TAIL", (-tip * 0.9, 0, s.get("tail_up", -0.5))), ("LEFT_TIP", (-3, -half, 0)),
             ("RIGHT_TIP", (-3, half, 0)), ("FIN", (-tip * 0.8, 0, 8.0))]
-    out = contact("NOSE_LG", (ahead, 0, -nose), nose_k, 0.2 * nose_k, (80, "NOSE"))
+    # (Nose up by `sits`, the wheels are where they stand on the ground then.)
+    lean = math.radians(s.get("sits", 0.0))
+
+    def tilted(x, y, z):
+        return (x * math.cos(lean) + z * math.sin(lean), y,
+                z * math.cos(lean) - x * math.sin(lean))
+
+    out = contact("NOSE_LG", tilted(ahead, 0, -nose), nose_k, 0.2 * nose_k, (80, "NOSE"))
     for name, side, brake in [("LEFT_MLG", -1, "LEFT"), ("RIGHT_MLG", 1, "RIGHT")]:
-        at = (-behind, side * track / 2, -main)
+        at = tilted(-behind, side * track / 2, -main)
         out += contact(name, at, main_k, 0.2 * main_k, (0, brake))
     for name, at in body:
         out += contact(name, at, 0.5 * weight, 0.1 * weight)
@@ -338,16 +378,19 @@ def aircraft(name, s, a):
     weight, dry = a.ref_weight, a.dry_weight
     area = weight / a.wing_loading
     span, length = s["span"], s["length"]
-    # Radii of gyration of fighters, as shares of the half span, half length and their mean.
+    # (Those of fighters if not given.)
+    kx, ky, kz = s.get("gyration", (0.23, 0.37, 0.44))
     mass = (dry + weight) / 2.0 / G
-    ixx = mass * (0.23 * span / 2) ** 2
-    iyy = mass * (0.37 * length / 2) ** 2
-    izz = mass * (0.44 * (span + length) / 4) ** 2
+    ixx = mass * (kx * span / 2) ** 2
+    iyy = mass * (ky * length / 2) ** 2
+    izz = mass * (kz * (span + length) / 4) ** 2
     engines = ""
     for i in range(s["engines"]):
-        y = 0.0 if s["engines"] == 1 else s["engine_y"] * (2 * i - 1)
+        y = s["engine_y"]
+        y = y[i] if isinstance(y, list) else 0.0 if s["engines"] == 1 else y * (2 * i - 1)
+        x = 0.0 if s.get("nozzles") else -length * 0.4 if s["engines"] < 3 else 0.0
         engines += (f"  <engine file=\"{name}_engine\">\n   <feed>0</feed>\n"
-                    "   <thruster file=\"direct\">\n" + place(-length * 0.4, y, 0)
+                    "   <thruster file=\"direct\">\n" + place(x, y, 0)
                     + "   </thruster>\n  </engine>\n")
     return f"""<?xml version="1.0"?>
 <!-- Written by tools/flight/make_aircraft.py: change it there. -->
