@@ -220,6 +220,8 @@ pub struct DrawList {
     pub readbacks: Vec<(Entity, AssetId<Image>)>,
     /// The volumetric clouds, if there are any.
     pub volumetric: Option<Clouds>,
+    /// The big explosions (blast.glsl), as long as there can be any.
+    pub blasts: Option<bevy_fast_clouds::PackedBlasts>,
     /// The simulated ocean's latest textures and open water mask (`ocean::Ocean`), uploaded
     /// when they change.
     pub ocean: Option<(Arc<crate::ocean::OceanTextures>, Option<Arc<crate::ocean::mask::Mask>>)>,
@@ -544,6 +546,7 @@ impl Extractor {
         self.egui_into(&mut q, world, &mut list);
         self.ui_into(&mut q, world, &mut list);
         list.volumetric = clouds(world);
+        list.blasts = world.get_resource::<bevy_fast_clouds::Blasts>().and_then(|b| b.packed());
         // Readbacks of the images drawn here, each asked for once.
         let live: HashSet<Entity> = q.readbacks.iter(world).map(|(e, _)| e).collect();
         self.read.retain(|e| live.contains(e));

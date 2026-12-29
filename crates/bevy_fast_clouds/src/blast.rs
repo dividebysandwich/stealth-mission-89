@@ -128,6 +128,45 @@ pub struct Blasts {
     shading: BlastShading,
 }
 
+/// The blasts of a frame packed for a renderer of the application's own ([`Blasts::packed`]).
+#[derive(Clone, Debug)]
+pub struct PackedBlasts {
+    pub level: BlastLevel,
+    /// A uniform block (std140): the shading's nine `vec4`, then the blasts' (blast.wgsl's
+    /// `Shading` and `Blast`), [`MAX_BLASTS`] of them.
+    pub data: Vec<f32>,
+    /// The boxes of the blasts there are, far to near.
+    pub boxes: Vec<(Vec3, Vec3)>,
+    /// `CloudShading::goggles`.
+    pub goggles: Vec4,
+}
+
+impl Blasts {
+    /// The blasts as a uniform block; None: none can come (`level`). With no blast in it the
+    /// block is all zeros.
+    pub fn packed(&self) -> Option<PackedBlasts> {
+        let level = self.level?;
+        let s = &self.shading;
+        let mut data: Vec<Vec4> =
+            vec![s.sun, s.params, s.sun_color, s.haze, s.above, s.below, s.flash, s.fog, s.goggles];
+        let mut boxes = Vec::new();
+        for i in 0..MAX_BLASTS {
+            let b = self.volumes.get(i).map(GpuBlast::new).unwrap_or_default();
+            if i < self.volumes.len() {
+                boxes.push((b.box_min.truncate(), b.box_max.truncate()));
+            }
+            data.extend([b.box_min, b.box_max, b.centre, b.foot, b.misc, b.stem, b.surge]);
+            data.extend(b.lobes.iter().flat_map(|l| [l.centre, l.turn, l.fire]));
+        }
+        Some(PackedBlasts {
+            level,
+            data: data.iter().flat_map(|v| v.to_array()).collect(),
+            boxes,
+            goggles: s.goggles,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Default, ShaderType)]
 struct BlastShading {
     /// Direction to the sun, haze distance.

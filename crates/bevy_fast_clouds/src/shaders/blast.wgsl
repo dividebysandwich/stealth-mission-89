@@ -4,6 +4,8 @@
 // orange fire, the crust between the billows' cracks dark first; cold it is smoke in the sun.
 // A stem of dust under it, a disc and a crown of spray round it on the water.
 //
+// The Steam Frame's renderer has its own copy: assets/shaders/gl/blast.glsl (change both).
+//
 // MARCH_STEPS: samples at most. RES_SCALE: view pixels per marched pixel. RELIEF: a density
 // towards the sun. FINE: a second, finer noise. MULTISAMPLED / WEBGL2: how the depth is read.
 
@@ -260,7 +262,7 @@ fn spray(b: u32, p: vec3<f32>, pixel: f32) -> f32 {
     let streak = textureSampleLevel(noise, repeat_sampler,
         vec3<f32>(dir.x * 2.2, x * 0.55 - 0.05 * foot.w, dir.y * 2.2) + seed * 2.0, 1.0);
     let ragged = x + 0.16 * (0.6 - streak.g) + 0.10 * (0.55 - grain.b);
-    let rim = smoothstep(1.03, 0.90, ragged);
+    let rim = 1.0 - smoothstep(0.90, 1.03, ragged);
     let disc = surge.x * (0.012 + 0.05 * grain.g * streak.g + 0.03 * smoothstep(0.75, 0.98, x)) * rim;
     let jetted = crown > disc;
     let top = max(crown, disc);

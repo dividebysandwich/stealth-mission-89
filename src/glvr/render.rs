@@ -18,7 +18,7 @@ use bevy::camera::primitives::Aabb;
 use bevy::ecs::entity::Entity;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
-use bevy_fast_clouds::{layered::noise, library};
+use bevy_fast_clouds::{BlastLevel, PackedBlasts, blast, layered::noise, library};
 use glow::HasContext;
 use openxr as xr;
 use std::collections::HashMap;
@@ -30,6 +30,7 @@ const GLASS_SHADER: &str = include_str!("../../assets/shaders/gl/glass.glsl");
 const EFFECTS_SHADER: &str = include_str!("../../assets/shaders/gl/effects.glsl");
 const EGUI_SHADER: &str = include_str!("../../assets/shaders/gl/egui.glsl");
 const CLOUDS_SHADER: &str = include_str!("../../assets/shaders/gl/clouds.glsl");
+const BLAST_SHADER: &str = include_str!("../../assets/shaders/gl/blast.glsl");
 /// The night vision goggles' tube (goggles.rs `VR_TUBE_*`), in every program: where the goggles
 /// see (palette.wgsl `nvg_seen`'s circle, a cone round each eye's axis in the headset).
 const TUBE_GLSL: &str = r"
@@ -69,6 +70,8 @@ const STAR_UNIT: u32 = 2;
 const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
 /// The clouds' shapes, light and noise.
 const CLOUD_UNITS: [u32; 3] = [6, 7, 8];
+/// The blasts' uniform block's binding (the clouds' noise unit holds their noise too).
+const BLAST_BLOCK: u32 = 2;
 
 pub(super) type MultiviewFn = unsafe extern "system" fn(u32, u32, u32, i32, i32, i32);
 pub(super) type MultisampleMultiviewFn =
@@ -469,6 +472,20 @@ struct CloudTarget {
     size: (u32, u32),
 }
 
+/// What a march left to composite over the eyes' image.
+#[derive(Clone, Copy)]
+struct March {
+    target: CloudTarget,
+    /// World units per view unit of the eyes it was marched for.
+    scale: f32,
+    /// The goggles' tube (`Clouds::goggles`).
+    goggles: Vec4,
+    /// Whether to even out the march's jitter.
+    smooth: bool,
+    /// The part of the image there can be any of it in (corner, size); None: all.
+    area: Option<(IVec2, IVec2)>,
+}
+
 pub struct Renderer {
     pub gl: glow::Context,
     /// The world's programs for both eyes, and for the offscreen views.
@@ -493,12 +510,12 @@ pub struct Renderer {
     cloud_cover: CloudCover,
     /// The goggles' tube's optics over the eyes' images (goggles.rs).
     goggles: super::goggles::GogglesPass,
-    /// World units per view unit of the eyes the clouds were marched for.
-    cloud_scale: f32,
-    /// The goggles' tube for the clouds' composite (`Clouds::goggles`).
-    cloud_goggles: Vec4,
-    /// Whether the composite evens out the march's jitter.
-    cloud_smooth: bool,
+    /// The big explosions: programs by detail (None: it doesn't compile), their uniform block,
+    /// noise and target.
+    blast_programs: HashMap<BlastLevel, Option<Program>>,
+    blast_buffer: glow::Buffer,
+    blast_noise: Option<glow::Texture>,
+    blast_target: Option<CloudTarget>,
     /// The offscreen views' targets by image: a depth buffer and a framebuffer (the colour
     /// texture is in `textures`).
     targets: HashMap<AssetId<Image>, (glow::Renderbuffer, glow::Framebuffer, (u32, u32))>,
@@ -529,6 +546,7 @@ fn dev_source(shader: &str) -> std::borrow::Cow<'_, str> {
     let name = match shader {
         PALETTE_SHADER => "palette.glsl",
         CLOUDS_SHADER => "clouds.glsl",
+        BLAST_SHADER => "blast.glsl",
         super::cloud_cover::SHADER => "cloud_cover.glsl",
         _ => return shader.into(),
     };
@@ -581,6 +599,9 @@ pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result
         }
         if let Some(index) = gl.get_uniform_block_index(program, "CloudGlobals") {
             gl.uniform_block_binding(program, index, 1);
+        }
+        if let Some(index) = gl.get_uniform_block_index(program, "Blasts") {
+            gl.uniform_block_binding(program, index, BLAST_BLOCK);
         }
         let at = |name: &str| gl.get_uniform_location(program, name);
         gl.use_program(Some(program));
@@ -677,6 +698,45 @@ fn second_side(size: Vec3, model: &Mat4) -> f32 {
     sides[1]
 }
 
+/// The part of the eyes' views (0..1 from the lower left) the blasts' boxes cover in either;
+/// None: none of them is in view.
+fn blast_bounds(b: &PackedBlasts, eyes: &[EyeView]) -> Option<(Vec2, Vec2)> {
+    let mut all: Option<(Vec2, Vec2)> = None;
+    for e in eyes {
+        for &(min, max) in &b.boxes {
+            let (mut lo, mut hi) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+            let mut behind = 0;
+            for k in 0..8 {
+                let at = Vec3::new(
+                    if k & 1 == 0 { min.x } else { max.x },
+                    if k & 2 == 0 { min.y } else { max.y },
+                    if k & 4 == 0 { min.z } else { max.z },
+                );
+                let p = e.view_proj * at.extend(1.0);
+                if p.w <= 1e-4 {
+                    behind += 1;
+                    continue;
+                }
+                let p = p.truncate().truncate() / p.w * 0.5 + 0.5;
+                (lo, hi) = (lo.min(p), hi.max(p));
+            }
+            if behind == 8 {
+                continue;
+            }
+            // Reaching behind the eye: it may be anywhere.
+            if behind > 0 {
+                (lo, hi) = (Vec2::ZERO, Vec2::ONE);
+            }
+            (lo, hi) = (lo.max(Vec2::ZERO), hi.min(Vec2::ONE));
+            if lo.x < hi.x && lo.y < hi.y {
+                let (a, z) = all.unwrap_or((lo, hi));
+                all = Some((a.min(lo), z.max(hi)));
+            }
+        }
+    }
+    all
+}
+
 /// Words of a cloud in `Clouds::volumes` (its box's corners in the first and fifth to seventh).
 const CLOUD_WORDS: usize = 4 * bevy_fast_clouds::render::VOLUME_TEXELS;
 
@@ -751,7 +811,8 @@ impl Renderer {
             unsafe { ([gl.create_buffer()?, gl.create_buffer()?], gl.create_vertex_array()?) };
 
         // SAFETY: the context is current.
-        let (globals, instances) = unsafe { (gl.create_buffer()?, gl.create_buffer()?) };
+        let (globals, instances, blast_buffer) =
+            unsafe { (gl.create_buffer()?, gl.create_buffer()?, gl.create_buffer()?) };
         Self::star_grid(&gl)?;
         Self::ocean_textures(&gl)?;
         let samples = if multisample.is_some() { samples } else { 0 };
@@ -776,9 +837,10 @@ impl Renderer {
             cloud_target: None,
             cloud_composite,
             goggles,
-            cloud_scale: 1.0,
-            cloud_goggles: Vec4::ZERO,
-            cloud_smooth: true,
+            blast_programs: HashMap::new(),
+            blast_buffer,
+            blast_noise: None,
+            blast_target: None,
             targets: HashMap::new(),
             globals,
             ocean_uploaded: (0, 0),
@@ -1272,8 +1334,14 @@ impl Renderer {
         // the eyes' pass (one pass: switching targets within it would split it).
         let clouds = match &list.volumetric {
             Some(c) => self.march_clouds(c, &list.lit, &eyes, size, &mut stats)?,
-            None => false,
+            None => None,
         };
+        // The big explosions' as well, over the clouds.
+        let blasts = match &list.blasts {
+            Some(b) => self.march_blasts(b, &eyes, size, &mut stats)?,
+            None => None,
+        };
+        let marched: Vec<March> = clouds.into_iter().chain(blasts).collect();
         let programs = [&self.lit, &self.glass, &self.cloud_composite];
         // SAFETY: the context is current.
         unsafe {
@@ -1294,7 +1362,7 @@ impl Renderer {
             stats.draws += 1;
         }
         let eye = eyes.first().map_or(Vec3::ZERO, |e| e.eye);
-        self.draw_world(&self.eyes, list, eyes_fx, eye, clouds, &mut stats);
+        self.draw_world(&self.eyes, list, eyes_fx, eye, &marched, &mut stats);
         // Each new program once, with a triangle of no size: what the driver still leaves to a
         // program's first draw is done now, not when the first star comes out.
         for key in std::mem::take(&mut self.eyes.fresh) {
@@ -1700,7 +1768,7 @@ impl Renderer {
         self.set_views(self.single.all(), std::slice::from_ref(&view), off.size, Vec4::ZERO);
         // (The programs `draw` had compiled for this view: by its own globals.)
         let fx = features(if own { &off.globals } else { globals }, fx);
-        self.draw_world(&self.single, &off.list, fx, off.view.eye, false, stats);
+        self.draw_world(&self.single, &off.list, fx, off.view.eye, &[], stats);
         // SAFETY: the context is current.
         unsafe {
             self.gl.disable(glow::BLEND);
@@ -1725,7 +1793,7 @@ impl Renderer {
         list: &DrawList,
         fx: u32,
         eye: Vec3,
-        volumetric: bool,
+        marched: &[March],
         stats: &mut Stats,
     ) {
         // The palette meshes, instanced by mesh and material.
@@ -1812,8 +1880,8 @@ impl Renderer {
                 stats.draws += 1;
             }
         }
-        if volumetric {
-            self.composite_clouds();
+        for m in marched {
+            self.composite(m);
             stats.draws += 1;
         }
         // The stratus sheet's thin parts, then smoke plumes, blended (the plumes' proxies have
@@ -2042,9 +2110,213 @@ impl Renderer {
         }
     }
 
+    /// A march's target `size` big, in place of `old`.
+    fn march_target(
+        &self,
+        size: (u32, u32),
+        old: Option<CloudTarget>,
+    ) -> Result<CloudTarget, String> {
+        let gl = &self.gl;
+        // SAFETY: the context is current; the objects are this renderer's.
+        unsafe {
+            if let Some(t) = old {
+                for t in [t.colour, t.distance, t.depth] {
+                    gl.delete_texture(t);
+                }
+                gl.delete_framebuffer(t.fb);
+            }
+            let layered = |format: u32, filter: u32| -> Result<glow::Texture, String> {
+                let t = gl.create_texture()?;
+                gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(t));
+                let (w, h) = (size.0 as i32, size.1 as i32);
+                gl.tex_storage_3d(glow::TEXTURE_2D_ARRAY, 1, format, w, h, 2);
+                for (k, v) in [
+                    (glow::TEXTURE_MIN_FILTER, filter),
+                    (glow::TEXTURE_MAG_FILTER, filter),
+                    (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+                    (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+                ] {
+                    gl.tex_parameter_i32(glow::TEXTURE_2D_ARRAY, k, v as i32);
+                }
+                Ok(t)
+            };
+            // Colour upsampled smoothly; the distance nearest (never blended across edges).
+            let colour = layered(glow::RGBA16F, glow::LINEAR)?;
+            let distance = layered(glow::R32F, glow::NEAREST)?;
+            let depth = layered(glow::DEPTH_COMPONENT16, glow::NEAREST)?;
+            let fb = gl.create_framebuffer()?;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fb));
+            for (attachment, t) in [
+                (glow::DEPTH_ATTACHMENT, depth),
+                (glow::COLOR_ATTACHMENT0, colour),
+                (glow::COLOR_ATTACHMENT1, distance),
+            ] {
+                (self.multiview)(glow::FRAMEBUFFER, attachment, t.0.get(), 0, 0, 2);
+            }
+            gl.draw_buffers(&[glow::COLOR_ATTACHMENT0, glow::COLOR_ATTACHMENT1]);
+            let complete =
+                gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            if !complete {
+                return Err("OpenGL can't draw the clouds' target".into());
+            }
+            Ok(CloudTarget { colour, distance, depth, fb, size })
+        }
+    }
+
+    /// The big explosions' march into its own reduced-resolution target (both eyes' layers), as
+    /// `march_clouds`. What to composite of it; None: no blast in view.
+    fn march_blasts(
+        &mut self,
+        b: &PackedBlasts,
+        eyes: &[EyeView],
+        size: (u32, u32),
+        stats: &mut Stats,
+    ) -> Result<Option<March>, String> {
+        let fresh = !self.blast_programs.contains_key(&b.level);
+        if fresh {
+            // As soon as there can be blasts, not with the first one.
+            let mut defines = format!(
+                "#define MARCH_STEPS {}\n#define RES_SCALE {}\n#define LOBES {}\n\
+                 #define MAX_BLASTS {}\n",
+                b.level.steps.max(1),
+                b.level.scale.max(1),
+                blast::LOBES,
+                blast::MAX_BLASTS
+            );
+            for (on, name) in [(b.level.relief, "RELIEF"), (b.level.fine, "FINE")] {
+                if on {
+                    defines += &format!("#define {name}\n");
+                }
+            }
+            let p = match compile(&self.gl, BLAST_SHADER, &defines) {
+                Ok(p) => Some(p),
+                Err(e) => {
+                    warn!("glvr: the blasts' shader: {e}");
+                    None
+                }
+            };
+            self.blast_programs.insert(b.level, p);
+        }
+        if self.blast_noise.is_none() {
+            self.blast_noise = self.make_blast_noise()?;
+        }
+        let bounds = blast_bounds(b, eyes);
+        if (bounds.is_none() && !fresh) || self.blast_noise.is_none() {
+            return Ok(None);
+        }
+        let scale = b.level.scale.max(1);
+        let small = (size.0.div_ceil(scale), size.1.div_ceil(scale));
+        if self.blast_target.is_none_or(|t| t.size != small) {
+            self.blast_target = Some(self.march_target(small, self.blast_target)?);
+        }
+        let target = self.blast_target.expect("the blasts' target");
+        let Some(Some(p)) = self.blast_programs.get(&b.level) else { return Ok(None) };
+        self.set_views(std::iter::once(p), eyes, small, Vec4::ZERO);
+        // SAFETY: the context is current; the objects are this renderer's, `data` plain floats.
+        unsafe {
+            let gl = &self.gl;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(target.fb));
+            gl.viewport(0, 0, small.0 as i32, small.1 as i32);
+            // (No depth: nothing of the scene is drawn yet; the composite tests it.)
+            gl.disable(glow::DEPTH_TEST);
+            gl.depth_mask(false);
+            gl.clear_buffer_f32_slice(glow::COLOR, 0, &[0.0; 4]);
+            gl.clear_buffer_f32_slice(glow::COLOR, 1, &[65504.0; 4]);
+            gl.enable(glow::BLEND);
+            gl.blend_func_draw_buffer(0, glow::ONE, glow::ONE_MINUS_SRC_ALPHA);
+            gl.blend_equation_draw_buffer(0, glow::FUNC_ADD);
+            gl.blend_func_draw_buffer(1, glow::ONE, glow::ONE);
+            gl.blend_equation_draw_buffer(1, glow::MIN);
+            let bytes = std::slice::from_raw_parts(b.data.as_ptr().cast::<u8>(), b.data.len() * 4);
+            gl.bind_buffer(glow::UNIFORM_BUFFER, Some(self.blast_buffer));
+            gl.buffer_data_u8_slice(glow::UNIFORM_BUFFER, bytes, glow::STREAM_DRAW);
+            gl.bind_buffer_base(glow::UNIFORM_BUFFER, BLAST_BLOCK, Some(self.blast_buffer));
+            gl.use_program(Some(p.program));
+            gl.uniform_1_i32(
+                gl.get_uniform_location(p.program, "u_noise").as_ref(),
+                CLOUD_UNITS[2] as i32,
+            );
+            gl.active_texture(glow::TEXTURE0 + CLOUD_UNITS[2]);
+            gl.bind_texture(glow::TEXTURE_3D, self.blast_noise);
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_vertex_array(Some(self.cloud_vao));
+            // The boxes' far sides, so that the eye may be inside one. (With none yet: an empty
+            // box, for what the driver leaves to a program's first draw.)
+            gl.enable(glow::CULL_FACE);
+            gl.cull_face(glow::FRONT);
+            gl.draw_arrays_instanced(glow::TRIANGLES, 0, 36, b.boxes.len().max(1) as i32);
+            gl.cull_face(glow::BACK);
+            gl.bind_vertex_array(None);
+            gl.blend_equation(glow::FUNC_ADD);
+            gl.disable(glow::BLEND);
+            gl.enable(glow::DEPTH_TEST);
+            gl.depth_mask(true);
+        }
+        stats.draws += 1;
+        // In the eyes' pixels, a little wider (the composite reads the texels around).
+        Ok(bounds.map(|(lo, hi)| {
+            let full = Vec2::new(size.0 as f32, size.1 as f32);
+            let margin = Vec2::splat(2.0 * scale as f32);
+            let lo = (lo * full - margin).max(Vec2::ZERO);
+            let hi = (hi * full + margin).min(full);
+            March {
+                target,
+                scale: eyes.first().map_or(1.0, |e| e.scale),
+                goggles: b.goggles,
+                smooth: true,
+                area: Some((lo.as_ivec2(), (hi - lo).ceil().as_ivec2())),
+            }
+        }))
+    }
+
+    /// The blasts' tiling noise with its smaller levels, at half the clouds' size as on the
+    /// desktop (blast.rs); None: not made yet.
+    fn make_blast_noise(&self) -> Result<Option<glow::Texture>, String> {
+        let Some(noise) = noise::get() else { return Ok(None) };
+        let gl = &self.gl;
+        let mips = noise::mips(&noise.shape, noise::SHAPE);
+        // SAFETY: the context is current; each level's data is the whole level.
+        unsafe {
+            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+            let t = gl.create_texture()?;
+            gl.bind_texture(glow::TEXTURE_3D, Some(t));
+            let side = |level: usize| (noise::SHAPE >> (level + 1)) as i32;
+            let n = side(0);
+            gl.tex_storage_3d(glow::TEXTURE_3D, mips.len() as i32, glow::RGBA8, n, n, n);
+            for (k, v) in [
+                (glow::TEXTURE_MIN_FILTER, glow::LINEAR_MIPMAP_LINEAR),
+                (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                (glow::TEXTURE_WRAP_S, glow::REPEAT),
+                (glow::TEXTURE_WRAP_T, glow::REPEAT),
+                (glow::TEXTURE_WRAP_R, glow::REPEAT),
+            ] {
+                gl.tex_parameter_i32(glow::TEXTURE_3D, k, v as i32);
+            }
+            for (level, data) in mips.iter().enumerate() {
+                let n = side(level);
+                gl.tex_sub_image_3d(
+                    glow::TEXTURE_3D,
+                    level as i32,
+                    0,
+                    0,
+                    0,
+                    n,
+                    n,
+                    n,
+                    glow::RGBA,
+                    glow::UNSIGNED_BYTE,
+                    glow::PixelUnpackData::Slice(Some(data)),
+                );
+            }
+            gl.bind_texture(glow::TEXTURE_3D, None);
+            Ok(Some(t))
+        }
+    }
+
     /// The volumetric clouds' march into their reduced-resolution target (both eyes' layers):
     /// each batch's boxes, premultiplied over each other, the nearest distance kept; from
-    /// inside a box its far side. Whether there is a target to composite.
+    /// inside a box its far side. What to composite of it; None: no cloud in view.
     fn march_clouds(
         &mut self,
         c: &Clouds,
@@ -2052,84 +2324,21 @@ impl Renderer {
         eyes: &[EyeView],
         size: (u32, u32),
         stats: &mut Stats,
-    ) -> Result<bool, String> {
+    ) -> Result<Option<March>, String> {
         if !self.cloud_textures(c)? {
-            return Ok(false);
+            return Ok(None);
         }
-        let Some((volumes, batches)) = clouds_in_view(c, eyes) else { return Ok(false) };
+        let Some((volumes, batches)) = clouds_in_view(c, eyes) else { return Ok(None) };
         let small = (size.0.div_ceil(c.scale), size.1.div_ceil(c.scale));
-        self.cloud_scale = eyes.first().map_or(1.0, |e| e.scale);
-        self.cloud_goggles = c.goggles;
-        self.cloud_smooth = !c.dither;
         if self.cloud_target.is_none_or(|t| t.size != small) {
-            let gl = &self.gl;
-            // SAFETY: the context is current; the objects are this renderer's.
-            unsafe {
-                if let Some(t) = self.cloud_target.take() {
-                    for t in [t.colour, t.distance, t.depth] {
-                        gl.delete_texture(t);
-                    }
-                    gl.delete_framebuffer(t.fb);
-                }
-                let layered = |format: u32, filter: u32| -> Result<glow::Texture, String> {
-                    let t = gl.create_texture()?;
-                    gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(t));
-                    gl.tex_storage_3d(
-                        glow::TEXTURE_2D_ARRAY,
-                        1,
-                        format,
-                        small.0 as i32,
-                        small.1 as i32,
-                        2,
-                    );
-                    for (k, v) in [
-                        (glow::TEXTURE_MIN_FILTER, filter),
-                        (glow::TEXTURE_MAG_FILTER, filter),
-                        (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
-                        (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
-                    ] {
-                        gl.tex_parameter_i32(glow::TEXTURE_2D_ARRAY, k, v as i32);
-                    }
-                    Ok(t)
-                };
-                // Colour upsampled smoothly; the distance nearest (never blended across edges).
-                let colour = layered(glow::RGBA16F, glow::LINEAR)?;
-                let distance = layered(glow::R32F, glow::NEAREST)?;
-                let depth = layered(glow::DEPTH_COMPONENT16, glow::NEAREST)?;
-                let fb = gl.create_framebuffer()?;
-                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fb));
-                (self.multiview)(glow::FRAMEBUFFER, glow::DEPTH_ATTACHMENT, depth.0.get(), 0, 0, 2);
-                (self.multiview)(
-                    glow::FRAMEBUFFER,
-                    glow::COLOR_ATTACHMENT0,
-                    colour.0.get(),
-                    0,
-                    0,
-                    2,
-                );
-                (self.multiview)(
-                    glow::FRAMEBUFFER,
-                    glow::COLOR_ATTACHMENT1,
-                    distance.0.get(),
-                    0,
-                    0,
-                    2,
-                );
-                gl.draw_buffers(&[glow::COLOR_ATTACHMENT0, glow::COLOR_ATTACHMENT1]);
-                let complete =
-                    gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
-                gl.bind_framebuffer(glow::FRAMEBUFFER, None);
-                if !complete {
-                    return Err("OpenGL can't draw the clouds' target".into());
-                }
-                self.cloud_target = Some(CloudTarget { colour, distance, depth, fb, size: small });
-            }
+            self.cloud_target = Some(self.march_target(small, self.cloud_target)?);
         }
         let cover = self.cloud_cover.on();
         if cover {
             self.cover_clouds(cockpit, eyes, small, stats)?;
         }
-        let fb = self.cloud_target.expect("the clouds' target").fb;
+        let target = self.cloud_target.expect("the clouds' target");
+        let fb = target.fb;
         // SAFETY: the context is current.
         unsafe {
             let gl = &self.gl;
@@ -2166,7 +2375,13 @@ impl Renderer {
             gl.enable(glow::DEPTH_TEST);
             gl.depth_mask(true);
         }
-        Ok(true)
+        Ok(Some(March {
+            target,
+            scale: eyes.first().map_or(1.0, |e| e.scale),
+            goggles: c.goggles,
+            smooth: !c.dither,
+            area: None,
+        }))
     }
 
     /// Draws the cockpit's larger opaque parts into the mask of what they hide of the clouds
@@ -2209,10 +2424,10 @@ impl Renderer {
         Ok(())
     }
 
-    /// The clouds over the eyes' image (the framebuffer bound): their distance as the depth,
+    /// The clouds (or blasts) over the eyes' image (the framebuffer bound): their distance as the depth,
     /// tested (nearer geometry hides them), written where they are nearly opaque.
-    fn composite_clouds(&self) {
-        let Some(CloudTarget { colour, distance, .. }) = self.cloud_target else { return };
+    fn composite(&self, m: &March) {
+        let CloudTarget { colour, distance, .. } = m.target;
         let p = &self.cloud_composite;
         let gl = &self.gl;
         // SAFETY: the context is current; the objects are this renderer's.
@@ -2221,12 +2436,12 @@ impl Renderer {
             gl.uniform_1_i32(gl.get_uniform_location(p.program, "u_clouds").as_ref(), 0);
             gl.uniform_1_i32(gl.get_uniform_location(p.program, "u_distance").as_ref(), 1);
             // The distances are in world units, the depth in the (scaled) eyes' units.
-            let near = NEAR * self.cloud_scale;
+            let near = NEAR * m.scale;
             gl.uniform_1_f32(gl.get_uniform_location(p.program, "u_near").as_ref(), near);
             let goggles = gl.get_uniform_location(p.program, "u_goggles");
-            gl.uniform_4_f32_slice(goggles.as_ref(), &self.cloud_goggles.to_array());
+            gl.uniform_4_f32_slice(goggles.as_ref(), &m.goggles.to_array());
             let smooth = gl.get_uniform_location(p.program, "u_smooth");
-            gl.uniform_1_f32(smooth.as_ref(), self.cloud_smooth as u32 as f32);
+            gl.uniform_1_f32(smooth.as_ref(), m.smooth as u32 as f32);
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(colour));
             gl.active_texture(glow::TEXTURE1);
@@ -2237,6 +2452,10 @@ impl Renderer {
             gl.depth_mask(false);
             gl.disable(glow::CULL_FACE);
             gl.bind_vertex_array(Some(self.cloud_vao));
+            if let Some((at, size)) = m.area {
+                gl.enable(glow::SCISSOR_TEST);
+                gl.scissor(at.x, at.y, size.x, size.y);
+            }
             let solid = gl.get_uniform_location(p.program, "u_solid");
             gl.uniform_1_f32(solid.as_ref(), 0.0);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
@@ -2247,6 +2466,7 @@ impl Renderer {
             gl.color_mask(false, false, false, false);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
             gl.color_mask(true, true, true, true);
+            gl.disable(glow::SCISSOR_TEST);
             gl.bind_vertex_array(None);
             gl.enable(glow::CULL_FACE);
             gl.disable(glow::BLEND);

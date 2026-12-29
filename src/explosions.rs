@@ -571,6 +571,8 @@ pub struct Particles {
     /// Hidden solid particles ready for reuse.
     free: Vec<(Entity, ChunkKind)>,
     batch: Option<(Entity, Handle<Mesh>)>,
+    /// The marched blasts as puffs for the cameras making pictures (the headset's renderer).
+    picture_batch: Option<(Entity, Handle<Mesh>)>,
     material: Option<Handle<ParticleMaterial>>,
     meshes: Option<(Handle<Mesh>, Handle<Mesh>)>,
     colours: Vec<(u8, Handle<PaletteMaterial>)>,
@@ -818,7 +820,7 @@ fn clear(commands: &mut Commands, p: &mut Particles, ex: &mut Explosions) {
     for &(e, ..) in &p.lights {
         commands.entity(e).try_despawn();
     }
-    if let Some((e, _)) = p.batch {
+    for (e, _) in [p.batch.take(), p.picture_batch.take()].into_iter().flatten() {
         commands.entity(e).try_despawn();
     }
     // Keep the meshes; the materials are bound to this flight's palette globals (the next
@@ -2442,9 +2444,37 @@ fn simulate(
     let far = |s: &Sprite| (s.pos - eye).length_squared();
     sprites.sort_by(|a, b| far(b).total_cmp(&far(a)));
 
+    let material = p.material.clone().unwrap_or_default();
+    show_batch(&mut p.batch, &sprites, anchor, None, &material, &mut commands, &mut meshes, &mut q);
+    // The headset's own renderer marches them for the eyes only: the targeting pod's and the
+    // recon cameras' pictures show them as puffs.
+    let mut pictured = Vec::new();
+    if crate::weather::gl_vr() {
+        for (c, _) in p.clouds.iter().filter(|c| c.1) {
+            c.sprites(&mut pictured);
+        }
+        pictured.sort_by(|a, b| far(b).total_cmp(&far(a)));
+    }
+    let layer = Some(crate::camera::TRACKCAM_LOD_LAYER);
+    let batch = &mut p.picture_batch;
+    show_batch(batch, &pictured, anchor, layer, &material, &mut commands, &mut meshes, &mut q);
+}
+
+/// Shows `sprites` (back to front) as the one mesh of `batch`, seen by the cameras of `layer`
+/// (None: all), about `anchor`. The mesh is created with its first particles (an empty mesh
+/// upsets the render world's mesh allocator) and left alone while there is nothing to draw.
+#[allow(clippy::too_many_arguments)]
+fn show_batch(
+    batch: &mut Option<(Entity, Handle<Mesh>)>,
+    sprites: &[Sprite],
+    anchor: DVec3,
+    layer: Option<usize>,
+    material: &Handle<ParticleMaterial>,
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    q: &mut Query<(&mut WorldPos, &mut Transform, &mut Visibility)>,
+) {
     let n = sprites.len();
-    // The batch mesh is created with its first particles (an empty mesh upsets the render
-    // world's mesh allocator) and left alone while there is nothing to draw.
     let mut drawn = false;
     if n > 0 {
         let mut pos = Vec::with_capacity(4 * n);
@@ -2452,7 +2482,7 @@ fn simulate(
         let mut colour = Vec::with_capacity(4 * n);
         let mut look = Vec::with_capacity(4 * n);
         let mut idx = Vec::with_capacity(6 * n);
-        for f in &sprites {
+        for f in sprites {
             let (rgb, size, a, glow) = (f.rgb, f.size, f.alpha, f.glow);
             let local = (f.pos - anchor).as_vec3();
             let k = pos.len() as u32;
@@ -2471,7 +2501,7 @@ fn simulate(
             m.insert_attribute(ATTRIBUTE_LOOK, look);
             m.insert_indices(Indices::U32(idx));
         };
-        match &p.batch {
+        match &*batch {
             Some((_, mesh)) => drawn = meshes.get_mut(mesh).map(|mut m| fill(&mut m)).is_some(),
             None => {
                 let mut m =
@@ -2482,7 +2512,7 @@ fn simulate(
                     .spawn((
                         SimObject,
                         Mesh3d(mesh.clone()),
-                        MeshMaterial3d(p.material.clone().unwrap()),
+                        MeshMaterial3d(material.clone()),
                         WorldPos(anchor),
                         Transform::default(),
                         Visibility::Inherited,
@@ -2490,22 +2520,25 @@ fn simulate(
                         bevy::light::NotShadowCaster,
                     ))
                     .id();
-                p.batch = Some((e, mesh));
+                if let Some(layer) = layer {
+                    commands.entity(e).insert(bevy::camera::visibility::RenderLayers::layer(layer));
+                }
+                *batch = Some((e, mesh));
                 return;
             }
         }
     }
-    let Some((batch, _)) = p.batch else { return };
-    if let Ok((mut pos, _, mut v)) = q.get_mut(batch) {
+    let Some((e, _)) = batch else { return };
+    if let Ok((mut pos, _, mut v)) = q.get_mut(*e) {
         pos.0 = anchor;
         v.set_if_neq(if drawn { Visibility::Inherited } else { Visibility::Hidden });
     }
 }
 
 /// How finely the big blasts are marched, by the clouds' quality; None: drawn as puffs
-/// (billboard clouds, classic shading, the Steam Frame's renderer).
+/// (billboard clouds, classic shading).
 fn blast_level(settings: &crate::settings::Settings) -> Option<BlastLevel> {
-    if !settings.modern_shading || crate::weather::gl_vr() {
+    if !settings.modern_shading {
         return None;
     }
     settings.cloud_quality.blast_level(settings.vr)

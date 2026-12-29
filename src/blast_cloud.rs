@@ -2,8 +2,9 @@
 //! blast, joined into one fireball, carried up as a vortex ring (up through the middle, out over
 //! the top, down the outside), each turning with the ring while it cools from fire to smoke.
 //! One simulation, drawn in two ways: marched as a volume (`bevy_fast_clouds::blast`, the detail
-//! by the clouds' quality) or as camera-facing sprites (billboard clouds, classic shading, more
-//! blasts than are marched at once, the Steam Frame's renderer).
+//! by the clouds' quality; the Steam Frame's renderer has a march of its own, blast.glsl) or as
+//! camera-facing sprites (billboard clouds, classic shading, more blasts than are marched at
+//! once, the headset's pod picture).
 //!
 //! Everything follows from the seed: a blast looks the same again.
 
