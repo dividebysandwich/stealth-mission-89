@@ -557,11 +557,11 @@ fn setup_materials(
         ..default()
     }));
     // The instruments are made of paint and metal: always lit, glowing only at night.
-    let texture = instruments::InstrumentTexture::load(&server, &mut images);
+    let blank = instruments::blank_face(&mut images);
     let inst_face = materials.add(cockpit_part(
         StandardMaterial {
-            base_color_texture: Some(texture.base.clone()),
-            emissive_texture: Some(texture.glow.clone()),
+            base_color_texture: Some(blank.clone()),
+            emissive_texture: Some(blank),
             emissive: LinearRgba::BLACK,
             perceptual_roughness: 0.7,
             fog_enabled: false,
@@ -584,7 +584,7 @@ fn setup_materials(
     );
     glass.extension.cover_glass = true;
     let inst_glass = materials.add(glass);
-    commands.insert_resource(texture);
+    commands.insert_resource(instruments::InstrumentTexture::load(&server));
     commands.insert_resource(CockpitMaterials {
         panel_grey,
         panel_light,
