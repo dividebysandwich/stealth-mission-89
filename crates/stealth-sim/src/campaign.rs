@@ -1021,6 +1021,7 @@ impl Sim {
         let mut put = |kind, spot: Option<(i32, i32, f64)>| {
             let Some((x, y, t)) = spot else { return };
             let Some(kind) = fielder.kind(kind) else { return };
+            let (x, y) = crate::aaa::free_cell(&self.units, &water, span, (x, y));
             let mut unit = GroundUnit {
                 kind,
                 x,
@@ -1190,6 +1191,7 @@ impl Sim {
                 if self.units.len() >= MAX_UNITS {
                     return;
                 }
+                let (x, y) = crate::aaa::free_cell(&self.units, &water, span, (x, y));
                 self.units.push(GroundUnit {
                     kind,
                     x,

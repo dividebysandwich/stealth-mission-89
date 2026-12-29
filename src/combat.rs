@@ -194,7 +194,8 @@ pub struct Combat {
     launch_zone: (i32, Option<stealth_sim::dlz::LaunchZone>, ZoneKey),
     pub end: Option<EndInfo>,
     flight_end_timer: f32,
-    /// Carried on after the mission's end with the aircraft lost: the player only watches.
+    /// Carried on after the mission's (a campaign: the sortie's) end with the aircraft lost: the
+    /// player only watches, from outside it (`camera::switch_view`).
     pub observing: bool,
     /// The stores the flight started with (stations, the selected one), for a rearm.
     start_loadout: (Vec<(i32, i32)>, usize),
@@ -2484,6 +2485,7 @@ fn publish(
             new_cues.bomb = Some(cue);
         }
         if hud.mode == HudMode::Gnd {
+            new_cues.shrike = spec == stealth_sim::SHRIKE_SPEC && !sim.gun_selected();
             new_cues.sfw = sim.sfw_solution();
         }
         new_cues.ranging_bar = t.ranging_bar;
@@ -2975,6 +2977,7 @@ fn end_overlay(
     constants: Res<FlightConstants>,
     mut player: Query<&mut Aircraft, With<Player>>,
     mut msgs: ResMut<HudMessages>,
+    crash: Res<crate::own_crash::OwnCrash>,
 ) {
     use crate::flight_menu::{MissionOver, OverChoice};
     let Some(mut c) = combat else { return };
@@ -2998,7 +3001,7 @@ fn end_overlay(
         Some(OverChoice::End)
     } else if let Some(choice) = menu.over_choice.take() {
         Some(choice)
-    } else if *since > OVER_DELAY && menu.over.is_none() {
+    } else if *since > OVER_DELAY && !crash.watching() && menu.over.is_none() {
         match test_end_choice() {
             Some(choice) => Some(choice),
             None => {

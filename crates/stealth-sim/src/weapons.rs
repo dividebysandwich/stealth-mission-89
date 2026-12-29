@@ -25,6 +25,7 @@ impl Sim {
         // Entering AIR also lets go of a held lock (a ground lock of the pod or the HSD), so
         // the HUD picks the aircraft ahead by itself again.
         if self.pl.hud_mode != self.pl.prev_hud_mode {
+            let locked = self.pl.gnd_lock != -1;
             match self.pl.hud_mode {
                 HudMode::Air => {
                     self.pl.air_lock = -1;
@@ -39,6 +40,10 @@ impl Sim {
             // and does not fire).
             if ps.mode_weapons && !self.selection_in_mode(ps) {
                 self.next_weapon(ps);
+            }
+            // A held radar let go by entering GND: the Shrike's seeker looks for one again.
+            if self.pl.hud_mode == HudMode::Gnd && locked && self.shrike_selected() {
+                self.pl.target_hold = false;
             }
         }
         // After ejecting, the flare key fires the pilot's signal flares (csar.rs).

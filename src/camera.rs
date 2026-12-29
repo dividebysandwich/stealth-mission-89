@@ -518,6 +518,7 @@ fn switch_view(
     mut free: ResMut<FreeView>,
     settings: Res<crate::settings::Settings>,
     combat: Option<Res<crate::combat::Combat>>,
+    crash: Res<crate::own_crash::OwnCrash>,
 ) {
     if combat.as_ref().is_some_and(|c| c.sim.chute().is_some()) {
         actions.clear();
@@ -585,6 +586,12 @@ fn switch_view(
             Action::WideAngle => state.wide = !state.wide,
             _ => {}
         }
+    }
+    // Crashed, or watching on after the aircraft is lost: no cockpit to sit in any more.
+    let lost = crash.wrecked() || combat.is_some_and(|c| c.observing);
+    if lost && state.first_person() {
+        state.view = View::Chase;
+        state.padlock = false;
     }
 }
 

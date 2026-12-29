@@ -130,7 +130,7 @@ struct Flame {
 }
 
 #[derive(Resource, Default)]
-struct Fires {
+pub(crate) struct Fires {
     sites: Vec<Site>,
     /// The war's fires have been placed (or the mission isn't a war).
     war_done: bool,
@@ -292,9 +292,15 @@ fn teardown(mut commands: Commands, mut fires: ResMut<Fires>) {
 }
 
 /// New fires where the simulation destroyed something.
-fn ignite(combat: Res<Combat>, mut fires: ResMut<Fires>) {
+pub(crate) fn ignite(
+    combat: Res<Combat>,
+    mut fires: ResMut<Fires>,
+    theater: Option<Res<crate::world::Theater>>,
+) {
     for k in &combat.kills {
         let pos = crate::sim_render::map_point(k.x as f64 + 0.5, k.y as f64 + 0.5, 0.0);
+        // On the rolling hills there.
+        let pos = theater.as_ref().map_or(pos, |t| crate::sim_render::on_ground(&t.hills, pos));
         let (size, waits) =
             if k.vehicle { (Size::Small, 0.5 * PLUME_WAITS) } else { (Size::Big, PLUME_WAITS) };
         fires.add(pos, size, -waits);

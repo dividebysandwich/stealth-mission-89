@@ -2277,6 +2277,7 @@ fn own_shadow(
     settings: Res<crate::settings::Settings>,
     view: Res<crate::camera::ViewState>,
     manning: Option<Res<crate::station::Manning>>,
+    crash: Res<crate::own_crash::OwnCrash>,
 ) {
     let Ok((a, pos)) = player.single() else { return };
     let Ok((mut spos, mut tf, mut vis)) = shadow.single_mut() else {
@@ -2326,6 +2327,7 @@ fn own_shadow(
     let show = a.altitude < 1000.0
         && !assets.palette.lights_on()
         && !(settings.shadows && external)
+        && !crash.wrecked()
         && !manning.as_deref().is_some_and(|m| m.console());
     vis.set_if_neq(if show { Visibility::Inherited } else { Visibility::Hidden });
     if show {

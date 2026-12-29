@@ -31,6 +31,7 @@ sim-no-target-designated = Tidak ada target ditetapkan
 sim-slam-channels-busy = Semua kanal SLAM-ER sedang dipakai
 sim-alarm-loiter = ALARM menunggu
 sim-alarm-dives = ALARM menukik ke { $target }
+sim-arm-homing = { $weapon } mengarah ke { $target }
 sim-alarm-no-radar = ALARM tidak menemukan radar dan menghancurkan diri
 sim-jsow-out-of-range = JSOW: sasaran di luar jangkauan
 sim-jsow-too-close = JSOW: sasaran terlalu dekat

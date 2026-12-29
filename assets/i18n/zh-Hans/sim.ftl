@@ -30,6 +30,7 @@ sim-no-target-designated = 未指定目标
 sim-slam-channels-busy = 所有 SLAM-ER 通道均已占用
 sim-alarm-loiter = ALARM 待机中
 sim-alarm-dives = ALARM 俯冲攻击 { $target }
+sim-arm-homing = { $weapon } 正飞向 { $target }
 sim-alarm-no-radar = ALARM 未发现雷达，已自毁
 sim-jsow-out-of-range = JSOW：目标超出射程
 sim-jsow-too-close = JSOW：目标太近

@@ -6923,6 +6923,139 @@ fn shrike_picks_the_radar_the_pod_points_at() {
     assert_eq!(shrike_pick((400, -400), (2500, -2500), lock6), Some(5), "pod radar too far");
 }
 
+/// With the Shrike selected the target keys choose among the radars on the air ahead: the
+/// next-target key steps outwards (round to the nearest again), the nearest-target key goes
+/// back to the nearest. The choice stays; the HUD's mode changed and back, the seeker looks by
+/// itself again. The same with the realistic avionics and without a camera page (the F-4E's
+/// radar scope).
+#[test]
+fn the_target_keys_step_through_the_shrikes_radars() {
+    use stealth_sim::SHRIKE_WEAPON;
+    let d = data();
+    for modern in [false, true] {
+        let m = mission(d, 3, 0x1234, 1);
+        let mut sim = Sim::with_options(&d.sim, &m, SimOptions::default());
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(SHRIKE_WEAPON, 2)]);
+        place_site(&mut sim, 5, 1, mx + 400, my - 400);
+        place_site(&mut sim, 6, 1, mx + 600, my - 600);
+        // Off to the side: no choice of the keys'.
+        place_site(&mut sim, 7, 1, mx + 283, my + 283);
+        let mut p = player_at(mx, my, 3000, 0x2000, 450);
+        p.hud_mode = HudMode::Gnd;
+        p.mode_weapons = modern;
+        p.camera_mfd = false;
+        let mut press = |hud_mode, cmd| {
+            p.hud_mode = hud_mode;
+            p.cmd = cmd;
+            for _ in 0..8 {
+                sim.step(&p, 15);
+                p.cmd = Commands::default();
+            }
+            sim.targeting().ground
+        };
+        let next = || Commands { next_target: true, ..Default::default() };
+        let nearest = || Commands { nearest_target: true, ..Default::default() };
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(5), "by itself, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(6), "next, {modern}");
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(6), "it stays, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(5), "round again, {modern}");
+        assert_eq!(press(HudMode::Gnd, next()), Some(6), "next again, {modern}");
+        assert_eq!(press(HudMode::Gnd, nearest()), Some(5), "nearest, {modern}");
+        press(HudMode::Nav, Commands::default());
+        assert_eq!(press(HudMode::Gnd, Commands::default()), Some(5), "back in GND, {modern}");
+    }
+}
+
+/// In the A-6, which has no display of the radars on the air, the HARM's seeker chooses as the
+/// Shrike's does: the nearest radar on the air ahead by itself, the next-target key the next
+/// one. In another aircraft the HARM waits for a lock.
+#[test]
+fn the_intruders_harm_chooses_its_radar_like_the_shrike() {
+    let d = data();
+    for intruder in [true, false] {
+        let m = mission(d, 3, 0x1234, 1);
+        let opts = SimOptions { intruder, ..Default::default() };
+        let mut sim = Sim::with_options(&d.sim, &m, opts);
+        let (mx, my) = sandbox(&mut sim, &m);
+        sim.set_training(true);
+        sim.set_loadout(&[(2, 2)]);
+        place_site(&mut sim, 5, 1, mx + 400, my - 400);
+        place_site(&mut sim, 6, 1, mx + 900, my - 900);
+        let mut p = player_at(mx, my, 3000, 0x2000, 450);
+        p.hud_mode = HudMode::Gnd;
+        p.mode_weapons = true;
+        p.camera_mfd = false;
+        let mut press = |cmd| {
+            p.cmd = cmd;
+            for _ in 0..8 {
+                sim.step(&p, 15);
+                p.cmd = Commands::default();
+            }
+            (sim.targeting().ground, sim.seeker_radar())
+        };
+        let next = Commands { next_target: true, ..Default::default() };
+        if intruder {
+            assert_eq!(press(Commands::default()), (Some(5), Some(5)));
+            assert_eq!(press(next), (Some(6), Some(6)));
+        } else {
+            assert_eq!(press(Commands::default()), (None, None));
+        }
+    }
+}
+
+/// An anti-radiation missile `w` fired blind from 3000 ft heading northeast, nothing locked,
+/// at an emitting SA-2 site `range` map units away, `off` map units to the right of the nose's
+/// line: whether it took the radar by itself and destroyed it.
+fn blind_shot(guided: bool, w: i32, range: i32, off: i32) -> bool {
+    let d = data();
+    let m = mission(d, 3, 0x1234, 1);
+    let opts = SimOptions { realistic_guidance: guided, ..Default::default() };
+    let mut sim = Sim::with_options(&d.sim, &m, opts);
+    let (mx, my) = sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_loadout(&[(w, 1)]);
+    let t = 5;
+    let k = std::f64::consts::FRAC_1_SQRT_2;
+    let (along, across) = (range as f64 * k, off as f64 * k);
+    place_site(&mut sim, t, 1, mx + (along + across) as i32, my - (along - across) as i32);
+    let mut p = player_at(mx, my, 3000, 0x2000, 450);
+    p.hud_mode = HudMode::Gnd;
+    p.mode_weapons = true;
+    p.cmd.toggle_bay = true;
+    for _ in 0..4 {
+        sim.step(&p, 15);
+        p.cmd = Commands::default();
+    }
+    // The lock cleared and kept clear: fired at nothing.
+    p.cmd.clear_target = true;
+    sim.step(&p, 15);
+    p.cmd = Commands::default();
+    assert_eq!(sim.targeting().ground, None);
+    p.cmd.fire = true;
+    let mut destroyed = false;
+    for _ in 0..15 * 120 {
+        for e in sim.step(&p, 15) {
+            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == t);
+        }
+        p.cmd = Commands::default();
+    }
+    destroyed
+}
+
+/// A HARM or a Shrike fired with nothing locked finds a radar on the air ahead of it by
+/// itself; not one far off to the side of where it was fired. With the classic guidance it
+/// flies on straight, as in the classic game.
+#[test]
+fn anti_radiation_missiles_fired_blind_find_a_radar_ahead() {
+    assert!(blind_shot(true, 2, 800, 0), "HARM ahead");
+    assert!(blind_shot(true, 2, 800, 150), "HARM a little off");
+    assert!(blind_shot(true, 35, 600, 0), "Shrike ahead");
+    assert!(!blind_shot(true, 2, 800, 800), "HARM far off the nose");
+    assert!(!blind_shot(false, 2, 800, 150), "classic guidance");
+}
+
 /// What became of an ALARM fired from 2,000 ft at 450 kt heading north, with an SA-2 site
 /// (`radar`: map units east and north of the point straight ahead it loiters over without a
 /// lock) and how it was aimed: at the locked radar itself, at a targeting pod's ground point

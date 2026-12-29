@@ -1453,6 +1453,7 @@ fn offer_detail(
         ui.label(egui::RichText::new(text).color(DIM));
     }
     group_label(ui, c, &o);
+    coop_note(ui, c, o.id);
     ui.add_space(6.0);
     if let Some(p) = place_of(&o.objective).and_then(|p| c.state().place(p)) {
         let intel = p.intel(c.state().clock);
@@ -1472,9 +1473,8 @@ fn offer_detail(
             t!("ops-order-insertion.facts"),
         ));
     }
-    // The aircraft that flies it: the one last flown if it is made for it, else the best
-    // one for it.
-    let aircraft = o.kind.pick(c.aircraft);
+    // The aircraft it is fragged for, by the mission and the era.
+    let aircraft = c.state().fragged_aircraft(&o);
     // From which base (a helicopter: the forward arming and refuelling points too).
     let mut bases: Vec<(u16, String, i32)> = c
         .state()
@@ -1555,7 +1555,9 @@ fn offer_detail(
         deed.why = flown.then(|| t!("ce-frag-flown").to_string());
         deck.push(deed);
     }
-    let (accept, mark) = if o.kind.ai_flown() {
+    let (accept, mark) = if !others_on(c, o.id).is_empty() {
+        (t!("ops-join-flight"), icon::JOIN)
+    } else if o.kind.ai_flown() {
         (t!("ops-fly-uh60"), icon::HELICOPTER)
     } else if ai.is_some() {
         (t!("ops-fly-with-ai"), icon::ACCEPT)
@@ -1765,6 +1767,30 @@ fn group(c: &ActiveCampaign, offer: u32) -> (Vec<String>, Vec<String>) {
         Some(p) if c.role != Role::Local => (names(&p.crew), names(&p.flying)),
         _ => default(),
     }
+}
+
+/// The other players planning or flying an offer (none in a single player's campaign).
+fn others_on(c: &ActiveCampaign, offer: u32) -> Vec<String> {
+    let st = c.state();
+    let Some(p) = st.plan(offer).filter(|_| c.role != Role::Local) else { return Vec::new() };
+    let ids = p.crew.iter().chain(&p.flying).filter(|&&id| id != c.me);
+    ids.map(|&id| st.player_name(id).unwrap_or("?").to_string()).collect()
+}
+
+/// Coop: what accepting an offer means, each player in an aircraft of their own, those on the
+/// same mission in one flight (`CampaignState::callsign_numbers`); who is on it already.
+fn coop_note(ui: &mut egui::Ui, c: &ActiveCampaign, offer: u32) {
+    if c.role == Role::Local {
+        return;
+    }
+    let others = others_on(c, offer);
+    let text = if others.is_empty() {
+        t!("ops-coop-own-aircraft").to_string()
+    } else {
+        t!("ops-coop-same-flight", pilots = others.join(", ")).to_string()
+    };
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(text).color(FRIENDLY_BLUE));
 }
 
 /// Light grey: the AI's flights on the board.

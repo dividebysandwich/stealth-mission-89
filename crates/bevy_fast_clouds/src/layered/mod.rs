@@ -1,16 +1,17 @@
 //! Layered clouds (`CloudMode::Layered`): one ray march through the whole sky, in the manner of
 //! the volumetric cloud renderers of HDRP / Nubis (and the ports in
 //! jiaozi158/UnityVolumetricCloudsURP and clayjohn's godot-volumetric-cloud-demo-v2), drawing a
-//! stratus deck, cumulus and cumulonimbus (column and anvil) as volumes one can fly through.
+//! stratus deck and cumulonimbus (column and anvil) as volumes one can fly through. The cumulus
+//! are left to the hull march ([`crate::CloudVolume`]), drawn after it.
 //!
 //! - Where the clouds are comes from the application ([`LayeredClouds`]): the deck's heights and
-//!   its coverage field (a value noise field over a threshold), and a list of convective clouds
+//!   its coverage field (a value noise field over a threshold), and a list of storm cells
 //!   (cylinders: centre, radius, base and top). They are drawn into two maps around the eye: the
 //!   weather map (per texel the nearest cloud's distance over its radius, its kind and fill, its
 //!   base and top) and the deck's field. Noise only erodes the edges; the bodies stay where
 //!   the application put them.
 //! - Shapes: Perlin-Worley base noise remapped by coverage and per-kind height profiles
-//!   (domed cumulus; a storm cell's column under an anvil spreading to nearly twice its
+//!   (a storm cell's column under an anvil spreading to nearly twice its
 //!   radius; a flat-based deck with a lumpy top), eroded by Worley detail noise.
 //! - Light: Beer-powder, a two-lobe Henyey-Greenstein phase, three multiple scattering octaves,
 //!   a short march towards the sun, ambient light from above and below, and the colours of the
@@ -32,7 +33,11 @@ use crate::{CloudRenderSettings, CloudShading};
 
 pub(crate) use render::build_render;
 
-/// Most convective clouds drawn into the weather map.
+/// The layered clouds' passes; the hull march (the cumulus) comes after them.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct LayeredPass;
+
+/// Most storm cells drawn into the weather map.
 pub const MAX_CONVECTIVE: usize = 256;
 /// Weather map size (texels per side) and half its span (metres).
 pub const MAP_SIZE: u32 = 1024;
@@ -62,15 +67,13 @@ pub struct CloudDeck {
     pub mean_cover: f32,
 }
 
-/// A cumulus or a cumulonimbus: a cylinder.
+/// A cumulonimbus: a cylinder.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ConvectiveCloud {
     /// World position of the centre of its base.
     pub base: DVec3,
     pub radius: f32,
     pub height: f32,
-    /// A storm cell (column and anvil).
-    pub storm: bool,
     /// 0..1: how built up it is (thinner and smaller below 1; 0: not drawn).
     pub fill: f32,
 }
@@ -82,19 +85,13 @@ pub struct LayeredClouds {
     pub origin: DVec3,
     pub deck: Option<CloudDeck>,
     pub clouds: Vec<ConvectiveCloud>,
-    /// How much darker the cumulus and the deck are drawn (a storm sky), and the storm cells.
+    /// How much darker the deck is drawn (a storm sky), and the storm cells.
     pub darken: f32,
     pub storm_darken: f32,
     /// The noise's drift (metres, world x / z): the clouds' texture moving with the wind.
     pub drift: Vec2,
-    /// The share of the sky the cumulus cover, 0..1: how far their thin tufts spread and how
-    /// many wisps drift between them.
-    pub cumulus_cover: f32,
     /// Downwind direction (render x, z; unit or zero): storm cells' anvils are blown that way.
     pub wind_dir: Vec2,
-    /// The cumulus layer's base and top (world heights, metres): the thin clouds between the
-    /// application's cumulus are drawn there.
-    pub cumulus_layer: Option<(f32, f32)>,
 }
 
 /// The uniform of the march and its passes.
@@ -117,18 +114,16 @@ pub struct LayeredGlobals {
     pub deck_cells: Vec4,
     /// Deck field octave weights (xyz).
     pub deck_weights: Vec4,
-    /// Convective clouds: lowest base and highest top (render y), present, storm darkening.
+    /// Storm cells: lowest base and highest top (render y), present, storm darkening.
     pub band: Vec4,
-    /// Maps: centre x and z (render), half span (m), cumulus darkening.
+    /// Maps: centre x and z (render), half span (m).
     pub map: Vec4,
     /// Noise offset: render position plus this, modulo `NOISE_PERIOD`, is the noise position.
     pub noise: Vec4,
     /// Frame counter, resolution scale, primary steps, the render y of the world's zero.
     pub params: Vec4,
-    /// Cumulus coverage 0..1, downwind direction (y, z).
+    /// `CloudShading::haze_top`, downwind direction (y, z).
     pub layer: Vec4,
-    /// The cumulus layer: base and top (render y), present.
-    pub cumulus: Vec4,
     /// The sunlit side's colour (`CloudShading::sun_color`).
     pub sun_color: Vec4,
     /// `CloudShading::goggles`.
@@ -140,7 +135,7 @@ pub struct LayeredGlobals {
 pub struct LayeredFrame {
     pub on: bool,
     pub globals: LayeredGlobals,
-    /// Convective clouds relative to the map's centre: (x, z, radius, fill + 2 if a storm),
+    /// Storm cells relative to the map's centre: (x, z, radius, fill + 2),
     /// (base y world, top y world, 0, 0).
     pub instances: Vec<[Vec4; 2]>,
     /// The map's centre (world x, z).
@@ -178,7 +173,9 @@ pub(crate) fn upload_layered_frame(
     mut counter: Local<u32>,
 ) {
     let frame = frame.as_mut();
-    frame.on = settings.mode == crate::CloudMode::Layered && noise::ready();
+    // Without a deck and storm cells there is nothing to march.
+    let any = clouds.deck.is_some() || clouds.clouds.iter().any(|c| c.fill > 0.0);
+    frame.on = any && settings.mode == crate::CloudMode::Layered && noise::ready();
     if settings.mode == crate::CloudMode::Layered {
         noise::start();
     }
@@ -214,7 +211,7 @@ pub(crate) fn upload_layered_frame(
             // Fills quantized: a fading cloud redraws the map a few dozen times, not each frame.
             let fill = (c.fill.min(1.0) * 64.0).round() / 64.0;
             [
-                Vec4::new(r.x, r.y, c.radius, fill + if c.storm { 2.0 } else { 0.0 }),
+                Vec4::new(r.x, r.y, c.radius, fill + 2.0),
                 Vec4::new(c.base.y as f32, (c.base.y + c.height as f64) as f32, 0.0, 0.0),
             ]
         })
@@ -261,11 +258,7 @@ pub(crate) fn upload_layered_frame(
         clouds.clouds.iter().filter(|c| c.fill > 0.0).fold((f32::MAX, f32::MIN), |(lo, hi), c| {
             (lo.min(c.base.y as f32), hi.max(c.base.y as f32 + c.height))
         });
-    let (lo, hi) = match clouds.cumulus_layer {
-        Some((b, t)) => (lo.min(b), hi.max(t)),
-        None => (lo, hi),
-    };
-    let has_band = !frame.instances.is_empty() || clouds.cumulus_layer.is_some();
+    let has_band = !frame.instances.is_empty();
     let centre = (anchor - DVec2::new(origin.x, origin.z)).as_vec2();
     let noise_off = |v: f64| v.rem_euclid(NOISE_PERIOD) as f32;
     frame.globals = LayeredGlobals {
@@ -290,7 +283,7 @@ pub(crate) fn upload_layered_frame(
         } else {
             Vec4::new(0.0, 0.0, 0.0, clouds.storm_darken)
         },
-        map: Vec4::new(centre.x, centre.y, MAP_HALF, clouds.darken),
+        map: Vec4::new(centre.x, centre.y, MAP_HALF, 0.0),
         noise: Vec4::new(
             noise_off(origin.x + clouds.drift.x as f64),
             noise_off(origin.z + clouds.drift.y as f64),
@@ -305,11 +298,8 @@ pub(crate) fn upload_layered_frame(
         ),
         layer: {
             let d = clouds.wind_dir.normalize_or_zero();
-            Vec4::new(clouds.cumulus_cover.clamp(0.0, 1.0), d.x, d.y, 0.0)
+            Vec4::new(s.haze_top, d.x, d.y, 0.0)
         },
-        cumulus: clouds
-            .cumulus_layer
-            .map_or(Vec4::ZERO, |(b, t)| Vec4::new(render_y(b), render_y(t), 1.0, 0.0)),
         sun_color: s.sun_color,
         goggles: s.goggles,
     };
@@ -334,7 +324,7 @@ mod tests {
                 Some((name.to_string(), v))
             })
             .collect();
-        assert!(tiles.len() >= 8, "{tiles:?}");
+        assert!(tiles.len() >= 5, "{tiles:?}");
         for (name, tile) in tiles {
             let n = super::NOISE_PERIOD / tile;
             assert!((n - n.round()).abs() < 1e-9, "{name} = {tile} doesn't divide the period");

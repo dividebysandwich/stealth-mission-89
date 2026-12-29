@@ -134,6 +134,7 @@ mod no_gpu;
 mod nvg_optics;
 mod ocean;
 mod options;
+mod own_crash;
 mod palette;
 mod palette_material;
 mod pallet_chute;
@@ -516,6 +517,7 @@ pub fn run() {
             crew_wso::CrewWsoPlugin,
             kill_calls::KillCallsPlugin,
             kill_feedback::KillFeedbackPlugin,
+            own_crash::OwnCrashPlugin,
             bomb_run::BombRunPlugin,
             crew_landing::CrewLandingPlugin,
             crew_takeoff::CrewTakeoffPlugin,

@@ -1829,8 +1829,17 @@ meet the target, and once the radar has locked a range arc unwinds inside the ri
 2,000 m); the ring grows heavier when the target is in range. With missiles the ring stays put and a
 small circle marks the locked target. With bombs the pipper drops to where they would hit: it can
 only go so far down, so dive until the pipper comes up to the target and release. A small letter
-under the ring shows the mode: **G**un, **M**issile, **B**omb or **R**ocket. Speed, height and
-attitude are on the round dials below.
+under the ring shows the mode: **G**un, **M**issile, **B**omb, **R**ocket or **S**hrike. Speed,
+height and attitude are on the round dials below.
+
+**Firing the Shrike.** Select it in A/G. Its seeker listens for radars that are transmitting within
+45 degrees of the nose and takes the nearest by itself; the one it has is boxed on the **RWR**. To
+choose another, press **B**: each press steps to the next radar farther out, then round to the
+nearest again. **T** goes straight back to the nearest. In the gunsight a small circle shows where
+the radar is: on the rim of the ring, turn or dive that way; inside the ring, you are pointing at
+it. No circle means the seeker hears no radar ahead. Fire when the ring grows heavier; the **IN
+RANGE** light by the scope tells you the distance is right. Fired with no radar, the Shrike homes
+on one that comes on the air ahead of it (chapter 6.4, *Firing blind*).
 
 **Cockpit.** Analog, without MFDs. In front of the pilot, under the sight: the **radar scope**
 with its keys **A/A** (the air-to-air radar), **MAP** (the ground map) and **TV** (the Pave Spike's
@@ -3039,6 +3048,16 @@ Fire from 9-50 km, from 5,000 to 20,000 ft; a high, fast launch reaches farthest
 on the air to show on the HARM display, so the HARM is fired at sites that are looking for you:
 fire before they see you, from beyond their missile range (chapter 13.2).
 
+**Firing blind.** A HARM, Shrike or Sidearm fired with no radar locked (or at one that has gone
+silent) is not wasted: its seeker goes on listening as it flies, and homes on the first radar that
+transmits within about 20 degrees of its nose (*HARM homing on …*). Fire it toward a site you expect
+to switch on; if none does, it flies on until it falls. This needs realistic missile guidance (the
+default); with classic guidance an unlocked missile flies straight on.
+
+**In the A-6C**, which has no HARM display, the HARM's seeker works like the Shrike's (chapter
+16.1): it takes the nearest transmitting radar ahead by itself, **B** steps to the next one, **T**
+goes back to the nearest, and the radar it has is boxed on the RWR.
+
 **MICA** (Rafale). The Rafale's air-to-air missile in two versions with one airframe: the **MICA
 IR** with an imaging infrared seeker (it growls and follows the target like a Sidewinder; flares draw
 it off) and the **MICA EM** with an active radar seeker (fire and forget, like the AMRAAM, a little
@@ -3448,6 +3467,9 @@ found too. Their volume is the *ATC voice* slider, under the *Radio* one. Not in
 text.
 
 ## 7.10 When it goes wrong: ejection and rescue
+
+If you crash, the view goes outside at once and shows the aircraft burning for a few seconds before
+the MISSION OVER page comes up. **OBSERVE** there watches the world go on from outside the wreck.
 
 The jets have ejection seats; the helicopters don't, so their crews ride it down.
 
@@ -3938,8 +3960,9 @@ for RECON, when new photos come in. When nobody flies or briefs a frag for 30 mi
 
 The **briefing** has two pages. ROUTE & THREATS plans the route as the mission planner does (chapter 8.2),
 showing only the radars your side has found. LOADOUT lists every aircraft allowed on the mission and
-chooses its stores (BRIEFED restores the mission's). It offers the aircraft you flew last if it suits the
-mission, else the best one. TAKE OFF puts you on the chosen base's runway or deck.
+chooses its stores (BRIEFED restores the mission's). Each mission starts with
+the aircraft that fits it best, by its kind, the air defences at the target and the era, whatever you flew
+last; you can change it. TAKE OFF puts you on the chosen base's runway or deck.
 
 | Mission | Suited aircraft, best first |
 |---|---|
@@ -4759,6 +4782,10 @@ The Ops screen and the campaign itself work as when you play alone (chapter 9). 
   connected, rising over a few minutes and falling more slowly, so a player dropping out for a moment
   changes little; the Ops footer shows it (*ENEMY TEMPO x1.9*). The enemy's fighters and alarms also
   deal with each of you where you were seen, so flights far apart each draw their own interceptors.
+- **Each player flies their own aircraft.** Accepting a mission never puts two players in one aircraft.
+  Players who accept the same mission fly it as one flight; when somebody is already on it, the mission's
+  details name them and the button reads **JOIN FLIGHT**. To sit in another player's aircraft, use
+  **JOIN AS GUNNER** in FLIGHTS once they fly.
 - Every player takes their own missions from the board and may order insertions. Kills and
   objectives count for the player whose weapon it was. Players taking off from the same base line
   up in a staggered formation on the runway: the first in the middle, far enough down the runway
@@ -5791,11 +5818,15 @@ nothing else. It reaches about 40 % as far as the HARM and its warhead is lighte
 from inside the range of most of the sites it is meant for.
 
 1. Select it; its stations go to ROCKETS. Arm.
-2. Lock a radar site: **T** (nearest target ahead) or **B**, in A-G. The target's square
-   shows on the VDI, and TRACK lights on the B/N's indicator.
+2. In A-G its seeker takes the nearest transmitting radar ahead by itself. **B** steps to the next
+   one farther out, **T** goes back to the nearest. The radar it has is boxed on the RWR, its
+   square shows on the VDI, and TRACK lights on the B/N's indicator.
 3. Fire when IN RANGE lights. A high, fast launch reaches farthest.
 
-A radar that stops transmitting is lost to it. Fire it at a site that is looking at you.
+A radar that stops transmitting is lost to it. Fire it at a site that is looking at you. Fired
+with no radar, it homes on one that comes on the air ahead of it (chapter 6.4, *Firing blind*).
+
+The **HARM** chooses its radar the same way in the A-6C (B, T, the box on the RWR).
 
 #### The other guided weapons
 

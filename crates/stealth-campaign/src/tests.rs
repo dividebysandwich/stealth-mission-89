@@ -1806,104 +1806,51 @@ fn the_helicopter_flies_insertions_and_rescues() {
 }
 
 #[test]
-fn the_briefing_picks_an_aircraft_made_for_the_mission() {
+fn aircraft_fly_the_missions_they_are_made_for() {
     use MissionKind::*;
-    let kinds = [
-        Recon,
-        Sead,
-        Cap,
-        Cas,
-        AntiShip,
-        Strike,
-        Escort,
-        Insertion,
-        Intercept,
-        Defend,
-        Interdiction,
-        Csar,
-        Awacs,
-    ];
-    let all = [
-        Aircraft::F117,
-        Aircraft::F16,
-        Aircraft::UH60,
-        Aircraft::AH1Z,
-        Aircraft::Tornado,
-        Aircraft::A10,
-        Aircraft::RAH66,
-        Aircraft::AV8B,
-        Aircraft::OH58,
-        Aircraft::CH47,
-        Aircraft::F22,
-        Aircraft::AH64,
-        Aircraft::FA18E,
-        Aircraft::A6,
-        Aircraft::F14,
-        Aircraft::F111,
-    ];
-    for k in kinds {
-        for last in all {
-            assert!(k.flyable_by(k.pick(last)), "{k:?} after {last:?}");
-        }
-    }
-    // No jet on a rescue, no helicopter deep in enemy territory.
-    assert_eq!(Csar.pick(Aircraft::F117), Aircraft::UH60);
-    assert_eq!(Interdiction.pick(Aircraft::UH60), Aircraft::F117);
-    assert_eq!(Interdiction.pick(Aircraft::AH1Z), Aircraft::F117);
-    assert_eq!(Strike.pick(Aircraft::F16), Aircraft::F16);
-    assert_eq!(Cas.pick(Aircraft::AH1Z), Aircraft::AH1Z);
-    assert_eq!(Cas.pick(Aircraft::AH64), Aircraft::AH64);
-    assert!(!MissionKind::Insertion.flyable_by(Aircraft::AH64));
+    assert!(!Insertion.flyable_by(Aircraft::AH64));
     assert!(Aircraft::AH64.gunner_seat());
     assert!(Aircraft::OH58.gunner_seat());
     assert!(Aircraft::RAH66.gunner_seat());
-    assert_eq!(Interdiction.pick(Aircraft::Tornado), Aircraft::Tornado);
-    assert_eq!(Interdiction.pick(Aircraft::F111), Aircraft::F111);
-    assert_eq!(Strike.pick(Aircraft::F111), Aircraft::F111);
-    assert_eq!(Cap.pick(Aircraft::F111), Aircraft::F16);
     assert!(Aircraft::F111.gunner_seat());
-    assert_eq!(Cas.pick(Aircraft::A10), Aircraft::A10);
-    assert_eq!(Cas.pick(Aircraft::UH60), Aircraft::A10);
-    assert_eq!(Escort.pick(Aircraft::RAH66), Aircraft::RAH66);
-    assert_eq!(Cas.pick(Aircraft::OH58), Aircraft::OH58);
-    assert_eq!(Insertion.pick(Aircraft::OH58), Aircraft::UH60);
-    assert_eq!(Cas.pick(Aircraft::AV8B), Aircraft::AV8B);
-    assert_eq!(Sead.pick(Aircraft::AV8B), Aircraft::F16);
-    assert_eq!(Interdiction.pick(Aircraft::RAH66), Aircraft::F117);
-    // The CH-47 slings cargo (and drops paratroopers).
-    assert_eq!(Logistics.pick(Aircraft::CH47), Aircraft::CH47);
-    assert_eq!(Resupply.pick(Aircraft::CH47), Aircraft::CH47);
-    // The F-22A flies the jets' missions, never close support.
-    assert_eq!(Cap.pick(Aircraft::F22), Aircraft::F22);
-    assert_eq!(Strike.pick(Aircraft::F22), Aircraft::F22);
-    assert_eq!(Cas.pick(Aircraft::F22), Aircraft::A10);
-    // The F/A-18E flies the fighters' and the strike missions, close support too.
-    assert_eq!(Cap.pick(Aircraft::FA18E), Aircraft::FA18E);
-    assert_eq!(AntiShip.pick(Aircraft::FA18E), Aircraft::FA18E);
-    assert_eq!(Cas.pick(Aircraft::FA18E), Aircraft::FA18E);
-    assert_eq!(Csar.pick(Aircraft::FA18E), Aircraft::UH60);
-    // The A-6 flies the attack missions, never the fighters'.
-    assert_eq!(Interdiction.pick(Aircraft::A6), Aircraft::A6);
-    assert_eq!(Sead.pick(Aircraft::A6), Aircraft::A6);
-    assert_eq!(AntiShip.pick(Aircraft::A6), Aircraft::A6);
-    assert_eq!(Cas.pick(Aircraft::A6), Aircraft::A6);
-    assert_eq!(Cap.pick(Aircraft::A6), Aircraft::F16);
-    // The F-14B flies the fighters' missions and strikes, never close support or SEAD.
-    assert_eq!(Cap.pick(Aircraft::F14), Aircraft::F14);
-    assert_eq!(Intercept.pick(Aircraft::F14), Aircraft::F14);
-    assert_eq!(Escort.pick(Aircraft::F14), Aircraft::F14);
-    assert_eq!(Strike.pick(Aircraft::F14), Aircraft::F14);
-    assert_eq!(Interdiction.pick(Aircraft::F14), Aircraft::F14);
-    assert_eq!(Cas.pick(Aircraft::F14), Aircraft::A10);
-    assert_eq!(Sead.pick(Aircraft::F14), Aircraft::F16);
     // The CH-47 and the C-5 drop paratroopers on an insertion's place.
-    assert_eq!(Insertion.pick(Aircraft::CH47), Aircraft::CH47);
-    assert_eq!(Insertion.pick(Aircraft::C5), Aircraft::C5);
     assert!(Insertion.flyable_by(Aircraft::C5) && !Cas.flyable_by(Aircraft::C5));
-    assert_eq!(Csar.pick(Aircraft::CH47), Aircraft::UH60);
-    assert_eq!(Strike.pick(Aircraft::CH47), Aircraft::F117);
     assert!(Insertion.flyable_by(Aircraft::CH47) && !Csar.flyable_by(Aircraft::CH47));
     assert!(!Cas.flyable_by(Aircraft::CH47) && !Escort.flyable_by(Aircraft::CH47));
+}
+
+/// The briefing starts with an aircraft that fits the mission and the era, whatever the player
+/// flew before.
+#[test]
+fn missions_are_fragged_for_a_fitting_aircraft_of_the_era() {
+    use stealth_mission::Era;
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let mut o = c.board.iter().find(|o| o.kind == MissionKind::Recon).unwrap().clone();
+    let mut pick = |c: &CampaignState, kind, threat| {
+        (o.kind, o.threat) = (kind, threat);
+        c.fragged_aircraft(&o)
+    };
+    let heavy = tuning::HEAVY_SAM_THREAT;
+    assert_eq!(pick(&c, MissionKind::Cas, 0), Aircraft::A10);
+    assert_eq!(pick(&c, MissionKind::Cap, 0), Aircraft::F16);
+    assert_eq!(pick(&c, MissionKind::Strike, heavy), Aircraft::F117);
+    assert_eq!(pick(&c, MissionKind::Sead, heavy), Aircraft::Tornado);
+    assert_eq!(pick(&c, MissionKind::Csar, 0), Aircraft::UH60);
+    assert_eq!(pick(&c, MissionKind::Insertion, 0), Aircraft::UH60);
+    assert_eq!(pick(&c, MissionKind::Asw, 0), Aircraft::MH60R);
+    c.setup.era = Era::Vietnam;
+    use MissionKind::*;
+    let kinds =
+        [Recon, Sead, Cap, Cas, AntiShip, Strike, Escort, Intercept, Defend, Interdiction, Awacs];
+    for kind in kinds {
+        for threat in [0, heavy] {
+            let a = pick(&c, kind, threat);
+            assert!(kind.suited().contains(&a), "{kind:?}: {a:?}");
+            assert!(Era::Vietnam.allows(a.years()), "{kind:?}: {a:?}");
+        }
+    }
+    assert_eq!(pick(&c, Cap, 0), Aircraft::F4E);
 }
 
 #[test]
@@ -4318,7 +4265,6 @@ fn patriots_stand_on_land() {
 fn only_the_seahawk_hunts_submarines() {
     use crate::{Aircraft, MissionKind, Objective, Progress};
     assert!(MissionKind::Asw.flyable_by(Aircraft::MH60R));
-    assert_eq!(MissionKind::Asw.pick(Aircraft::F16), Aircraft::MH60R);
     for k in [Aircraft::F16, Aircraft::UH60, Aircraft::AH64, Aircraft::F117] {
         assert!(!MissionKind::Asw.flyable_by(k), "{k:?}");
     }

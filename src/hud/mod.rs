@@ -394,6 +394,8 @@ pub struct HudCues {
     /// Sidearms selected in AG: where their seeker looks in its visual mode (aircraft frame;
     /// its circle, `stealth_sim::HELMET_SEEKER` round, on the HUD).
     pub sidearm_seeker: Option<Vec3>,
+    /// The Shrike selected in AG (its radar, if it has one, is at `target_dir`).
+    pub shrike: bool,
     pub turret_gun: Option<GunCue>,
     /// Rockets selected: the CCIP rocket reticle (on the HUD in AG, on a full helmet display
     /// in every cockpit view).

@@ -704,6 +704,7 @@ pub struct Session<'w, 's> {
     input: Res<'w, crate::hotas::InputConfig>,
     own_seat: ResMut<'w, crate::gunner::OwnSeat>,
     loadout: Option<Res<'w, crate::loadout::PlannedLoadout>>,
+    crash: Res<'w, crate::own_crash::OwnCrash>,
 }
 
 /// First frame of the session: the simulation is made to match the campaign.
@@ -819,6 +820,7 @@ fn park(c: &mut ActiveCampaign, s: &mut Session, base: Option<usize>) {
     c.landed = None;
     c.end_timer = None;
     c.observing = false;
+    s.combat.observing = false;
     c.ending = false;
     s.menu.over = None;
     c.crash_timer = 0.0;
@@ -1282,7 +1284,9 @@ fn tick(mut c: ResMut<ActiveCampaign>, mut s: Session) {
     // world go on, or the debrief.
     if let Some(t) = c.end_timer.as_mut() {
         *t += dt;
-        if *t > END_SECONDS && !c.observing && s.menu.over.is_none() {
+        // (Not over the crash still being watched, but for a sortie ended from the menu.)
+        let watching = s.crash.watching() && !c.ending;
+        if *t > END_SECONDS && !watching && !c.observing && s.menu.over.is_none() {
             // The tests that look at the board's panes go there.
             let test = match ops::test_pane() {
                 _ if c.ending => Some(crate::flight_menu::OverChoice::End),
@@ -1326,6 +1330,7 @@ fn sortie_over(c: &mut ActiveCampaign, s: &mut Session, choice: crate::flight_me
         to_board(c, s);
     } else {
         c.observing = true;
+        s.combat.observing = true;
         s.menu.over = None;
         s.msgs.show(text!("hud-observing"));
     }
@@ -1828,6 +1833,14 @@ fn handle(c: &mut ActiveCampaign, s: &mut Session, events: Vec<HostEvent>) {
                     debrief.record.end,
                     SortieEnd::Ejected | SortieEnd::Rescued | SortieEnd::Captured
                 );
+                // The simulation (the server's) judged a crash the flight model did not see: the
+                // aircraft stops there too, it has left the world.
+                if debrief.record.end == SortieEnd::Crashed
+                    && let Ok((mut a, _)) = s.player.single_mut()
+                    && a.ended.is_none()
+                {
+                    a.ended = Some(FlightEnd::Crash);
+                }
                 c.debrief = Some(debrief);
                 c.landed = None;
                 c.end_timer = Some(if ejected { END_SECONDS } else { 0.0 });
@@ -1999,6 +2012,7 @@ fn begin_sortie(c: &mut ActiveCampaign, s: &mut Session, sortie: &Sortie, start:
     c.landed = None;
     c.end_timer = None;
     c.observing = false;
+    s.combat.observing = false;
     c.ending = false;
     s.menu.over = None;
     c.crash_timer = 0.0;

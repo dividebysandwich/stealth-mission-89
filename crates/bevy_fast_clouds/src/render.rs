@@ -183,6 +183,16 @@ pub struct CloudFrame {
     pub alpha: f32,
 }
 
+impl CloudFrame {
+    /// Drops the storm cells, the rest staying in order.
+    pub(crate) fn leave_storms(&mut self) {
+        self.volumes.retain(|v| v.misc.z == 0);
+        let outside = self.volumes.iter().filter(|v| v.misc.y == 0).count() as u32;
+        let all = self.volumes.len() as u32;
+        self.batches = [UVec2::new(0, outside), UVec2::new(outside, all - outside)];
+    }
+}
+
 #[derive(Resource)]
 struct CloudBuffers {
     globals: UniformBuffer<CloudGlobals>,
@@ -265,6 +275,9 @@ pub(crate) fn build_render(app: &mut App) {
         Core3d,
         draw_cloud_hulls
             .in_set(crate::CloudPass)
+            // The cumulus over the deck and the storms, and cut off where those (their depth is
+            // in the view's) stand in front.
+            .after(crate::layered::LayeredPass)
             .after(main_opaque_pass_3d)
             .before(main_transparent_pass_3d)
             .in_set(Core3dSystems::MainPass),

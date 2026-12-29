@@ -1132,8 +1132,8 @@ pub fn layered_on(settings: &crate::settings::Settings) -> bool {
     bevy_fast_clouds::layered::noise::ready()
 }
 
-/// The layered clouds' deck and convective clouds (`CloudQuality::Ultra`): the streamed
-/// clouds and the stratus layer as the simulation has them. The deck's planes are hidden
+/// The layered clouds' deck and storm cells (`CloudQuality::Ultra`): the streamed storms and the
+/// stratus layer as the simulation has them. The cumulus are drawn one by one as on High. The deck's planes are hidden
 /// meanwhile, and the sky leaves the deck out (`WeatherState::deck_volumetric`).
 #[allow(clippy::too_many_arguments)]
 fn layered_clouds(
@@ -1170,20 +1170,11 @@ fn layered_clouds(
     });
     layered.clouds = clouds
         .iter()
-        .map(|(p, s, v)| ConvectiveCloud {
-            base: p.0,
-            radius: s.r,
-            height: s.h,
-            storm: s.storm,
-            fill: v.fill,
-        })
+        .filter(|(_, s, _)| s.storm)
+        .map(|(p, s, v)| ConvectiveCloud { base: p.0, radius: s.r, height: s.h, fill: v.fill })
         .collect();
     layered.darken = darken(&state, CloudKind::Cumulus);
     layered.storm_darken = STORM_DARKEN;
-    layered.cumulus_cover = state.cover[0] / 100.0;
-    let cu = w.cumulus;
-    layered.cumulus_layer = (cu.present() && state.cover[0] > 0.0)
-        .then_some(((cu.base_ft as f64 * WU) as f32, (cu.top_ft as f64 * WU) as f32));
     // The clouds' texture drifts at a quarter of the wind (knots to m/s; east +x, north -z).
     let (e, n) = state.wind.velocity();
     // Anvils lean downwind (a calm day: still a direction).
@@ -1206,8 +1197,9 @@ pub enum CloudQuality {
     Low,
     Medium,
     High,
-    /// The layered clouds: the deck, cumulus and cumulonimbus marched as one sky
-    /// (`bevy_fast_clouds::layered`); High's hull march where those can't draw.
+    /// The layered clouds: the deck and cumulonimbus marched as one sky
+    /// (`bevy_fast_clouds::layered`), the cumulus as on High in more steps; High's hull march
+    /// for all where those can't draw.
     Ultra,
 }
 
@@ -1806,6 +1798,17 @@ fn rain(
     }
 }
 
+/// Roll and pitch rates (rad/s) of turbulence's buffeting: the wings rocked a couple of degrees
+/// at the worst, the nose barely (the gusts the flight models fly through already bump it, and
+/// more on top doubled the load of every bump).
+pub fn buffet(t: f32, s: f32, turb: f32) -> (f32, f32) {
+    let strength = turb.min(1.2);
+    let wave = |a: f32, b: f32, c: f32| {
+        (t * a + s).sin() * 0.6 + (t * b + 2.0 * s).sin() * 0.3 + (t * c + 3.0 * s).sin() * 0.1
+    };
+    (0.1 * strength * wave(1.7, 4.3, 11.0), 0.03 * strength * wave(2.3, 5.9, 13.0))
+}
+
 /// Turbulence's buffeting of the player's attitude (on top of the gusts the flight models fly
 /// through, `crate::wind`): strongest inside storm cells.
 fn turbulence(
@@ -1816,15 +1819,9 @@ fn turbulence(
     if state.turb < 0.02 {
         return;
     }
-    let strength = state.turb.min(1.2);
-    let t = time.elapsed_secs();
     let dt = time.delta_secs();
-    let s = (state.weather.seed % 97) as f32;
-    let wave = |a: f32, b: f32, c: f32| {
-        (t * a + s).sin() * 0.6 + (t * b + 2.0 * s).sin() * 0.3 + (t * c + 3.0 * s).sin() * 0.1
-    };
-    let roll = 0.3 * strength * wave(1.7, 4.3, 11.0) * dt;
-    let pitch = 0.12 * strength * wave(2.3, 5.9, 13.0) * dt;
+    let (roll, pitch) = buffet(time.elapsed_secs(), (state.weather.seed % 97) as f32, state.turb);
+    let (roll, pitch) = (roll * dt, pitch * dt);
     for mut a in &mut q {
         if a.on_ground || a.ended.is_some() {
             continue;

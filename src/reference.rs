@@ -1544,7 +1544,7 @@ fn draw_cockpit_instruments(
     paint(&mut screens, Screen::Ded, |c| panel.draw_ded_as(c, fonts, &settings));
     let (threats, ..) = crate::mpd::threat_fixture();
     paint(&mut screens, Screen::Rwr, |c| {
-        crate::rwr::draw_rwr(c, &threats, *panel.rwr_mode, blink);
+        crate::rwr::draw_rwr(c, &threats, *panel.rwr_mode, blink, None);
     });
     paint(&mut screens, Screen::Adi, |c| {
         // (The Rafale's standby display is the F-35C's.)
