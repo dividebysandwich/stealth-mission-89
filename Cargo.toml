@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/bevy_fast_clouds", "crates/stealth-android", "crates/stealth-campaign", "crates/stealth-formats", "crates/stealth-host", "crates/stealth-i18n", "crates/stealth-livery", "crates/stealth-master", "crates/stealth-master-proto", "crates/stealth-mission", "crates/stealth-net", "crates/stealth-sim"]
+members = [".", "crates/bevy_fast_clouds", "crates/stealth-android", "crates/stealth-campaign", "crates/stealth-fdm", "crates/stealth-formats", "crates/stealth-host", "crates/stealth-i18n", "crates/stealth-livery", "crates/stealth-master", "crates/stealth-master-proto", "crates/stealth-mission", "crates/stealth-net", "crates/stealth-sim"]
 resolver = "3"
 exclude = ["vendor"]
 
@@ -9,6 +9,7 @@ version = "0.29.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
+stealth-fdm = { path = "crates/stealth-fdm" }
 stealth-formats = { path = "crates/stealth-formats" }
 stealth-i18n = { path = "crates/stealth-i18n" }
 stealth-livery = { path = "crates/stealth-livery" }
@@ -38,6 +39,7 @@ glvr = ["xr", "dep:glow", "dep:khronos-egl", "dep:libloading"]
 webgpu = ["bevy/webgpu"]
 
 [dependencies]
+stealth-fdm.workspace = true
 # trace: spans for every system and render node (timed with SM89_PROFILE, see src/profile.rs).
 bevy = { version = "0.19.1", features = ["flac", "trace"] }
 bevy_egui = "0.42"

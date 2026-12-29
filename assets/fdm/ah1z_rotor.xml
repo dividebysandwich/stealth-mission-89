@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+
+<!-- JSBSim's AH-1S rotor (GPL, by Thomas Kreitler) with the AH-1Z's four blades and size.
+     Written by tools/flight/make_helicopters.py: change it there. -->
+<rotor name="ah1z_rotor">
+
+  <diameter  unit="FT"> 48 </diameter>
+  <numblades> 4 </numblades>
+  <gearratio> 1 </gearratio>
+  <nominalrpm> 290 </nominalrpm>
+  <chord unit="FT"> 2.083 </chord>
+  <liftcurveslope>                        6.0 </liftcurveslope>
+  <flappingmoment unit="SLUG*FT2"> 1019.71 </flappingmoment>
+  <twist>                              -0.175 </twist>
+  <massmoment> 57.4909 </massmoment> 
+  <tiplossfactor>                         1.0 </tiplossfactor>
+  <polarmoment unit="SLUG*FT2"> 4486.73 </polarmoment>
+  <inflowlag> 0.07 </inflowlag>
+  <hingeoffset unit="FT"> 2.8 </hingeoffset>
+
+  <!--
+        According to the operator's manual, the groundeffect yields to approx. 20% less
+        torque required when hovering near ground, and vanishes around 50ft h-agl.
+      -->
+  <groundeffectexp>                     0.19 </groundeffectexp>
+  <groundeffectshift unit="FT">           10 </groundeffectshift>
+
+  <maxrpm> 362.5 </maxrpm>
+  <!-- Read by Stealth Mission 89 only. -->
+  <retreatingstall>
+    <start> 0.3936 </start>
+    <full> 0.497788 </full>
+    <loading> 0.0609921 </loading>
+    <loss> 0.4 </loss>
+    <back> 0.05 </back>
+    <side> 0.01 </side>
+  </retreatingstall>
+</rotor>

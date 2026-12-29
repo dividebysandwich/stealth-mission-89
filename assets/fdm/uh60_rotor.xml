@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<rotor name="Sikorsky UH-60A main rotor">
+  <diameter unit="FT"> 53.66 </diameter>
+  <numblades> 4 </numblades>
+  <gearratio> 1 </gearratio>
+  <nominalrpm> 258 </nominalrpm>
+  <maxrpm> 322.5 </maxrpm>
+  <chord unit="FT"> 1.73 </chord>
+  <liftcurveslope> 5.73 </liftcurveslope>
+  <twist> -0.314 </twist>
+  <flappingmoment unit="SLUG*FT2"> 1512 </flappingmoment>
+  <massmoment> 86.7 </massmoment>
+  <polarmoment unit="SLUG*FT2"> 6652.8 </polarmoment>
+  <tiplossfactor> 1 </tiplossfactor>
+  <inflowlag> 0.073338 </inflowlag>
+  <hingeoffset unit="FT"> 1.25 </hingeoffset>
+  <groundeffectexp> 0.0881098 </groundeffectexp>
+  <groundeffectshift unit="FT"> 36.4528 </groundeffectshift>
+  <retreatingstall>
+  <start> 0.325914 </start>
+  <full> 0.442312 </full>
+  <loading> 0.0728804 </loading>
+  <loss> 0.35 </loss>
+  <back> 0.05 </back>
+  <side> 0.01 </side>
+  </retreatingstall>
+</rotor>

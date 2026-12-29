@@ -16,7 +16,9 @@
 
 use bevy::prelude::*;
 
-use super::{Aircraft, COLLECTIVE_RATE, FlightControls, G, KNOT, Rotor, collective, smoothstep};
+use super::{
+    Aircraft, COLLECTIVE_RATE, FlightControls, G, KNOT, Moves, Rotor, collective, smoothstep,
+};
 
 /// Bank and pitch from the speed's attitude at full deflection (rad).
 const BANK: f32 = 0.7;
@@ -52,14 +54,8 @@ pub(in crate::flight) struct Hold {
 /// The fastest the collective moves (percent per second).
 const LEVER_RATE: f32 = 150.0;
 
-/// The cyclic (roll, pitch), pedals and collective (0..1, also into `set_thrust`) the keys ask
-/// for.
-pub(super) fn fly(
-    a: &mut Aircraft,
-    r: &Rotor,
-    controls: &FlightControls,
-    dt: f32,
-) -> (f32, f32, f32, f32) {
+/// How the keys ask it to turn and the collective (0..1, also into `set_thrust`).
+pub(super) fn fly(a: &mut Aircraft, r: &Rotor, controls: &FlightControls, dt: f32) -> (Moves, f32) {
     // Taking over in the air (from the lever, the autopilot): the collective where it is.
     let mut hold = a.heli.keys.unwrap_or(Hold {
         coll_i: if a.on_ground { 0.0 } else { a.set_thrust / 100.0 - r.hover_collective() },
@@ -97,7 +93,7 @@ pub(super) fn fly(
             if a.on_ground { 0.0 } else { (hold.coll_i + 0.003 * err * dt).clamp(-0.6, 0.5) };
         let ff = r.heave_damping * climb / (G * r.thrust_slope);
         let hc = r.hover_collective();
-        let want = (hc + hold.coll_i + ff + 0.03 * err).clamp(hc - 0.45, hc + 0.4).clamp(0.0, 1.0);
+        let want = (hc + hold.coll_i + ff + 0.04 * err).clamp(hc - 0.45, hc + 0.4).clamp(0.0, 1.0);
         let step = LEVER_RATE * dt;
         a.set_thrust =
             (a.set_thrust + (want * 100.0 - a.set_thrust).clamp(-step, step)).clamp(0.0, 100.0);
@@ -108,7 +104,7 @@ pub(super) fn fly(
         hold.speed = None;
         hold.pitch_i = 0.0;
         a.heli.keys = Some(hold);
-        return (controls.roll, controls.pitch, controls.yaw, c);
+        return (Moves::Sticks(Vec3::new(controls.roll, controls.pitch, controls.yaw)), c);
     }
 
     let (h, p, b) = a.euler();
@@ -138,31 +134,25 @@ pub(super) fn fly(
     let bank_cmd = if controls.roll != 0.0 {
         controls.roll * BANK
     } else {
-        (-0.015 * across * (1.0 - fast)).clamp(-0.25, 0.25)
+        // At speed as much as takes the tail rotor's push off.
+        let against = -(a.heli.swash.side / G).clamp(-0.1, 0.1);
+        (-0.015 * across * (1.0 - fast) + against * fast).clamp(-0.25, 0.25)
     };
 
-    // The cyclic onto the attitude, as a second-order response over the SAS's own damping, the
-    // flapback and the roll away from sideways drift taken out.
-    let nr2 = (a.heli.nr * a.heli.nr).max(0.25);
+    // Onto the attitude as a second-order response.
     let uh60 = Rotor::UH60;
     let pitch_wn = PITCH_WN * (r.pitch_accel / uh60.pitch_accel).sqrt();
     let roll_wn = ROLL_WN * (r.roll_accel / uh60.roll_accel).sqrt();
-    let pitch = (pitch_wn * pitch_wn * (pitch_cmd - p)
-        - (2.0 * ZETA * pitch_wn - r.sas.x) * rates.x
-        - r.flapback * air)
-        / (r.pitch_accel * nr2);
-    let roll = (roll_wn * roll_wn * (bank_cmd - b)
-        + (2.0 * ZETA * roll_wn - r.sas.z) * rates.z
-        + r.dihedral * vb.x)
-        / (r.roll_accel * nr2);
+    let pitch = pitch_wn * pitch_wn * (pitch_cmd - p) - 2.0 * ZETA * pitch_wn * rates.x;
+    let roll = -roll_wn * roll_wn * (bank_cmd - b) - 2.0 * ZETA * roll_wn * rates.z;
 
-    // --- pedals: the torque taken out; slow a yaw rate (none released), at speed the keys' plus
-    // the sideslip out
-    let torque = -r.torque_yaw * (a.heli.torque - r.torque_rigging) / r.pedal_accel;
+    // --- pedals: slow a yaw rate (none released), at speed the keys' plus the sideslip out
     let target = -controls.yaw * YAW_RATE * r.pedal_accel / uh60.pedal_accel;
-    let rate = -(5.0 * (target - rates.y) + r.sas.y * rates.y) / (r.pedal_accel * nr2);
-    let pedal = torque + (1.0 - fast) * rate + fast * (controls.yaw + 0.04 * vb.x);
+    let slow = 5.0 * (target - rates.y);
+    let quick =
+        -r.pedal_accel * (controls.yaw + 0.04 * vb.x) - r.sas.y * rates.y - r.weathervane * vb.x;
+    let yaw = (1.0 - fast) * slow + fast * quick;
 
     a.heli.keys = Some(hold);
-    (roll, pitch, pedal, c)
+    (Moves::Turn(Vec3::new(pitch, yaw, roll)), c)
 }

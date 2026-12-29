@@ -8,7 +8,8 @@
 //! `alt<300:pitch=0.3` / `alt>8000:Autopilot` = below / above an altitude in feet,
 //! `msl<2:ViewChase` / `air<2:HudMode` = an enemy missile / an airborne aircraft within 2 km. The step `Screenshot` takes the
 //! `--screenshot` picture at that moment. `yaw=0.5` sets the rudder, `throttle=0.8` holds an
-//! absolute throttle (`collective=0.6`: a helicopter's collective), `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
+//! absolute throttle (`collective=0.6`: a helicopter's collective), `lift=1` / `lift=0` / `lift=-1`
+//! holds the collective keys up / neither / down and from then on flies a helicopter as the keyboard does, `trigger=1` / `trigger=0` holds / releases the fire button (`gun=1` / `gun=0` the gun trigger), `mark=1` / `mark=0` the lock cursor
 //! target button, `zoom=4` magnifies the cockpit view four times (1: as normal), `talk=1` / `talk=0` the coop radio's push-to-talk, `order=1` / `order=0` the voice order key, `SaveMission` saves the flight (as the in-flight menu's SAVE MISSION), `LoadMission` opens the list of saves over the menu (as its LOAD MISSION; `Menu` first opens the menu),
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
 //! lock does), `lock=primary` / `lock=secondary` the mission's target object, `press=Gear` pushes the 3D-cockpit control bound to that action
@@ -63,6 +64,8 @@ enum Step {
     SlewY(f32),
     /// The radar antenna elevation axis moved to -1..1 (`antenna=`).
     Antenna(f32),
+    /// The collective keys held (`lift=`), the stick as the keyboard's from here on.
+    Lift(f32),
     /// Presses a 3D-cockpit control bound to this action (`press=Gear`).
     Press(String),
     /// Holds (true) or releases the fire button (`trigger=1`, `trigger=0`).
@@ -133,6 +136,7 @@ struct Axes {
     throttle: Option<f32>,
     slew: Vec2,
     antenna: Option<f32>,
+    lift: Option<f32>,
     trigger: bool,
     gun: bool,
     mark: bool,
@@ -164,6 +168,8 @@ fn parse_step(what: &str) -> Option<Step> {
         Step::SlewY(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("antenna=") {
         Step::Antenna(x.parse().ok()?)
+    } else if let Some(x) = what.strip_prefix("lift=") {
+        Step::Lift(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("throttle=").or(what.strip_prefix("collective=")) {
         Step::Throttle(x.parse().ok()?)
     } else if let Some(x) = what.strip_prefix("trigger=") {
@@ -311,6 +317,7 @@ fn apply(
         Step::SlewX(x) => axes.slew.x = *x,
         Step::SlewY(y) => axes.slew.y = *y,
         Step::Antenna(a) => axes.antenna = Some(*a),
+        Step::Lift(l) => axes.lift = Some(*l),
         Step::Trigger(t) => axes.trigger = *t,
         Step::Gun(t) => axes.gun = *t,
         Step::Mark(t) => axes.mark = *t,
@@ -530,7 +537,10 @@ fn run_script(
     controls.pitch = script.axes.pitch;
     controls.yaw = script.axes.yaw;
     // A script holds the stick as an analog stick does (not the keyboard's way of flying).
-    controls.keys_fly = false;
+    controls.keys_fly = script.axes.lift.is_some();
+    if let Some(lift) = script.axes.lift {
+        controls.collective_rate = lift;
+    }
     controls.slew = script.axes.slew;
     controls.console_slew = script.axes.slew;
     if script.axes.antenna.is_some() {
@@ -559,6 +569,7 @@ fn step_name(s: &Step) -> String {
         Step::SlewX(x) => format!("slewx={x}"),
         Step::SlewY(y) => format!("slewy={y}"),
         Step::Antenna(a) => format!("antenna={a}"),
+        Step::Lift(l) => format!("lift={l}"),
         Step::Press(a) => format!("press={a}"),
         Step::Trigger(t) => format!("trigger={}", *t as u8),
         Step::Gun(t) => format!("gun={}", *t as u8),

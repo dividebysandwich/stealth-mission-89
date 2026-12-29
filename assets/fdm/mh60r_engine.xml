@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<!-- Written by tools/flight/make_helicopters.py: change it there. -->
+<!-- JSBSim has no turboshaft engine: as in its AH-1S, a plain source of power. -->
+<electric_engine name="Sikorsky MH-60R engines">
+  <power unit="HP"> 3800 </power>
+</electric_engine>
