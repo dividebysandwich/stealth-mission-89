@@ -394,7 +394,7 @@ effect-pixelize = Pixelisation
         Toute la vue 3D (terrain, avions, bâtiments, cockpit) en gros pixels carrés, comme sur un PC MS-DOS ; les menus et les tooltips restent nets (pas en VR)
         Le curseur règle la taille d'un bloc, en pixels d'écran (2 : fin, 5 : grossier)
         L'anticrénelage est désactivé tant qu'elle est active
-        Les trois interrupteurs en dessous laissent le HUD, le cockpit ou les MFD, les instruments et la planchette nets
+        Les quatre interrupteurs en dessous laissent le HUD, le cockpit, les MFD, instruments et planchette, ou les nuages et le ciel nets
 effect-sharp-hud = Sans HUD
     .facts =
         Pixelisation : le HUD (et l'affichage du casque) est dessiné net par-dessus la vue pixelisée, pour que ses symboles fins restent lisibles
@@ -404,6 +404,9 @@ effect-sharp-cockpit = Sans cockpit (boutons, interrupteurs...)
 effect-sharp-gauges = Sans MFD, instruments ni planchette
     .facts =
         Pixelisation : les MFD, la boule d'attitude, les instruments, les voyants, les affichages, les étiquettes et la planchette sont dessinés nets
+effect-sharp-sky = Sans nuages ni ciel
+    .facts =
+        Pixelisation : les nuages et le ciel restent lisses
 options-needs-pixelize = Nécessite la Pixelisation
 options-needs-cockpit-lighting = Nécessite les Ombres ou les Lumières ponctuelles
 options-needs-shadows = Nécessite les Ombres

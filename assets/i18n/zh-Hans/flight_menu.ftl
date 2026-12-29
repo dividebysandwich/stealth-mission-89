@@ -110,3 +110,4 @@ fm-effect-pixelize = 像素化
 fm-effect-sharp-hud = 排除 HUD
 fm-effect-sharp-cockpit = 排除座舱
 fm-effect-sharp-gauges = 排除 MFD、仪表和膝板
+fm-effect-sharp-sky = 排除云和天空

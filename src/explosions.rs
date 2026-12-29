@@ -118,19 +118,35 @@ impl Plugin for ExplosionsPlugin {
 
 #[derive(Asset, TypePath, Clone, Debug)]
 pub struct ParticleMaterial {
-    /// x: 1 for billboard clouds (`weather::billboard`), y: their haze distance (metres), z:
-    /// the lightning's flash on them; zero for the explosions' puffs.
+    /// x: 1 for billboard clouds (`weather::billboard`), 2 with hard edges and flat shades
+    /// (Pixelize), y: their haze distance (metres), z: the lightning's flash on them; zero for the
+    /// explosions' puffs.
     pub params: Vec4,
+    /// The puffs leave the sky's mark in the picture's alpha (`pixelize::mark_sky`): the
+    /// billboard clouds, with the pixelize look on but for them.
+    pub sky_mark: bool,
     globals: Handle<ShaderBuffer>,
+}
+
+/// `ParticleMaterial::sky_mark`: part of the pipeline (a blend state).
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+pub struct ParticleKey {
+    sky_mark: bool,
+}
+
+impl From<&ParticleMaterial> for ParticleKey {
+    fn from(m: &ParticleMaterial) -> Self {
+        Self { sky_mark: m.sky_mark }
+    }
 }
 
 impl ParticleMaterial {
     pub fn new(params: Vec4, globals: &Handle<ShaderBuffer>) -> Self {
-        Self { params, globals: globals.clone() }
+        Self { params, sky_mark: false, globals: globals.clone() }
     }
 }
 
-crate::palette_material::globals_bind_group!(ParticleMaterial, params);
+crate::palette_material::globals_bind_group!(ParticleMaterial, params, ParticleKey);
 
 impl Material for ParticleMaterial {
     fn vertex_shader() -> ShaderRef {
@@ -157,8 +173,11 @@ impl Material for ParticleMaterial {
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.bind_group_data.sky_mark {
+            crate::pixelize::mark_sky(descriptor);
+        }
         let vertex_layout = layout.0.get_layout(&[
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
             ATTRIBUTE_CORNER.at_shader_location(1),

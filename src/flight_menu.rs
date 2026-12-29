@@ -327,6 +327,7 @@ impl Page {
                     Effect(E::SharpHud),
                     Effect(E::SharpCockpit),
                     Effect(E::SharpGauges),
+                    Effect(E::SharpSky),
                     Back,
                 ]
             }

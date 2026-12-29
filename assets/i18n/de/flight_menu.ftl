@@ -110,3 +110,4 @@ fm-effect-pixelize = PIXELIERUNG
 fm-effect-sharp-hud = OHNE HUD
 fm-effect-sharp-cockpit = OHNE COCKPIT
 fm-effect-sharp-gauges = OHNE MFDS, INSTRUMENTE UND KNIEBRETT
+fm-effect-sharp-sky = OHNE WOLKEN UND HIMMEL

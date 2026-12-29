@@ -388,7 +388,7 @@ effect-pixelize = Pikselizacija
         Visas 3D vaizdas (reljefas, lėktuvai, pastatai, kabina) dideliais kvadratiniais pikseliais kaip MS-DOS kompiuteryje; meniu ir patarimai lieka ryškūs (ne VR)
         Šliaužiklis nustato bloko dydį ekrano pikseliais (2: smulkus, 5: stambus)
         Kraštų glotninimas išjungtas, kol ji įjungta
-        Trys jungikliai po ja palieka HUD, kabiną arba MFD, prietaisus ir Kneeboard ryškius
+        Keturi jungikliai po ja palieka HUD, kabiną, MFD, prietaisus ir Kneeboard arba debesis ir dangų ryškius
 effect-sharp-hud = Be HUD
     .facts =
         Pikselizacija: HUD (ir šalmo ekranas) piešiamas ryškiai virš pikselizuoto vaizdo, kad plonieji simboliai išliktų įskaitomi
@@ -398,6 +398,9 @@ effect-sharp-cockpit = Be kabinos (mygtukai, jungikliai...)
 effect-sharp-gauges = Be MFD, prietaisų ir Kneeboard
     .facts =
         Pikselizacija: MFD, dirbtinis horizontas, prietaisai, lemputės, rodmenys, užrašai ir Kneeboard piešiami ryškiai
+effect-sharp-sky = Be debesų ir dangaus
+    .facts =
+        Pikselizacija: debesys ir dangus lieka glotnūs
 options-needs-pixelize = Reikia pikselizacijos
 options-needs-cockpit-lighting = Reikia šešėlių arba taškinių šviestuvų
 options-needs-shadows = Reikia šešėlių

@@ -1057,6 +1057,13 @@ fn shade_clouds(
         } else {
             Vec4::ZERO
         },
+        // Pixelize tells the clouds it leaves as they are from the rest by it.
+        alpha: if crate::palette::pixel_sharp(&settings, crate::effects::ViewPart::Sky) {
+            crate::pixelize::SKY_ALPHA
+        } else {
+            1.0
+        },
+        blocks: crate::pixelize::cloud_block(&settings) as f32,
     };
     let q = settings.cloud_quality.level(settings.vr);
     let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());

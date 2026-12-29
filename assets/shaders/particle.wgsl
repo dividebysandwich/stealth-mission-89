@@ -29,8 +29,9 @@ struct Globals {
 // Brightness of unlit smoke at night.
 const NIGHT: f32 = 0.18;
 
-// x: cloud mode, y: haze distance (metres), z: lightning flash, w: with the goggles' tube 1 +
-// the light the clouds keep outside it (`ParticleMaterial::params`, billboard.rs).
+// x: cloud mode (2: with hard edges and flat shades, Pixelize), y: haze distance (metres), z:
+// lightning flash, w: with the goggles' tube 1 + the light the clouds keep outside it
+// (`ParticleMaterial::params`, billboard.rs).
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: vec4<f32>;
 // Storage, or a uniform buffer where there are none (WebGL2: palette_material.rs).
 #if AVAILABLE_STORAGE_BUFFER_BINDINGS > 0
@@ -124,6 +125,10 @@ fn nvg(rgb: vec3<f32>, clip: vec4<f32>) -> vec3<f32> {
     return pow(min(c, vec3<f32>(1.0)), vec3<f32>(2.2));
 }
 
+// Billboard clouds in big square pixels: steps of a puff's coverage, one of its shades.
+const PUFF_STEPS: f32 = 3.0;
+const PUFF_SHADE: f32 = 0.09;
+
 // 4x4 ordered dither threshold (classic mode), as in palette.wgsl.
 fn bayer4(p: vec2<u32>) -> f32 {
     var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -146,7 +151,17 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let glow = in.look.x;
     if (params.x > 0.0) {
         // Billboard cloud: the ramp's shade from the CPU, a little lumpiness, the lightning.
-        var c = in.colour.rgb * (0.86 + 0.24 * n + 0.08 * in.uv.y) + BOLT_COLOR * params.z;
+        var lumps = 0.86 + 0.24 * n + 0.08 * in.uv.y;
+        let blocks = params.x > 1.5;
+        if (blocks) {
+            // In big square pixels (pixelize.rs `cloud_block`): the puff whole up to its edge,
+            // its share of the haze in steps, a few flat shades.
+            if (r > 0.78 * edge) { discard; }
+            a = round(min(1.25 * in.colour.a * in.fade, 1.0) * PUFF_STEPS) / PUFF_STEPS;
+            if (a <= 0.0) { discard; }
+            lumps = round(lumps / PUFF_SHADE) * PUFF_SHADE;
+        }
+        var c = in.colour.rgb * lumps + BOLT_COLOR * params.z;
         if (globals.params.z != 0.0 && all(abs(view.viewport.zw - globals.dots.zw) < vec2<f32>(0.5))) {
             c = vec3<f32>(0.2);
         } else if (params.w > 0.0) {
@@ -155,7 +170,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             c = select(c * (params.w - 1.0), nvg(c, in.clip_position), nvg_seen(in.clip_position.xy));
         }
         if (globals.params.w == 0.0) {
-            if (a < bayer4(vec2<u32>(in.clip_position.xy) + vec2<u32>(1u, 3u))) {
+            // (A dither in blocks would be a grid of holes.)
+            if (a < select(bayer4(vec2<u32>(in.clip_position.xy) + vec2<u32>(1u, 3u)), 0.5, blocks)) {
                 discard;
             }
             a = 1.0;

@@ -388,7 +388,7 @@ effect-pixelize = Piksel-isasi
         Seluruh tampilan 3D (medan, pesawat, bangunan, kokpit) dalam piksel persegi besar, seperti pada PC MS-DOS; menu dan tooltip tetap tajam (tidak di VR)
         Penggeser mengatur ukuran sebuah blok, dalam piksel layar (2: halus, 5: kasar)
         Anti-aliasing mati selama aktif
-        Tiga sakelar di bawahnya membiarkan HUD, kokpit, atau MFD, instrumen, dan papan lutut tetap tajam
+        Empat sakelar di bawahnya membiarkan HUD, kokpit, MFD, instrumen, dan papan lutut, atau awan dan langit tetap tajam
 effect-sharp-hud = Kecualikan HUD
     .facts =
         Piksel-isasi: HUD (dan layar helm) digambar tajam di atas tampilan yang dipikselkan, agar simbol-simbolnya yang tipis tetap terbaca
@@ -398,6 +398,9 @@ effect-sharp-cockpit = Kecualikan kokpit (tombol, sakelar...)
 effect-sharp-gauges = Kecualikan MFD, instrumen, dan papan lutut
     .facts =
         Piksel-isasi: MFD, bola sikap, instrumen, lampu, pembacaan, label, dan papan lutut digambar tajam
+effect-sharp-sky = Kecualikan awan dan langit
+    .facts =
+        Piksel-isasi: awan dan langit tetap halus
 options-needs-pixelize = Perlu Piksel-isasi
 options-needs-cockpit-lighting = Perlu Bayangan atau Lampu titik
 options-needs-shadows = Perlu Bayangan

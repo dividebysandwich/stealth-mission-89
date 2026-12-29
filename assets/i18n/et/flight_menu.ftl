@@ -111,3 +111,4 @@ fm-effect-pixelize = PIKSELDAMINE
 fm-effect-sharp-hud = ILMA HUD-ITA
 fm-effect-sharp-cockpit = ILMA KOKPITITA
 fm-effect-sharp-gauges = ILMA MFD-DE, MÕÕTERIISTADE JA KNEEBOARDITA
+fm-effect-sharp-sky = ILMA PILVEDE JA TAEVATA

@@ -388,7 +388,7 @@ effect-pixelize = Pixelizace
         Celý 3D pohled (terén, letadla, budovy, kabina) ve velkých čtvercových pixelech jako na PC s MS-DOS; nabídky a popisky zůstávají ostré (ne ve VR)
         Posuvník nastavuje velikost bloku v pixelech obrazovky (2: jemný, 5: hrubý)
         Vyhlazování hran je vypnuto, dokud je zapnutá
-        Tři přepínače pod ní nechají HUD, kokpit nebo MFD, přístroje a Kneeboard ostré
+        Čtyři přepínače pod ní nechají HUD, kokpit, MFD, přístroje a Kneeboard nebo mraky a oblohu ostré
 effect-sharp-hud = Bez HUD
     .facts =
         Pixelizace: HUD (i přilbový displej) se kreslí ostře přes pixelizovaný obraz, aby jeho tenké symboly zůstaly čitelné
@@ -398,6 +398,9 @@ effect-sharp-cockpit = Bez kokpitu (tlačítka, přepínače...)
 effect-sharp-gauges = Bez MFD, přístrojů a kneeboardu
     .facts =
         Pixelizace: MFD, umělý horizont, přístroje, kontrolky, údaje, popisky a Kneeboard se kreslí ostře
+effect-sharp-sky = Bez mraků a oblohy
+    .facts =
+        Pixelizace: mraky a obloha zůstanou hladké
 options-needs-pixelize = Vyžaduje Pixelizaci
 options-needs-cockpit-lighting = Vyžaduje Stíny nebo Bodová světla
 options-needs-shadows = Vyžaduje Stíny

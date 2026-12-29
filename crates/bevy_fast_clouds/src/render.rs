@@ -85,6 +85,13 @@ pub struct CloudShading {
     /// the circle (w). Inside it the clouds' colours (the ramp's, unseen by the goggles) are
     /// seen through them, a green phosphor picture.
     pub goggles: Vec4,
+    /// The alpha opaque clouds leave in the view's picture (1; thinner ones mix it with what is
+    /// there by their coverage). Another tells a later pass of the application where they are.
+    pub alpha: f32,
+    /// The side, in view pixels, of the square blocks a later pass of the application draws the
+    /// picture in (0: none). The clouds then have hard edges and a few flat shades
+    /// (pixels.wgsl): in their soft ones the blocks would hardly show.
+    pub blocks: f32,
 }
 
 impl Default for CloudShading {
@@ -101,6 +108,8 @@ impl Default for CloudShading {
             fog: Vec4::ZERO,
             sun_color: Vec4::new(0.9, 0.9, 0.9, 0.0),
             goggles: Vec4::ZERO,
+            alpha: 1.0,
+            blocks: 0.0,
         }
     }
 }
@@ -115,6 +124,7 @@ pub struct CloudGlobals {
     pub params: Vec4,
     /// `CloudShading::goggles`.
     pub goggles: Vec4,
+    /// `CloudShading::flash`, `CloudShading::blocks`.
     pub flash: Vec4,
     pub line_a: Vec4,
     pub line_b: Vec4,
@@ -169,6 +179,8 @@ pub struct CloudFrame {
     pub fine: bool,
     pub dither: bool,
     pub resolution_scale: u32,
+    /// `CloudShading::alpha`.
+    pub alpha: f32,
 }
 
 impl CloudFrame {
@@ -223,6 +235,7 @@ fn shaders_from_disk(app: &mut App) {
 pub(crate) fn build_render(app: &mut App) {
     embedded_asset!(app, "shaders/hull_cloud.wgsl");
     embedded_asset!(app, "shaders/cloud_composite.wgsl");
+    embedded_asset!(app, "shaders/pixels.wgsl");
     embedded_asset!(app, "shaders/blast.wgsl");
     embedded_asset!(app, "shaders/blast_composite.wgsl");
     embedded_asset!(app, "shaders/layered_common.wgsl");
@@ -328,7 +341,7 @@ pub(crate) fn upload_cloud_frame(
             if settings.dither { 0.0 } else { 1.0 },
         ),
         goggles: s.goggles,
-        flash: s.flash.extend(0.0),
+        flash: s.flash.extend(s.blocks),
         line_a: s.line_a,
         line_b: s.line_b,
         line_color: s.line_color.extend(0.0),
@@ -336,6 +349,7 @@ pub(crate) fn upload_cloud_frame(
         sun_color: s.sun_color,
         ramp: s.ramp,
     };
+    frame.alpha = s.alpha;
     frame.steps = settings.step_count.max(4);
     frame.relief = settings.relief;
     frame.fine = settings.fine;
@@ -439,6 +453,8 @@ struct CloudPipelines {
     ids: HashMap<PipelineKey, [CachedRenderPipelineId; 2]>,
     composite_layout: BindGroupLayoutDescriptor,
     composite_shader: Handle<Shader>,
+    /// Imported by the composites.
+    _pixels: Handle<Shader>,
     fullscreen: FullscreenShader,
     composites: HashMap<CompositeKey, [CachedRenderPipelineId; 2]>,
     /// Trilinear, repeating (the noise and the shapes).
@@ -465,6 +481,17 @@ pub(crate) const PREMULTIPLIED_OVER: BlendState = BlendState {
     },
     alpha: BlendComponent {
         src_factor: BlendFactor::One,
+        dst_factor: BlendFactor::OneMinusSrcAlpha,
+        operation: BlendOperation::Add,
+    },
+};
+
+/// `PREMULTIPLIED_OVER` for the view's picture: the clouds' alpha there is the pass's blend
+/// constant (`CloudShading::alpha`) instead of 1.
+pub(crate) const COMPOSITE: BlendState = BlendState {
+    color: PREMULTIPLIED_OVER.color,
+    alpha: BlendComponent {
+        src_factor: BlendFactor::Constant,
         dst_factor: BlendFactor::OneMinusSrcAlpha,
         operation: BlendOperation::Add,
     },
@@ -557,7 +584,8 @@ fn hull_pipeline(
 }
 
 /// Upsampling the clouds over the view (depth tested always, not written), then their depth
-/// where they are opaque (tested, so nearer geometry keeps its own, colour not written).
+/// where they are opaque (tested, so nearer geometry keeps its own; of the colour only the
+/// alpha is written, `CloudShading::alpha`).
 fn composite_pipeline(
     pipelines: &CloudPipelines,
     pipeline_cache: &PipelineCache,
@@ -585,8 +613,8 @@ fn composite_pipeline(
             entry_point: Some(if depth_write { "depth" } else { "fragment" }.into()),
             targets: vec![Some(ColorTargetState {
                 format,
-                blend: Some(PREMULTIPLIED_OVER),
-                write_mask: if depth_write { ColorWrites::empty() } else { ColorWrites::ALL },
+                blend: Some(COMPOSITE),
+                write_mask: if depth_write { ColorWrites::ALPHA } else { ColorWrites::ALL },
             })],
             ..default()
         }),
@@ -670,6 +698,7 @@ fn init_cloud_pipeline(
             asset_server.as_ref(),
             "shaders/cloud_composite.wgsl"
         ),
+        _pixels: load_embedded_asset!(asset_server.as_ref(), "shaders/pixels.wgsl"),
         fullscreen: fullscreen.clone(),
         composites: HashMap::new(),
         smooth: render_device.create_sampler(&SamplerDescriptor {
@@ -1086,6 +1115,7 @@ fn draw_cloud_hulls(
     }
     pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
     pass.set_render_pipeline(composite);
+    pass.set_blend_constant(LinearRgba::new(0.0, 0.0, 0.0, frame.alpha));
     pass.draw(0..3, 0..1);
     if !pipelines.webgl2 {
         pass.set_render_pipeline(depth_write);

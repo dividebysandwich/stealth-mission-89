@@ -703,13 +703,16 @@ fn update_globals(
     });
     g.wash_vel = downwash.as_ref().map_or([Vec4::ZERO; 2], |d| d.vel);
     let on = |b: bool| b as u32 as f32;
-    // The main view's size while its water mirrors the picture (water_ssr.rs): the window's,
-    // or the scaled view's image (render_scale.rs).
-    let mirror = mirrors
-        .iter()
-        .find_map(Camera::physical_target_size)
-        .filter(|_| crate::water_ssr::active(&settings))
-        .map_or(Vec2::ZERO, |s| s.as_vec2());
+    // The main view's size (the window's, or the scaled view's image, render_scale.rs) while
+    // its water mirrors the picture (water_ssr.rs), and while it is pixelized: below 0 but for its
+    // sky and clouds, which are then marked (pixelize.rs `SKY_ALPHA`).
+    let main_view =
+        mirrors.iter().find_map(Camera::physical_target_size).map_or(Vec2::ZERO, |s| s.as_vec2());
+    let size_if = |on: bool| if on { main_view } else { Vec2::ZERO };
+    let mirror = size_if(crate::water_ssr::active(&settings));
+    let blocks = size_if(pixelized(&settings))
+        * if pixel_sharp(&settings, crate::effects::ViewPart::Sky) { -1.0 } else { 1.0 };
+    (g.retro.z, g.retro.w) = (blocks.x, blocks.y);
     g.reflections = Vec4::new(
         on(crate::palette_material::glass(&settings)),
         on(crate::palette_material::water(&settings)),
@@ -789,7 +792,7 @@ pub fn retro(settings: &Settings) -> Vec4 {
     Vec4::new(e.vga as u32 as f32, scanlines as u32 as f32, 0.0, 0.0)
 }
 
-/// The pixelize look is on and leaves this part of the cockpit view sharp.
+/// The pixelize look is on and leaves this part of the view sharp.
 pub fn pixel_sharp(settings: &Settings, part: crate::effects::ViewPart) -> bool {
     pixelized(settings) && settings.effects.sharp(part)
 }

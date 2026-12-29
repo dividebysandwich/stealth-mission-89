@@ -5,6 +5,7 @@
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 #import bevy_render::view::View
 #import bevy_fast_clouds::layered::{LayeredGlobals, NO_CLOUD, goggles}
+#import bevy_fast_clouds::pixels::{AROUND, DETAIL_REACH, flat_shade, round_about}
 
 @group(0) @binding(0) var clouds: texture_2d<f32>;
 @group(0) @binding(1) var clouds_sampler: sampler;
@@ -29,6 +30,11 @@ fn scene_depth(p: vec2<i32>) -> f32 {
 #endif
 }
 
+// Steps of coverage in a picture drawn in blocks: the veils keep some of their transparency.
+const VEILS: f32 = 3.0;
+// Their flat shades: more than the cumulus alone get, the decks are softer.
+const SHADES: f32 = 12.0;
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let res = globals.params.y;
@@ -42,9 +48,23 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let size = vec2<f32>(textureDimensions(clouds));
-    let c = textureSampleLevel(clouds, clouds_sampler, local / res / size, 0.0);
+    let uv = local / res / size;
+    var c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
     if (c.a <= 0.0) {
         discard;
+    }
+    if (globals.flash.w > 0.0) {
+        // Hard edges and flat shades (pixels.wgsl).
+        let cover = round(c.a * VEILS) / VEILS;
+        if (cover <= 0.0) {
+            discard;
+        }
+        let reach = DETAIL_REACH * globals.flash.w / res / size;
+        var near = vec4<f32>(0.0);
+        for (var i = 0u; i < AROUND; i++) {
+            near += textureSampleLevel(clouds, clouds_sampler, uv + reach * round_about(i), 0.0);
+        }
+        c = vec4<f32>(flat_shade(c.rgb / c.a, near, globals.sun_color.rgb, SHADES) * cover, cover);
     }
     return goggles(c, in.position.xy, globals.goggles, view.viewport);
 }
@@ -54,7 +74,8 @@ struct DepthOut {
     @builtin(frag_depth) depth: f32,
 }
 
-// Reverse infinite z: depth = near / view z. Colour is not written.
+// Reverse infinite z: depth = near / view z. Of the colour only the alpha is written: the
+// clouds' (render.rs `CloudShading::alpha`), whatever shows through them.
 @fragment
 fn depth(in: FullscreenVertexOutput) -> DepthOut {
     let res = globals.params.y;
@@ -63,7 +84,7 @@ fn depth(in: FullscreenVertexOutput) -> DepthOut {
     if (z >= NO_CLOUD) { discard; }
     let near = view.clip_from_view[3][2];
     var out: DepthOut;
-    out.color = vec4<f32>(0.0);
+    out.color = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     out.depth = near / max(z, near);
     return out;
 }

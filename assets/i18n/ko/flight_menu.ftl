@@ -111,3 +111,4 @@ fm-effect-pixelize = 픽셀화
 fm-effect-sharp-hud = HUD 제외
 fm-effect-sharp-cockpit = 조종석 제외
 fm-effect-sharp-gauges = MFD, 계기, 니보드 제외
+fm-effect-sharp-sky = 구름과 하늘 제외

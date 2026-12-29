@@ -173,6 +173,7 @@ mod sfw;
 mod shake;
 mod ship_models;
 mod side_guns;
+mod signs;
 mod sim_render;
 mod sky;
 mod slam_page;
@@ -530,7 +531,7 @@ pub fn run() {
             stage::StagePlugin,
             campaign::CampaignPlugin,
             net::NetPlugin,
-            (player_labels::PlayerLabelsPlugin, unit_icons::UnitIconsPlugin),
+            (signs::SignsPlugin, player_labels::PlayerLabelsPlugin, unit_icons::UnitIconsPlugin),
             player_notices::PlayerNoticesPlugin,
             chat::ChatPlugin,
             multiplayer_menu::MultiplayerMenuPlugin,

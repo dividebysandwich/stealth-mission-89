@@ -88,8 +88,8 @@ Cockpit and graphics
                                (shake, flashes, barrage, cockpit-night, nvg, snow, mist,
                                cloud-shadows, ground-detail, city-lights, glass, water,
                                sunbeams, vapour, night-sky; off by default:
-                               polygon-explosions; retro, off by default: vga, scanlines, pixelize, sharp-hud, sharp-cockpit,
-                               sharp-gauges)
+                               polygon-explosions; retro, off by default: vga, scanlines,
+                               pixelize, sharp-hud, sharp-cockpit, sharp-gauges, sharp-sky)
   --head-tracking              head/eye tracking through OpenTrack (FreeTrack or UDP 4242)
   --tracking-tilt              keep the forward view's tilt down to the panel while tracking
   --vr-cockpit-scale <percent> cockpit size in VR

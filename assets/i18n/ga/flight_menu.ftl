@@ -111,3 +111,4 @@ fm-effect-pixelize = PIXEALÚ
 fm-effect-sharp-hud = GAN HUD
 fm-effect-sharp-cockpit = GAN CÁBÁN AN PHÍOLÓTA
 fm-effect-sharp-gauges = GAN MFDANNA, IONSTRAIMÍ NÁ KNEEBOARD
+fm-effect-sharp-sky = GAN SCAMAILL NÁ SPÉIR

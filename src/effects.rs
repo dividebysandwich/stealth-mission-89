@@ -83,9 +83,11 @@ pub struct Effects {
     pub sharp_cockpit: bool,
     /// Pixelize leaves the MFDs, the gauges, the lamps and the kneeboard sharp (`ViewPart::Gauges`).
     pub sharp_gauges: bool,
+    /// Pixelize leaves the clouds and the sky as they are (`ViewPart::Sky`).
+    pub sharp_sky: bool,
 }
 
-/// A part of the cockpit view the pixelize look can leave sharp (it still pixelizes the rest).
+/// A part of the view the pixelize look can leave sharp (it still pixelizes the rest).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ViewPart {
     /// The HUD (and the helmet display).
@@ -95,6 +97,8 @@ pub enum ViewPart {
     /// The live displays and the instrument faces: the MFDs, the attitude ball, the gauges, the
     /// lamps, the readouts, the labels and the kneeboard.
     Gauges,
+    /// The clouds and the sky.
+    Sky,
 }
 
 impl Effects {
@@ -104,6 +108,7 @@ impl Effects {
             ViewPart::Hud => self.sharp_hud,
             ViewPart::Cockpit => self.sharp_cockpit,
             ViewPart::Gauges => self.sharp_gauges,
+            ViewPart::Sky => self.sharp_sky,
         }
     }
 }
@@ -158,6 +163,7 @@ impl Default for Effects {
             sharp_hud: false,
             sharp_cockpit: false,
             sharp_gauges: false,
+            sharp_sky: false,
         }
     }
 }
@@ -193,10 +199,11 @@ pub enum Effect {
     SharpHud,
     SharpCockpit,
     SharpGauges,
+    SharpSky,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 28] = [
+    pub const ALL: [Effect; 29] = [
         Effect::Shake,
         Effect::Flashes,
         Effect::Barrage,
@@ -225,6 +232,7 @@ impl Effect {
         Effect::SharpHud,
         Effect::SharpCockpit,
         Effect::SharpGauges,
+        Effect::SharpSky,
     ];
 
     /// Its name on the command line.
@@ -258,6 +266,7 @@ impl Effect {
             Effect::SharpHud => "sharp-hud",
             Effect::SharpCockpit => "sharp-cockpit",
             Effect::SharpGauges => "sharp-gauges",
+            Effect::SharpSky => "sharp-sky",
         }
     }
 
@@ -306,6 +315,7 @@ impl Effect {
             Effect::SharpHud => e.sharp_hud,
             Effect::SharpCockpit => e.sharp_cockpit,
             Effect::SharpGauges => e.sharp_gauges,
+            Effect::SharpSky => e.sharp_sky,
         }
     }
 
@@ -339,6 +349,7 @@ impl Effect {
             Effect::SharpHud => e.sharp_hud = on,
             Effect::SharpCockpit => e.sharp_cockpit = on,
             Effect::SharpGauges => e.sharp_gauges = on,
+            Effect::SharpSky => e.sharp_sky = on,
         }
     }
 
@@ -350,7 +361,10 @@ impl Effect {
 
     /// One of the switches that leave a part of the view sharp: only with pixelize on.
     pub fn pixel_part(self) -> bool {
-        matches!(self, Effect::SharpHud | Effect::SharpCockpit | Effect::SharpGauges)
+        matches!(
+            self,
+            Effect::SharpHud | Effect::SharpCockpit | Effect::SharpGauges | Effect::SharpSky
+        )
     }
 
     /// What it needs that is off (a hint's text), None if it can be on: the cockpit's lighting
@@ -432,6 +446,9 @@ mod tests {
         let e = Effects::parse("pixelize,sharp-hud,sharp-gauges");
         assert!(e.sharp(ViewPart::Hud) && e.sharp(ViewPart::Gauges) && !e.sharp(ViewPart::Cockpit));
         assert!(!Effects::default().sharp(ViewPart::Hud));
+        assert!(!e.sharp(ViewPart::Sky) && Effects::parse("sharp-sky").sharp(ViewPart::Sky));
+        // Every switch of a part is one of the look's sub-options.
+        assert_eq!(Effect::ALL.iter().filter(|e| e.pixel_part()).count(), 4);
         assert_eq!(Effects::default().ground_detail, !HEAVY_EFFECTS_OFF);
         assert!(!Effects::parse("-ground-detail").ground_detail);
         assert!(Effects::default().city_lights);

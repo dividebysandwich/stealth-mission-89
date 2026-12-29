@@ -388,7 +388,7 @@ effect-pixelize = Pikselizācija
         Viss 3D skats (reljefs, lidmašīnas, ēkas, kabīne) lielos kvadrātveida pikseļos kā MS-DOS datorā; izvēlnes un padomi paliek asi (ne VR)
         Slīdnis nosaka bloka izmēru ekrāna pikseļos (2: smalks, 5: rupjš)
         Malu izlīdzināšana ir izslēgta, kamēr tā ir ieslēgta
-        Trīs slēdži zem tās atstāj HUD, kabīni vai MFD, instrumentus un Kneeboard skaidrus
+        Četri slēdži zem tās atstāj HUD, kabīni, MFD, instrumentus un Kneeboard vai mākoņus un debesis skaidrus
 effect-sharp-hud = Bez HUD
     .facts =
         Pikselizācija: HUD (un ķiveres displejs) tiek zīmēts skaidri virs pikselizētā skata, lai tā smalkie simboli paliktu salasāmi
@@ -398,6 +398,9 @@ effect-sharp-cockpit = Bez kabīnes (pogas, slēdži...)
 effect-sharp-gauges = Bez MFD, instrumentiem un Kneeboard
     .facts =
         Pikselizācija: MFD, mākslīgais horizonts, instrumenti, lampiņas, rādījumi, uzraksti un Kneeboard tiek zīmēti skaidri
+effect-sharp-sky = Bez mākoņiem un debesīm
+    .facts =
+        Pikselizācija: mākoņi un debesis paliek gludi
 options-needs-pixelize = Nepieciešama pikselizācija
 options-needs-cockpit-lighting = Nepieciešamas ēnas vai punktveida gaismas
 options-needs-shadows = Nepieciešamas ēnas

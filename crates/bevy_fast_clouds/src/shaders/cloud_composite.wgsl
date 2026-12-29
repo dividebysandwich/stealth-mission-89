@@ -3,6 +3,7 @@
 
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 #import bevy_render::view::View
+#import bevy_fast_clouds::pixels::{AROUND, DETAIL_REACH, flat_shade, round_about}
 
 struct CloudGlobals {
     sun: vec4<f32>,
@@ -10,6 +11,13 @@ struct CloudGlobals {
     params: vec4<f32>,
     // Night vision goggles' circle (render.rs `CloudShading::goggles`).
     goggles: vec4<f32>,
+    // w: the side of the blocks the picture is drawn in (render.rs `CloudShading::blocks`).
+    flash: vec4<f32>,
+    line_a: vec4<f32>,
+    line_b: vec4<f32>,
+    line_color: vec4<f32>,
+    fog: vec4<f32>,
+    sun_color: vec4<f32>,
 }
 
 @group(0) @binding(0) var clouds: texture_2d<f32>;
@@ -19,13 +27,16 @@ struct CloudGlobals {
 @group(0) @binding(4) var distance: texture_2d<f32>;
 
 const NO_CLOUD: f32 = 65504.0;
+// The clouds' flat shades in a picture drawn in blocks.
+const SHADES: f32 = 8.0;
 
 struct DepthOut {
     @location(0) color: vec4<f32>,
     @builtin(frag_depth) depth: f32,
 }
 
-// Reverse infinite z: depth = near / view z. Colour is not written.
+// Reverse infinite z: depth = near / view z. Of the colour only the alpha is written: the
+// clouds' (render.rs `CloudShading::alpha`), whatever shows through them.
 @fragment
 fn depth(in: FullscreenVertexOutput) -> DepthOut {
     let texel = vec2<i32>((in.position.xy - view.viewport.xy) / globals.params.x);
@@ -33,7 +44,7 @@ fn depth(in: FullscreenVertexOutput) -> DepthOut {
     if (z >= NO_CLOUD) { discard; }
     let near = view.clip_from_view[3][2];
     var out: DepthOut;
-    out.color = vec4<f32>(0.0);
+    out.color = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     out.depth = near / max(z, near);
     return out;
 }
@@ -54,6 +65,16 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             + textureSampleLevel(clouds, clouds_sampler, uv + vec2<f32>(-d.x, d.y), 0.0));
     }
     if (c.a <= 0.0) { discard; }
+    if (globals.flash.w > 0.0) {
+        // Cloud or none, in flat shades (pixels.wgsl).
+        if (c.a < 0.5) { discard; }
+        let reach = DETAIL_REACH * globals.flash.w / globals.params.x / size;
+        var near = vec4<f32>(0.0);
+        for (var i = 0u; i < AROUND; i++) {
+            near += textureSampleLevel(clouds, clouds_sampler, uv + reach * round_about(i), 0.0);
+        }
+        c = vec4<f32>(flat_shade(c.rgb / c.a, near, globals.sun_color.rgb, SHADES), 1.0);
+    }
     return goggles(c, in.position.xy, globals.goggles, view.viewport);
 }
 
