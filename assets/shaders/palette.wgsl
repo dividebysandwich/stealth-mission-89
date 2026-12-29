@@ -18,6 +18,7 @@ const FLAG_CLOUD: u32 = 8u;
 const FLAG_DECK_SOLID: u32 = 4096u;
 const FLAG_DECK_THIN: u32 = 8192u;
 const FLAG_CIRRUS: u32 = 16384u;
+const FLAG_CLOUD_FACETS: u32 = 32768u;
 // Coverage from which the sheet is solid.
 const DECK_SOLID: f32 = 0.97;
 // Smoke plume volume (fires.rs), optionally lit by a fire at its base.
@@ -915,14 +916,21 @@ fn value_noise(p: vec2<f32>, seed: u32) -> f32 {
     return top + (bottom - top) * u.y;
 }
 
-// The field at a render-space position, in map units (64 per km, y southward).
-fn stratus_field(world: vec3<f32>) -> f32 {
+// A render-space position in map units (64 per km, y southward), and the field there.
+fn stratus_map(world: vec3<f32>) -> vec2<f32> {
     let map_unit = 32.0 * globals.params.y;
     let east = world.x + globals.stratus.z;
     let north = -(world.z + globals.stratus.w);
-    let m = vec2<f32>(east / map_unit, 32768.0 - north / map_unit);
+    return vec2<f32>(east / map_unit, 32768.0 - north / map_unit);
+}
+
+fn stratus_field_at(m: vec2<f32>) -> f32 {
     let seed = u32(globals.stratus.y);
     return 0.6 * value_noise(m / 512.0, seed) + 0.3 * value_noise(m / 160.0, seed + 1u) + 0.1 * value_noise(m / 48.0, seed + 2u);
+}
+
+fn stratus_field(world: vec3<f32>) -> f32 {
+    return stratus_field_at(stratus_map(world));
 }
 
 // Stratus coverage 0..1 at a position (soft edge just above the threshold). Far away the
@@ -1068,6 +1076,89 @@ fn cloud_ramp(shade: f32, dist: f32, modern: bool) -> vec3<f32> {
         return mix(pal(CLOUD_RAMP + u32(floor(f))), pal(CLOUD_RAMP + u32(floor(f)) + 1u), fract(f));
     }
     return pal(CLOUD_RAMP + u32(round(f)));
+}
+
+// --- Polygon clouds (weather/polygon.rs) -------------------------------------------------------
+// Flat faces as in the DOS flight simulators: the sheet's coverage field and its relief taken only
+// at the corners of a grid, straight between them, so its edges are straight lines too.
+
+// Width of the triangles (map units), and how high their corners stand (metres).
+const FACET_CELL: f32 = 96.0;
+const FACET_RELIEF: f32 = 650.0;
+
+fn polygon_clouds() -> bool {
+    return globals.storm_haze.z > 1.5;
+}
+
+// A corner of the grid: the field there, and its height 0..1.
+fn facet_corner(c: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(stratus_field_at(c * FACET_CELL), value_hash(i32(c.x), i32(c.y), 71u));
+}
+
+// The sheet's triangle at `world`: the field (x), the slope of its top (yz), and a number 0..1 of
+// its own (w).
+fn deck_facet(world: vec3<f32>) -> vec4<f32> {
+    let q = stratus_map(world) / FACET_CELL;
+    let c = floor(q);
+    let f = q - c;
+    // Each square is cut one way or the other; `r` is the triangle's right-angled corner.
+    let way = value_hash(i32(c.x), i32(c.y), 72u);
+    var r: vec2<f32>;
+    if (way < 0.5) {
+        r = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), f.x > f.y);
+    } else {
+        r = select(vec2<f32>(1.0), vec2<f32>(0.0), f.x + f.y < 1.0);
+    }
+    let v = facet_corner(c + r);
+    let dx = facet_corner(c + vec2<f32>(1.0 - r.x, r.y)) - v;
+    let dy = facet_corner(c + vec2<f32>(r.x, 1.0 - r.y)) - v;
+    let to = abs(f - r);
+    let slope = vec2<f32>(dx.y, dy.y) * (1.0 - 2.0 * r) * FACET_RELIEF / (FACET_CELL * 32.0 * globals.params.y);
+    return vec4<f32>(v.x + dx.x * to.x + dy.x * to.y, slope, fract(way * 7.0 + 0.37 * r.x + 0.21 * r.y));
+}
+
+// The sheet's coverage as drawn: hard edged polygons, or `stratus_cover`.
+fn deck_cover(world: vec3<f32>) -> f32 {
+    if (!polygon_clouds() || globals.clouds.z == 0.0) { return stratus_cover(world); }
+    let d = length(world - view.world_position);
+    // An edge about a pixel wide.
+    let edge = 2e-4 + 1.5e-7 * d;
+    let thr = globals.stratus.x;
+    let local = smoothstep(thr, thr + edge, deck_facet(world).x);
+    return mix(local, globals.noise.w, smoothstep(25000.0, 70000.0, d));
+}
+
+// A flat face with normal n, `darker` ramp steps down.
+fn facet_color(n: vec3<f32>, darker: f32, dist: f32, modern: bool) -> vec3<f32> {
+    let shade = (1.0 - n.y) * 4.0 + 4.0 - 5.0 * max(dot(n, globals.sun.xyz), 0.0) + darker;
+    let c = cloud_ramp(shade, dist, modern);
+    if (!modern) { return c; }
+    // Sunlit faces brighter than the ramp's lightest grey (as `deck_color`).
+    let tint = mix(vec3<f32>(1.45), vec3<f32>(0.9, 0.98, 1.08), smoothstep(0.0, 6.0, shade));
+    return min(c * mix(vec3<f32>(1.0), tint, exp(-dist / CLEAR_HAZE)), vec3<f32>(1.0));
+}
+
+// The distance that hazes a cloud at `world`: over a deck the air is clear.
+fn facet_haze(world: vec3<f32>, dist: f32) -> f32 {
+    if (globals.clouds.z == 0.0) { return dist; }
+    let lo = min(view.world_position.y, world.y);
+    let hi = max(view.world_position.y, world.y);
+    let low = clamp((globals.clouds.y - lo) / max(hi - lo, 1.0), 0.0, 1.0);
+    return dist * mix(globals.weather.z / max(globals.weather.z, CLEAR_HAZE), 1.0, low);
+}
+
+// The sheet's triangle at `world`, its top (n up) or its underside.
+fn deck_facet_color(world: vec3<f32>, n: vec3<f32>, dist: f32, modern: bool) -> vec3<f32> {
+    let f = deck_facet(world);
+    // Far off a triangle is smaller than a pixel: an even grey.
+    let near = 1.0 - smoothstep(30000.0, 90000.0, dist);
+    if (n.y < 0.0) {
+        return cloud_ramp(8.0 + 5.0 * near * (f.w - 0.5), dist, modern);
+    }
+    let up = normalize(vec3<f32>(-f.y * near, 1.0, -f.z * near));
+    // Air is clear above the clouds.
+    let hazed = dist * globals.weather.z / max(globals.weather.z, CLEAR_HAZE);
+    return facet_color(up, 0.0, hazed, modern);
 }
 
 // --- Cirrus ------------------------------------------------------------------------------------
@@ -2903,7 +2994,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 #else ifdef PALETTE_CLOUD
     // (The thin half blends towards the mark: pixelize.rs `mark_sky`.)
-    if ((material.flags & FLAG_DECK_SOLID) != 0u) {
+    if ((material.flags & (FLAG_DECK_SOLID | FLAG_CLOUD_FACETS)) != 0u) {
         alpha = sky_alpha();
     }
 #endif
@@ -2935,8 +3026,14 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             if (!modern || a <= 0.004) { discard; }
             return vec4<f32>(flash(whiteout(cirrus_colour(nd), d), in.world_position), a);
         }
+        var n = normalize(deriv.face);
+        if (dot(n, dir) > 0.0) { n = -n; }
+        if ((material.flags & FLAG_CLOUD_FACETS) != 0u) {
+            let c = facet_color(n, f32(colour_word(in) & 15u), facet_haze(in.world_position, d), modern) * (1.0 - night_dark());
+            return vec4<f32>(flash(whiteout(storm_haze(c, dir / d, d), d), in.world_position), 1.0);
+        }
         // Stratus sheet: only where the layer's coverage field says so.
-        let covered = stratus_cover(in.world_position);
+        let covered = deck_cover(in.world_position);
         var cover = cloud_steps(covered, DECK_STEPS);
         if (modern) {
             // Drawn in two halves: solid before the clouds (they stop at it), thin over them.
@@ -2953,10 +3050,10 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
             if (covered < select(bayer4(vec2<u32>(in.clip_position.xy)), 0.5, cloud_blocks())) { discard; }
             cover = 1.0;
         }
-        var n = normalize(deriv.face);
-        if (dot(n, dir) > 0.0) { n = -n; }
         var c: vec3<f32>;
-        if (modern) {
+        if (polygon_clouds()) {
+            c = deck_facet_color(in.world_position, n, d, modern);
+        } else if (modern) {
             c = deck_color(in.world_position, n, d);
         } else {
             c = cloud_color(cloud_noise(in.world_position, d), n, d, false);
@@ -3023,7 +3120,7 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
         // for a sky with a deck (`FX_STRATUS`).
 #ifdef PALETTE_STRATUS
         // Unless the layered clouds draw the deck (`storm_haze.z`).
-        if (globals.clouds.z != 0.0 && globals.storm_haze.z == 0.0) {
+        if (globals.clouds.z != 0.0 && globals.storm_haze.z != 1.0) {
             let eye_y = eye.y;
             let nd = normalize(dir);
             var d = -1.0;
@@ -3034,18 +3131,20 @@ fn shade_fragment(in: VertexOutput, deriv: Deriv) -> vec4<f32> {
                 d = (eye_y - globals.clouds.y) / -nd.y;
                 n = vec3<f32>(0.0, 1.0, 0.0);
             } else if (eye_y > globals.clouds.x && eye_y < globals.clouds.y) {
-                bg = mix(bg, pal(CLOUD_RAMP + 2u) * (1.0 - night_dark()), stratus_cover(eye));
+                bg = mix(bg, pal(CLOUD_RAMP + 2u) * (1.0 - night_dark()), deck_cover(eye));
             }
             if (d > 0.0) {
                 let hit = eye + nd * d;
                 var c: vec3<f32>;
-                if (modern) {
+                if (polygon_clouds()) {
+                    c = deck_facet_color(hit, n, d, modern);
+                } else if (modern) {
                     c = deck_color(hit, n, d);
                 } else {
                     c = cloud_color(cloud_noise(hit, d), n, d, false);
                 }
                 c *= 1.0 - night_dark();
-                bg = mix(bg, c, cloud_steps(stratus_cover(hit), DECK_STEPS));
+                bg = mix(bg, c, cloud_steps(deck_cover(hit), DECK_STEPS));
             }
         }
 #endif

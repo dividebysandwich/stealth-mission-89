@@ -5,12 +5,13 @@
 //! - shape (RGBA8, one [`SLOT`]³ slot per shape): R the body, 0 at the cloud's edge to 1 deep
 //!   inside; G the distance to the body over the slot's width (rays skip empty space by it);
 //!   B how much of the sky's light arrives, 0..1; A how much cloud there is around, on average.
-//! - light (R8, the same slots): `exp(-LIGHT_K * depth)`, depth the cloud towards the sun in
-//!   cloud radii at full density.
+//! - light (R8, the same slots once for each of the [`TURNS`]): `exp(-LIGHT_K * depth)`, depth
+//!   the cloud towards the sun in cloud radii at full density.
 //!
 //! The bodies are smooth on purpose: the billows are cut into their edges by tiling noise while
-//! drawing (hull_cloud.wgsl), so a coarse body still gives crisp clouds. A shape is never turned,
-//! only stretched, so one light serves every cloud drawn with it.
+//! drawing (hull_cloud.wgsl), so a coarse body still gives crisp clouds. A shape stands one of four
+//! ways round ([`turned`]), each with a light of its own, and is stretched a little differently for
+//! every cloud ([`stretch`]): few clouds in sight look alike.
 //!
 //! On native builds everything is baked on threads; the browser has none and bakes smaller
 //! shapes, one slot of light a frame.
@@ -24,11 +25,18 @@ use bevy::math::Vec3;
 pub const SLOT: usize = 64;
 #[cfg(target_arch = "wasm32")]
 pub const SLOT: usize = 32;
-/// Slots along the atlas's x and y (it is one slot deep).
+/// Slots along the atlas's x and y (it is one slot deep; the light's one for each of the turns).
 pub const COLUMNS: usize = 4;
-pub const SLOTS: usize = COLUMNS * COLUMNS;
+pub const ROWS: usize = 6;
+pub const SLOTS: usize = COLUMNS * ROWS;
+/// Ways round a shape is drawn ([`turned`]).
+pub const TURNS: usize = 4;
+/// Slots of light: all shapes the first way round, then all the second...
+pub const LIGHTS: usize = SLOTS * TURNS;
+/// Most a cloud is stretched along x, and squeezed along z, or the other way (a share).
+const STRETCH: f32 = 0.16;
 /// Cumulus shapes: `CUMULUS_EACH` of each height in [`CUMULUS_HEIGHTS`]; storm cells after them.
-pub const CUMULUS_EACH: usize = 4;
+pub const CUMULUS_EACH: usize = 6;
 /// Heights of the cumulus shapes over their radius (the nearest is used).
 pub const CUMULUS_HEIGHTS: [f32; 3] = [0.55, 1.05, 1.9];
 pub const STORMS: usize = SLOTS - CUMULUS_EACH * CUMULUS_HEIGHTS.len();
@@ -60,6 +68,24 @@ pub fn pick(storm: bool, aspect: f32, seed: u32) -> usize {
     class * CUMULUS_EACH + seed as usize % CUMULUS_EACH
 }
 
+/// Which way round a cloud stands, 0..[`TURNS`].
+pub fn turn(seed: u32) -> usize {
+    (seed >> 16) as usize % TURNS
+}
+
+/// A direction in the world as a shape standing `turn` round has it, and back: the second and
+/// fourth way are mirrored (x and z swapped), the third and fourth turned about.
+pub fn turned(dir: Vec3, turn: usize) -> Vec3 {
+    let v = if turn & 1 != 0 { Vec3::new(dir.z, dir.y, dir.x) } else { dir };
+    if turn & 2 != 0 { Vec3::new(-v.x, v.y, -v.z) } else { v }
+}
+
+/// How much wider than its radius a cloud is along x and z: about the same area for all.
+pub fn stretch(seed: u32) -> (f32, f32) {
+    let s = 1.0 + STRETCH * (((seed >> 18) & 0xFF) as f32 / 127.5 - 1.0);
+    (s, 1.0 / s)
+}
+
 /// Height over radius a slot's shape was made with, and its reach.
 fn proportions(slot: usize) -> (f32, f32) {
     match CUMULUS_HEIGHTS.get(slot / CUMULUS_EACH) {
@@ -68,17 +94,20 @@ fn proportions(slot: usize) -> (f32, f32) {
     }
 }
 
-/// Height over radius a slot's shape was made with.
-pub fn height(slot: usize) -> f32 {
-    proportions(slot).0
+/// The box a cloud's slot covers, from the middle of its base (metres).
+pub fn slot_box(storm: bool, radius: f32, height: f32, seed: u32) -> (Vec3, Vec3) {
+    let w = radius * if storm { STORM_REACH } else { CUMULUS_REACH };
+    let (x, z) = stretch(seed);
+    let m = height * MARGIN_Y;
+    (Vec3::new(-w * x, -m, -w * z), Vec3::new(w * x, height + m, w * z))
 }
 
-/// The box a cloud's slot covers, from the middle of its base: half its width and its bottom
-/// and top (metres).
-pub fn slot_box(storm: bool, radius: f32, height: f32) -> (Vec3, Vec3) {
-    let w = radius * if storm { STORM_REACH } else { CUMULUS_REACH };
-    let m = height * MARGIN_Y;
-    (Vec3::new(-w, -m, -w), Vec3::new(w, height + m, w))
+/// World units per unit of the stored distance, for a cloud drawn with `slot`: by the way it is
+/// squeezed most, so that rays never step past it.
+pub fn distance_scale(slot: usize, radius: f32, height: f32, seed: u32) -> f32 {
+    let (own, reach) = proportions(slot);
+    let (x, z) = stretch(seed);
+    2.0 * reach * (radius * x.min(z)).min(height / own)
 }
 
 /// One baked shape.
@@ -451,10 +480,10 @@ impl Library {
         &self.shapes[slot].texels
     }
 
-    /// The light texels of `slot` (R8) with the light coming from `dir`.
-    pub fn light(&self, slot: usize, dir: Vec3) -> Vec<u8> {
-        let s = &self.shapes[slot];
-        depths(&s.density, s.cell, dir)
+    /// The texels (R8) of slot `k` of the light, with the light coming from `dir`.
+    pub fn light(&self, k: usize, dir: Vec3) -> Vec<u8> {
+        let s = &self.shapes[k % SLOTS];
+        depths(&s.density, s.cell, turned(dir, k / SLOTS))
             .into_iter()
             .map(|d| ((-LIGHT_K * d).exp() * 255.0).round() as u8)
             .collect()
@@ -466,10 +495,16 @@ pub fn corner(slot: usize) -> (u32, u32) {
     (((slot % COLUMNS) * SLOT) as u32, ((slot / COLUMNS) * SLOT) as u32)
 }
 
+/// The corner of a slot of the light in its atlas (texels).
+pub fn light_corner(k: usize) -> (u32, u32, u32) {
+    let (x, y) = corner(k % SLOTS);
+    (x, y, (k / SLOTS * SLOT) as u32)
+}
+
 /// Slots of light uploaded a frame while the sun moves (all of them at first).
 pub const LIGHT_UPLOADS: usize = 2;
 
-/// The light in every slot (which bake it is, its texels).
+/// The light in each of the [`LIGHTS`] slots (which bake it is, its texels).
 #[derive(Clone, Default)]
 pub struct Light {
     pub slots: Vec<Option<(u32, Arc<Vec<u8>>)>>,
@@ -494,7 +529,7 @@ impl Relighter {
     /// Call each frame with the direction to the light. The light so far, and whether every slot
     /// has some.
     pub fn update(&mut self, dir: Vec3) -> (&Light, bool) {
-        self.light.slots.resize(SLOTS, None);
+        self.light.slots.resize(LIGHTS, None);
         let Some(library) = get() else { return (&self.light, false) };
         let dir = dir.normalize_or(Vec3::Y);
         let moved = self.dir.dot(dir) < RELIGHT_COS;
@@ -525,7 +560,7 @@ impl Relighter {
                 self.generation += 1;
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
-                    for slot in 0..SLOTS {
+                    for slot in 0..LIGHTS {
                         if tx.send((slot, library.light(slot, dir))).is_err() {
                             return;
                         }
@@ -539,9 +574,11 @@ impl Relighter {
             if moved && self.next == 0 {
                 self.dir = dir;
                 self.generation += 1;
-                self.next = SLOTS;
+                self.next = LIGHTS;
             }
-            if self.next > 0 {
+            // More of them a frame while the first clouds wait for it.
+            let some = if self.light.slots[0].is_some() { 1 } else { 4 };
+            for _ in 0..some.min(self.next) {
                 self.next -= 1;
                 let texels = library.light(self.next, self.dir);
                 self.light.slots[self.next] = Some((self.generation, Arc::new(texels)));
@@ -585,9 +622,61 @@ mod tests {
     }
 
     #[test]
+    fn each_way_round_has_the_suns_light_on_its_own_side() {
+        let l = library();
+        let sun = Vec3::new(1.0, 0.4, 0.1).normalize();
+        for turn in 0..TURNS {
+            assert_eq!(turned(turned(sun, turn), turn), sun);
+            // As seen in the world, the side to the sun is the brighter one.
+            let t = l.light(1 + turn * SLOTS, sun);
+            let (mut near, mut far) = (0u64, 0u64);
+            for i in 0..t.len() {
+                let texel = Vec3::new(
+                    (i % SLOT) as f32,
+                    (i / SLOT % SLOT) as f32,
+                    (i / SLOT / SLOT) as f32,
+                );
+                let world = turned(texel - 0.5 * (SLOT - 1) as f32, turn);
+                let sum = if world.dot(sun) > 0.0 { &mut near } else { &mut far };
+                *sum += t[i] as u64;
+            }
+            // (Most of a slot is empty and lit through.)
+            assert!(near as f32 > 1.04 * far as f32, "turn {turn}: {near} against {far}");
+        }
+    }
+
+    #[test]
+    fn clouds_vary() {
+        // Of a few dozen clouds of one height, hardly two share shape and way round.
+        let mut seed = Rng(7);
+        let mut seen = std::collections::HashMap::new();
+        for _ in 0..240 {
+            let s = (seed.next() * 65536.0) as u32 | (((seed.next() * 65536.0) as u32) << 16);
+            *seen.entry((pick(false, 1.0, s), turn(s))).or_insert(0) += 1;
+            let (x, z) = stretch(s);
+            assert!((x * z - 1.0).abs() < 1e-5 && x.max(z) < 1.2);
+        }
+        assert_eq!(seen.len(), CUMULUS_EACH * TURNS);
+        assert!(seen.values().all(|n| *n < 30), "{seen:?}");
+    }
+
+    #[test]
+    #[ignore = "timing"]
+    fn baking_time() {
+        let t = std::time::Instant::now();
+        let l = Library::bake();
+        println!("{SLOTS} shapes: {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        for k in 0..LIGHTS {
+            std::hint::black_box(l.light(k, Vec3::new(0.5, 0.6, 0.2).normalize()));
+        }
+        println!("{LIGHTS} slots of light: {:?}", t.elapsed());
+    }
+
+    #[test]
     fn distances_never_pass_the_cloud() {
         let l = library();
-        for slot in [0, 5, 9, SLOTS - 1] {
+        for slot in [0, 7, 13, SLOTS - 1] {
             let s = &l.shapes[slot];
             let width = s.cell.x * SLOT as f32;
             let solid: Vec<Vec3> = (0..SLOT * SLOT * SLOT)

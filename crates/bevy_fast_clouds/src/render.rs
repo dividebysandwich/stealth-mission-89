@@ -44,7 +44,7 @@ use bevy::{
 
 use crate::{
     layered::noise,
-    library::{self, SLOT, SLOTS},
+    library::{self, LIGHTS, SLOT, SLOTS},
     lod::CloudRenderSettings,
     volume::{CloudVolume, MAX_VOLUMES, SHADERS, Shade, Shading, shaders},
 };
@@ -141,7 +141,7 @@ pub struct GpuVolume {
     pub radius: f32,
     pub box_max: Vec3,
     pub height: f32,
-    /// Slot, camera inside, storm.
+    /// Slot, camera inside, storm, which way round (`library::turned`).
     pub misc: UVec4,
     /// Fill, darken, world units per unit of the stored distance, noise offset.
     pub fill: Vec4,
@@ -377,23 +377,26 @@ pub(crate) fn upload_cloud_frame(
         .iter()
         .zip(&cache.shaders)
         .map(|((_, v, base), shade)| {
-            let (lo, hi) = library::slot_box(v.storm, v.radius, v.height);
+            let (lo, hi) = library::slot_box(v.storm, v.radius, v.height, v.seed);
             let (box_min, box_max) = (*base + lo, *base + hi);
             let aspect = v.height / v.radius.max(1.0);
             let slot = library::pick(v.storm, aspect, v.seed);
-            // Stretched flat, the stored distances shrink with it.
-            let squash = (aspect / library::height(slot)).min(1.0);
             let interior = aabb_contains(box_min, box_max, cam);
             let mut gpu = GpuVolume {
                 box_min,
                 radius: v.radius,
                 box_max,
                 height: v.height,
-                misc: UVec4::new(slot as u32, interior as u32, v.storm as u32, 0),
+                misc: UVec4::new(
+                    slot as u32,
+                    interior as u32,
+                    v.storm as u32,
+                    library::turn(v.seed) as u32,
+                ),
                 fill: Vec4::new(
                     v.fill.min(1.0),
                     v.darken,
-                    (hi.x - lo.x) * squash,
+                    library::distance_scale(slot, v.radius, v.height, v.seed),
                     (v.seed % 1024) as f32 / 1024.0,
                 ),
                 shade: [Vec4::ZERO; 2 * SHADERS],
@@ -523,6 +526,8 @@ fn hull_shader_defs(key: &PipelineKey) -> Vec<ShaderDefVal> {
     defs.push(ShaderDefVal::Int("MARCH_STEPS".into(), key.steps as i32));
     defs.push(ShaderDefVal::Int("RES_SCALE".into(), key.scale as i32));
     defs.push(ShaderDefVal::UInt("COLUMNS".into(), library::COLUMNS as u32));
+    defs.push(ShaderDefVal::UInt("ROWS".into(), library::ROWS as u32));
+    defs.push(ShaderDefVal::UInt("TURNS".into(), library::TURNS as u32));
     defs.push(ShaderDefVal::UInt("SLOT".into(), SLOT as u32));
     defs.push(ShaderDefVal::UInt("NOISE_SIZE".into(), noise::SHAPE as u32));
     defs.push(ShaderDefVal::UInt("CLOUD_DATA_WIDTH".into(), CLOUD_DATA_WIDTH));
@@ -857,8 +862,8 @@ struct CloudTextures {
     light: Texture,
     light_view: TextureView,
     noise: TextureView,
-    /// Which bake of the light each slot holds.
-    lit: [u32; SLOTS],
+    /// Which bake of the light each of its slots holds.
+    lit: [u32; LIGHTS],
 }
 
 fn prepare_cloud_textures(
@@ -873,13 +878,12 @@ fn prepare_cloud_textures(
     }
     let slot_size =
         Extent3d { width: SLOT as u32, height: SLOT as u32, depth_or_array_layers: SLOT as u32 };
-    let write_slot = |texture: &Texture, slot: usize, texel: u32, data: &[u8]| {
-        let (x, y) = library::corner(slot);
+    let write_slot = |texture: &Texture, (x, y, z): (u32, u32, u32), texel: u32, data: &[u8]| {
         queue.write_texture(
             TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
-                origin: Origin3d { x, y, z: 0 },
+                origin: Origin3d { x, y, z },
                 aspect: TextureAspect::All,
             },
             data,
@@ -908,13 +912,19 @@ fn prepare_cloud_textures(
                     view_formats: &[],
                 })
             };
-            let side = (library::COLUMNS * SLOT) as u32;
-            let atlas = Extent3d { width: side, height: side, ..slot_size };
+            let atlas = Extent3d {
+                width: (library::COLUMNS * SLOT) as u32,
+                height: (library::ROWS * SLOT) as u32,
+                depth_or_array_layers: SLOT as u32,
+            };
+            let lights =
+                Extent3d { depth_or_array_layers: (library::TURNS * SLOT) as u32, ..atlas };
             let shape = make("cloud_shapes", atlas, 1, TextureFormat::Rgba8Unorm);
             for slot in 0..SLOTS {
-                write_slot(&shape, slot, 4, shapes.shape(slot));
+                let (x, y) = library::corner(slot);
+                write_slot(&shape, (x, y, 0), 4, shapes.shape(slot));
             }
-            let light = make("cloud_light", atlas, 1, TextureFormat::R8Unorm);
+            let light = make("cloud_light", lights, 1, TextureFormat::R8Unorm);
             let n = noise::SHAPE as u32;
             let cube = |n: u32| Extent3d { width: n, height: n, depth_or_array_layers: n };
             let mips = noise::mips(&noise.shape, noise::SHAPE);
@@ -939,9 +949,9 @@ fn prepare_cloud_textures(
                 light_view: view(&light),
                 light,
                 noise: view(&texture),
-                lit: [0; SLOTS],
+                lit: [0; LIGHTS],
             };
-            (&mut fresh, SLOTS)
+            (&mut fresh, LIGHTS)
         }
     };
     let mut left = uploads;
@@ -950,12 +960,12 @@ fn prepare_cloud_textures(
             && left > 0
             && textures.lit[slot] != *generation
         {
-            write_slot(&textures.light, slot, 1, texels);
+            write_slot(&textures.light, library::light_corner(slot), 1, texels);
             textures.lit[slot] = *generation;
             left -= 1;
         }
     }
-    if uploads == SLOTS {
+    if uploads == LIGHTS {
         let CloudTextures { shape, light, light_view, noise, lit } = textures;
         commands.insert_resource(CloudTextures {
             shape: shape.clone(),

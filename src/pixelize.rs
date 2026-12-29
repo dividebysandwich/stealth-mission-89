@@ -12,10 +12,10 @@
 //! `cloud_blocks` in palette.wgsl, particle.wgsl), in the same blocks as the rest.
 //!
 //! With `Effects::sharp_sky` the clouds and the sky are left as they are, told from the rest by
-//! their alpha (`SKY_ALPHA`). The palette shader writes it for the sky and the solid
-//! cloud decks, the volumetric clouds' composite for them (`CloudShading::alpha`), and the clouds
-//! drawn among the transparent things (the billboards, the decks' thin edges, the cirrus) blend
-//! towards it (`mark_sky`).
+//! their alpha (`SKY_ALPHA`). The palette shader writes it for the sky, the solid cloud decks and
+//! the polygon clouds, the volumetric clouds' composite for them (`CloudShading::alpha`), and the
+//! clouds drawn among the transparent things (the billboards, the decks' thin edges, the cirrus)
+//! blend towards it (`mark_sky`).
 
 use bevy::core_pipeline::core_3d::{Transparent3d, TransparentSortingInfo3d};
 use bevy::core_pipeline::fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin};

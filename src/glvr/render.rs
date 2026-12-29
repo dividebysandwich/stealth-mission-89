@@ -502,7 +502,7 @@ pub struct Renderer {
     cloud_buffers: [glow::Buffer; 2],
     cloud_vao: glow::VertexArray,
     /// Their shapes, light and noise, made with the first clouds; which light each slot holds.
-    cloud_textures: Option<([glow::Texture; 3], [u32; library::SLOTS])>,
+    cloud_textures: Option<([glow::Texture; 3], [u32; library::LIGHTS])>,
     /// The march's target (both eyes' layers) and the composite's program.
     cloud_target: Option<CloudTarget>,
     cloud_composite: Program,
@@ -2004,14 +2004,13 @@ impl Renderer {
         let gl = &self.gl;
         let slot = library::SLOT as i32;
         // SAFETY: the context is current; the texture bound is a 3D atlas, `texels` a whole slot.
-        let write_slot = |k: usize, format: u32, texels: &[u8]| unsafe {
-            let (x, y) = library::corner(k);
+        let write_slot = |(x, y, z): (u32, u32, u32), format: u32, texels: &[u8]| unsafe {
             gl.tex_sub_image_3d(
                 glow::TEXTURE_3D,
                 0,
                 x as i32,
                 y as i32,
-                0,
+                z as i32,
                 slot,
                 slot,
                 slot,
@@ -2028,12 +2027,12 @@ impl Renderer {
             // SAFETY: the context is current.
             unsafe { gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1) };
             let mips = noise::mips(&noise.shape, noise::SHAPE);
-            let make = |levels: usize, format, side: usize, deep: usize| unsafe {
+            let make = |levels: usize, format, [wide, high, deep]: [usize; 3]| unsafe {
                 // SAFETY: the context is current.
                 let t = gl.create_texture()?;
                 gl.bind_texture(glow::TEXTURE_3D, Some(t));
-                let (side, deep) = (side as i32, deep as i32);
-                gl.tex_storage_3d(glow::TEXTURE_3D, levels as i32, format, side, side, deep);
+                let (w, h, d) = (wide as i32, high as i32, deep as i32);
+                gl.tex_storage_3d(glow::TEXTURE_3D, levels as i32, format, w, h, d);
                 let min = if levels > 1 { glow::LINEAR_MIPMAP_LINEAR } else { glow::LINEAR };
                 for (k, v) in [
                     (glow::TEXTURE_MIN_FILTER, min),
@@ -2046,13 +2045,14 @@ impl Renderer {
                 }
                 Ok::<_, String>(t)
             };
-            let side = library::COLUMNS * library::SLOT;
-            let shape = make(1, glow::RGBA8, side, library::SLOT)?;
+            let atlas = [library::COLUMNS, library::ROWS, 1].map(|n| n * library::SLOT);
+            let shape = make(1, glow::RGBA8, atlas)?;
             for k in 0..library::SLOTS {
-                write_slot(k, glow::RGBA, shapes.shape(k));
+                let (x, y) = library::corner(k);
+                write_slot((x, y, 0), glow::RGBA, shapes.shape(k));
             }
-            let light = make(1, glow::R8, side, library::SLOT)?;
-            let texture = make(1 + mips.len(), glow::RGBA8, noise::SHAPE, noise::SHAPE)?;
+            let light = make(1, glow::R8, [atlas[0], atlas[1], library::TURNS * atlas[2]])?;
+            let texture = make(1 + mips.len(), glow::RGBA8, [noise::SHAPE; 3])?;
             for (level, data) in std::iter::once(&noise.shape).chain(&mips).enumerate() {
                 let n = (noise::SHAPE >> level) as i32;
                 // SAFETY: the context is current; `data` is the whole level.
@@ -2072,8 +2072,8 @@ impl Renderer {
                     );
                 }
             }
-            self.cloud_textures = Some(([shape, light, texture], [0; library::SLOTS]));
-            uploads = library::SLOTS;
+            self.cloud_textures = Some(([shape, light, texture], [0; library::LIGHTS]));
+            uploads = library::LIGHTS;
         }
         let Some((textures, lit)) = &mut self.cloud_textures else { return Ok(false) };
         // SAFETY: the context is current.
@@ -2083,7 +2083,7 @@ impl Renderer {
                 && uploads > 0
                 && lit != generation
             {
-                write_slot(k, glow::RED, texels);
+                write_slot(library::light_corner(k), glow::RED, texels);
                 *lit = *generation;
                 uploads -= 1;
             }
@@ -2510,10 +2510,12 @@ impl Renderer {
             None => {
                 let mut defines = format!(
                     "#define MARCH_STEPS {}\n#define RES_SCALE {}\n#define COLUMNS {}.0\n\
-                     #define SLOT {}.0\n#define NOISE_SIZE {}.0\n",
+                     #define ROWS {}.0\n#define TURNS {}.0\n#define SLOT {}.0\n#define NOISE_SIZE {}.0\n",
                     key.0,
                     key.1,
                     library::COLUMNS,
+                    library::ROWS,
+                    library::TURNS,
                     library::SLOT,
                     noise::SHAPE
                 );
