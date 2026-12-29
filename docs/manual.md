@@ -4779,6 +4779,10 @@ The Ops screen and the campaign itself work as when you play alone (chapter 9). 
   connected, rising over a few minutes and falling more slowly, so a player dropping out for a moment
   changes little; the Ops footer shows it (*ENEMY TEMPO x1.9*). The enemy's fighters and alarms also
   deal with each of you where you were seen, so flights far apart each draw their own interceptors.
+- **Each player flies their own aircraft.** Accepting a mission never puts two players in one aircraft.
+  Players who accept the same mission fly it as one flight; when somebody is already on it, the mission's
+  details name them and the button reads **JOIN FLIGHT**. To sit in another player's aircraft, use
+  **JOIN AS GUNNER** in FLIGHTS once they fly.
 - Every player takes their own missions from the board and may order insertions. Kills and
   objectives count for the player whose weapon it was. Players taking off from the same base line
   up in a staggered formation on the runway: the first in the middle, far enough down the runway
