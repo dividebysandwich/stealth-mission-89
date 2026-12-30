@@ -248,6 +248,10 @@
         <difference>
          <sqrt><property>aero/cl-squared</property></sqrt>
          <value> 2.0 </value>
+         <product>
+          <property>fcs/flap-pos-norm</property>
+          <value> 1.3 </value>
+         </product>
         </difference>
         <value> 0 </value>
        </max>

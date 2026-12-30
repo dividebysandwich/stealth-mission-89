@@ -83,7 +83,7 @@ pub struct Aero {
     pub cd0: f32,
     /// Induced drag factor, and the drag added on top of it past the lift coefficient
     /// `cl_sep` (times the excess squared: the leading edge suction lost, the flow separating),
-    /// which bleeds the energy in hard turns.
+    /// which bleeds the energy in hard turns. (The flaps raise `cl_sep` by what they lift.)
     pub cd_k: f32,
     pub cd_sep: f32,
     pub cl_sep: f32,

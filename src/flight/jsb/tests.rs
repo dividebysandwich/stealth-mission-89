@@ -545,3 +545,29 @@ fn flies_on_from_old_saves() {
         assert!((0.0..3.0).contains(&(f.a.gees / 16.0)), "{}", f.report());
     }
 }
+
+/// The stick held back after a take-off with the flaps, as one does: slow, it still climbs away
+/// (the A-6 had more drag than thrust there, and sank back to the ground past the runway).
+#[test]
+fn climbs_away_with_the_stick_held() {
+    for (name, k) in kinds() {
+        if !airframe(k.fdm).unwrap().by_hand || k.aero.vtol.is_some() {
+            continue;
+        }
+        let mut f = Flight::new(k.clone(), Aircraft::new_on_runway(k.fuel));
+        f.a.flaps = true;
+        f.c.throttle = Some(1.0);
+        while f.a.on_ground && f.t < 60.0 {
+            f.c.pitch = if f.a.velocity > f.a.stall_speed { 0.7 } else { 0.0 };
+            f.step(1.0 / 120.0);
+        }
+        let (_, n, _) = bevy_to_wu(f.pos.0);
+        f.c.pitch = 0.3;
+        let from = f.t;
+        while f.t - from < 25.0 && !(f.a.on_ground && f.t - from > 2.0) {
+            f.step(1.0 / 120.0);
+        }
+        println!("{name}: off at {n:.0} ft, then {}", f.report());
+        assert!(!f.a.on_ground && f.a.altitude > 300.0, "{name} does not climb away");
+    }
+}
