@@ -99,6 +99,12 @@ options-msaa = Vyhladzovanie hrán (MSAA)
 options-section-display = Zobrazenie
 options-fullscreen = Celá obrazovka
     .facts = Okno vyplní obrazovku (aj Alt Enter alebo F11)
+options-window-size = Veľkosť okna
+    .facts =
+        Veľkosť okna v pixeloch mimo celej obrazovky, zapamätaná pre ďalšie spustenie. Zoznam obsahuje veľkosti, ktoré sa zmestia na túto obrazovku
+        Maximum: celá plocha bez zakrytia panela úloh
+options-window-size-maximum = Maximum
+options-window-size-forced = Vypnuté, kým je celá obrazovka zapnutá
 options-vsync = Vertikálna synchronizácia
     .facts = Snímky čakajú na obnovenie obrazovky: bez trhania. Vypnuté: toľko snímok, koľko počítač vykreslí
 options-fps-cap = Obmedzenie snímkovej frekvencie

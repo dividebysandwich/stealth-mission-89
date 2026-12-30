@@ -99,6 +99,12 @@ options-msaa = Kropļojumu mazināšana (MSAA)
 options-section-display = Displejs
 options-fullscreen = Pilnekrāns
     .facts = Logs aizpilda ekrānu (arī Alt Enter vai F11)
+options-window-size = Loga izmērs
+    .facts =
+        Loga izmērs pikseļos ārpus pilnekrāna, saglabāts nākamajai palaišanai. Sarakstā ir izmēri, kas ietilpst šajā ekrānā
+        Maksimums: visa darbvirsma, neaizsedzot uzdevumjoslu
+options-window-size-maximum = Maksimums
+options-window-size-forced = Izslēgts, kamēr pilnekrāns ir ieslēgts
 options-vsync = Vertikālā sinhronizācija
     .facts = Kadri gaida ekrāna atsvaidzi: bez plīsumiem. Izslēgts: tik kadru, cik dators uzzīmē
 options-fps-cap = Kadru nomaiņas ierobežojums

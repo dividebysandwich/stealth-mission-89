@@ -99,6 +99,12 @@ options-msaa = Antialiasing (MSAA)
 options-section-display = Schermo
 options-fullscreen = Schermo intero
     .facts = La finestra riempie lo schermo (anche Alt Invio o F11)
+options-window-size = Dimensione finestra
+    .facts =
+        La dimensione della finestra in pixel fuori dallo schermo intero, conservata per il prossimo avvio. L'elenco riporta le dimensioni che entrano in questo schermo
+        Massimo: tutto il desktop, senza coprire la barra delle applicazioni
+options-window-size-maximum = Massimo
+options-window-size-forced = Disattivata finché lo schermo intero è attivo
 options-vsync = Sincronizzazione verticale
     .facts = I fotogrammi attendono l'aggiornamento dello schermo: niente tearing. Disattivata: tutti i fotogrammi che il computer disegna
 options-fps-cap = Limite fotogrammi

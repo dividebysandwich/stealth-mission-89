@@ -99,6 +99,12 @@ options-msaa = Antialiasing (MSAA)
 options-section-display = Pantalla
 options-fullscreen = Pantalla completa
     .facts = La ventana ocupa toda la pantalla (también Alt Enter o F11)
+options-window-size = Tamaño de ventana
+    .facts =
+        El tamaño de la ventana en píxeles fuera de la pantalla completa, guardado para el próximo inicio. La lista muestra los tamaños que caben en esta pantalla
+        Máximo: todo el escritorio, sin tapar la barra de tareas
+options-window-size-maximum = Máximo
+options-window-size-forced = Desactivado mientras la pantalla completa esté activa
 options-vsync = Sincronización vertical
     .facts = Los fotogramas esperan al refresco de la pantalla: sin cortes. Desactivada: tantos fotogramas como dibuje el ordenador
 options-fps-cap = Límite de fotogramas

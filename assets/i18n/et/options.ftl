@@ -99,6 +99,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Kuva
 options-fullscreen = Täisekraan
     .facts = Aken täidab ekraani (ka Alt Enter või F11)
+options-window-size = Akna suurus
+    .facts =
+        Akna suurus pikslites väljaspool täisekraani, jääb järgmiseks käivituseks meelde. Loendis on suurused, mis sellele ekraanile mahuvad
+        Maksimum: kogu töölaud, tegumiriba katmata
+options-window-size-maximum = Maksimum
+options-window-size-forced = Väljas, kuni täisekraan on sees
 options-vsync = Vertikaalne sünkroonimine
     .facts = Kaadrid ootavad ekraani värskendust: rebenemiseta. Väljas: nii palju kaadreid, kui arvuti joonistab
 options-fps-cap = Kaadrisageduse piir

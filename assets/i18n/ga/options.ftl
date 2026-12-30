@@ -99,6 +99,12 @@ options-msaa = Frith-ailiasú (MSAA)
 options-section-display = Taispeáint
 options-fullscreen = Lánscáileán
     .facts = Líonann an fhuinneog an scáileán (Alt Enter nó F11 freisin)
+options-window-size = Méid na fuinneoige
+    .facts =
+        Méid na fuinneoige i bpicteilíní lasmuigh den lánscáileán, coinnithe don chéad tosú eile. Tá na méideanna a oireann don scáileán seo ar an liosta
+        Uasmhéid: an deasc ar fad, gan an tascbharra a chlúdach
+options-window-size-maximum = Uasmhéid
+options-window-size-forced = As cé go bhfuil an lánscáileán air
 options-vsync = Sioncrónú ingearach
     .facts = Fanann frámaí le hathnuachan an scáileáin: gan stróiceadh. As: an oiread frámaí agus a tharraingíonn an ríomhaire
 options-fps-cap = Teorainn ráta frámaí
