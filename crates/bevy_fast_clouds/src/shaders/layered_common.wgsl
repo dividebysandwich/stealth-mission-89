@@ -14,21 +14,17 @@ struct LayeredGlobals {
     fog: vec4<f32>,
     // Shade ramp: 0 sunlit (and the haze colour) .. 15 darkest.
     ramp: array<vec4<f32>, 16>,
-    // Deck: base and top (render y), threshold, present.
+    // Deck: base and top (render y), threshold.
     deck: vec4<f32>,
-    // Deck: mean coverage, darkening, field seed, field unit (metres).
+    // Deck: mean coverage, darkening.
     deck_field: vec4<f32>,
-    deck_cells: vec4<f32>,
-    deck_weights: vec4<f32>,
-    // Storm cells: lowest base and highest top (render y), present, storm darkening.
-    band: vec4<f32>,
-    // Maps: centre x and z (render), half span (m).
+    // Map: centre x and z (render), half span (m).
     map: vec4<f32>,
     // Noise offset (render position + this, modulo NOISE_PERIOD).
     noise: vec4<f32>,
     // Frame counter, resolution scale, primary steps, render y of the world's zero.
     params: vec4<f32>,
-    // Height (render y) up to which the haze lies, downwind direction (render x, z).
+    // Height (render y) up to which the haze lies.
     layer: vec4<f32>,
     // The sunlit side's colour (the ramp's entry 0 in the sun's colour), its warmth 0..1.
     sun_color: vec4<f32>,

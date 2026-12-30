@@ -10,7 +10,7 @@ pub mod volume;
 use bevy::{prelude::*, render::render_resource::TextureUsages};
 
 pub use blast::{BlastCamera, BlastLevel, Blasts, PackedBlasts};
-pub use layered::{CloudDeck, ConvectiveCloud, LayeredClouds};
+pub use layered::{CloudDeck, LayeredClouds};
 pub use lod::{CloudMode, CloudRenderSettings};
 pub use render::{CloudCamera, CloudShading};
 pub use volume::CloudVolume;

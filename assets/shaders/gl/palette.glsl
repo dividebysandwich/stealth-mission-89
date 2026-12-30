@@ -68,6 +68,12 @@ layout(std140) uniform Globals {
     // The towns' lights and floating origin (also for absolute heights; always supplied).
     vec4 city;
     vec4 city_origin;
+    // The stratus sheet's species and the high clouds' genus (palette.wgsl `deck_cells`...).
+    vec4 deck_cells;
+    vec4 deck_weights;
+    vec4 deck_look;
+    vec4 deck_grain;
+    vec4 high;
     vec4 ground_detail;
     // Reflections (the `REFLECT` variants): x 1 on glass, y 1 on water.
     vec4 reflections;
@@ -108,6 +114,8 @@ uniform uint u_dot_colour;
 // The ocean (palette.wgsl `ocean_disp`, `ocean_deriv`, `ocean_mask`).
 uniform sampler2DArray u_ocean_disp;
 uniform sampler2DArray u_ocean_deriv;
+// The sheet clouds' patterns (weather/sheets.rs).
+uniform sampler2DArray u_cloud_sheets;
 uniform sampler2D u_ocean_mask;
 const uint FLAG_OCEAN = 512u;
 const vec3 OCEAN_LENGTHS = vec3(640.0, 80.0, 10.0);
@@ -718,21 +726,42 @@ vec2 stratus_map(vec3 world) {
     return vec2(east / map_unit, 32768.0 - north / map_unit);
 }
 
-float stratus_field_at(vec2 m) {
+// The field where what is smaller than `foot` map units can't be told apart (x), and how far the
+// clouds left out reach over and under it (y).
+vec2 stratus_field_far(vec2 m, float foot) {
     uint seed = uint(g.stratus.y);
-    return 0.6 * value_noise(m / 512.0, seed) + 0.3 * value_noise(m / 160.0, seed + 1u) + 0.1 * value_noise(m / 48.0, seed + 2u);
+    vec4 cells = g.deck_cells;
+    vec2 along = g.deck_weights.zw;
+    vec2 q = vec2((m.x * along.x + m.y * along.y) / cells.w, m.y * along.x - m.x * along.y);
+    vec3 w = vec3(g.deck_weights.xy, 1.0 - g.deck_weights.x - g.deck_weights.y);
+    vec3 k = 1.0 - smoothstep(vec3(0.25), vec3(0.8), foot / cells.xyz);
+    vec3 n = vec3(value_noise(q / cells.x, seed), value_noise(q / cells.y, seed + 1u), value_noise(q / cells.z, seed + 2u));
+    return vec2(dot(w, mix(vec3(0.5), n, k)), 0.35 * dot(w, 1.0 - k));
 }
 
-float stratus_field(vec3 world) {
-    return stratus_field_at(stratus_map(world));
+float stratus_field_at(vec2 m) {
+    return stratus_field_far(m, 0.0).x;
+}
+
+// The field at `world` as seen from the eye `d` metres away.
+vec2 stratus_field(vec3 world, float d) {
+    float slope = max(abs(world.y - eye_pos().y) / max(d, 1.0), 0.03);
+    return stratus_field_far(stratus_map(world), 0.0015 * d / slope / (32.0 * g.params.y));
+}
+
+// Stratus coverage 0..1 at a position: an edge from `soft.x` to `soft.y` over the threshold, the
+// average coverage far away.
+float stratus_reach(vec3 world, float d, vec2 soft) {
+    float thr = g.stratus.x;
+    vec2 f = stratus_field(world, d);
+    float local = smoothstep(thr + soft.x - f.y, thr + soft.y + f.y, f.x);
+    return mix(local, g.noise.w, smoothstep(25000.0, 70000.0, d));
 }
 
 float stratus_cover(vec3 world) {
     if (g.clouds.z == 0.0) { return 0.0; }
-    float thr = g.stratus.x;
-    float local_ = smoothstep(thr, thr + 0.035, stratus_field(world));
     float d = length(world - eye_pos());
-    return mix(local_, g.noise.w, smoothstep(25000.0, 70000.0, d));
+    return stratus_reach(world, d, vec2(0.0, 0.035));
 }
 
 float cloud_noise(vec3 world, float dist) {
@@ -765,40 +794,53 @@ vec3 cloud_color(float noise, vec3 n, float dist, bool modern) {
 }
 
 // --- The stratus sheet up close (modern) -----------------------------------------------------
-// Billows of the sheet: domes round scattered points (cellular noise), smaller ones on them.
+// Its top is a relief the eye's ray is followed into, its underside a sheet more or less thick;
+// both from patterns made beforehand (`cloud_sheets`), a pair of them for each genus.
 
-// Size of the largest billows (metres; NOISE_PERIOD is a multiple of it), and their height as a
-// share of their size.
-const float BILLOW_CELL = 2560.0;
-const float BILLOW_TALL = 0.3;
+const float DECK_STRATOCUMULUS = 0.0;
+const float DECK_STRATUS = 1.0;
+const float DECK_ALTOCUMULUS = 2.0;
+const float DECK_ALTOSTRATUS = 3.0;
+
 // Clear air above the clouds (metres of haze distance, as bevy_fast_clouds has it).
 const float CLEAR_HAZE = 80000.0;
+// How wide a pixel of the picture is (radians): what is finer in a pattern is averaged.
+const float SHEET_PIXEL = 0.001;
+// The patterns are turned the wind's way by whole numbers (2, 1): this many times too large.
+const float WAY = 2.236;
+
+// `v` along the wind (x) and across it, WAY times too long.
+vec2 along_way(vec2 v, vec2 way) {
+    return vec2(way.x * v.x + way.y * v.y, way.x * v.y - way.y * v.x);
+}
+
+// Where a sheet is seen, on its pattern: the place (metres, `along_way`) and how far a pixel
+// reaches there across the view and along it.
+struct SheetSpot {
+    vec2 p;
+    vec2 across;
+    vec2 along;
+};
+
+SheetSpot sheet_spot(vec2 at, vec2 dir, float d, float slope, vec2 way) {
+    vec2 to = along_way(dir / max(length(dir), 1e-4), way) * SHEET_PIXEL * d;
+    return SheetSpot(along_way(at, way), vec2(-to.y, to.x), to / max(slope, 0.004));
+}
+
+// A layer of the patterns, `tile` metres (`along_way`) wide.
+vec4 sheet_layer(int layer, SheetSpot s, float tile, vec2 begin) {
+    return textureGrad(u_cloud_sheets, vec3(s.p / tile + begin, float(layer)), s.across / tile, s.along / tile);
+}
+
+// The same a quarter turned: with the first one here and there in its place no repetition shows.
+vec4 sheet_layer_turned(int layer, SheetSpot s, float tile, vec2 begin) {
+    SheetSpot q = SheetSpot(vec2(-s.p.y, s.p.x), vec2(-s.across.y, s.across.x), vec2(-s.along.y, s.along.x));
+    return sheet_layer(layer, q, tile, begin.yx + 0.37);
+}
 
 // Lattice cell i in a noise repeating every `period` cells (% is undefined below 0).
 ivec2 wrap_cell(ivec2 i, int period) {
     return i - period * ivec2(floor(vec2(i) / float(period)));
-}
-
-// The dome over p: height 0..1 (x) and slope (yz), blended softly where two meet.
-vec3 dome(vec2 p, int period, uint seed) {
-    vec2 fl = floor(p);
-    ivec2 i = ivec2(fl);
-    vec2 f = p - fl;
-    vec3 sum = vec3(0.0);
-    float weight = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            ivec2 o = ivec2(x, y);
-            ivec2 c = wrap_cell(i + o, period);
-            uint h = noise_hash(ivec3(c, int(seed)));
-            vec2 d = f - vec2(o) - vec2(float(h & 0xFFFFu), float(h >> 16u)) / 65535.0;
-            float w = exp(-9.0 * dot(d, d));
-            sum += w * vec3(dot(d, d), d);
-            weight += w;
-        }
-    }
-    sum /= max(weight, 1e-6);
-    return vec3(1.0 - min(sum.x, 1.0), -2.0 * sum.yz);
 }
 
 // Smooth noise 0..1 over `cell` metres, repeating with the floating origin (NOISE_PERIOD).
@@ -814,55 +856,284 @@ float swell_noise(vec2 p, float cell, uint seed) {
         mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
 }
 
-// Height of the billows at p, 0..1 (x), and the slope of their surface (yz). Billows finer than
-// a few pixels at `dist` metres are left out.
-vec3 billows(vec2 p, float dist, uint octaves) {
-    vec3 sum = vec3(0.0);
-    float amp = 0.5;
-    float cell = BILLOW_CELL;
-    // The smaller billows are pushed about by the larger ones: no even paving.
-    vec2 q = p + 700.0 * vec2(swell_noise(p, 1280.0, 92u), swell_noise(p, 1280.0, 93u));
-    for (uint o = 0u; o < octaves; o++) {
-        float fade = 1.0 - smoothstep(cell * 14.0, cell * 40.0, dist);
-        // Average height of what is left out.
-        sum.x += amp * (1.0 - fade) * 0.75;
-        if (fade > 0.02) {
-            vec3 n = dome(q / cell, int(NOISE_PERIOD / cell), 31u + o);
-            sum += amp * fade * vec3(n.x, n.yz * BILLOW_CELL / cell);
-        }
-        amp *= 0.5;
-        cell *= 0.5;
+// The height of the sheet's top at a spot, 0..1 of its relief; `turned`: the share of the turned
+// pattern there.
+float deck_height(SheetSpot s, float turned) {
+    float genus = g.deck_look.x;
+    vec2 begin = g.deck_grain.zw;
+    if (genus == DECK_STRATOCUMULUS || genus == DECK_ALTOCUMULUS) {
+        bool small = genus == DECK_ALTOCUMULUS;
+        float tile = (small ? 27306.667 : 40960.0);
+        vec2 h = vec2(0.0);
+        if (turned < 1.0) { h += (1.0 - turned) * sheet_layer(0, s, tile, begin).ra; }
+        if (turned > 0.0) { h += turned * sheet_layer_turned(0, s, tile, begin).ra; }
+        if (small) { return h.y; }
+        // Smaller heads on the heads.
+        return h.x + 0.16 * (sheet_layer(0, s, 5851.4286, begin.yx).r - 0.55);
     }
-    return vec3(sum.x / 0.94, sum.yz * BILLOW_TALL);
+    float backs = sheet_layer(0, s, 81920.0, begin).g;
+    if (genus == DECK_STRATUS) { return backs; }
+    float fibres = sheet_layer(1, s, 81920.0, begin).b;
+    return mix(fibres, backs, (genus == DECK_ALTOSTRATUS ? 0.6 : 0.92));
 }
 
-// The sheet's colour at `world`, `dist` metres off: its top (n up) lit by the sun as billows,
-// its underside mottled by how thick it is.
-vec3 deck_color(vec3 world, vec3 n, float dist) {
+// How much there is of the sheet where its field gives `reach` and its pattern `h`: towards its
+// edge only the highest heads are left, and an altocumulus' are apart all over.
+float deck_there(float reach, float h) {
+    float genus = g.deck_look.x;
+    if (genus == DECK_ALTOCUMULUS) { return smoothstep(0.12, 0.42, h + 0.55 * (reach - 1.0)) * step(0.001, reach); }
+    if (genus == DECK_STRATOCUMULUS) { return smoothstep(0.02, 0.3, 1.9 * reach - 1.1 * (1.0 - h)); }
+    return smoothstep(0.05, 0.85, reach + 0.3 * (h - 0.5) * (1.0 - reach));
+}
+
+// The edge of the coverage field (`stratus_reach`), wide enough for the pattern to break it up.
+vec2 deck_soft() {
+    return (g.deck_look.x == DECK_STRATOCUMULUS ? vec2(-0.09, 0.13) : vec2(0.0, 0.09));
+}
+
+vec3 sun_colour(float h);
+
+// The direction to the sun in the sky.
+vec3 sky_sun_dir() {
+    return g.sky_sun.w > 0.0 ? normalize(g.sky_sun.xyz) : g.sun.xyz;
+}
+
+// How far the deck's planes reach round the eye (weather.rs `DECK_HALF`, metres).
+const float DECK_HALF = 280000.0;
+
+// Steps the ray takes through the relief, and between the last two of them.
+const int DECK_MARCH = 14;
+const int DECK_CLOSER = 4;
+
+// Where the eye's ray `nd` meets the sheet under the plane of its top, going in at `world`.
+struct DeckHit {
+    SheetSpot s;
+    // The height there, how much there is of the sheet, the share of the turned pattern.
+    float h;
+    float there;
+    float turned;
+};
+
+DeckHit deck_march(vec3 world, vec3 nd, float dist) {
+    float slope = max(abs(nd.y), 0.004);
+    vec2 way = g.deck_grain.xy;
+    // The way through the relief; far off the sheet is a flat picture again.
+    float near = 1.0 - smoothstep(60000.0, 110000.0, dist);
+    float depth = min(g.deck_look.y / slope, 9000.0) * near;
+    vec2 soft = deck_soft();
+    float reach_in = stratus_reach(world, dist, soft);
+    float reach_out = (depth > 100.0 ? stratus_reach(world + nd * depth, dist + depth, soft) : reach_in);
     vec2 at = world.xz + g.noise.xy;
-    float thick = smoothstep(0.0, 0.16, stratus_field(world) - g.stratus.x);
-    // Whole regions stand higher or lower.
-    float swell = 0.6 * swell_noise(at, 10240.0, 91u) + 0.4 * swell_noise(at, 4096.0, 94u);
-    if (n.y < 0.0) {
-        // Light comes through where it is thin; the billows hang down.
-        vec3 b = billows(at * 2.0, 2.0 * dist, 3u);
-        float shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
-        return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
+    DeckHit hit;
+    hit.s = sheet_spot(at, nd.xz, dist, slope, way);
+    hit.there = 0.0;
+    if (max(reach_in, reach_out) <= 0.0) { return hit; }
+    hit.turned = smoothstep(0.42, 0.58, swell_noise(at, 10240.0, 91u));
+    vec2 stride = along_way(nd.xz * depth, way);
+    vec2 start = hit.s.p;
+    // Step by step to the first one inside the sheet, then closer and closer between it and the
+    // one before.
+    float before = 0.0;
+    float inside = 2.0;
+    int closer = 0;
+    float t = 0.0;
+    hit.h = deck_height(hit.s, hit.turned);
+    hit.there = deck_there(reach_in, hit.h);
+    if (near <= 0.0) { return hit; }
+    for (int i = 0; i < DECK_MARCH + DECK_CLOSER; i++) {
+        if (hit.h * hit.there <= 1.0 - t) {
+            before = t;
+            if (inside > 1.0) {
+                if (t >= 1.0) { hit.there = 0.0; break; }
+                t = min(t + 1.0 / float(DECK_MARCH), 1.0);
+            } else {
+                t = 0.5 * (before + inside);
+            }
+        } else {
+            if (t <= 0.0) { break; }
+            inside = t;
+            closer += 1;
+            if (closer > DECK_CLOSER) { break; }
+            t = 0.5 * (before + inside);
+        }
+        hit.s.p = start + stride * t;
+        hit.h = deck_height(hit.s, hit.turned);
+        hit.there = deck_there(mix(reach_in, reach_out, t), hit.h);
     }
-    vec3 b = billows(at, dist, 4u);
+    return hit;
+}
+
+// The sunlit side of the sheet where the ray met it.
+vec3 deck_lit(DeckHit hit, vec2 at, float dist) {
+    float relief = g.deck_look.y;
+    vec2 way = g.deck_grain.xy;
+    float h = hit.h;
+    // The slope of the surface, and how deep it lies among what is round it.
+    float e = max(80.0, 1.5 * SHEET_PIXEL * dist);
+    SheetSpot s = hit.s;
+    s.p = hit.s.p + along_way(vec2(e, 0.0), way);
+    float hx = deck_height(s, hit.turned);
+    s.p = hit.s.p + along_way(vec2(0.0, e), way);
+    float hz = deck_height(s, hit.turned);
+    s.p = hit.s.p;
+    vec2 wide = vec2(max(length(s.across), 1800.0), max(length(s.along), 1800.0));
+    s.across = normalize(s.across + 1e-6) * wide.x;
+    s.along = normalize(s.along + 1e-6) * wide.y;
+    float round_it = deck_height(s, hit.turned);
+    vec3 up = normalize(vec3((h - hx) * relief / e, 1.0, (h - hz) * relief / e));
     vec3 sun = g.sun.xyz;
-    vec3 up = normalize(vec3(-b.y, 1.0, -b.z));
     // The slopes to the sun bright, those away from it in soft shade (cloud lets light through),
-    // the creases between the billows darkest.
+    // the hollows darkest.
     float facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
-    float crease = 1.0 - smoothstep(0.3, 0.72, b.x);
-    float deep = clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0);
+    float hollow = clamp(1.6 * (round_it - h) + 1.1 * (0.5 - h), 0.0, 1.0);
+    // Whole regions stand higher or lower.
+    float swell = 0.6 * swell_noise(at, 10240.0, 92u) + 0.4 * swell_noise(at, 4096.0, 94u);
+    float deep = clamp(1.0 - facing + 0.75 * hollow + 0.35 * (0.5 - swell), 0.0, 1.0);
     // Air is clear above the clouds.
     float hazed = dist * g.weather.z / max(g.weather.z, CLEAR_HAZE);
     vec3 c = cloud_ramp(9.0 * deep, hazed, true);
-    // Lit billows are brighter than the ramp's lightest grey, shaded ones take the sky's blue.
-    vec3 tint = mix(vec3(1.45), vec3(0.84, 0.97, 1.14), smoothstep(0.05, 0.6, deep));
+    // Lit heads are brighter than the ramp's lightest grey, shaded ones take the sky's blue.
+    vec3 tint = mix(vec3(1.45), vec3(0.9, 0.98, 1.09), smoothstep(0.05, 0.6, deep));
     return min(c * mix(vec3(1.0), tint, exp(-dist / CLEAR_HAZE)), vec3(1.0));
+}
+
+// Steps the ray takes along the sides of the sheet.
+const int SIDE_STEPS = 16;
+
+// How dense the cloud is `t` of the way up the side of a sheet, over 0 inside it: heads in three
+// dimensions, two patterns leaning opposite ways with the height.
+float side_density(SheetSpot s, float t, float reach) {
+    float lean = WAY * g.deck_look.y * t;
+    SheetSpot a = s;
+    a.p += lean * vec2(1.1, 0.5);
+    SheetSpot b = s;
+    b.p = vec2(s.p.y, -s.p.x) + lean * vec2(0.6, -1.0);
+    vec2 begin = g.deck_grain.zw;
+    float heads = 0.5 * (sheet_layer(0, a, 20480.0, begin).r + sheet_layer(0, b, 13653.333, begin).r);
+    return 1.5 * reach - 0.75 + 1.6 * (heads - 0.5) - 0.8 * t * t;
+}
+
+// The sides of the sheet seen from below through its gaps, where the eye's ray goes in at `world`:
+// their colour (times the cover) and how much they cover.
+vec4 deck_side(vec3 world, vec3 nd, float dist) {
+    float slope = max(abs(nd.y), 0.004);
+    float near = 1.0 - smoothstep(30000.0, 60000.0, dist);
+    float depth = min(g.deck_look.y / slope, 6000.0);
+    if (near <= 0.0) { return vec4(0.0); }
+    vec2 way = g.deck_grain.xy;
+    vec2 soft = deck_soft();
+    float pace = depth / float(SIDE_STEPS);
+    SheetSpot s = sheet_spot(world.xz + g.noise.xy, nd.xz, dist, slope, way);
+    // What is finer than a step would show as slices.
+    float wide = max(WAY * max(pace, SHEET_PIXEL * dist), 60.0);
+    s.across = vec2(0.0, 0.45 * wide);
+    s.along = vec2(0.45 * wide, 0.0);
+    vec2 start = s.p;
+    vec2 stride = along_way(nd.xz * pace, way);
+    vec3 sun = g.sun.xyz;
+    vec2 to_sun = along_way(sun.xz * 130.0, way);
+    float reach_near = stratus_reach(world, dist, soft);
+    float reach_far = reach_near;
+    vec4 sum = vec4(0.0);
+    for (int i = 1; i <= SIDE_STEPS; i++) {
+        float t = float(i) / float(SIDE_STEPS);
+        int part = (i - 1) % 4;
+        if (part == 0) {
+            reach_near = reach_far;
+            float far = float(i + 3) * pace;
+            reach_far = stratus_reach(world + nd * far, dist + far, soft);
+        }
+        if (max(reach_near, reach_far) <= 0.0) { continue; }
+        float reach = mix(reach_near, reach_far, float(part + 1) / 4.0);
+        s.p = start + stride * float(i);
+        float d = side_density(s, t, reach);
+        if (d <= 0.0) { continue; }
+        // Bright where there is less of it to the sun.
+        SheetSpot lit = s;
+        lit.p += to_sun;
+        float shut = side_density(lit, t + sun.y * 130.0 / g.deck_look.y, reach) - d;
+        float deep = clamp(0.36 + 2.4 * shut + 0.5 * (0.5 - t), 0.0, 1.0);
+        float a = (1.0 - exp(-0.09 * d * pace)) * (1.0 - sum.a);
+        vec3 tint = mix(vec3(1.45), vec3(0.9, 0.98, 1.09), smoothstep(0.05, 0.6, deep));
+        vec3 c = cloud_ramp(9.0 * deep, dist, true) * mix(vec3(1.0), tint, exp(-dist / CLEAR_HAZE));
+        sum += a * vec4(min(c, vec3(1.0)), 1.0);
+        if (sum.a > 0.97) { break; }
+    }
+    return sum * near;
+}
+
+// How much the sheet hides where the ray met it: only its thinnest edge is seen through.
+float deck_opaque(float there) {
+    return smoothstep(0.0, 0.35, there);
+}
+
+vec4 deck_top(vec3 world, vec3 nd, float dist) {
+    DeckHit hit = deck_march(world, nd, dist);
+    if (hit.there <= 0.0) { return vec4(0.0); }
+    return vec4(deck_lit(hit, world.xz + g.noise.xy, dist), deck_opaque(hit.there));
+}
+
+// The sheet from below: light where it is thin, grey where it is thick, the sun showing through a
+// thin one as through ground glass.
+vec4 deck_under(vec3 world, vec3 nd, float dist) {
+    float genus = g.deck_look.x;
+    vec4 look = g.deck_look;
+    vec2 begin = g.deck_grain.zw;
+    vec2 at = world.xz + g.noise.xy;
+    float reach = stratus_reach(world, dist, deck_soft());
+    SheetSpot s = sheet_spot(at, nd.xz, dist, abs(nd.y), g.deck_grain.xy);
+    float turned = smoothstep(0.42, 0.58, swell_noise(at, 10240.0, 91u));
+    float swell = 0.6 * swell_noise(at, 10240.0, 92u) + 0.4 * swell_noise(at, 4096.0, 94u);
+    float thick;
+    float cover;
+    if (genus == DECK_ALTOCUMULUS) {
+        // Bright grains, grey only in the thick of a bank.
+        float h = deck_height(s, turned);
+        cover = smoothstep(0.08, 0.62, h + 0.55 * (reach - 1.0)) * step(0.001, reach);
+        // Their sides to the sun are the brightest.
+        SheetSpot there = s;
+        there.p += along_way(normalize(g.sun.xz + 1e-4) * 90.0, g.deck_grain.xy);
+        float away = deck_height(there, turned) - h;
+        thick = 0.35 + 0.6 * away + 0.3 * (0.6 - h) + 0.7 * max(swell - 0.45, 0.0) * reach;
+    } else if (genus == DECK_STRATOCUMULUS) {
+        // Pebbles and rolls: grey in their middle, light between them.
+        float pebbles = 0.2 * sheet_layer(0, s, 3413.3333, begin).b + 0.55 * mix(sheet_layer(0, s, 13653.333, begin).b, sheet_layer_turned(0, s, 13653.333, begin).b, turned)
+            + 0.25 * sheet_layer(0, s, 40960.0, begin).b;
+        float ragged = 0.7 * (sheet_layer(0, s, 5851.4286, begin.yx).r - 0.5);
+        float there = deck_there(reach, deck_height(s, turned) + ragged);
+        cover = deck_opaque(there);
+        thick = there * (0.12 + 0.88 * smoothstep(0.1, 0.9, pebbles)) * smoothstep(0.1, 1.0, reach) + 0.35 * (swell - 0.5);
+    } else if (genus == DECK_ALTOSTRATUS) {
+        float fibres = sheet_layer(1, s, 40960.0, begin).b;
+        cover = smoothstep(0.0, 0.8, reach + 0.3 * (fibres - 0.5) * (1.0 - reach));
+        thick = 0.45 + 0.16 * (fibres - 0.5) + 0.3 * (swell - 0.5);
+    } else {
+        // Wide and soft, no grain.
+        float backs = 0.6 * sheet_layer(0, s, 13653.333, begin).g + 0.4 * sheet_layer(0, s, 40960.0, begin.yx).g;
+        cover = smoothstep(0.0, 0.8, reach + 0.4 * (backs - 0.5) * (1.0 - reach));
+        thick = 0.5 + 0.4 * (backs - 0.5) + 0.3 * (swell - 0.5);
+    }
+    thick = clamp(thick, 0.0, 1.0);
+    float shade = 2.0 + look.w + 7.0 * thick;
+    vec3 sun = sky_sun_dir();
+    float c = max(dot(nd, sun), 0.0);
+    float through = look.z * (1.0 - 0.45 * thick) * smoothstep(-0.05, 0.1, sun.y);
+    shade -= 5.0 * through * pow(c, 5.0);
+    float glow = through * (0.25 * pow(c, 24.0) + 0.5 * pow(c, 300.0));
+    // Where the light comes through it is brighter than the ramp's lightest grey, the thick parts
+    // are a cold grey.
+    float light = 1.0 - smoothstep(0.0, 6.0, shade);
+    vec3 tint = mix(vec3(0.93, 0.98, 1.05), vec3(1.32), light);
+    float near = exp(-dist / CLEAR_HAZE);
+    vec3 c_under = cloud_ramp(clamp(shade, 0.0, 14.0), dist, true) * mix(vec3(1.0), tint, near) + glow * sun_colour(sun.y);
+    // Through its gaps the sides of what stands beyond them show.
+    if (cover < 0.98 && genus == DECK_STRATOCUMULUS) {
+        vec4 side = deck_side(world, nd, dist);
+        float both = cover + side.a * (1.0 - cover);
+        c_under = (cover * min(c_under, vec3(1.0)) + (1.0 - cover) * side.rgb) / max(both, 1e-3);
+        cover = both;
+    }
+    return vec4(min(c_under, vec3(1.0)), cover);
 }
 
 // --- Polygon clouds (palette.wgsl) --------------------------------------------------------------
@@ -904,15 +1175,14 @@ vec4 deck_facet(vec3 world) {
     return vec4(v.x + dx.x * to.x + dy.x * to.y, slope, fract(way * 7.0 + 0.37 * r.x + 0.21 * r.y));
 }
 
-// The sheet's coverage as drawn: hard edged polygons, or `stratus_cover`.
-float deck_cover(vec3 world) {
-    if (!polygon_clouds() || g.clouds.z == 0.0) { return stratus_cover(world); }
+// The sheet's coverage in hard edged polygons.
+float facet_cover(vec3 world) {
     float d = length(world - eye_pos());
     // An edge about a pixel wide.
     float edge = 2e-4 + 1.5e-7 * d;
     float thr = g.stratus.x;
-    float local_ = smoothstep(thr, thr + edge, deck_facet(world).x);
-    return mix(local_, g.noise.w, smoothstep(25000.0, 70000.0, d));
+    float local = smoothstep(thr, thr + edge, deck_facet(world).x);
+    return mix(local, g.noise.w, smoothstep(25000.0, 70000.0, d));
 }
 
 // A flat face with normal n, `darker` ramp steps down.
@@ -920,7 +1190,7 @@ vec3 facet_color(vec3 n, float darker, float dist, bool modern) {
     float shade_ = (1.0 - n.y) * 4.0 + 4.0 - 5.0 * max(dot(n, g.sun.xyz), 0.0) + darker;
     vec3 c = cloud_ramp(shade_, dist, modern);
     if (!modern) { return c; }
-    // Sunlit faces brighter than the ramp's lightest grey (as `deck_color`).
+    // Sunlit faces brighter than the ramp's lightest grey (as `deck_top`).
     vec3 tint = mix(vec3(1.45), vec3(0.9, 0.98, 1.08), smoothstep(0.0, 6.0, shade_));
     return min(c * mix(vec3(1.0), tint, exp(-dist / CLEAR_HAZE)), vec3(1.0));
 }
@@ -946,6 +1216,23 @@ vec3 deck_facet_color(vec3 world, vec3 n, float dist, bool modern) {
     // Air is clear above the clouds.
     float hazed = dist * g.weather.z / max(g.weather.z, CLEAR_HAZE);
     return facet_color(up, 0.0, hazed, modern);
+}
+
+// The sheet as drawn where the eye's ray meets the plane of its top (n up) or of its base, `dist`
+// metres off: its colour and how much it covers.
+vec4 deck_sheet(vec3 world, vec3 n, float dist, bool modern) {
+    if (g.clouds.z == 0.0) { return vec4(0.0); }
+    if (polygon_clouds()) {
+        float cover = facet_cover(world);
+        if (cover <= 0.0) { return vec4(0.0); }
+        return vec4(deck_facet_color(world, n, dist, modern), cover);
+    }
+    if (!modern) {
+        return vec4(cloud_color(cloud_noise(world, dist), n, dist, false), stratus_cover(world));
+    }
+    vec3 nd = (world - eye_pos()) / max(dist, 1.0);
+    if (n.y < 0.0) { return deck_under(world, nd, dist); }
+    return deck_top(world, nd, dist);
 }
 
 const float SUN_RADIUS = 0.014;
@@ -1172,31 +1459,18 @@ float night_dark() {
     return g.sky_night.x;
 }
 
-// --- Cirrus (palette.wgsl) ----------------------------------------------------------------------
-// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): soft streaks combed
-// by the wind and patches of small ripples, in banks with clear sky between them.
-
-// The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
+// --- Cirrus ------------------------------------------------------------------------------------
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`), in banks with clear sky
+// between them: filaments combed out of tufts, with hooks round the banks (cirrus), fine grains
+// and ripples (cirrocumulus), or an even veil with a halo round the sun (cirrostratus): see
+// `Globals.high`. The patterns are `cloud_sheets`; their tiles divide the period of
+// `Globals.cirrus` (weather.rs `CIRRUS_PERIOD`).
 const float CIRRUS_PERIOD = 655360.0;
 // The sheet at its thickest hides this much of what is behind it.
-const float CIRRUS_ALPHA = 0.62;
+const float CIRRUS_ALPHA = 0.85;
 
-// Smooth noise 0..1 on a lattice of `cell` metres (it divides CIRRUS_PERIOD), its average where
-// `foot`, a pixel's size there, takes in whole cells.
-float cirrus_noise(vec2 p, vec2 cell, vec2 foot, uint seed) {
-    float k = 1.0 - smoothstep(0.3, 0.9, max(foot.x / cell.x, foot.y / cell.y));
-    if (k <= 0.0) { return 0.5; }
-    vec2 q = p / cell;
-    vec2 fl = floor(q);
-    vec2 t = q - fl;
-    vec2 u = t * t * (3.0 - 2.0 * t);
-    ivec2 n = ivec2(CIRRUS_PERIOD / cell);
-    ivec2 a = ((ivec2(fl) % n) + n) % n;
-    ivec2 b = (a + 1) % n;
-    float v = mix(mix(value_hash(a.x, a.y, seed), value_hash(b.x, a.y, seed), u.x),
-        mix(value_hash(a.x, b.y, seed), value_hash(b.x, b.y, seed), u.x), u.y);
-    return mix(0.5, v, k);
-}
+// The halo of ice crystals: a ring 22 degrees from the sun.
+const float HALO = 0.384;
 
 // How much of the sky the cirrus covers where a ray from the eye along `nd` meets the sheet
 // after `d` metres, at `hit`: 0..1.
@@ -1205,37 +1479,45 @@ float cirrus_cover(vec3 hit, vec3 nd, float d) {
     float slope = abs(nd.y);
     float edge = smoothstep(0.015, 0.11, slope) * smoothstep(300.0, 4000.0, d);
     if (edge <= 0.0) { return 0.0; }
-    vec2 at = hit.xz + g.cirrus.zw;
-    // Along the wind and across it (whole multiples of x and z keep the pattern's period; both
-    // are 2.24 times too long).
-    vec2 p = vec2(2.0 * at.x + at.y, 2.0 * at.y - at.x);
-    vec2 foot = vec2(0.0035 * d / slope);
-    float swing = cirrus_noise(p, vec2(163840.0), foot, 201u) - 0.5;
-    float curl = cirrus_noise(p, vec2(40960.0), foot, 202u) - 0.5;
-    p.y += 50000.0 * swing + 9000.0 * curl;
+    SheetSpot s = sheet_spot(hit.xz + g.cirrus.zw, nd.xz, d, slope, g.high.zw);
     // The banks.
-    float bank = 0.6 * cirrus_noise(p, vec2(163840.0, 81920.0), foot, 203u)
-        + 0.4 * cirrus_noise(p, vec2(81920.0, 20480.0), foot, 204u);
-    float want = 0.78 - 0.55 * g.cirrus.x;
-    float there = smoothstep(want - 0.22, want + 0.3, bank);
-    if (there <= 0.0) { return 0.0; }
-    // The streaks: broad and soft, finer ones look like wood grain.
-    float f = 0.6 * cirrus_noise(p, vec2(40960.0, 10240.0), foot, 205u)
-        + 0.4 * cirrus_noise(p + vec2(0.0, 4000.0 * curl), vec2(20480.0, 4096.0), foot, 206u);
-    float streaks = smoothstep(0.1, 1.0, f + 0.3 * (there - 0.5));
-    // The ripples, faint but for some patches.
-    vec2 q = vec2(p.x + p.y, p.y - p.x);
-    float ripple = 0.55 * cirrus_noise(q, vec2(4096.0, 2560.0), foot, 207u)
-        + 0.45 * cirrus_noise(q + vec2(3000.0 * curl, 0.0), vec2(2048.0, 1280.0), foot, 208u);
-    float rippled = 0.15 + 0.85 * smoothstep(-0.02, 0.3, curl);
-    float grain = 1.0 + 0.75 * rippled * (1.3 * ripple - 0.8);
-    return min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge;
+    float banks = 0.65 * sheet_layer(1, s, CIRRUS_PERIOD / 2.0, vec2(0.0)).a
+        + 0.35 * sheet_layer_turned(1, s, CIRRUS_PERIOD / 5.0, vec2(0.0)).a;
+    float veil = g.high.y;
+    float grains = g.high.x;
+    float want = 1.0 - g.cirrus.x;
+    float there = smoothstep(want - 0.3, want + 0.3, banks);
+    float thick;
+    if (veil > 0.5) {
+        there = mix(there, 1.0, 0.6);
+        float fibres = sheet_layer(1, s, CIRRUS_PERIOD / 4.0, vec2(0.0)).b;
+        // The halo, on the inside sharper than on the outside.
+        vec3 sun = sky_sun_dir();
+        float away = acos(clamp(dot(nd, sun), -1.0, 1.0)) - HALO;
+        float off_ring = away / (away < 0.0 ? 0.014 : 0.045);
+        float ring = exp(-off_ring * off_ring) * smoothstep(-0.05, 0.1, sun.y);
+        thick = there * (0.38 + 0.25 * fibres + 0.3 * ring);
+    } else if (grains > 0.5) {
+        float tile = CIRRUS_PERIOD / 44.0;
+        float turned = smoothstep(0.45, 0.55, sheet_layer(1, s, CIRRUS_PERIOD / 16.0, vec2(0.3)).a);
+        float grain = mix(sheet_layer(0, s, tile, vec2(0.0)).a, sheet_layer_turned(0, s, tile, vec2(0.0)).a, turned);
+        // A thin veil between the grains; at the edge of a bank only the grains are left.
+        thick = there * (0.12 + 0.2 * there) + smoothstep(0.0, 0.5, there) * grain * (0.35 + 0.35 * there);
+    } else {
+        float long_ = sheet_layer(1, s, CIRRUS_PERIOD / 6.0, vec2(0.0)).r;
+        float fine = sheet_layer(1, s, CIRRUS_PERIOD / 17.0, vec2(0.4)).r;
+        float hooks = sheet_layer(1, s, CIRRUS_PERIOD / 7.0, vec2(0.2)).g;
+        float combed = there * (1.25 * long_ * (0.7 + 0.6 * fine));
+        float single = 0.8 * hooks * smoothstep(want - 0.65, want - 0.25, banks);
+        thick = 1.0 - (1.0 - min(combed, 1.0)) * (1.0 - single);
+    }
+    return min(thick, 1.0) * edge;
 }
 
 // The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
 // colours at dusk, dark at night.
 vec3 cirrus_colour(vec3 nd) {
-    vec3 sun = g.sky_sun.w > 0.0 ? normalize(g.sky_sun.xyz) : g.sun.xyz;
+    vec3 sun = sky_sun_dir();
     float h = sun.y;
     float low = (1.0 - smoothstep(0.02, 0.3, h)) * smoothstep(-0.14, -0.03, h);
     float through = pow(max(dot(nd, sun), 0.0), 8.0) * smoothstep(-0.05, 0.1, h);
@@ -2145,7 +2427,8 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         return vec4(flash(whiteout(storm_haze(c, dir / d, d), d), v_world), 1.0);
     }
     // Stratus sheet: only where the layer's coverage field says so.
-    float cover = deck_cover(v_world);
+    vec4 sheet = deck_sheet(v_world, n, d, modern);
+    float cover = sheet.w;
     if (modern) {
         // Drawn in two halves: solid before the clouds, thin over them (palette.wgsl).
         if (cover <= 0.0) { discard; }
@@ -2159,9 +2442,7 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         if (cover < bayer4(uvec2(gl_FragCoord.xy))) { discard; }
         cover = 1.0;
     }
-    vec3 c = polygon_clouds() ? deck_facet_color(v_world, n, d, modern)
-        : modern ? deck_color(v_world, n, d) : cloud_color(cloud_noise(v_world, d), n, d, false);
-    c *= 1.0 - night_dark();
+    vec3 c = sheet.rgb * (1.0 - night_dark());
     return vec4(flash(whiteout(storm_haze(c, dir / d, d), d), v_world), cover);
 #elif defined(BACKGROUND)
     if ((uint(g.light_info.w) & 2u) != 0u) {
@@ -2209,7 +2490,8 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
         bg = mix(bg, max(bg, cirrus_colour(nd)), a);
     }
     // Stratus beyond its planes: its underside over the sky below it, its top over the
-    // ground above it.
+    // ground above it (how much of that it hides, and how far off).
+    vec2 hidden = vec2(0.0);
     if (STRATUS && g.clouds.z != 0.0) {
         float eye_y = eye.y;
         vec3 nd = normalize(dir);
@@ -2221,14 +2503,13 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
             dd = (eye_y - g.clouds.y) / -nd.y;
             n = vec3(0.0, 1.0, 0.0);
         } else if (eye_y > g.clouds.x && eye_y < g.clouds.y) {
-            bg = mix(bg, pal(CLOUD_RAMP + 2u) * (1.0 - night_dark()), deck_cover(eye));
+            bg = mix(bg, pal(CLOUD_RAMP + 2u) * (1.0 - night_dark()), stratus_cover(eye));
         }
-        if (dd > 0.0) {
-            vec3 hit = eye + nd * dd;
-            vec3 c = polygon_clouds() ? deck_facet_color(hit, n, dd, modern)
-                : modern ? deck_color(hit, n, dd) : cloud_color(cloud_noise(hit, dd), n, dd, false);
-            c *= 1.0 - night_dark();
-            bg = mix(bg, c, deck_cover(hit));
+        // (Nearer than their edge the planes draw it.)
+        if (dd * max(abs(nd.x), abs(nd.z)) > DECK_HALF) {
+            vec4 sheet = deck_sheet(eye + nd * dd, n, dd, modern);
+            bg = mix(bg, sheet.rgb * (1.0 - night_dark()), sheet.w);
+            hidden = vec2(sheet.w * n.y, dd);
         }
     }
     // Lightning: the channel's light where the view ray meets cloud or ground, and the glow
@@ -2242,7 +2523,8 @@ vec4 shade_fragment(vec3 face, float sky_px, float foot, vec2 gdx, vec2 gdy) {
     float haze_d = nd.y < 0.0 ? max(altitude, 0.0) / -nd.y : 1e9;
     if (nd.y < 0.0) {
         vec3 ground = eye + nd * haze_d;
-        bg = ground_mist(bg * cloud_shadow(ground), ground, haze_d);
+        bg = mix(ground_mist(bg * cloud_shadow(ground), ground, haze_d), bg, max(hidden.x, 0.0));
+        haze_d = hidden.x > 0.5 ? hidden.y : haze_d;
     }
     bg = storm_haze(bg, nd, haze_d);
     bg = flash(whiteout(bg, 1e4), eye + nd * along) + BOLT_COLOR * sheet;

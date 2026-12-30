@@ -141,11 +141,13 @@ pub struct GpuVolume {
     pub radius: f32,
     pub box_max: Vec3,
     pub height: f32,
-    /// Slot, camera inside, storm, which way round (`library::turned`).
+    /// Slot, camera inside, 1 for a storm cell with its anvil and `Form::texture` times 2, which
+    /// way round (`library::turned`).
     pub misc: UVec4,
     /// Fill, darken, world units per unit of the stored distance, noise offset.
     pub fill: Vec4,
-    /// The clouds standing in its sun: centre and strength, half axes, for each.
+    /// The clouds standing in its sun: centre and strength, half axes, for each. With the half
+    /// axes how far the cloud's top leans over (x, then z), or `library::veer` for an anvil.
     pub shade: [Vec4; 2 * SHADERS],
 }
 
@@ -181,16 +183,6 @@ pub struct CloudFrame {
     pub resolution_scale: u32,
     /// `CloudShading::alpha`.
     pub alpha: f32,
-}
-
-impl CloudFrame {
-    /// Drops the storm cells, the rest staying in order.
-    pub(crate) fn leave_storms(&mut self) {
-        self.volumes.retain(|v| v.misc.z == 0);
-        let outside = self.volumes.iter().filter(|v| v.misc.y == 0).count() as u32;
-        let all = self.volumes.len() as u32;
-        self.batches = [UVec2::new(0, outside), UVec2::new(outside, all - outside)];
-    }
 }
 
 #[derive(Resource)]
@@ -312,22 +304,28 @@ pub(crate) fn upload_cloud_frame(
     let Some(cam_tf) = cameras.iter().next() else {
         return;
     };
-    let mut clouds: Vec<(Entity, &CloudVolume, Vec3)> = volumes
+    let mut used = [false; LIGHTS];
+    let mut clouds: Vec<(Entity, &CloudVolume, Vec3, usize, usize)> = volumes
         .iter()
         .filter(|(_, v, _, visible)| visible.get() && v.fill > 0.0)
-        .map(|(e, v, tf, _)| (e, v, tf.translation()))
+        .map(|(e, v, tf, _)| {
+            let (slot, turn) =
+                (library::pick(v.form, v.seed), library::turn(v.form, v.seed, v.lean));
+            used[turn * SLOTS + slot] = true;
+            (e, v, tf.translation(), slot, turn)
+        })
         .collect();
     if clouds.is_empty() {
         return;
     }
-    // The shapes and the noise are made on threads; until they are there nothing is drawn.
+    // The shapes, their light and the noise are made on threads; a cloud is drawn once its own
+    // are there.
     library::start();
     noise::start();
     let s = &shading;
     let sun = s.sun_dir.normalize_or(Vec3::Y);
-    let (light, ready) = relighter.update(sun);
-    frame.light = light.clone();
-    if !ready || !noise::ready() {
+    frame.light = relighter.update(sun, &used).clone();
+    if !noise::ready() {
         return;
     }
     let cam = cam_tf.translation();
@@ -358,15 +356,15 @@ pub(crate) fn upload_cloud_frame(
 
     // Which clouds stand in each other's sun (their places relative to each other are fixed).
     clouds.sort_by_key(|c| c.0);
-    let key = clouds.iter().map(|(e, v, _)| (*e, (v.fill * 16.0) as u32));
+    let key = clouds.iter().map(|(e, v, ..)| (*e, (v.fill * 16.0) as u32));
     if cache.sun.dot(sun) < 0.9999 || !key.clone().eq(cache.clouds.iter().copied()) {
         let all: Vec<Shading> = clouds
             .iter()
-            .map(|(_, v, base)| Shading {
+            .map(|(_, v, base, ..)| Shading {
                 base: *base,
                 radius: v.radius,
                 height: v.height,
-                storm: v.storm,
+                form: v.form,
                 fill: v.fill,
             })
             .collect();
@@ -376,11 +374,12 @@ pub(crate) fn upload_cloud_frame(
     let mut packed: Vec<(bool, f32, GpuVolume)> = clouds
         .iter()
         .zip(&cache.shaders)
-        .map(|((_, v, base), shade)| {
-            let (lo, hi) = library::slot_box(v.storm, v.radius, v.height, v.seed);
+        .filter(|((.., slot, turn), _)| {
+            frame.light.slots.get(turn * SLOTS + slot).is_some_and(Option::is_some)
+        })
+        .map(|((_, v, base, slot, turn), shade)| {
+            let (lo, hi) = library::slot_box(v.form, v.radius, v.height, v.seed, v.lean);
             let (box_min, box_max) = (*base + lo, *base + hi);
-            let aspect = v.height / v.radius.max(1.0);
-            let slot = library::pick(v.storm, aspect, v.seed);
             let interior = aabb_contains(box_min, box_max, cam);
             let mut gpu = GpuVolume {
                 box_min,
@@ -388,22 +387,26 @@ pub(crate) fn upload_cloud_frame(
                 box_max,
                 height: v.height,
                 misc: UVec4::new(
-                    slot as u32,
+                    *slot as u32,
                     interior as u32,
-                    v.storm as u32,
-                    library::turn(v.seed) as u32,
+                    v.form.has_anvil() as u32 | v.form.texture() << 1,
+                    *turn as u32,
                 ),
                 fill: Vec4::new(
                     v.fill.min(1.0),
                     v.darken,
-                    library::distance_scale(slot, v.radius, v.height, v.seed),
+                    library::distance_scale(v.form, v.radius, v.height, v.seed, v.lean),
                     (v.seed % 1024) as f32 / 1024.0,
                 ),
                 shade: [Vec4::ZERO; 2 * SHADERS],
             };
-            for (k, s) in shade.iter().enumerate() {
+            let lean = match v.form {
+                library::Form::Anvil => library::veer(v.seed, v.lean),
+                _ => v.lean,
+            };
+            for ((k, s), lean) in shade.iter().enumerate().zip(lean.to_array()) {
                 gpu.shade[2 * k] = (*base + s.centre).extend(s.strength);
-                gpu.shade[2 * k + 1] = s.radii.max(Vec3::ONE).extend(0.0);
+                gpu.shade[2 * k + 1] = s.radii.max(Vec3::ONE).extend(lean);
             }
             // Sorted by their middles: the boxes of neighbours overlap.
             let middle = *base + Vec3::Y * 0.4 * v.height;
@@ -895,9 +898,9 @@ fn prepare_cloud_textures(
             slot_size,
         );
     };
-    let mut fresh;
-    let (textures, uploads) = match textures {
-        Some(t) => (t.into_inner(), library::LIGHT_UPLOADS),
+    let mut fresh = None;
+    let textures = match textures {
+        Some(t) => t.into_inner(),
         None => {
             let (Some(shapes), Some(noise)) = (library::get(), noise::get()) else { return };
             let make = |label, size: Extent3d, mips: u32, format| {
@@ -944,36 +947,20 @@ fn prepare_cloud_textures(
                 );
             }
             let view = |t: &Texture| t.create_view(&TextureViewDescriptor::default());
-            fresh = CloudTextures {
+            fresh.insert(CloudTextures {
                 shape: view(&shape),
                 light_view: view(&light),
                 light,
                 noise: view(&texture),
                 lit: [0; LIGHTS],
-            };
-            (&mut fresh, LIGHTS)
+            })
         }
     };
-    let mut left = uploads;
-    for (slot, light) in frame.light.slots.iter().enumerate() {
-        if let Some((generation, texels)) = light
-            && left > 0
-            && textures.lit[slot] != *generation
-        {
-            write_slot(&textures.light, library::light_corner(slot), 1, texels);
-            textures.lit[slot] = *generation;
-            left -= 1;
-        }
+    for (slot, texels) in library::light_uploads(&frame.light, &mut textures.lit) {
+        write_slot(&textures.light, library::light_corner(slot), 1, texels);
     }
-    if uploads == LIGHTS {
-        let CloudTextures { shape, light, light_view, noise, lit } = textures;
-        commands.insert_resource(CloudTextures {
-            shape: shape.clone(),
-            light: light.clone(),
-            light_view: light_view.clone(),
-            noise: noise.clone(),
-            lit: *lit,
-        });
+    if let Some(fresh) = fresh {
+        commands.insert_resource(fresh);
     }
 }
 

@@ -68,7 +68,12 @@ Aircraft and rules
   --sun-moon                   without --continuous-time: sun by day, moon and stars by night
   --air-defence                low-level air defences
   --weather <sky>              random, clear, scattered, broken, overcast, storm
-                               (default: rolled from the seed)
+                               (default: rolled from the seed), or one kind of sky:
+                               blue, cirrus, veil (clear); fair, streets, trade, mackerel,
+                               waves, castellanus (scattered); towering, stratocumulus,
+                               altocumulus, open-cells (broken); low-stratus, deck,
+                               warm-front, rain (overcast); air-mass, squall-line,
+                               supercells, embedded (storm)
   --cloud-cover <percent>      coverage of the main cloud layer (default: rolled)
   --wind <strength>            random, calm, light, moderate, strong, gale (default: random)
 

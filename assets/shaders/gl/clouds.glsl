@@ -84,7 +84,8 @@ struct GpuVolume {
     uvec4 misc;
     // Fill, darken, world units per unit of the stored distance, noise offset.
     vec4 fill;
-    // The two clouds standing in its sun: centre (world) and strength, half axes.
+    // The two clouds standing in its sun: centre (world) and strength, half axes; with those how
+    // far the cloud's top leans over, x and z; for an anvil the cosine and sine of its veer.
     vec4 shade[4];
 };
 
@@ -234,10 +235,31 @@ vec2 ray_box(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
     return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
+const uint TEXTURE_SMOOTH = 1u;
+const uint TEXTURE_RAGGED = 2u;
+const uint TEXTURE_FIBROUS = 3u;
+const vec3 STREAK = vec3(0.2, 1.4, 1.0);
+
+// A point of an anvil from its box's middle, x along the wind (or one of the other axes).
+vec3 along_wind(GpuVolume vol, vec3 p) {
+    vec3 d = p - 0.5 * (vol.box_min + vol.box_max);
+    float c = vol.shade[1].w;
+    float s = vol.shade[3].w;
+    return vec3(c * d.x + s * d.z, d.y, c * d.z - s * d.x);
+}
+
 // Where a point of the box is in the atlas (the shape one of four ways round, library.rs
 // `turned`).
 vec3 atlas_uvw(GpuVolume vol, vec3 p) {
-    vec3 at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
+    vec3 lean = vec3(vol.shade[1].w, 0.0, vol.shade[3].w);
+    if ((vol.misc.z >> 1u) == TEXTURE_FIBROUS) {
+        p = 0.5 * (vol.box_min + vol.box_max) + along_wind(vol, p);
+        lean = vec3(0.0);
+    }
+    vec3 size = vol.box_max - vol.box_min - abs(lean);
+    vec3 foot = vol.box_min - min(lean, vec3(0.0));
+    float up = (p.y - foot.y) / size.y;
+    vec3 at = clamp((p - foot - lean * up) / size, vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
     vec3 q = (vol.misc.w & 1u) != 0u ? at.zyx : at;
     vec3 uvw = (vol.misc.w & 2u) != 0u ? vec3(1.0 - q.x, q.y, 1.0 - q.z) : q;
     float slot = float(vol.misc.x);
@@ -250,8 +272,14 @@ vec3 light_uvw(GpuVolume vol, vec3 uvw) {
     return vec3(uvw.xy, (uvw.z + float(vol.misc.w)) / TURNS);
 }
 
+// For a storm cell, a lens, a shred, an anvil, any other cloud.
+float by_texture(GpuVolume vol, float storm, float smooth_one, float ragged, float fibrous, float other) {
+    uint t = vol.misc.z >> 1u;
+    return t == TEXTURE_SMOOTH ? smooth_one : t == TEXTURE_RAGGED ? ragged : t == TEXTURE_FIBROUS ? fibrous : (vol.misc.z & 1u) != 0u ? storm : other;
+}
+
 float noise_tile(GpuVolume vol) {
-    return (vol.misc.z != 0u ? 1.7 : 1.0) * sqrt(vol.radius * 900.0);
+    return by_texture(vol, 1.7, 2.6, 0.8, 1.2, 1.0) * sqrt(vol.radius * 900.0);
 }
 
 // How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
@@ -259,7 +287,13 @@ float noise_tile(GpuVolume vol) {
 float erosion(GpuVolume vol, vec3 p, float level, float near) {
     // Billows in proportion to the cloud, from a few hundred metres down to a few dozen.
     float tile = noise_tile(vol);
-    vec4 n = textureLod(u_noise, (p - vol.box_min) / tile + vol.fill.w, level);
+    vec3 q = p - vol.box_min;
+    if ((vol.misc.z >> 1u) == TEXTURE_FIBROUS) {
+        // Streaks along the wind.
+        vec3 d = along_wind(vol, p);
+        q = ((vol.misc.w & 1u) != 0u ? d.zyx : d) * STREAK;
+    }
+    vec4 n = textureLod(u_noise, q / tile + vol.fill.w, level);
     float billow = n.g * 0.55 + n.b * 0.3 + n.a * 0.15;
     float e = sat((0.72 - billow) / 0.5);
 #ifdef FINE
@@ -273,8 +307,9 @@ float erosion(GpuVolume vol, vec3 p, float level, float near) {
 float eroded(GpuVolume vol, float body, float e, float h) {
     // A cloud building up or thinning out: less body, more holes.
     float b = body - 0.8 * (1.0 - vol.fill.x);
-    // The base stays flat.
-    float cut = ERODE * (vol.misc.z != 0u ? 0.7 : 1.0) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    // The base is a little smoother than the rest (but a shred's and an anvil's).
+    float low = by_texture(vol, 0.75, 0.45, 1.0, 1.0, 0.8);
+    float cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.05, 1.0) * e * mix(low, 1.0, smoothstep(0.02, 0.22, h));
     float d = sat((b - cut) / (1.0 - cut));
     // Firm close behind the edge.
     return sqrt(sqrt(d) * d);
@@ -388,11 +423,13 @@ void main() {
     vec3 sun = globals.sun.xyz;
     float cos_t = dot(rd, sun);
     float tile = noise_tile(vol);
-    float sigma = EXTINCTION / vol.radius;
+    float sigma = EXTINCTION * by_texture(vol, 1.0, 0.8, 0.4, 0.6, 1.0) / vol.radius;
+    // An anvil is thin for its width.
+    float thin = by_texture(vol, 1.0, 1.0, 1.0, 0.4, 1.0);
 #ifdef FINE
-    float fine_step = 0.016 * vol.radius;
+    float fine_step = 0.016 * thin * vol.radius;
 #else
-    float fine_step = 0.022 * vol.radius;
+    float fine_step = 0.022 * thin * vol.radius;
 #endif
     // Far off nothing smaller than a pixel matters.
     float least = max(fine_step, 1.5 * pixel * t);
@@ -463,7 +500,7 @@ void main() {
         float tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
 #ifdef RELIEF
         // The billow in front of the sample.
-        vec3 q = p + sun * 0.07 * vol.radius;
+        vec3 q = p + sun * 0.07 * thin * vol.radius;
         float body = textureLod(u_shapes, atlas_uvw(vol, q), 0.0).r;
         tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, level + 0.5, 0.0), h);
 #endif

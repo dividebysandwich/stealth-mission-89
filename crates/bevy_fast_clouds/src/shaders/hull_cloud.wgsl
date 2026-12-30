@@ -16,11 +16,13 @@ struct GpuVolume {
     radius: f32,
     box_max: vec3<f32>,
     height: f32,
-    // Slot, camera inside, storm, which way round.
+    // Slot, camera inside, 1 for a storm cell with its anvil and its texture times 2, which way
+    // round.
     misc: vec4<u32>,
     // Fill, darken, world units per unit of the stored distance, noise offset.
     fill: vec4<f32>,
-    // The two clouds standing in its sun: centre (world) and strength, half axes.
+    // The two clouds standing in its sun: centre (world) and strength, half axes; with those how
+    // far the cloud's top leans over, x and z; for an anvil the cosine and sine of its veer.
     shade: array<vec4<f32>, 4>,
 }
 
@@ -57,6 +59,9 @@ struct FragOut {
 
 // No opaque cloud (the largest half float).
 const NO_CLOUD: f32 = 65504.0;
+// What a cloud farther than that is stored as: still in front of all that lies beyond it.
+const FARTHEST: f32 = 65472.0;
+const NEVER: f32 = 1e9;
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
@@ -243,10 +248,29 @@ fn ray_box(ro: vec3<f32>, rd: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>) -> ve
     return vec2<f32>(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
-// Where a point of the box is in the atlas. The shape stands one of four ways round (library.rs
-// `turned`).
-fn atlas_uvw(vol: GpuVolume, p: vec3<f32>) -> vec3<f32> {
-    let at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
+// A point of an anvil from its box's middle, x along the wind (or one of the other axes: the
+// quarter turns are `turned`'s).
+fn along_wind(vol: GpuVolume, p: vec3<f32>) -> vec3<f32> {
+    let d = p - 0.5 * (vol.box_min + vol.box_max);
+    let c = vol.shade[1].w;
+    let s = vol.shade[3].w;
+    return vec3<f32>(c * d.x + s * d.z, d.y, c * d.z - s * d.x);
+}
+
+// Where a point of the box is in the atlas. The shape leans over and stands one of four ways
+// round (library.rs `turned`).
+fn atlas_uvw(vol: GpuVolume, p_world: vec3<f32>) -> vec3<f32> {
+    var p = p_world;
+    var lean = vec3<f32>(vol.shade[1].w, 0.0, vol.shade[3].w);
+    if (cloud_texture(vol) == TEXTURE_FIBROUS) {
+        // Turned to lie along the wind (library.rs `veer`).
+        p = 0.5 * (vol.box_min + vol.box_max) + along_wind(vol, p);
+        lean = vec3<f32>(0.0);
+    }
+    let size = vol.box_max - vol.box_min - abs(lean);
+    let foot = vol.box_min - min(lean, vec3<f32>(0.0));
+    let up = (p.y - foot.y) / size.y;
+    let at = clamp((p - foot - lean * up) / size, vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
     let q = select(at, at.zyx, (vol.misc.w & 1u) != 0u);
     let uvw = select(q, vec3<f32>(1.0 - q.x, q.y, 1.0 - q.z), (vol.misc.w & 2u) != 0u);
     let slot = f32(vol.misc.x);
@@ -264,7 +288,13 @@ fn light_uvw(vol: GpuVolume, uvw: vec3<f32>) -> vec3<f32> {
 fn erosion(vol: GpuVolume, p: vec3<f32>, level: f32, near: f32) -> f32 {
     // Billows in proportion to the cloud, from a few hundred metres down to a few dozen.
     let tile = noise_tile(vol);
-    let n = textureSampleLevel(noise, smooth_sampler, (p - vol.box_min) / tile + vol.fill.w, level);
+    var q = p - vol.box_min;
+    if (cloud_texture(vol) == TEXTURE_FIBROUS) {
+        // Streaks along the wind.
+        let d = along_wind(vol, p);
+        q = select(d, d.zyx, (vol.misc.w & 1u) != 0u) * STREAK;
+    }
+    let n = textureSampleLevel(noise, smooth_sampler, q / tile + vol.fill.w, level);
     let billow = n.g * 0.55 + n.b * 0.3 + n.a * 0.15;
     var e = sat((0.72 - billow) / 0.5);
 #ifdef FINE
@@ -274,16 +304,37 @@ fn erosion(vol: GpuVolume, p: vec3<f32>, level: f32, near: f32) -> f32 {
     return e;
 }
 
+// How the noise cuts into a cloud (library.rs `Form::texture`): billows, hardly at all (a lens),
+// right through it (a shred), or in streaks (an anvil).
+const TEXTURE_SMOOTH: u32 = 1u;
+const TEXTURE_RAGGED: u32 = 2u;
+const TEXTURE_FIBROUS: u32 = 3u;
+// How the streaks' noise is drawn out: along the wind, upwards, across it.
+const STREAK: vec3<f32> = vec3<f32>(0.2, 1.4, 1.0);
+
+fn cloud_texture(vol: GpuVolume) -> u32 {
+    return vol.misc.z >> 1u;
+}
+
+// For a storm cell, a lens, a shred, an anvil, any other cloud.
+fn by_texture(vol: GpuVolume, storm: f32, smooth_one: f32, ragged: f32, fibrous: f32, other: f32) -> f32 {
+    let t = cloud_texture(vol);
+    let plain = select(other, storm, (vol.misc.z & 1u) != 0u);
+    let thin = select(plain, fibrous, t == TEXTURE_FIBROUS);
+    return select(select(thin, ragged, t == TEXTURE_RAGGED), smooth_one, t == TEXTURE_SMOOTH);
+}
+
 fn noise_tile(vol: GpuVolume) -> f32 {
-    return select(1.0, 1.7, vol.misc.z != 0u) * sqrt(vol.radius * 900.0);
+    return by_texture(vol, 1.7, 2.6, 0.8, 1.2, 1.0) * sqrt(vol.radius * 900.0);
 }
 
 // The density where the body is `body` and the noise takes `e`, `h` up the cloud.
 fn eroded(vol: GpuVolume, body: f32, e: f32, h: f32) -> f32 {
     // A cloud building up or thinning out: less body, more holes.
     let b = body - 0.8 * (1.0 - vol.fill.x);
-    // The base stays flat.
-    let cut = ERODE * select(1.0, 0.7, vol.misc.z != 0u) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    // The base is a little smoother than the rest (but a shred's and an anvil's).
+    let low = by_texture(vol, 0.75, 0.45, 1.0, 1.0, 0.8);
+    let cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.05, 1.0) * e * mix(low, 1.0, smoothstep(0.02, 0.22, h));
     let d = sat((b - cut) / (1.0 - cut));
     // Firm close behind the edge.
     return sqrt(sqrt(d) * d);
@@ -409,17 +460,19 @@ fn fragment(in: VsOut) -> FragOut {
     let sun = globals.sun.xyz;
     let cos_t = dot(rd, sun);
     let tile = noise_tile(vol);
-    let sigma = EXTINCTION / vol.radius;
+    let sigma = EXTINCTION * by_texture(vol, 1.0, 0.8, 0.4, 0.6, 1.0) / vol.radius;
+    // An anvil is thin for its width.
+    let thin = by_texture(vol, 1.0, 1.0, 1.0, 0.4, 1.0);
 #ifdef FINE
-    let fine_step = 0.016 * vol.radius;
+    let fine_step = 0.016 * thin * vol.radius;
 #else
-    let fine_step = 0.022 * vol.radius;
+    let fine_step = 0.022 * thin * vol.radius;
 #endif
     // Far off nothing smaller than a pixel matters.
     let least = max(fine_step, 1.5 * pixel * t);
 
     var transmittance = 1.0;
-    var t_opaque = NO_CLOUD;
+    var t_opaque = NEVER;
     var light = vec3<f32>(0.0);
     var weight = 0.0;
     var t_sum = 0.0;
@@ -485,7 +538,7 @@ fn fragment(in: VsOut) -> FragOut {
         var tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
 #ifdef RELIEF
         // The billow in front of the sample.
-        let q = p + sun * 0.07 * vol.radius;
+        let q = p + sun * 0.07 * thin * vol.radius;
         let body = textureSampleLevel(shape_atlas, smooth_sampler, atlas_uvw(vol, q), 0.0).r;
         tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, level + 0.5, 0.0), h);
 #endif
@@ -495,7 +548,7 @@ fn fragment(in: VsOut) -> FragOut {
         weight += w;
         t_sum += t * w;
         transmittance *= 1.0 - a;
-        if (transmittance < 0.5 && t_opaque == NO_CLOUD) {
+        if (transmittance < 0.5 && t_opaque == NEVER) {
             t_opaque = t;
         }
         t += ds;
@@ -528,8 +581,8 @@ fn fragment(in: VsOut) -> FragOut {
     rgb = mix(rgb, globals.fog.rgb, globals.fog.a);
     var out: FragOut;
 #ifndef WEBGL2
-    let z = min(t_opaque * dot(rd, forward) / scale, NO_CLOUD);
-    out.distance = select(z, NO_CLOUD, t_opaque >= NO_CLOUD);
+    let z = min(t_opaque * dot(rd, forward) / scale, FARTHEST);
+    out.distance = select(z, NO_CLOUD, t_opaque == NEVER);
 #endif
     out.color = vec4<f32>(rgb * alpha, alpha);
     return out;

@@ -36,7 +36,7 @@ pub use drones::DroneWave;
 pub use rng::MscRand;
 pub use tables::{MissionTables, Objective, PlaneInfo, Roe, Role, Template, WeaponInfo};
 pub use text::{Briefing, Orders, OrdersLine};
-pub use weather::{CloudKind, Layer, Sky, Weather};
+pub use weather::{CloudKind, Layer, Regime, Sky, Weather};
 pub use wind::{Wind, WindLevel};
 pub use world::{FlightUnit, MissionWorld, TheaterData, WorldObject};
 
@@ -204,12 +204,19 @@ pub struct MissionSettings {
     /// Sky to fly in; `None` rolls it from the seed. The default is a clear sky (classic).
     #[serde(default = "clear_sky")]
     pub weather: Option<Sky>,
+    /// The kind of sky, whatever `weather` says; `None` picks one of the preset's that fits the
+    /// theater, the month, the hour and the wind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regime: Option<Regime>,
     /// Coverage (percent) of the weather's main cloud layer; `None` rolls it.
     #[serde(default)]
     pub cloud_cover: Option<u8>,
     /// Wind strength; `None` picks one fitting the sky.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wind: Option<WindLevel>,
+    /// Month (1-12) the weather is that of; `None`: the briefing date's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month: Option<u8>,
     /// Hour (0-23) the mission starts at; `None`: 06:00-08:00 by day or 18:00-20:00 by night,
     /// rolled from the seed.
     #[serde(default)]
@@ -267,8 +274,10 @@ impl Default for MissionSettings {
             sorties: 0,
             pilot: "Pilot".into(),
             weather: clear_sky(),
+            regime: None,
             cloud_cover: None,
             wind: None,
+            month: None,
             start_hour: None,
             moon: None,
             helicopter: false,
@@ -691,10 +700,20 @@ pub fn generate_exact(data: &GameData, s: &MissionSettings, input: &GenInput) ->
     let primary = target(0);
     let secondary = target(1);
     let usable_bays = if lockheed { 2 } else { 4 };
-    let weather = Weather::roll(input.holdrand, s.theater, s.weather, s.cloud_cover);
+    let (weather, wind) = Weather::roll(
+        input.holdrand,
+        &weather::Roll {
+            theater: s.theater,
+            month: s.month.unwrap_or(th.date_for(s.era).0),
+            hour: g.base_hour as f32,
+            sky: s.weather,
+            regime: s.regime,
+            cover: s.cloud_cover,
+            wind: s.wind,
+        },
+    );
     let mut briefing = ctx.briefing(s.sorties, &s.pilot);
     briefing.weather_line = weather.describe();
-    let wind = Wind::roll(s.wind, &weather, s.theater);
     briefing.wind_line = wind.describe();
     let mut m = Mission {
         settings: s.clone(),

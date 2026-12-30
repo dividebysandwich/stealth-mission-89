@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::weather::{Sky, Weather};
+use crate::weather::Sky;
 
 /// Wind strength preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -174,10 +174,10 @@ impl Wind {
     }
 
     /// A mission's wind: `level` (or one fitting the sky), from about the theater's
-    /// prevailing direction (± 90°), all picked from the weather's seed.
-    pub fn roll(level: Option<WindLevel>, weather: &Weather, theater: usize) -> Self {
-        let seed = mix(weather.seed as u64 ^ 0x5749_4E44_0000_0000);
-        let level = level.unwrap_or_else(|| Self::pick_level(weather.sky, seed));
+    /// prevailing direction (± 90°), all picked from the weather's `seed`.
+    pub fn roll(level: Option<WindLevel>, sky: Sky, seed: u32, theater: usize) -> Self {
+        let seed = mix(seed as u64 ^ 0x5749_4E44_0000_0000);
+        let level = level.unwrap_or_else(|| Self::pick_level(sky, seed));
         let from = prevailing(theater) + (unit(seed, 7) - 0.5) * 180.0;
         Self::of_level(level, from, seed)
     }
@@ -405,17 +405,15 @@ mod tests {
         let mut storms = 0.0;
         let mut clear = 0.0;
         for seed in 0..400u32 {
-            let mut w = Weather { seed, sky: Sky::Storm, ..Default::default() };
-            let a = Wind::roll(None, &w, 3);
-            assert_eq!(a, Wind::roll(None, &w, 3));
+            let a = Wind::roll(None, Sky::Storm, seed, 3);
+            assert_eq!(a, Wind::roll(None, Sky::Storm, seed, 3));
             assert!(a.gust_kt >= a.kt);
             storms += a.kt;
-            w.sky = Sky::Clear;
-            clear += Wind::roll(None, &w, 3).kt;
+            clear += Wind::roll(None, Sky::Clear, seed, 3).kt;
         }
         assert!(storms > clear * 2.0, "storms {storms} clear {clear}");
-        let w = Weather { seed: 9, ..Default::default() };
-        assert_eq!(Wind::roll(Some(WindLevel::Gale), &w, 0).level(), WindLevel::Gale);
+        let gale = Wind::roll(Some(WindLevel::Gale), Sky::Clear, 9, 0);
+        assert_eq!(gale.level(), WindLevel::Gale);
     }
 
     #[test]
@@ -423,8 +421,7 @@ mod tests {
         let mut count = [0u32; 5];
         for seed in 0..4000u32 {
             let sky = [Sky::Clear, Sky::Scattered, Sky::Broken, Sky::Overcast][seed as usize % 4];
-            let w = Weather { seed, sky, ..Default::default() };
-            count[Wind::roll(None, &w, 3).level() as usize] += 1;
+            count[Wind::roll(None, sky, seed, 3).level() as usize] += 1;
         }
         let share = |a: usize, b: usize| count[a..=b].iter().sum::<u32>() as f32 / 4000.0;
         assert!(share(0, 1) > 0.65, "{count:?}");

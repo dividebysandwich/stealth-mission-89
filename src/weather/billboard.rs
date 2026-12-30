@@ -15,6 +15,7 @@ use bevy::camera::visibility::NoFrustumCulling;
 use bevy::math::DVec3;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
+use bevy_fast_clouds::library::Form;
 use bevy_fast_clouds::{CloudShading, CloudVolume};
 
 use super::{CloudEntity, CloudShade, Eyes, WeatherState, eye_position};
@@ -247,8 +248,114 @@ struct Sphere {
 }
 
 fn cloud_spheres(v: &CloudVolume) -> Vec<Sphere> {
-    let make = if v.storm { tower_spheres } else { cumulus_spheres };
-    make(v.radius, v.height, v.seed as u64)
+    let (r, h, seed) = (v.radius, v.height, v.seed as u64);
+    let mut out = match v.form {
+        Form::Humilis | Form::Mediocris => cumulus_spheres(r, h, seed),
+        Form::Congestus | Form::Calvus => column_spheres(r, h, seed),
+        Form::Capillatus | Form::Supercell => tower_spheres(r, h, seed),
+        Form::Anvil => return anvil_spheres(r, h, v.lean, seed),
+        Form::Castellanus => turret_spheres(r, h, seed),
+        Form::Lenticular => lens_spheres(r, h, v.lean.normalize_or(Vec2::X)),
+        Form::Fractus => shred_spheres(r, h, seed),
+    };
+    let lean = Vec3::new(v.lean.x, 0.0, v.lean.y) / h.max(1.0);
+    for s in &mut out {
+        s.center += lean * s.center.y;
+    }
+    out
+}
+
+/// The spheres of a tall cumulus or a storm cell without its anvil: a broad heap, narrower
+/// towards its head, leaning on lower ones all round its foot.
+fn column_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
+    use std::f32::consts::TAU;
+    let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut out = Vec::new();
+    let n = ((h / (0.5 * r)).ceil() as usize).clamp(2, 5);
+    for i in 0..n {
+        let f = i as f32 / (n - 1) as f32;
+        let rad = ((0.72 - 0.26 * f) * r * (0.9 + 0.2 * jitter(i as u64))).min(0.6 * h);
+        let a = jitter(20 + i as u64) * TAU;
+        let off = 0.12 * r * jitter(40 + i as u64);
+        let y = 0.55 * rad + f * (h - 1.45 * rad).max(0.0);
+        out.push(Sphere { center: Vec3::new(a.cos() * off, y, a.sin() * off), radius: rad });
+    }
+    let turn = jitter(60) * TAU;
+    for i in 0..6 {
+        let a = turn + (i as f32 + 0.5 * jitter(70 + i)) * TAU / 6.0;
+        let rad = (r * (0.3 + 0.2 * jitter(90 + i))).min(0.5 * h);
+        let d = r * (0.62 + 0.15 * jitter(80 + i));
+        // Every other one stands a good way up the side.
+        let up = if i % 2 == 0 { 0.5 * rad } else { h * (0.2 + 0.25 * jitter(100 + i)) };
+        out.push(Sphere { center: Vec3::new(a.cos() * d, up, a.sin() * d), radius: rad });
+    }
+    out
+}
+
+/// The spheres of an anvil (half `r` long, `h` thick): a fan of puffs spreading downwind, one
+/// layer, smaller towards its far end.
+fn anvil_spheres(r: f32, h: f32, wind: Vec2, seed: u64) -> Vec<Sphere> {
+    let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let wind = wind.normalize_or(Vec2::X);
+    let mut out = Vec::new();
+    for (row, n) in [2u64, 3, 4, 4].into_iter().enumerate() {
+        let u = row as f32 / 3.0;
+        for i in 0..n {
+            let k = 10 * row as u64 + i;
+            let v = (i as f32 + 0.5) / n as f32 * 2.0 - 1.0 + 0.2 * (jitter(k) - 0.5);
+            let along = r * (1.5 * u - 0.75 + 0.2 * (jitter(40 + k) - 0.5));
+            let at = wind * along + wind.perp() * v * r * (0.35 + 0.3 * u);
+            let radius = r * (0.27 - 0.07 * u) * (0.85 + 0.3 * jitter(80 + k));
+            out.push(Sphere { center: Vec3::new(at.x, 0.7 * h, at.y), radius });
+        }
+    }
+    out
+}
+
+/// The spheres of a castellanus: turrets of all sizes in a row.
+fn turret_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
+    let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let a = jitter(1) * std::f32::consts::TAU;
+    let along = Vec3::new(a.cos(), 0.0, a.sin());
+    let across = Vec3::new(-along.z, 0.0, along.x);
+    (0..6u64)
+        .flat_map(|i| {
+            let at = along * r * 0.85 * (i as f32 / 2.5 - 1.0)
+                + across * r * 0.2 * (jitter(10 + i) - 0.5);
+            let low = r * (0.24 + 0.06 * jitter(20 + i));
+            let head = low * (0.6 + 0.3 * jitter(30 + i));
+            let top = h * (0.5 + 0.5 * jitter(40 + i)) - head;
+            [(low, 0.7 * low), (head, top.max(0.8 * low))]
+                .map(|(radius, y)| Sphere { center: at + Vec3::Y * y, radius })
+        })
+        .collect()
+}
+
+/// The spheres of a lenticular cloud: a row across the wind (`wind`, x and z), thick in the middle.
+fn lens_spheres(r: f32, h: f32, wind: Vec2) -> Vec<Sphere> {
+    let across = Vec3::new(-wind.y, 0.0, wind.x);
+    (-5..=5)
+        .map(|i| {
+            let t = i as f32 / 5.0;
+            let radius = r * (0.12 + 0.2 * (1.0 - t * t));
+            Sphere { center: across * r * 0.95 * t + Vec3::Y * 0.5 * h, radius }
+        })
+        .collect()
+}
+
+/// The spheres of a shred.
+fn shred_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
+    let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let a = jitter(1) * std::f32::consts::TAU;
+    (0..6u64)
+        .map(|i| {
+            let at = Vec2::new(1.6 * jitter(10 + i) - 0.8, 0.8 * jitter(20 + i) - 0.4) * r;
+            let at = at.rotate(Vec2::from_angle(a));
+            let y = h * (0.2 + 0.6 * jitter(30 + i));
+            let radius = r * (0.16 + 0.16 * jitter(40 + i));
+            Sphere { center: Vec3::new(at.x, y, at.y), radius }
+        })
+        .collect()
 }
 
 /// The spheres of a cumulus filling the simulation's cylinder (radius `r`, height `h`,
@@ -278,12 +385,12 @@ fn cumulus_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
     out
 }
 
-/// The spheres of a cumulonimbus (radius `r`, height `h`): a massive column of big overlapping
-/// puffs, staggered around the axis, under an anvil of big puffs spreading past the column.
+/// The spheres of a cumulonimbus (radius `r`, height `h`): a massive tower of big overlapping
+/// puffs, staggered around the axis, spreading at its top into the root of the anvil.
 fn tower_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
     let jitter = |i: u64| hash(seed ^ i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-    let col = 0.95 * r;
-    let anvil = 0.6 * r;
+    let col = 0.8 * r;
+    let anvil = 0.45 * r;
     let anvil_y = (h - 0.7 * anvil).max(col);
     // Puffs every half radius up the column (up to 5), narrowing a little with height.
     let stack = (((anvil_y - 0.4 * col) / (0.5 * col)).ceil() as usize).clamp(1, 5);
@@ -297,7 +404,7 @@ fn tower_spheres(r: f32, h: f32, seed: u64) -> Vec<Sphere> {
         let y = 0.6 * col + f * (anvil_y - 0.6 * col - 0.3 * anvil);
         out.push(Sphere { center: Vec3::new(a.cos() * off, y, a.sin() * off), radius: rad });
     }
-    // Anvil: one over the column and a ring spreading out to about 1.5 r.
+    // The anvil's root: one over the column and a ring round it.
     out.push(Sphere { center: Vec3::new(0.0, anvil_y, 0.0), radius: anvil * 1.25 });
     let ring = 12 - out.len();
     for i in 0..ring {

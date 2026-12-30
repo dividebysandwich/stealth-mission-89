@@ -226,8 +226,9 @@ mod tests {
 
     #[test]
     fn storm_cells_blow_outwards() {
-        use stealth_mission::{Sky, Weather};
-        let w = Weather::from_sky(Sky::Storm, 77, [500; 8]);
+        use stealth_mission::{Layer, Sky, Weather};
+        let storms = Layer::new(30, 2500, 36_000);
+        let w = Weather { sky: Sky::Storm, cumulonimbus: storms, seed: 77, ..Default::default() };
         // Find a storm cell and stand at its edge, south of it.
         let c = (0..64)
             .flat_map(|i| w.clouds_near(i * 512, 16384, 4096).collect::<Vec<_>>())

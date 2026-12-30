@@ -17,6 +17,7 @@ use bevy::render::render_resource::{
     SpecializedMeshPipelineError,
 };
 use bevy::shader::ShaderRef;
+use stealth_mission::weather::Species;
 
 use crate::lighting::LightingState;
 use crate::settings::AppState;
@@ -232,7 +233,9 @@ fn sunbeams(
     let w = weather.weather;
     let (cover, threshold) = weather.drawn_deck();
     let sun = lighting.sun.truncate().normalize_or(Vec3::Y);
-    let below = weather.eye_ft < w.stratus.base_ft as f32;
+    // (A thin sheet high up lets light through all over: no beams.)
+    let thick = !matches!(w.stratus.species, Species::Altocumulus | Species::Altostratus);
+    let below = thick && weather.eye_ft < w.stratus.base_ft as f32;
     // A broken deck (not open sky, not a full overcast) over the eye, the sun up.
     let target = if settings.effects.sunbeams && settings.modern_shading && below {
         smoothstep(30.0, 45.0, cover)
@@ -240,7 +243,7 @@ fn sunbeams(
             * smoothstep(0.08, 0.2, sun.y)
             * lighting.daylight
             * (1.0 - weather.whiteout)
-            * (1.0 - 0.6 * weather.storm())
+            * (1.0 - 0.6 * weather.storm_gloom())
     } else {
         0.0
     };

@@ -13,7 +13,7 @@
 //! roll are the page's URL parameters of these names.
 
 use bevy::prelude::*;
-use stealth_mission::weather::Sky as SkyKind;
+use stealth_mission::weather::{Roll, Sky as SkyKind, climate};
 
 /// How long each scene is shown (seconds).
 pub const SHOT_SECONDS: f32 = 5.0;
@@ -327,7 +327,16 @@ impl Look {
                 .nth(rand::random_range(0..4 + SkyKind::ALL.len()))
                 .unwrap_or(SkyKind::Clear)
         });
-        let weather = stealth_mission::Weather::roll(rand::random(), index, Some(sky), None);
+        let (weather, _) = stealth_mission::Weather::roll(
+            rand::random(),
+            &Roll {
+                theater: index,
+                month: climate::month(index, stealth_mission::Era::default()),
+                hour: hours as f32,
+                sky: Some(sky),
+                ..Default::default()
+            },
+        );
         Look { theater, hours, phase, weather, classic: false }
     }
 }

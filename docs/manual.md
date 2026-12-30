@@ -191,7 +191,7 @@ mouse on an option for a short description.
 | Group | Options |
 |---|---|
 | **Mission** | *Era*: the theater's own, or the **Vietnam era** (1960-1975), the **Cold War** (1976-1999) or **today** (2000-2030): only the theaters fought in that era are listed, the enemy flies and fields that era's aircraft and air defences, and you choose from the aircraft and stores of the time unless you tick *Any aircraft* (chapter 12.13). *Theater*: the twelve areas of conflict (chapter 12). *Situation*: Cold War (covert operation, few enemy aircraft), Limited War (air defences on alert) or Conventional War (all enemy forces active); the briefing states the rules of engagement. Below Conventional War civilian traffic drives on the roads and in the towns, fewer cars in a Limited War, at night with their lights on. *Opponents*: Green, Regular, Veteran or Elite crews; higher levels bring more ships and patrols and more sensitive radars. *Mission*: Strike, Air to air, Combat air patrol, Intercept, Close air support, Strike training, Air training, Drone defense (Ukraine, Gulf of Finland and Suwałki Gap only, chapter 10.2), or Free flight (no enemy forces, only friendly aircraft: a route over a few places to fly as you like; *Opponents* does not apply). *Mission length*: Short, Medium or Long: how far the targets are from your bases and from each other, and so how long the route's legs and the whole flight are (about half, the usual, or one and a half times the usual distance; a free flight's legs are half or twice as long). A helicopter's targets move nearer or farther the same way, as far as the theater's front allows. |
-| **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Clouds block optical seekers and eyes on both sides; radar sees through them. The thin cirrus from 34,000 ft up blocks neither. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
+| **Conditions** | *Weather*: Random (from the theater's climate), Clear, Scattered, Broken, Overcast or Storm; with *Random cover* off a slider sets the main cloud layer's cover. Each is one of several kinds of sky that fit the theater, the month, the hour and the wind (chapter 12.14). Clouds block optical seekers and eyes on both sides; radar sees through them. The thin ice clouds high up block neither. *Start time*: night is 18:00-06:00; *Random* rolls a morning or evening take-off. *Moon*: the real moon of the mission's date, or a fixed phase from new (enemy pilots see you at 2 km) to full (4 km). |
 | **Vehicle** | The aircraft of chapter 3. The **F-117A** flies as the real aircraft (two bays, no gun, no AIM-9 or AIM-120, no carrier operations); the **Retro F-117** is the classic game's, in the classic cockpit with four bays, the gun and air-to-air missiles. |
 | **Simulation** | *Damage*: *Game* hits damage systems but never bring you down; *Real* hits can destroy the aircraft, start fires and damage the flight controls. *Guidance*: *Classic* DOS era missiles, or *Real* missiles that fly proportional navigation, glide after burn-out and loft against distant targets. *Air defence*: *Real* adds anti-aircraft guns and MANPADS teams (chapter 13.3). *Crash protection*: an automatic pull-up near the ground; collisions are not fatal. These switches belong to each game, not to OPTIONS. |
 
@@ -3814,8 +3814,9 @@ IN VR and DELETE, and the options for a new one:
 
 START begins the campaign and saves it at once. A campaign keeps the rules it was started with,
 whoever continues or serves it later. With dynamic weather the sky changes once or twice a campaign day:
-mostly fair, sometimes overcast, now and then thunderstorms; each change builds up or thins out over
-4 to 8 minutes. The Ukraine and Central Europe theaters, with their land fronts, see the most armour;
+mostly fair, sometimes overcast, now and then thunderstorms, always with clouds that belong to the place
+and the hour (chapter 12.14); each change builds up or thins out over 4 to 8 minutes, and fair weather
+cumulus shrink away in the evening. The Ukraine and Central Europe theaters, with their land fronts, see the most armour;
 island and sea theaters (Cuba, the Persian Gulf) see none, and Libya's places lie too far apart for it.
 
 ## 9.2 The Ops screen
@@ -5030,6 +5031,42 @@ the era's enemy (an F-22 over Hanoi in 1972, say).
 The Vietnam era's MiG-19s and Il-28 bombers, the Su-22s, Su-24s and Su-25s and the Mi-8 transport
 helicopters fly in their eras only. Some aircraft are stand-ins until the right ones are built: the
 Tu-95 flies the Vietnam era's transports, and the Mi-8 the Mi-4's place over Cuba in 1962.
+
+## 12.14 The skies
+
+The sky is as much a part of a theater as its ground. Behind each choice of *Weather* there are several
+kinds of sky, with all ten kinds of clouds between them, and each only comes where and when it does in
+nature. Within a kind the shape, size, height and place of every cloud are left to chance.
+
+| Weather | Kinds of sky | When and where |
+|---|---|---|
+| **Clear** | Cloudless | Anywhere, most often over the deserts |
+| | **Cirrus** in streaks along the high wind | Anywhere |
+| | A veil of **cirrostratus**, with a halo round the sun | Ahead of a front, mostly in the temperate and northern theaters |
+| **Scattered** | Fair weather **cumulus** | Over warm land by day: few in the morning and evening, fewer over water, more over hills |
+| | Cumulus in streets along the wind | With a fresh wind, by day |
+| | Trade wind cumulus | Over warm seas, day and night |
+| | A mackerel sky: **altocumulus** and **cirrocumulus** | Anywhere |
+| | Lens-shaped clouds, alone or piled up like plates | In a strong wind, one on each crest of the waves behind mountains, the next some 10 km farther on |
+| | Altocumulus with turrets | In warm air, mostly at night and in the morning: thunder to come |
+| **Broken** | Towering cumulus | In warm air by day, tallest over mountains |
+| | Fields or rolls of **stratocumulus** | Anywhere, rarely over deserts |
+| | Banks of altocumulus | Anywhere |
+| | Rings of cumulus round clear sky | In polar air over an open sea; they die out inland |
+| **Overcast** | Low **stratus**, with poor visibility below it | In cool, calm air, mostly at night and in the morning; never over deserts |
+| | An even deck of stratocumulus | Anywhere |
+| | **Altostratus**, the sun as if behind ground glass | Ahead of rain |
+| | **Nimbostratus**: hours of rain or snow, with dark shreds of cloud under it | Anywhere, rarely over deserts |
+| **Storm** | Single **cumulonimbus**, some still growing, most under an anvil, with sun between them | In warm air and little wind, mostly in the afternoon |
+| | A squall line: a wall of storms across the wind | In warm air and a fresh wind |
+| | A supercell: one giant, turning, alone for 80 km round | In very warm air and a strong wind, on summer afternoons in the temperate theaters, in spring in the tropical ones; two to five storms in a hundred |
+| | Storms hidden in a layer of rain cloud | Mostly in cold air |
+
+The bases of heaped clouds rise with the ground under them, and are lowest over the sea and in cold air
+and highest over a hot desert in the afternoon. A storm is wider than it is tall, and an old one's
+anvil trails 20 to 40 km downwind of it. A cloud base is a wall between you and everything that
+needs to see you: a low deck hides you from fighters above it, the streets and rings leave long clear
+lanes, and in a line of storms the gaps are few.
 
 # 13. KNOW YOUR ENEMY
 

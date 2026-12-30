@@ -907,6 +907,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         weather: cm.weather,
         cloud_cover: cm.cloud_cover,
         wind: cm.wind,
+        month: Some(cm.date.1.clamp(1, 12)),
         start_hour: Some(hour),
         air_defences: if cm.theater_defences { Amount::Normal } else { Amount::None },
         enemy_aircraft: Amount::None,

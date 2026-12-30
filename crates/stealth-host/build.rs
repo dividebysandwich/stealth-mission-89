@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 /// The directories read with `assets::read`; the rest (models, sounds, shaders) are loaded
 /// through Bevy's asset server.
-const EMBEDDED: [&str; 8] =
-    ["sim", "fdm", "mission", "theaters", "palettes", "images", "fonts", "liveries"];
+const EMBEDDED: [&str; 9] =
+    ["sim", "fdm", "mission", "theaters", "palettes", "images", "fonts", "liveries", "sky"];
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(embedded_assets)");

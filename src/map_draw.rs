@@ -866,7 +866,7 @@ fn image(px: &[[f32; 4]]) -> egui::ColorImage {
 }
 
 /// The whole theater's clouds and precipitation (rain under the storm cells, heaviest in
-/// their cores, and lighter rain under a storm's stratus), as the lines of sight see them.
+/// their cores, and lighter rain under a sheet that rains), as the lines of sight see them.
 fn weather_images(wx: &MapWeather) -> (egui::ColorImage, egui::ColorImage) {
     let w = &wx.weather;
     let n = WEATHER_SIZE;
@@ -926,8 +926,8 @@ fn weather_images(wx: &MapWeather) -> (egui::ColorImage, egui::ColorImage) {
     let stops = if wx.snow { &SNOW_RAMP } else { &RAIN_RAMP };
     let precipitation: Vec<[f32; 4]> = (0..n * n)
         .map(|k| {
-            // It rains under a storm's stratus too (weather.rs `raining`).
-            let i = if w.has_storms() { rain[k].max(0.3 * stratus[k]) } else { rain[k] };
+            // It rains under a nimbostratus too (weather.rs `raining`).
+            let i = if w.sheet_rains() { rain[k].max(0.3 * stratus[k]) } else { rain[k] };
             if i <= 0.0 {
                 return [0.0; 4];
             }

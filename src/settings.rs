@@ -299,6 +299,8 @@ pub struct MissionSetup {
     pub freecam: bool,
     /// Sky of the flight's mission (None: rolled from the mission seed).
     pub weather: Option<stealth_mission::Sky>,
+    /// Its kind of sky (None: one fitting the place and time).
+    pub regime: Option<stealth_mission::Regime>,
     /// Coverage of the weather's main cloud layer (None: rolled).
     pub cloud_cover: Option<u8>,
     /// Wind strength (None: one fitting the sky).
@@ -321,6 +323,11 @@ pub struct StartPose {
 /// `--weather random|clear|scattered|broken|overcast|storm` (default random).
 pub fn weather_arg(args: &[String]) -> Option<stealth_mission::Sky> {
     get(args, "--weather").and_then(|s| stealth_mission::Sky::parse(&s))
+}
+
+/// `--weather <kind of sky>`: one of a preset's kinds (`stealth_mission::Regime`).
+pub fn regime_arg(args: &[String]) -> Option<stealth_mission::Regime> {
+    get(args, "--weather").and_then(|s| stealth_mission::Regime::parse(&s))
 }
 
 /// `--wind random|calm|light|moderate|strong|gale` (default random: fitting the sky).
@@ -715,6 +722,7 @@ impl MissionSetup {
             start: None,
             freecam: a.iter().any(|x| x == "--freecam"),
             weather: weather_arg(&a),
+            regime: regime_arg(&a),
             cloud_cover: cover_arg(&a),
             wind: wind_arg(&a),
         }
