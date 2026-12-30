@@ -90,9 +90,11 @@ impl Conditions {
         ground::shares(self.theater)
     }
 
-    /// Where the storms' tops and the cirrus are (feet): high over warm air.
+    /// Where the storms' tops and the cirrus are (feet): some 8 km up in the cold, 11 in mild
+    /// air, 16 over the tropics.
     pub fn tropopause_ft(&self) -> f32 {
-        29_000.0 + 600.0 * self.warmth().clamp(-10.0, 30.0)
+        let warmth = self.warmth().clamp(-10.0, 28.0);
+        29_000.0 + 560.0 * warmth + 45.0 * (warmth - 12.0).max(0.0).powi(2)
     }
 }
 

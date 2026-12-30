@@ -28,7 +28,7 @@ pub const SLOT: usize = 64;
 #[cfg(target_arch = "wasm32")]
 pub const SLOT: usize = 32;
 /// Slots along the atlas's x and y (it is one slot deep; the light's one for each of the turns).
-pub const COLUMNS: usize = 5;
+pub const COLUMNS: usize = 6;
 pub const ROWS: usize = 8;
 pub const SLOTS: usize = COLUMNS * ROWS;
 /// Ways round a shape is drawn ([`turned`]).
@@ -55,6 +55,8 @@ pub enum Form {
     Calvus,
     Capillatus,
     Supercell,
+    /// The rest of an anvil, a cloud of its own: a thin sheet blown far away from the tower.
+    Anvil,
 }
 
 /// What the shapes of a form have in common.
@@ -68,23 +70,27 @@ struct Class {
     /// Half the slot's width over the cloud's radius (the billows and the anvil stand out past
     /// it).
     reach: f32,
+    /// How far the slot's middle stands downwind of the cloud's (cloud radii): an anvil reaches
+    /// much farther that way.
+    ahead: f32,
 }
 
 /// The forms in the order of their slots.
-const CLASSES: [Class; 9] = {
-    const fn of(form: Form, shapes: usize, height: f32, reach: f32) -> Class {
-        Class { form, shapes, height, reach }
+const CLASSES: [Class; 10] = {
+    const fn of(form: Form, shapes: usize, height: f32, reach: f32, ahead: f32) -> Class {
+        Class { form, shapes, height, reach, ahead }
     }
     [
-        of(Form::Humilis, 5, 0.8, 1.3),
-        of(Form::Mediocris, 6, 1.0, 1.3),
-        of(Form::Congestus, 8, 1.8, 1.3),
-        of(Form::Castellanus, 4, 0.8, 1.3),
-        of(Form::Lenticular, 4, 0.8, 1.3),
-        of(Form::Fractus, 4, 0.8, 1.3),
-        of(Form::Calvus, 3, 1.9, 1.4),
-        of(Form::Capillatus, 4, 2.6, 2.4),
-        of(Form::Supercell, 2, 2.3, 2.7),
+        of(Form::Humilis, 6, 0.8, 1.3, 0.0),
+        of(Form::Mediocris, 7, 1.0, 1.3, 0.0),
+        of(Form::Congestus, 9, 1.35, 1.3, 0.0),
+        of(Form::Castellanus, 4, 0.42, 1.3, 0.0),
+        of(Form::Lenticular, 4, 0.36, 1.3, 0.0),
+        of(Form::Fractus, 4, 0.5, 1.3, 0.0),
+        of(Form::Calvus, 4, 2.0, 1.3, 0.0),
+        of(Form::Capillatus, 4, 2.1, 2.2, 0.6),
+        of(Form::Supercell, 2, 2.0, 2.4, 0.7),
+        of(Form::Anvil, 4, 0.7, 1.25, 0.0),
     ]
 };
 
@@ -101,27 +107,28 @@ impl Form {
         unreachable!("every form has a class")
     }
 
-    /// With an anvil (the layered clouds draw those as storm cells).
+    /// Storm cells under an anvil.
     pub fn has_anvil(self) -> bool {
         matches!(self, Self::Capillatus | Self::Supercell)
     }
 
-    /// A storm cell.
+    /// A storm cell (not its anvil).
     pub fn is_storm(self) -> bool {
         self == Self::Calvus || self.has_anvil()
     }
 
     /// Its shapes are made with the wind blowing along x.
     fn follows_wind(self) -> bool {
-        self == Self::Lenticular || self.has_anvil()
+        matches!(self, Self::Lenticular | Self::Anvil) || self.has_anvil()
     }
 
     /// How the noise cuts into it (hull_cloud.wgsl `TEXTURE_*`): billows, hardly at all, to
-    /// shreds.
+    /// shreds, in streaks along the wind.
     pub fn texture(self) -> u32 {
         match self {
             Self::Lenticular => 1,
             Self::Fractus => 2,
+            Self::Anvil => 3,
             _ => 0,
         }
     }
@@ -163,8 +170,21 @@ pub fn turned(dir: Vec3, turn: usize) -> Vec3 {
     if turn & 2 != 0 { Vec3::new(-v.x, v.y, -v.z) } else { v }
 }
 
-/// How much wider than its radius a cloud is along x and z: about the same area for all.
-pub fn stretch(seed: u32) -> (f32, f32) {
+/// What is left to turn an anvil by after [`turn`], to lie as the wind blows (cosine and sine):
+/// it is too long to stand any of four ways round.
+pub fn veer(seed: u32, wind: Vec2) -> Vec2 {
+    let axis = turned(Vec3::X, turn(Form::Anvil, seed, wind));
+    let axis = Vec2::new(axis.x, axis.z);
+    let wind = wind.normalize_or(axis);
+    Vec2::new(axis.dot(wind), axis.perp_dot(wind))
+}
+
+/// How much wider than its radius a cloud is along x and z: about the same area for all. (An
+/// anvil lies any way round, as the wind blows.)
+pub fn stretch(form: Form, seed: u32) -> (f32, f32) {
+    if form == Form::Anvil {
+        return (1.0, 1.0);
+    }
     let s = 1.0 + STRETCH * (((seed >> 18) & 0xFF) as f32 / 127.5 - 1.0);
     (s, 1.0 / s)
 }
@@ -182,21 +202,31 @@ fn class_of(slot: usize) -> &'static Class {
 }
 
 /// The box a cloud's slot covers, from the middle of its base (metres). `lean`: how far its top
-/// stands from over the middle of its base (x and z).
+/// stands from over the middle of its base (x and z); an anvil only knows the wind by it.
 pub fn slot_box(form: Form, radius: f32, height: f32, seed: u32, lean: Vec2) -> (Vec3, Vec3) {
     let w = radius * form.class().0.reach;
-    let (x, z) = stretch(seed);
+    let (x, z) = stretch(form, seed);
     let m = height * MARGIN_Y;
-    let (lo, hi) = (lean.min(Vec2::ZERO), lean.max(Vec2::ZERO));
+    let tip = if form == Form::Anvil { Vec2::ZERO } else { lean };
+    let (lo, hi) = (tip.min(Vec2::ZERO), tip.max(Vec2::ZERO));
+    let at = radius * ahead(form, seed, lean) * Vec2::new(x, z);
+    let (lo, hi) = (at + lo, at + hi);
     (Vec3::new(-w * x + lo.x, -m, -w * z + lo.y), Vec3::new(w * x + hi.x, height + m, w * z + hi.y))
+}
+
+/// Where the middle of a cloud's anvil stands from its tower's, x and z (cloud radii).
+pub fn ahead(form: Form, seed: u32, wind: Vec2) -> Vec2 {
+    let at = turned(Vec3::X * form.class().0.ahead, turn(form, seed, wind));
+    Vec2::new(at.x, at.z)
 }
 
 /// World units per unit of the stored distance: by the way the cloud is squeezed most and
 /// leaning, so that rays never step past it.
 pub fn distance_scale(form: Form, radius: f32, height: f32, seed: u32, lean: Vec2) -> f32 {
     let class = form.class().0;
-    let (x, z) = stretch(seed);
+    let (x, z) = stretch(form, seed);
     let upright = 2.0 * class.reach * (radius * x.min(z)).min(height / class.height);
+    let lean = if form == Form::Anvil { Vec2::ZERO } else { lean };
     upright / (1.0 + lean.length() / height.max(1.0))
 }
 
@@ -303,32 +333,44 @@ impl Lobe {
     }
 }
 
-/// An anvil `h` radii up, blown towards `wind`: a flat top, its underside rising outwards to a
-/// thin edge.
+/// Where a storm's tower opens into its anvil, like a trumpet: from half way up it spreads all
+/// round, a short way against the wind (which blows along x) and farther with it, to a thick and
+/// rounded rim under a gently domed top.
 struct Anvil {
-    h: f32,
-    wind: Vec2,
-    radius: f32,
-    /// How thick it is at the tower (a share of the height).
-    thick: f32,
+    top: f32,
+    /// How far it reaches against the wind, with it and to either side.
+    back: f32,
+    ahead: f32,
+    side: f32,
+    /// How far down the tower it starts to open, and how thick its rim is.
+    throat: f32,
+    rim: f32,
     /// Its ragged outline's start.
     wave: f32,
 }
 
 impl Anvil {
     fn depth(&self, p: Vec3) -> f32 {
-        // Farther downwind than upwind.
-        let at = Vec2::new(p.x, p.z) - 0.2 * self.radius * self.wind;
-        let along = at.dot(self.wind);
-        let q = at.length() / (self.radius * (1.0 + 0.18 * (along / self.radius).clamp(-1.0, 1.0)));
-        // Ragged around, not a disc.
-        let a = at.y.atan2(at.x);
+        // 0 over the tower's middle, 1 at the rim.
+        let reach = if p.x < 0.0 { self.back } else { self.ahead };
+        let q = Vec2::new(p.x / reach, p.z / self.side).length();
+        let a = p.z.atan2(p.x);
         let q = q
-            * (1.0 + 0.1 * (3.0 * a + self.wave).sin() + 0.06 * (7.0 * a + 2.3 * self.wave).sin());
-        let edge = q.min(1.0);
-        let top = self.h * (0.95 - 0.05 * edge);
-        let under = self.h * (0.95 - self.thick * (1.0 - 0.7 * edge.powf(0.7)));
-        ((1.0 - q) * 0.9).min((top - p.y) * 1.3).min((p.y - under) * 1.1)
+            * (1.0
+                + 0.09 * (2.0 * a + self.wave).sin()
+                + 0.06 * (5.0 * a + 2.3 * self.wave).sin()
+                + 0.03 * (11.0 * a + 4.1 * self.wave).sin());
+        if q >= 1.0 {
+            return (1.0 - q) * self.side;
+        }
+        // Its middle rises outwards from the tower, its thickness falls; round at the rim.
+        let round = (1.0 - q.powi(6)).sqrt();
+        let top = self.top - 0.6 * self.rim * q * q;
+        let thick = self.rim + (self.throat - self.rim) * (1.0 - q).powf(1.1);
+        let middle = top - 0.5 * self.rim;
+        let up = middle + 0.5 * self.rim * round;
+        let down = middle - (thick - 0.5 * self.rim) * round;
+        (1.5 * (up - p.y)).min(1.2 * (p.y - down)).min((1.0 - q) * self.side)
     }
 }
 
@@ -340,40 +382,131 @@ struct Lens {
     /// How far it reaches up and down from its middle.
     up: f32,
     down: f32,
+    /// Its uneven outline's start.
+    wave: f32,
 }
 
 impl Lens {
     fn depth(&self, p: Vec3) -> f32 {
         let at = p - self.centre;
-        let q = Vec2::new(at.x / self.half.x, at.z / self.half.y).length();
+        let a = at.z.atan2(at.x);
+        let uneven = 0.10 * (2.0 * a + self.wave).sin()
+            + 0.08 * (3.0 * a + 2.3 * self.wave).sin()
+            + 0.04 * (5.0 * a + 4.1 * self.wave).sin();
+        let q = Vec2::new(at.x / self.half.x, at.z / self.half.y).length() * (1.04 + uneven);
         if q >= 1.0 {
             return (1.0 - q) * self.half.min_element();
         }
-        // Thick in the middle, sharp at the rim.
-        let bulge = (1.0 - q * q).powf(0.8);
+        // Thick in the middle, thinning out to the rim.
+        let bulge = (1.0 - q * q).powf(1.15);
         (self.up * bulge - at.y).min(at.y + self.down * bulge)
+    }
+}
+
+/// The far part of an anvil, a sheet of ice blown along x from the tower near its one end
+/// (cloud radii): a fan with a flat top, its underside hanging lowest by the tower, ragged and
+/// thinning out all round and most at its far end.
+struct Sheet {
+    top: f32,
+    /// How far it hangs down by the tower.
+    thick: f32,
+    /// Half its width near the tower, and at its widest.
+    narrow: f32,
+    wide: f32,
+    /// Its outline's streamers and the swells of its underside: phases.
+    wave: Vec3,
+}
+
+impl Sheet {
+    fn depth(&self, p: Vec3) -> f32 {
+        // 0 at the end against the wind, 1 at the far one.
+        let u = 0.5 * (p.x + 1.0);
+        let half = self.narrow + (self.wide - self.narrow) * smoothstep(0.0, 0.75, u);
+        let v = p.z / half;
+        // Streamers: the far end reaches farther here than there.
+        let [a, b, c] = self.wave.to_array();
+        let comb = 0.55 * (4.3 * p.z + a).sin()
+            + 0.3 * (9.7 * p.z + b).sin()
+            + 0.15 * (21.0 * p.z + c).sin();
+        let end = 0.86 + 0.13 * comb;
+        // Blunt against the wind, drawn out with it.
+        let back = smoothstep(0.0, 0.2 + 0.25 * v * v, u);
+        let far = 1.0 - smoothstep(0.35 * end, end, u);
+        let side = 1.0 - smoothstep(0.45, 1.0, v.abs() * (1.0 + 0.1 * (7.0 * p.x + b).sin()));
+        let there = back * far * side;
+        if there <= 0.0 {
+            return -0.5 * (u - end).max(v.abs() - 1.0).max(-u).max(0.02);
+        }
+        let swell = 0.5 + 0.25 * (5.0 * p.x + c).sin() + 0.25 * (6.3 * p.z + a).sin();
+        let hang = (1.0 - 0.72 * smoothstep(0.05, 0.6, u)) * (0.8 + 0.2 * swell);
+        let top = self.top - 0.1 * self.thick * (1.0 - there);
+        let under = self.top - self.thick * hang * there.powf(0.6);
+        1.6 * (top - p.y).min(p.y - under)
+    }
+}
+
+/// The underside of a heap: about level, where the air condenses, but it hangs down in broad
+/// bellies with creases between them and rises towards the edge (cloud radii).
+#[derive(Default)]
+struct Base {
+    /// The creases' ways across it (radians per radius) and where they begin.
+    creases: [(Vec2, f32); 3],
+    bellies: f32,
+    rim: f32,
+}
+
+impl Base {
+    fn rough(share: f32, rng: &mut Rng) -> Self {
+        let crease = |rng: &mut Rng| {
+            let way = Vec2::from_angle(rng.range(0.0, std::f32::consts::TAU));
+            (way * rng.range(2.2, 5.5), rng.range(0.0, 6.0))
+        };
+        Self {
+            creases: std::array::from_fn(|_| crease(rng)),
+            bellies: share * rng.range(0.16, 0.26),
+            rim: share * rng.range(0.10, 0.22),
+        }
+    }
+
+    /// How high it is there.
+    fn height(&self, p: Vec3) -> f32 {
+        let at = Vec2::new(p.x, p.z);
+        // The creases are not straight.
+        let sway = Vec2::new((3.1 * p.z + self.creases[0].1).sin(), (2.7 * p.x).sin()) * 0.22;
+        let crease = |&(way, from): &(Vec2, f32)| 1.0 - ((at + sway).dot(way) + from).sin().abs();
+        let up = self.creases.iter().map(crease).sum::<f32>() / self.creases.len() as f32;
+        self.bellies * up + self.rim * smoothstep(0.4, 1.1, at.length())
     }
 }
 
 /// What a shape is made of (cloud radii).
 #[derive(Default)]
 struct Body {
+    base: Base,
     lobes: Vec<Lobe>,
     /// Round heads: centre and radius.
     heads: Vec<(Vec3, f32)>,
     anvil: Option<Anvil>,
     lenses: Vec<Lens>,
+    sheet: Option<Sheet>,
+    /// How much it is stretched upwards, less one.
+    stretch: f32,
 }
 
 impl Body {
     /// About how deep inside the cloud a point is (cloud radii, negative outside).
     fn depth(&self, p: Vec3) -> f32 {
+        let p = p / Vec3::new(1.0, 1.0 + self.stretch, 1.0);
         let mut d = f32::MIN;
         for l in &self.lobes {
             d = smax(d, l.depth(p), 0.1);
         }
         for &(c, r) in &self.heads {
-            d = smax(d, r - p.distance(c), 0.05);
+            d = smax(d, r - p.distance(c), 0.06);
+        }
+        d = d.min(1.4 * (p.y - self.base.height(p)));
+        if let Some(s) = &self.sheet {
+            return s.depth(p);
         }
         if let Some(a) = &self.anvil {
             d = smax(d, a.depth(p), 0.12);
@@ -384,295 +517,356 @@ impl Body {
         d
     }
 
+    /// Its middle, half its width and its height.
+    fn size(&self) -> (Vec2, Vec2, f32) {
+        let lobes = self.lobes.iter().map(|l| (Vec2::new(l.x, l.z), l.r, l.top));
+        let heads = self.heads.iter().map(|(c, r)| (Vec2::new(c.x, c.z), *r, c.y + r));
+        let (mut lo, mut hi, mut top) = (Vec2::MAX, Vec2::MIN, 0.0f32);
+        for (c, r, t) in lobes.chain(heads) {
+            (lo, hi, top) = (lo.min(c - r), hi.max(c + r), top.max(t));
+        }
+        (0.5 * (lo + hi), 0.5 * (hi - lo), top)
+    }
+
     /// Moved and scaled to stand in the middle of its slot, about one radius wide and `h` tall
     /// (never too narrow: it hides what the simulation's round cloud hides).
     fn fitted(mut self, h: f32) -> Self {
-        let across = |x: f32, z: f32, r: f32| (Vec2::new(x - r, z - r), Vec2::new(x + r, z + r));
-        let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
-        let mut top = 0.0f32;
-        for (a, b, t) in self
-            .lobes
-            .iter()
-            .map(|l| (across(l.x, l.z, l.r), l.top))
-            .chain(self.heads.iter().map(|(c, r)| (across(c.x, c.z, *r), c.y + r)))
-            .map(|((a, b), t)| (a, b, t))
-        {
-            (lo, hi, top) = (lo.min(a), hi.max(b), top.max(t));
-        }
-        let middle = 0.5 * (lo + hi);
-        let half = 0.5 * (hi - lo);
-        let wide = 1.1 / half.max_element();
+        let (middle, half, top) = self.size();
+        let wide = WIDE / half.max_element();
         // Along each axis, at least 0.7 radii either way.
         let scale = Vec2::new(wide.max(0.7 / half.x), wide.max(0.7 / half.y));
-        let tall = 0.98 * h / top;
         for l in &mut self.lobes {
             (l.x, l.z) = ((l.x - middle.x) * scale.x, (l.z - middle.y) * scale.y);
-            l.r *= wide;
-            (l.base, l.top) = (l.base * tall, l.top * tall);
+            (l.r, l.base, l.top) = (l.r * wide, l.base * wide, l.top * wide);
         }
         for (c, r) in &mut self.heads {
             let at = (Vec2::new(c.x, c.z) - middle) * scale;
             *r *= wide;
-            *c = Vec3::new(at.x, (c.y * tall).min(0.99 * h - *r), at.y);
+            *c = Vec3::new(at.x, c.y * wide, at.y);
         }
+        self.stretch = 0.98 * h / (top * wide) - 1.0;
         self
+    }
+}
+
+/// Half a body's width (cloud radii): the noise takes some of it.
+const WIDE: f32 = 1.1;
+
+/// A body `h` tall once it is as wide as its slot wants it, its heads left round: grown once to
+/// see how wide it comes out, and again as tall as that takes.
+fn to_scale(h: f32, rng: &mut Rng, grow: impl Fn(f32, &mut Rng) -> Body) -> Body {
+    let start = rng.0;
+    let mut tall = h;
+    for _ in 0..2 {
+        rng.0 = start;
+        tall = h * grow(tall, rng).size().1.max_element() / WIDE;
+    }
+    rng.0 = start;
+    grow(tall, rng).fitted(h)
+}
+
+/// Cloud heaped up by one updraught (cloud radii): round heads piled on each other, broad at the
+/// foot, fewer and smaller towards the top, buds all over them.
+struct Pile {
+    at: Vec2,
+    /// Its radius at the foot and at the top.
+    foot: f32,
+    head: f32,
+    top: f32,
+    /// How far its top stands from over its foot.
+    lean: Vec2,
+}
+
+impl Pile {
+    fn heap(&self, out: &mut Body, rng: &mut Rng) {
+        use std::f32::consts::TAU;
+        let mut wander = Vec2::ZERO;
+        // Fullest a little over its base.
+        let mut y = self.foot.min(self.top) * rng.range(0.15, 0.4);
+        loop {
+            let f = (y / self.top).min(1.0);
+            let r = self.foot + (self.head - self.foot) * f;
+            let r = r.min(0.8 * self.top);
+            let last = y + r >= 0.97 * self.top;
+            let y_here = if last { self.top - r } else { y };
+            let at = self.at + self.lean * f + wander;
+            out.heads.push((Vec3::new(at.x, y_here, at.y), r));
+            // Buds round it: no two alike, the lower ones broader than high.
+            let n = rng.whole((5, 8));
+            let turn = rng.range(0.0, TAU);
+            for i in 0..n {
+                let a = turn + (i as f32 + rng.range(-0.35, 0.35)) * TAU / n as f32;
+                let bud = r * rng.range(0.32, 0.6);
+                let out_to = Vec2::from_angle(a) * (r * rng.range(0.92, 1.12) - 0.35 * bud);
+                let up = y_here + r * rng.range(-0.25, 0.5);
+                let up = up.min(self.top - 0.9 * bud);
+                out.heads.push((Vec3::new(at.x + out_to.x, up, at.y + out_to.y), bud));
+            }
+            if last {
+                // The crown: small heads over the top one.
+                for i in 0..rng.whole((4, 7)) {
+                    let a = Vec2::from_angle(turn + i as f32 * 2.4) * r * rng.range(0.2, 0.75);
+                    let bud = r * rng.range(0.26, 0.46);
+                    let up = y_here + (r * r - a.length_squared()).max(0.0).sqrt() - 0.45 * bud;
+                    let up = up.min(self.top - 0.8 * bud);
+                    out.heads.push((Vec3::new(at.x + a.x, up, at.y + a.y), bud));
+                }
+                return;
+            }
+            y += r * rng.range(0.55, 0.8);
+            wander += Vec2::from_angle(rng.range(0.0, TAU)) * r * rng.range(0.0, 0.22);
+        }
     }
 }
 
 /// How the heaps of a form grow.
 struct Habit {
-    /// Thermals side by side: at least and at most.
-    thermals: (usize, usize),
-    /// Their radius.
-    width: (f32, f32),
-    /// How much lower the weaker ones are (a share of the strongest).
-    uneven: f32,
-    /// Lower heaps around each.
+    /// Updraughts side by side: at least and at most.
+    piles: (usize, usize),
+    /// The radius of the strongest one's foot, and its head's over it.
+    foot: (f32, f32),
+    head: (f32, f32),
+    /// How high the others grow next to it (shares of its height).
+    others: (f32, f32),
+    /// Low heaps along the edge of the base.
     skirt: (usize, usize),
-    /// Heads up the side of each, one over the other.
-    heads: (usize, usize),
-    /// Smaller heads all round its upper part.
-    crown: (usize, usize),
-    /// How much narrower they are at the top (a share of their radius).
-    taper: (f32, f32),
 }
 
-/// A heap grown from thermals set down at random, in a row, a bunch or a bow: under each a
-/// column with heads budding out of it, lower heaps leaning on it, one side weaker than the
-/// other. Nothing else is given, so no two are laid out alike.
+/// A cumulus grown from updraughts set down at random: the strongest near the middle, the others
+/// against its sides and lower the farther off, low heaps round the edge. Nothing else is given,
+/// so no two are laid out alike.
 fn grow(h: f32, habit: &Habit, rng: &mut Rng) -> Body {
     use std::f32::consts::TAU;
     let mut out = Body::default();
-    let n = rng.whole(habit.thermals);
-    let axis = Vec2::from_angle(rng.range(0.0, TAU));
-    let layout = rng.next();
-    let bow = rng.range(0.9, 1.9);
-    let places: Vec<Vec2> = (0..n)
-        .map(|i| {
-            // Along it -1..1, shaken.
-            let t = if n > 1 { 2.0 * i as f32 / (n - 1) as f32 - 1.0 } else { 0.0 };
-            let t = t + rng.range(-0.3, 0.3) / n as f32;
-            let shake = Vec2::new(rng.range(-0.16, 0.16), rng.range(-0.16, 0.16));
-            let spread = 0.24 * n as f32;
-            match layout {
-                l if l < 0.35 => axis * t * spread + shake,
-                l if l < 0.6 => {
-                    let r = 1.25 * spread / bow;
-                    let a = Vec2::from_angle(t * bow);
-                    (axis.rotate(a) - axis) * r + shake
-                }
-                _ => {
-                    // Golden angle outwards: a bunch.
-                    let d = 0.42 * (i as f32 + 0.3).sqrt();
-                    axis.rotate(Vec2::from_angle(i as f32 * 2.4 + shake.x * 4.0)) * d + shake
-                }
-            }
-        })
-        .collect();
-    let strongest = (rng.next() * n as f32) as usize % n;
-    let weak_side = Vec2::from_angle(rng.range(0.0, TAU));
-    let slope = rng.range(0.0, 0.45);
-    for (i, &at) in places.iter().enumerate() {
-        let strength = if i == strongest {
-            1.0
-        } else {
-            let away = (at - places[strongest]).dot(weak_side).max(0.0);
-            ((1.0 - habit.uneven * rng.next()) * (1.0 - slope * away.min(1.0))).max(0.25)
-        };
-        let r = rng.range(habit.width.0, habit.width.1) * (0.55 + 0.45 * strength);
-        let top = h * strength;
-        let taper = rng.range(habit.taper.0, habit.taper.1);
-        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.0, top, taper });
-        // They share the foot of the cloud with the thermal before.
-        if i > 0 {
-            let p = 0.5 * (at + places[i - 1]);
-            let (r, top) = (r * rng.range(0.7, 1.0), h * rng.range(0.15, 0.4));
-            out.lobes.push(Lobe { x: p.x, z: p.y, r, base: 0.0, top, taper: 0.2 });
-        }
-        // Heads one over the other, each a little off the last: a crooked tower.
-        let k = rng.whole(habit.heads);
-        let mut off = Vec2::ZERO;
-        for j in 0..k {
-            let f = (j as f32 + 1.0) / k as f32;
-            off += Vec2::from_angle(rng.range(0.0, TAU)) * r * rng.range(0.12, 0.4);
-            let head = r * rng.range(0.6, 1.0) * (1.0 - 0.65 * taper * f);
-            let y = (top * (0.45 + 0.55 * f) - head * rng.range(0.5, 1.0)).max(0.6 * head);
-            out.heads.push((Vec3::new(at.x + off.x, y, at.y + off.y), head));
-        }
-        for j in 0..rng.whole(habit.crown) {
-            let f = rng.range(0.4, 0.95);
-            let to = Vec2::from_angle(j as f32 * 2.4 + rng.range(-0.5, 0.5));
-            let p = at + to * r * (1.0 - taper * f) * rng.range(0.65, 0.95);
-            let head = r * rng.range(0.3, 0.55);
-            out.heads.push((Vec3::new(p.x, (top * f - 0.5 * head).max(0.6 * head), p.y), head));
-        }
-        for _ in 0..rng.whole(habit.skirt) {
-            let to = Vec2::from_angle(rng.range(0.0, TAU));
-            let r2 = r * rng.range(0.35, 0.8);
-            let p = at + to * (r * rng.range(0.6, 1.0) + 0.45 * r2);
-            // Most on the common base, a few hanging from the side.
-            let base = if rng.next() < 0.3 { top * rng.range(0.05, 0.3) } else { 0.0 };
-            let low = top * rng.range(0.22, 0.75);
-            let top = low.max(base + 0.2 * h);
-            out.lobes.push(Lobe { x: p.x, z: p.y, r: r2, base, top, taper: rng.range(0.15, 0.4) });
-        }
+    let axis = rng.range(0.0, TAU);
+    // Between a bunch and a row; most slope down to one side.
+    let row = rng.next();
+    let one_side = rng.next() < 0.65;
+    let foot = rng.range(habit.foot.0, habit.foot.1);
+    let lean = Vec2::from_angle(rng.range(0.0, TAU)) * rng.range(0.0, 0.12) * h;
+    let main = Pile {
+        at: Vec2::ZERO,
+        foot,
+        head: foot * rng.range(habit.head.0, habit.head.1),
+        top: h,
+        lean,
+    };
+    main.heap(&mut out, rng);
+    let n = rng.whole(habit.piles) - 1;
+    let mut feet = vec![(main.at, main.foot)];
+    for i in 0..n {
+        // Against one there already.
+        let (from, wide) = feet[(rng.next() * feet.len() as f32) as usize % feet.len()];
+        let along = axis + if i % 2 == 0 || one_side { 0.0 } else { std::f32::consts::PI };
+        let round = rng.range(-1.0, 1.0) * TAU * 0.5 * (1.0 - 0.75 * row);
+        let foot = foot * rng.range(0.55, 0.9);
+        let at = from + Vec2::from_angle(along + round) * (0.55 * wide + 0.5 * foot);
+        let away = (at.length() / 1.2).min(1.0);
+        let top = h * rng.range(habit.others.0, habit.others.1) * (1.0 - 0.4 * away);
+        let top = top.max(0.8 * foot).min(0.96 * h);
+        let head = foot * rng.range(habit.head.0, habit.head.1);
+        Pile { at, foot, head, top, lean: lean * top / h }.heap(&mut out, rng);
+        feet.push((at, foot));
     }
-    out.fitted(h)
+    for _ in 0..rng.whole(habit.skirt) {
+        let (from, wide) = feet[(rng.next() * feet.len() as f32) as usize % feet.len()];
+        let r = foot * rng.range(0.28, 0.5);
+        let at = from + Vec2::from_angle(rng.range(0.0, TAU)) * (wide + 0.25 * r);
+        let top = r * rng.range(0.8, 1.2);
+        Pile { at, foot: r, head: 0.7 * r, top, lean: Vec2::ZERO }.heap(&mut out, rng);
+    }
+    out
 }
 
-/// Turrets of all sizes in a row along x, on one low base.
+/// A long low bank along x with turrets on it, as wide as they stand out of it: one or two high
+/// ones, the others lower, most of them on one part of the bank.
 fn castellanus(h: f32, rng: &mut Rng) -> Body {
     let mut out = Body::default();
-    let n = rng.whole((4, 6));
-    let bend = rng.range(-0.4, 0.4);
+    let bend = rng.range(-0.3, 0.3);
+    let row = |t: f32| Vec2::new(t, bend * (t * t - 0.4));
+    let n = 9;
     for i in 0..n {
-        let t = 2.0 * (i as f32 + rng.range(-0.3, 0.3)) / (n - 1) as f32 - 1.0;
-        let (x, z) = (t, bend * (t * t - 0.5) + rng.range(-0.14, 0.14));
-        let (r, top) = (rng.range(0.36, 0.52), h * rng.range(0.36, 0.52));
-        out.lobes.push(Lobe { x, z, r, base: 0.0, top, taper: 0.3 });
-        // Now and then one is missing.
-        if rng.next() < 0.2 && i > 0 {
-            continue;
+        let t = 2.0 * (i as f32 + rng.range(-0.25, 0.25)) / (n - 1) as f32 - 1.0;
+        // Tapering off at both ends.
+        let foot = rng.range(0.2, 0.3) * (1.0 - 0.45 * t * t);
+        let top = h * rng.range(0.36, 0.52) * (1.0 - 0.3 * t * t);
+        let at = row(t) + Vec2::new(0.0, rng.range(-0.08, 0.08));
+        Pile { at, foot, head: 0.8 * foot, top, lean: Vec2::ZERO }.heap(&mut out, rng);
+    }
+    let lean = Vec2::from_angle(rng.range(0.0, std::f32::consts::TAU)) * 0.12 * h;
+    let mut t = rng.range(-0.95, -0.3);
+    for i in 0..rng.whole((5, 9)) {
+        let rise = h * if i % 4 == 1 { rng.range(0.46, 0.55) } else { rng.range(0.15, 0.36) };
+        let foot = 0.5 * rise * rng.range(1.0, 1.5);
+        t += foot * rng.range(1.2, 2.4);
+        if t > 0.95 {
+            break;
         }
-        // Few grow high, each a pile of heads getting smaller.
-        let mut r = rng.range(0.24, 0.4);
-        let top = h * (0.55 + 0.45 * rng.next().powi(2));
-        out.lobes.push(Lobe { x, z, r, base: 0.0, top: 0.9 * top, taper: 0.5 });
-        let mut y = 0.45 * h;
-        let mut at = Vec2::new(x, z);
-        while y < top {
-            out.heads.push((Vec3::new(at.x, (y - 0.4 * r).max(0.0), at.y), r));
-            y += r * rng.range(0.5, 0.8);
-            r *= rng.range(0.7, 0.9);
-            at += Vec2::new(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3)) * r;
-        }
+        let at = row(t) + Vec2::new(0.0, rng.range(-0.06, 0.06));
+        let top = 0.45 * h + rise;
+        Pile { at, foot, head: foot * rng.range(0.8, 1.0), top, lean }.heap(&mut out, rng);
+        t += foot;
     }
     out.fitted(h)
 }
 
-/// One to three smooth lenses one over the other.
+/// One to four smooth lenses in a pile, the widest on top.
 fn lenticular(h: f32, rng: &mut Rng) -> Body {
-    let n = rng.whole((1, 3));
-    let thick = 0.9 * h / (0.55 + 0.45 * n as f32);
+    let n = rng.whole((1, 4));
+    let thick = 0.94 * h / (0.4 + 0.6 * n as f32);
+    let half = Vec2::new(rng.range(0.6, 0.78), rng.range(0.98, 1.15));
+    let mut share = 1.0;
     let lenses = (0..n)
         .map(|i| {
-            let share = 1.0 - rng.range(0.1, 0.28) * i as f32;
-            let half = Vec2::new(rng.range(0.6, 0.78), rng.range(0.98, 1.15)) * share;
-            let down = thick * rng.range(0.22, 0.35);
-            let y = 0.03 * h + down + 0.45 * thick * i as f32;
-            let centre = Vec3::new(rng.range(-0.12, 0.12), y, rng.range(-0.1, 0.1));
-            Lens { centre, half, up: 0.62 * thick * share, down }
+            let y = 0.97 * h - thick * (0.66 + 0.6 * i as f32);
+            let centre = Vec3::new(rng.range(-0.1, 0.1), y, rng.range(-0.08, 0.08));
+            let (up, down) = (0.66 * thick, 0.34 * thick);
+            let wave = rng.range(0.0, std::f32::consts::TAU);
+            let lens = Lens { centre, half: half * share, up, down, wave };
+            share *= rng.range(0.66, 0.82);
+            lens
         })
         .collect();
     Body { lenses, ..Body::default() }
 }
 
-/// Shreds strewn about, hardly holding together.
+/// Shreds drawn out one way, ragged and hardly holding together.
 fn fractus(h: f32, rng: &mut Rng) -> Body {
     let mut out = Body::default();
     let axis = Vec2::from_angle(rng.range(0.0, std::f32::consts::TAU));
-    for _ in 0..rng.whole((7, 13)) {
-        let at = axis * rng.range(-1.0, 1.0) + axis.perp() * rng.range(-0.55, 0.55);
-        let base = h * rng.range(0.0, 0.45);
-        let (r, top) = (rng.range(0.16, 0.4), base + h * rng.range(0.3, 0.55));
-        out.lobes.push(Lobe { x: at.x, z: at.y, r, base, top, taper: rng.range(0.2, 0.6) });
+    for _ in 0..rng.whole((3, 5)) {
+        let middle = axis * rng.range(-0.55, 0.55) + axis.perp() * rng.range(-0.4, 0.4);
+        let way = Vec2::from_angle(rng.range(-0.5, 0.5)).rotate(axis) * rng.range(0.3, 0.6);
+        let (y, tilt) = (h * rng.range(0.3, 0.6), h * rng.range(-0.25, 0.25));
+        let r = rng.range(0.13, 0.22);
+        // Thinning out towards both ends.
+        for i in 0..7 {
+            let t = i as f32 / 3.0 - 1.0 + rng.range(-0.1, 0.1);
+            let at = middle + way * t + axis.perp() * rng.range(-0.08, 0.08);
+            let r = r * (1.0 - 0.6 * t * t) * rng.range(0.6, 1.0);
+            out.heads.push((Vec3::new(at.x, (y + tilt * t).max(0.8 * r), at.y), r));
+        }
     }
     out.fitted(h)
 }
 
-/// A storm cell: a column bulging all over, lower heaps in a line on its side away from the
-/// wind (which blows along x), and the anvil of a grown one.
+/// A storm cell: updraughts packed close, broad at the foot, a line of lower ones on its side
+/// away from the wind (which blows along x), and the anvil of a grown one.
 fn storm(form: Form, h: f32, rng: &mut Rng) -> Body {
-    use std::f32::consts::TAU;
+    use std::f32::consts::{PI, TAU};
     let giant = form == Form::Supercell;
     let mut out = Body::default();
-    let r0 = if giant { rng.range(0.85, 1.0) } else { rng.range(0.6, 0.78) };
-    let top = if form.has_anvil() { 0.94 * h } else { 0.97 * h };
-    // One with its anvil goes straight up, one without ends in a dome.
-    let taper = if form.has_anvil() { rng.range(0.2, 0.4) } else { rng.range(0.45, 0.6) };
-    out.lobes.push(Lobe { x: 0.0, z: 0.0, r: r0, base: 0.0, top, taper });
-    // Thermals beside the main one, not as high.
-    for _ in 0..rng.whole((1, 3)) {
-        let at = Vec2::from_angle(rng.range(0.0, TAU)) * r0 * rng.range(0.4, 0.8);
-        let (r, top) = (r0 * rng.range(0.5, 0.8), h * rng.range(0.45, 0.85));
-        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.0, top, taper: rng.range(0.25, 0.5) });
-    }
-    // Bulging up the column, wider at its foot.
-    for i in 0..rng.whole((9, 15)) {
-        let f = i as f32 / 14.0;
-        let at = Vec2::from_angle(rng.range(0.0, TAU)) * r0 * rng.range(0.55, 1.0);
-        let at = at * (1.0 - 0.35 * f);
-        let top = h * (0.2 + 0.62 * f) * rng.range(0.85, 1.1);
-        let base = if f < 0.5 { h * rng.range(0.0, 0.05) } else { top - 0.4 * h };
-        let r = r0 * rng.range(0.42, 0.7);
-        out.lobes.push(Lobe { x: at.x, z: at.y, r, base, top, taper: 0.1 });
-    }
-    // The flanking line.
-    let line = Vec2::from_angle(std::f32::consts::PI + rng.range(-1.1, 1.1));
-    let n = rng.whole(if giant { (4, 7) } else { (1, 5) });
+    let foot = match form {
+        Form::Supercell => rng.range(0.84, 0.94),
+        Form::Capillatus => rng.range(0.72, 0.84),
+        _ => rng.range(0.6, 0.72),
+    };
+    // One with its anvil keeps its breadth up to it, one without ends in a dome.
+    let (top, head) = match form.has_anvil() {
+        true => (0.95 * h, foot * rng.range(0.95, 1.1)),
+        false => (0.98 * h, foot * rng.range(0.68, 0.85)),
+    };
+    // Blown over a little, the more the higher.
+    let lean = Vec2::from_angle(rng.range(-0.5, 0.5)) * rng.range(0.03, 0.08) * h;
+    Pile { at: Vec2::ZERO, foot, head, top, lean }.heap(&mut out, rng);
+    // Others beside it, not as high.
+    let turn = rng.range(0.0, TAU);
+    let n = rng.whole((2, 4));
     for i in 0..n {
-        let at = line.rotate(Vec2::from_angle(rng.range(-0.3, 0.3)));
-        let at = at * (r0 + 0.12 + if giant { 0.2 } else { 0.16 } * i as f32);
-        let top = h * (0.46 - 0.05 * i as f32) * rng.range(0.75, 1.15);
-        let r = rng.range(0.26, 0.44);
-        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.02 * h, top, taper: 0.3 });
+        let a = turn + (i as f32 + rng.range(-0.25, 0.25)) * TAU / n as f32;
+        let r = foot * rng.range(0.5, 0.75);
+        let at = Vec2::from_angle(a) * (0.62 * foot + 0.35 * r);
+        let top = h * rng.range(0.4, 0.8);
+        let pile = Pile { at, foot: r, head: r * rng.range(0.45, 0.7), top, lean: lean * top / h };
+        pile.heap(&mut out, rng);
     }
-    // Boiling heads all over it: evenly up and around it (golden angle), then shaken.
-    let n = rng.whole((55, 85));
+    // The flanking line, lower and lower.
+    let line = PI + rng.range(-1.1, 1.1);
+    let n = rng.whole(if giant { (4, 6) } else { (2, 4) });
+    let mut away = foot;
     for i in 0..n {
-        let f = (i as f32 + rng.next()) / n as f32;
-        let a = i as f32 * 2.4 + rng.range(-0.5, 0.5);
-        let r = rng.range(0.16, 0.4) * (1.0 - 0.25 * f);
-        let (to, narrower) = if form.has_anvil() { (0.74, 0.38) } else { (0.84, 0.75 * f) };
-        let d = r0 * (1.1 - narrower * f) + rng.range(-0.1, 0.14);
-        let y = (h * (0.08 + to * f)).min(0.97 * h - r);
-        out.heads.push((Vec3::new(a.cos() * d, y, a.sin() * d), r));
+        let share = (i + 1) as f32 / (n + 1) as f32;
+        let r = rng.range(0.24, 0.36) * (1.0 - 0.35 * share);
+        let at = Vec2::from_angle(line + rng.range(-0.25, 0.25)) * away;
+        let top = h * (0.55 - 0.42 * share) * rng.range(0.8, 1.15);
+        let top = top.max(r);
+        Pile { at, foot: r, head: 0.6 * r, top, lean: lean * top / h }.heap(&mut out, rng);
+        away += 0.75 * r;
     }
     if form.has_anvil() {
         // The updraught shoots through its top.
-        for _ in 0..3 {
-            let at = Vec2::new(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3)) * r0;
-            let r = r0 * rng.range(0.3, 0.5);
-            out.heads.push((Vec3::new(at.x, 0.985 * h - r, at.y), r));
+        for _ in 0..rng.whole((2, 4)) {
+            let at = lean + Vec2::new(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3)) * foot;
+            let r = foot * rng.range(0.28, 0.45);
+            out.heads.push((Vec3::new(at.x, 0.99 * h - r, at.y), r));
         }
-        out.anvil = Some(Anvil {
-            h,
-            wind: Vec2::from_angle(rng.range(-0.35, 0.35)),
-            radius: if giant { rng.range(1.85, 2.0) } else { rng.range(1.35, 1.75) },
-            thick: rng.range(0.22, 0.34),
+        // (The far part of the anvil is a cloud of its own: [`Form::Anvil`].)
+        let wider = if giant { 1.1 } else { 1.0 };
+        let anvil = Anvil {
+            top: 0.965 * h,
+            // (Hardly past the tower against the wind and little to the sides: one that stands
+            // out as far all round is a mushroom, which few storms look like.)
+            back: wider * rng.range(0.9, 1.12),
+            ahead: wider * rng.range(1.8, 2.3),
+            side: wider * rng.range(1.12, 1.4),
+            throat: h * rng.range(0.62, 0.76),
+            rim: h * rng.range(0.13, 0.2),
             wave: rng.range(0.0, TAU),
-        });
+        };
+        // Bulging all along its rim, most against the wind, and hanging down in places.
+        let n = rng.whole((26, 36));
+        for i in 0..n {
+            let a = i as f32 * 2.4 + rng.range(-0.4, 0.4);
+            let reach = if a.cos() < 0.0 { anvil.back } else { anvil.ahead };
+            let q = rng.range(0.55, 1.0);
+            let r = anvil.rim * rng.range(0.35, 0.75) * if a.cos() < 0.0 { 1.0 } else { 0.8 };
+            let y = anvil.top - anvil.rim * (0.6 * q * q + rng.range(0.4, 0.9));
+            let at = Vec3::new(a.cos() * reach * q, y.min(0.99 * h - r), a.sin() * anvil.side * q);
+            out.heads.push((at, r));
+        }
+        out.anvil = Some(anvil);
     }
     out
 }
 
+/// The sheet of an anvil.
+fn sheet(h: f32, rng: &mut Rng) -> Body {
+    use std::f32::consts::TAU;
+    let sheet = Sheet {
+        top: 0.97 * h,
+        thick: 0.95 * h,
+        narrow: rng.range(0.3, 0.4),
+        wide: rng.range(0.5, 0.7),
+        wave: Vec3::new(rng.range(0.0, TAU), rng.range(0.0, TAU), rng.range(0.0, TAU)),
+    };
+    Body { sheet: Some(sheet), ..Body::default() }
+}
+
 /// What the shape of a slot is made of.
 fn body_of(form: Form, h: f32, rng: &mut Rng) -> Body {
-    let heap = |thermals, width, uneven, skirt, heads, rng: &mut Rng| {
-        let (crown, taper) = ((0, 0), (0.4, 0.7));
-        grow(h, &Habit { thermals, width, uneven, skirt, heads, crown, taper }, rng)
+    let heap = |piles, foot, head, others, skirt, rng: &mut Rng| {
+        let habit = Habit { piles, foot, head, others, skirt };
+        to_scale(h, rng, |h, rng| grow(h, &habit, rng))
     };
-    match form {
-        Form::Humilis => heap((2, 6), (0.38, 0.6), 0.6, (1, 3), (0, 1), rng),
-        Form::Mediocris => heap((1, 5), (0.34, 0.6), 0.65, (2, 4), (1, 2), rng),
-        Form::Congestus => {
-            // Broad all the way up, with a head like a cauliflower's.
-            let habit = Habit {
-                thermals: (2, 4),
-                width: (0.5, 0.78),
-                uneven: 0.6,
-                skirt: (2, 4),
-                heads: (3, 5),
-                crown: (6, 11),
-                taper: (0.1, 0.35),
-            };
-            grow(h, &habit, rng)
-        }
+    let body = match form {
+        Form::Humilis => heap((3, 7), (0.4, 0.6), (0.8, 1.0), (0.6, 1.1), (1, 4), rng),
+        Form::Mediocris => heap((3, 6), (0.5, 0.7), (0.72, 0.95), (0.5, 1.05), (1, 4), rng),
+        Form::Congestus => heap((3, 6), (0.62, 0.8), (0.72, 0.98), (0.5, 1.05), (2, 4), rng),
         Form::Castellanus => castellanus(h, rng),
         Form::Lenticular => lenticular(h, rng),
         Form::Fractus => fractus(h, rng),
         Form::Calvus | Form::Capillatus | Form::Supercell => storm(form, h, rng),
-    }
+        Form::Anvil => sheet(h, rng),
+    };
+    let rough = match form {
+        Form::Humilis => 0.45,
+        Form::Mediocris => 0.75,
+        Form::Congestus => 1.0,
+        Form::Castellanus => 0.3,
+        Form::Calvus | Form::Capillatus | Form::Supercell => 0.6,
+        Form::Lenticular | Form::Fractus | Form::Anvil => return body,
+    };
+    Body { base: Base::rough(rough, rng), ..body }
 }
 
 fn at(x: usize, y: usize, z: usize) -> usize {
@@ -686,7 +880,7 @@ fn mean_density(b: f32) -> f32 {
 
 impl Shape {
     fn bake(slot: usize) -> Self {
-        let &Class { form, height: h, reach, .. } = class_of(slot);
+        let &Class { form, height: h, reach, ahead, .. } = class_of(slot);
         let mut rng = Rng(0x9E37_79B9 ^ (slot as u32 + 1).wrapping_mul(0x85EB_CA6B));
         for _ in 0..4 {
             rng.next();
@@ -704,7 +898,7 @@ impl Shape {
                         continue;
                     }
                     let c = Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32 + 0.5) * cell;
-                    let p = c + Vec3::new(-reach, low, -reach);
+                    let p = c + Vec3::new(ahead - reach, low, -reach);
                     body[at(x, y, z)] = shape.depth(p);
                 }
             }
@@ -994,11 +1188,13 @@ mod tests {
         for slot in 0..SLOTS {
             // From +x: the light only drops on the way through to -x.
             let t = l.light(slot, Vec3::X);
-            let row: Vec<u8> = (0..SLOT).map(|x| t[at(x, SLOT / 3, mid)]).collect();
+            // (An anvil hangs in the upper part of its box.)
+            let y = if class_of(slot).form == Form::Anvil { 3 * SLOT / 4 } else { SLOT / 3 };
+            let row: Vec<u8> = (0..SLOT).map(|x| t[at(x, y, mid)]).collect();
             assert_eq!(row[SLOT - 1], 255, "slot {slot}: lit at the sun's side");
             assert!(row.windows(2).all(|w| w[0] <= w[1]), "slot {slot}: {row:?}");
             // Some have a gap in the middle.
-            let behind = (0..SLOT).map(|z| t[at(0, SLOT / 3, z)]).min().unwrap();
+            let behind = (0..SLOT).map(|z| t[at(0, y, z)]).min().unwrap();
             assert!(behind < 90, "slot {slot}: dark behind, {behind}");
         }
     }
@@ -1045,7 +1241,7 @@ mod tests {
             let s = (seed.next() * 65536.0) as u32 | (((seed.next() * 65536.0) as u32) << 16);
             let way = turn(Form::Mediocris, s, Vec2::X);
             *seen.entry((pick(Form::Mediocris, s), way)).or_insert(0) += 1;
-            let (x, z) = stretch(s);
+            let (x, z) = stretch(Form::Mediocris, s);
             assert!((x * z - 1.0).abs() < 1e-5 && x.max(z) < 1.3);
         }
         assert_eq!(seen.len(), Form::Mediocris.class().0.shapes * TURNS);
@@ -1084,7 +1280,7 @@ mod tests {
                         let share = off / both;
                         // (All lenses are smooth ovals, all anvils wide and flat.)
                         let least = match class.form {
-                            Form::Lenticular => 0.05,
+                            Form::Lenticular | Form::Anvil => 0.05,
                             f if f.has_anvil() => 0.12,
                             _ => 0.2,
                         };
@@ -1103,15 +1299,16 @@ mod tests {
                 assert_eq!(turn(Form::Capillatus, seed, wind), turn_);
             }
         }
-        // More of every anvil lies downwind, along the shape's x.
+        // More of every anvil lies downwind of its tower, along the shape's x.
         for form in [Form::Capillatus, Form::Supercell] {
             let (class, first) = form.class();
+            let tower = SLOT as f32 * (0.5 - 0.5 * class.ahead / class.reach);
             for slot in first..first + class.shapes {
                 let t = l.shape(slot);
                 let mean: f32 = (SLOT * 25 / 32..SLOT * 28 / 32)
                     .flat_map(|y| (0..SLOT * SLOT).map(move |i| (i % SLOT, y, i / SLOT)))
                     .filter(|&(x, y, z)| t[4 * at(x, y, z)] > 0)
-                    .map(|(x, ..)| x as f32 - 0.5 * SLOT as f32)
+                    .map(|(x, ..)| x as f32 - tower)
                     .sum();
                 assert!(mean > 0.0, "slot {slot}");
             }

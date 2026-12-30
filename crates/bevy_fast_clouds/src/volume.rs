@@ -51,16 +51,15 @@ pub struct Shading {
 }
 
 impl Shading {
-    /// Its body (a storm cell's tower, then its anvil).
-    fn ellipsoids(&self) -> impl Iterator<Item = (Vec3, Vec3)> {
-        let up = |f: f32| self.base + Vec3::Y * self.height * f;
-        let body = if self.form.is_storm() {
-            (up(0.45), Vec3::new(1.0 * self.radius, 0.52 * self.height, 1.0 * self.radius))
-        } else {
-            (up(0.4), Vec3::new(0.85 * self.radius, 0.55 * self.height, 0.85 * self.radius))
+    /// Its body.
+    fn ellipsoid(&self) -> (Vec3, Vec3) {
+        let (up, wide, tall) = match self.form {
+            Form::Anvil => (0.7, 0.75, 0.3),
+            f if f.is_storm() => (0.45, 0.85, 0.52),
+            _ => (0.4, 0.85, 0.55),
         };
-        let anvil = (up(0.9), Vec3::new(1.7 * self.radius, 0.09 * self.height, 1.7 * self.radius));
-        std::iter::once(body).chain(self.form.has_anvil().then_some(anvil))
+        let radii = Vec3::new(wide * self.radius, tall * self.height, wide * self.radius);
+        (self.base + Vec3::Y * self.height * up, radii)
     }
 }
 
@@ -83,30 +82,28 @@ pub fn shaders(clouds: &[Shading], sun: Vec3) -> Vec<[Shade; SHADERS]> {
                 if along <= 0.0 || along > SHADE_REACH {
                     continue;
                 }
-                let reach = o.radius * if o.form.has_anvil() { 1.7 } else { 1.0 };
                 let off = (to - sun * along).length();
-                if off > size + reach.max(0.5 * o.height) {
+                if off > size + o.radius.max(0.5 * o.height) {
                     continue;
                 }
                 let fade = 1.0 - ((2.0 * along / SHADE_REACH) - 1.0).clamp(0.0, 1.0);
-                for (centre, radii) in o.ellipsoids() {
-                    let to = centre - middle;
-                    let along = to.dot(sun);
-                    if along <= 0.0 {
-                        continue;
-                    }
-                    // How wide it is across the ray, about; how much of the cloud it covers.
-                    let across = to - sun * along;
-                    let wide = 1.0 / (across.normalize_or(Vec3::X) / radii).length();
-                    let cover = ((wide + size - across.length()) / size).clamp(0.0, 1.0);
-                    let strength = fade * o.fill.min(1.0);
-                    // Storm towers count first.
-                    let score = cover * strength * radii.min_element().max(1.0).sqrt();
-                    if score > best[SHADERS - 1].0 {
-                        let s = Shade { centre: centre - c.base, strength, radii };
-                        best[SHADERS - 1] = (score, s);
-                        best.sort_by(|a, b| b.0.total_cmp(&a.0));
-                    }
+                let (centre, radii) = o.ellipsoid();
+                let to = centre - middle;
+                let along = to.dot(sun);
+                if along <= 0.0 {
+                    continue;
+                }
+                // How wide it is across the ray, about; how much of the cloud it covers.
+                let across = to - sun * along;
+                let wide = 1.0 / (across.normalize_or(Vec3::X) / radii).length();
+                let cover = ((wide + size - across.length()) / size).clamp(0.0, 1.0);
+                let strength = fade * o.fill.min(1.0);
+                // Storm towers count first.
+                let score = cover * strength * radii.min_element().max(1.0).sqrt();
+                if score > best[SHADERS - 1].0 {
+                    let s = Shade { centre: centre - c.base, strength, radii };
+                    best[SHADERS - 1] = (score, s);
+                    best.sort_by(|a, b| b.0.total_cmp(&a.0));
                 }
             }
             best.map(|b| b.1)

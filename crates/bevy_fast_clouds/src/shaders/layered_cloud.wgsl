@@ -1,7 +1,7 @@
 // The layered clouds' march (layered/mod.rs): one fullscreen pass per view at a reduced
-// resolution (RES_SCALE view pixels per marched pixel along each axis) through the deck and
-// the storm cells' band (the cumulus are drawn one by one, hull_cloud.wgsl). MULTISAMPLED / WEBGL2 read the scene depth as the hull march
-// does (hull_cloud.wgsl).
+// resolution (RES_SCALE view pixels per marched pixel along each axis) through the deck (the
+// cumulus and the storms are drawn one by one, hull_cloud.wgsl). MULTISAMPLED / WEBGL2 read the
+// scene depth as the hull march does (hull_cloud.wgsl).
 //
 // Out: premultiplied colour and coverage, and depths (view z, view units): where the clouds
 // start (x), the coverage-weighted mean (y, reprojection) and where they turn opaque (z).
@@ -19,13 +19,12 @@
 #endif
 @group(0) @binding(1) var<uniform> view: View;
 @group(0) @binding(2) var<uniform> globals: LayeredGlobals;
-@group(0) @binding(3) var weather_map: texture_2d<f32>;
-@group(0) @binding(4) var deck_map: texture_2d<f32>;
-@group(0) @binding(5) var map_sampler: sampler;
-@group(0) @binding(6) var shape_noise: texture_3d<f32>;
-@group(0) @binding(7) var detail_noise: texture_3d<f32>;
-@group(0) @binding(8) var noise_sampler: sampler;
-@group(0) @binding(9) var depth_sampler: sampler;
+@group(0) @binding(3) var deck_map: texture_2d<f32>;
+@group(0) @binding(4) var map_sampler: sampler;
+@group(0) @binding(5) var shape_noise: texture_3d<f32>;
+@group(0) @binding(6) var detail_noise: texture_3d<f32>;
+@group(0) @binding(7) var noise_sampler: sampler;
+@group(0) @binding(8) var depth_sampler: sampler;
 
 const RES_SCALE: i32 = #{RES_SCALE};
 const MAX_STEPS: i32 = #{MARCH_STEPS};
@@ -35,9 +34,7 @@ const PI: f32 = 3.141592653589793;
 const SIGMA: f32 = 0.045;
 // Shortest primary step (m): thin stretches take fewer steps.
 const MIN_STEP: f32 = 30.0;
-// The convective clouds are marched this far (m; inside the weather map), the deck this far
-// before its far part is drawn as one slab.
-const BAND_RANGE: f32 = 44000.0;
+// The deck is marched this far (m) before its far part is drawn as one slab.
 const DECK_RANGE: f32 = 40000.0;
 // An overcast deck's far part lets through 1/e of the light over this (m).
 const FAR_FADE: f32 = 1500.0;
@@ -46,7 +43,6 @@ const SKY_DEPTH: f32 = 400000.0;
 // Noise tiles (m). Each must divide NOISE_PERIOD: positions wrap there, and a tile that
 // doesn't fit leaves a straight seam through the clouds.
 const NOISE_PERIOD: f32 = 24000.0;
-const STORM_TILE: f32 = 6000.0;
 const DECK_TILE: f32 = 8000.0;
 const DETAIL_TILE: f32 = 800.0;
 
@@ -151,7 +147,7 @@ fn shape_fbm(s: vec4<f32>) -> f32 {
 }
 
 // A sample of the clouds: density, height in its cloud 0..1, darkening, and how deep in its
-// cloud's body it is 0..1 (the core: dark in storm cells, a little shaded in any thick cloud).
+// cloud's body it is 0..1 (the core: a little shaded in thick cloud).
 struct Sample {
     density: f32,
     height: f32,
@@ -186,9 +182,9 @@ fn deck_cover_edge(p: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(mix(own.x, mean, own.y), mix(own.x * own.x * own.x, smoothstep(0.0, 0.85, mean), own.y));
 }
 
-fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
+fn density(p: vec3<f32>, detail: bool) -> Sample {
+    let np = noise_pos(p);
     var s = Sample(0.0, 0.0, globals.deck_field.y, 0.0);
-    if (globals.deck.w == 0.0) { return s; }
     let h = (p.y - globals.deck.x) / max(globals.deck.y - globals.deck.x, 1.0);
     if (h < 0.0 || h > 1.0) { return s; }
     let own = deck_local(p);
@@ -219,103 +215,6 @@ fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
     return s;
 }
 
-// Large scale noise tile (m): the shapes' variety from cloud to cloud.
-const LARGE_TILE: f32 = 12000.0;
-// How far the footprints are warped (m).
-const WARP: f32 = 1400.0;
-
-// The large scale noise at p (the footprints' warp in .gb) and the weather map there, warped.
-fn warped_weather(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>) -> vec4<f32> {
-    let warp = (vec2<f32>(big.g, big.b) - 0.5) * WARP;
-    let uv = map_uv(p + vec3<f32>(warp.x, 0.0, warp.y));
-    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
-        return vec4<f32>(8.0, 0.0, 0.0, 0.0);
-    }
-    return textureSampleLevel(weather_map, map_sampler, uv, 0.0);
-}
-
-fn large_noise(np: vec3<f32>) -> vec4<f32> {
-    return shape_at(vec3<f32>(np.x, 0.0, np.z), LARGE_TILE);
-}
-
-// How far a storm cell's anvil is blown downwind at its top (m).
-const ANVIL_SHEAR: f32 = 3500.0;
-
-// How far the turrets bulge a storm cell's sides in and out (m).
-const STORM_BULGE: f32 = 2200.0;
-// The anvil's noise tile (m).
-const ANVIL_TILE: f32 = 8000.0;
-
-// A storm cell: a towering column under an anvil spreading wide and blown downwind, from the
-// weather map's nearest cell.
-fn storm_cell(p: vec3<f32>, np: vec3<f32>, big: vec4<f32>, detail: bool) -> Sample {
-    var s = Sample(0.0, 0.0, 0.0, 0.0);
-    var w = warped_weather(p, np, big);
-    if (w.r >= 3.0 || w.g < 1.5) { return s; }
-    var n = shape_at(np, STORM_TILE);
-    // Turrets bulge out of the column at every height (the map alone is the same all the way up:
-    // it would stand in upright curtains).
-    let q = p + vec3<f32>(n.g - 0.5, 0.0, n.b - 0.5) * STORM_BULGE;
-    w = warped_weather(q, np, big);
-    if (w.r >= 3.0 || w.g < 1.5) { return s; }
-    var h = (p.y - w.b - globals.params.w) / max(w.a - w.b, 1.0);
-    // The anvil is blown downwind: high up, the cell is found upwind.
-    if (h > 0.55) {
-        let shear = globals.layer.yz * ANVIL_SHEAR * smoothstep(0.55, 0.95, h);
-        let ws = warped_weather(q - vec3<f32>(shear.x, 0.0, shear.y), np, big);
-        if (ws.g >= 1.5 && ws.r < w.r + 0.5) {
-            w = ws;
-            h = (p.y - w.b - globals.params.w) / max(w.a - w.b, 1.0);
-        }
-    }
-    let dr = w.r;
-    if (dr >= 3.0 || w.g < 1.5 || h < 0.0 || h > 1.0) { return s; }
-    let fill = w.g - 2.0;
-    let anvil = smoothstep(0.66, 0.8, h);
-    let rr = mix(0.95 - 0.15 * h, 2.1, anvil);
-    let top_cut = 1.0 - smoothstep(0.95, 1.0, h);
-    let cover = sat((1.0 - dr / rr) * 1.4) * fill * top_cut;
-    if (cover <= 0.001) { return s; }
-    if (anvil > 0.0) {
-        // The anvil's ice: fibrous, stretched sideways rather than billowing.
-        let f = shape_at(vec3<f32>(np.x, np.y * 5.0, np.z), ANVIL_TILE);
-        n = mix(n, f, anvil);
-    }
-    let fbm = shape_fbm(n);
-    let shape = sat(remap(n.r * 0.5 + fbm * 0.5, 0.25, 0.8)) * smoothstep(0.0, 0.04, h);
-    var d = sat(remap(shape, 1.0 - cover, 1.0)) * cover;
-    if (detail && d > 0.0) {
-        let e = detail_at(np);
-        let fray = mix(1.0, 0.65, smoothstep(0.2, 0.7, cover));
-        let billow = mix(e, 1.0 - e, sat(h * 6.0));
-        d = sat(remap(d, mix(billow, e, anvil) * fray, 1.0));
-    }
-    d *= smoothstep(0.0, 0.8, cover) * 2.4;
-    d += smoothstep(0.55, 0.95, cover) * 0.8;
-    s.density = d;
-    s.height = h;
-    s.darken = globals.band.w;
-    s.core = cover * sat(cover * 1.5);
-    return s;
-}
-
-fn convective_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
-    if (globals.band.z == 0.0 || p.y < globals.band.x || p.y > globals.band.y) {
-        return Sample(0.0, 0.0, 0.0, 0.0);
-    }
-    return storm_cell(p, np, large_noise(np), detail);
-}
-
-fn density(p: vec3<f32>, detail: bool) -> Sample {
-    let np = noise_pos(p);
-    let a = deck_density(p, np, detail);
-    let b = convective_density(p, np, detail);
-    if (a.density >= b.density) {
-        return Sample(a.density + b.density, a.height, a.darken, a.core);
-    }
-    return Sample(a.density + b.density, b.height, b.darken, b.core);
-}
-
 // Optical depth towards the sun: a short march (exponential steps) and the deck's shade from
 // above.
 const LIGHT_STEPS: array<f32, 6> = array<f32, 6>(20.0, 40.0, 80.0, 160.0, 320.0, 640.0);
@@ -329,15 +228,10 @@ fn light_depth(p: vec3<f32>, sun: vec3<f32>) -> f32 {
         od += density(q, false).density * len;
         t += len;
     }
-    // Two far samples: thick masses (storm cells, dense decks) shade their cores. Moderate
-    // weights, so where they leave the cloud the shade doesn't jump.
+    // Two far samples: a dense deck shades its core. Moderate weights, so where they leave the
+    // cloud the shade doesn't jump.
     od += density(p + sun * (t + 300.0), false).density * 500.0;
     od += density(p + sun * (t + 1800.0), false).density * 700.0;
-    // Under the deck: its shade where the sun's ray meets its base.
-    if (globals.deck.w > 0.0 && p.y < globals.deck.x && sun.y > 0.05) {
-        let q = p + sun * ((globals.deck.x - p.y) / sun.y);
-        od += deck_cover_edge(q).y * (globals.deck.y - globals.deck.x) * 0.4;
-    }
     return od * SIGMA;
 }
 
@@ -377,29 +271,9 @@ fn slab(y: f32, dy: f32, lo: f32, hi: f32) -> vec2<f32> {
     return vec2<f32>(max(min(a, b), 0.0), max(a, b));
 }
 
-// Whether there may be cloud at p (no noise read): within the deck where its field covers, or
-// within a convective cloud's reach and heights.
+// Whether there may be cloud at p (no noise read): within the deck where its field covers.
 fn occupied(p: vec3<f32>) -> bool {
-    if (globals.deck.w > 0.0 && p.y >= globals.deck.x && p.y <= globals.deck.y && deck_cover(p) > 0.001) {
-        return true;
-    }
-    if (globals.band.z > 0.0 && p.y >= globals.band.x && p.y <= globals.band.y) {
-        // Read as the density reads it (warped), so cloud edges aren't cut off.
-        let np = noise_pos(p);
-        let big = large_noise(np);
-        let w = warped_weather(p, np, big);
-        let h = (p.y - w.b - globals.params.w) / max(w.a - w.b, 1.0);
-        if (w.r < 3.0 && h >= -0.05 && h <= 1.05) {
-            return true;
-        }
-        // A storm cell's anvil, blown downwind.
-        if (w.r >= 3.0 || w.g >= 1.5) {
-            let shear = globals.layer.yz * ANVIL_SHEAR;
-            let ws = warped_weather(p - vec3<f32>(shear.x, 0.0, shear.y), np, big);
-            return ws.g >= 1.5 && ws.r < 3.0;
-        }
-    }
-    return false;
+    return p.y >= globals.deck.x && p.y <= globals.deck.y && deck_cover(p) > 0.001;
 }
 
 // Ambient occlusion: coarse cloud above p (the sky's light comes from there), so valleys between
@@ -475,9 +349,8 @@ fn march(m: ptr<function, March>, cam: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f3
         // Sunlight: three multiple scattering octaves of a two-lobe phase, Beer's law along
         // the light march, a powder term darkening the sunward edges seen from the sun's side,
         // and light diffused through the cloud above (thinner parts glow).
-        // The two light reads are the cost: every other sample uses its neighbour's, deep in a
-        // storm cell (dark all through) three of four.
-        if ((taken & select(1, 3, s.core > 0.6 && tau > 20.0)) == 1) {
+        // The two light reads are the cost: every other sample uses its neighbour's.
+        if ((taken & 1) == 1) {
             tau = light_depth(p, sun);
             ao = exp(-0.12 * occlusion(p));
         }
@@ -568,39 +441,15 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
 
     var m = March(vec3<f32>(0.0), 1.0, 0.0, 0.0, 1e20, 1e20, 0.0);
     let jitter = ign(in.position.xy);
-    // The deck and the band: one march where they overlap, else one after the other.
-    var a = vec2<f32>(1e20, -1e20);
-    var deck_span = vec2<f32>(1e20, -1e20);
-    if (globals.deck.w > 0.0) {
-        deck_span = slab(cam.y, rd.y, globals.deck.x, globals.deck.y);
-        // Marched for DECK_RANGE from where the ray enters it (from high above, that is far away).
-        a = vec2<f32>(deck_span.x, min(min(deck_span.y, deck_span.x + DECK_RANGE), t_scene));
-    }
-    var b = vec2<f32>(1e20, -1e20);
-    if (globals.band.z > 0.0) {
-        let s = slab(cam.y, rd.y, globals.band.x, globals.band.y);
-        let horizontal = max(length(rd.xz), 1e-4);
-        b = vec2<f32>(s.x, min(min(s.y, BAND_RANGE / horizontal), t_scene));
-    }
-    let a_on = a.y > a.x;
-    let b_on = b.y > b.x;
-    if (a_on && b_on && a.x <= b.y && b.x <= a.y) {
-        march(&m, cam, rd, min(a.x, b.x), max(a.y, b.y), jitter);
-    } else if (a_on && b_on) {
-        let first = select(b, a, a.x < b.x);
-        let second = select(a, b, a.x < b.x);
-        march(&m, cam, rd, first.x, first.y, jitter);
-        march(&m, cam, rd, second.x, second.y, jitter);
-    } else if (a_on) {
-        march(&m, cam, rd, a.x, a.y, jitter);
-    } else if (b_on) {
-        march(&m, cam, rd, b.x, b.y, jitter);
-    }
+    // Marched for DECK_RANGE from where the ray enters it (from high above, that is far away).
+    let deck_span = slab(cam.y, rd.y, globals.deck.x, globals.deck.y);
+    let t_end = min(min(deck_span.y, deck_span.x + DECK_RANGE), t_scene);
+    march(&m, cam, rd, deck_span.x, t_end, jitter);
 
     // The deck past the march: one slab at its average coverage, lit as a flat sheet.
-    if (globals.deck.w > 0.0 && m.transmittance > 0.01) {
+    if (m.transmittance > 0.01) {
         // From where the march stopped (its range, or its step budget) to the deck's far side.
-        let f0 = max(deck_span.x, min(a.y, m.reached));
+        let f0 = max(deck_span.x, min(t_end, m.reached));
         // To the horizon: a ray just off level meets the deck very far away.
         let f1 = min(deck_span.y, t_scene);
         if (f1 > f0) {
@@ -638,7 +487,7 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
     rgb = mix(rgb, globals.fog.rgb * alpha, globals.fog.a);
     out.color = vec4<f32>(rgb, alpha);
     // Where nothing was drawn, reprojection takes the start of the layers (or the sky).
-    var t_mean = select(min(min(a.x, b.x), 1e5), m.t_sum / max(m.w_sum, 1e-6), m.w_sum > 1e-4);
+    var t_mean = select(min(deck_span.x, 1e5), m.t_sum / max(m.w_sum, 1e-6), m.w_sum > 1e-4);
     t_mean = min(t_mean, 1e5);
     out.depths = vec4<f32>(
         select(min(m.t_first * to_z, NO_CLOUD), NO_CLOUD, m.t_first >= 1e19),

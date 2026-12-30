@@ -5057,13 +5057,14 @@ nature. Within a kind the shape, size, height and place of every cloud are left 
 | | An even deck of stratocumulus | Anywhere |
 | | **Altostratus**, the sun as if behind ground glass | Ahead of rain |
 | | **Nimbostratus**: hours of rain or snow, with dark shreds of cloud under it | Anywhere, rarely over deserts |
-| **Storm** | Single **cumulonimbus**, some still growing, with sun between them | In warm air and little wind, mostly in the afternoon |
+| **Storm** | Single **cumulonimbus**, most still growing, some under an anvil, with sun between them | In warm air and little wind, mostly in the afternoon |
 | | A squall line: a wall of storms across the wind | In warm air and a fresh wind |
 | | Supercells: one or two giants, visible from 100 km | In very warm air and a fresh wind; rare |
 | | Storms hidden in a layer of rain cloud | Mostly in cold air |
 
 The bases of heaped clouds rise with the ground under them, and are lowest over the sea and in cold air
-and highest over a hot desert in the afternoon. A cloud base is a wall between you and everything that
+and highest over a hot desert in the afternoon. A storm is about as wide as it is tall, and an old one's
+anvil trails 20 to 40 km downwind of it. A cloud base is a wall between you and everything that
 needs to see you: a low deck hides you from fighters above it, the streets and rings leave long clear
 lanes, and in a line of storms the gaps are few.
 

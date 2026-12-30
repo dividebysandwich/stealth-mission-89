@@ -171,10 +171,10 @@ fn body(v: &CloudVolume) -> Vec<[Vec3; 3]> {
     let across = Vec3::new(-along.z, 0.0, along.x);
     match v.form {
         Form::Calvus | Form::Capillatus | Form::Supercell => {
-            // The tower, spreading into the anvil or ending in a dome; lower heaps at its foot.
-            let anvil = if v.form == Form::Supercell { 1.9 } else { 1.6 };
-            let grown = [(0.0, 0.85), (0.3, 0.95), (0.7, 0.7), (0.88, anvil), (0.97, 0.9 * anvil)];
-            let growing = [(0.0, 0.85), (0.25, 0.95), (0.5, 0.75), (0.72, 0.8), (0.92, 0.42)];
+            // The tower, spreading into the root of the anvil or ending in a dome; lower heaps
+            // at its foot.
+            let grown = [(0.0, 0.9), (0.25, 0.92), (0.62, 0.7), (0.86, 1.0), (0.95, 1.25)];
+            let growing = [(0.0, 0.9), (0.25, 0.92), (0.5, 0.78), (0.75, 0.68), (0.93, 0.4)];
             let tower: [Ring; 5] = if v.form.has_anvil() { grown } else { growing };
             heap(&mut out, &tower, 9, Vec3::ZERO, Vec2::ONE, 1.0, &mut roll);
             for i in 0..roll(1.0, 3.99) as i32 {
@@ -182,6 +182,19 @@ fn body(v: &CloudVolume) -> Vec<[Vec3; 3]> {
                 let at = Vec3::new(a.cos(), 0.0, a.sin()) * 0.8;
                 let rings: [Ring; 3] = [(0.0, 0.5), (0.12, 0.52), (0.24, 0.3)];
                 heap(&mut out, &rings, 6, at, Vec2::ONE, roll(0.25, 0.4), &mut roll);
+            }
+        }
+        Form::Anvil => {
+            // One thin slab, wider and thinner downwind.
+            let wind = v.lean.normalize_or(Vec2::X);
+            let rings: [Ring; 3] = [(0.45, 0.5), (0.8, 0.98), (0.95, 0.9)];
+            heap(&mut out, &rings, 11, Vec3::ZERO, Vec2::ONE, 1.0, &mut roll);
+            for p in out.iter_mut().flatten() {
+                let u = 0.5 * (p.x + 1.0);
+                let q = wind.rotate(Vec2::new(p.x, p.z * (0.42 + 0.36 * u.clamp(0.0, 1.0))));
+                // Its underside hangs lowest by the tower.
+                let y = if p.y < 0.6 { p.y - 0.45 + 0.4 * u.clamp(0.0, 1.0) } else { p.y };
+                *p = Vec3::new(q.x, y.clamp(0.0, 1.0), q.y);
             }
         }
         Form::Lenticular => {
@@ -216,12 +229,13 @@ fn body(v: &CloudVolume) -> Vec<[Vec3; 3]> {
             }
         }
         Form::Humilis | Form::Mediocris | Form::Congestus => {
-            // One main heap off the middle and some lower ones run into it, a tall one drawn in
-            // under its head.
+            // One broad heap off the middle and some lower ones run into it, a tall one drawn
+            // in towards its head.
             let side = roll(-0.25, 0.25);
             let tall = v.form == Form::Congestus;
             let low: [Ring; 4] = [(0.0, 0.6), (0.22, 0.72), (0.62, 0.62), (0.89, 0.38)];
-            let high: [Ring; 5] = [(0.0, 0.6), (0.2, 0.7), (0.5, 0.5), (0.72, 0.56), (0.92, 0.3)];
+            let high: [Ring; 5] =
+                [(0.0, 0.7), (0.2, 0.78), (0.5, 0.64), (0.74, 0.56), (0.92, 0.32)];
             let wide = Vec2::new(roll(0.8, 1.15), roll(0.8, 1.15));
             let rings: &[Ring] = if tall { &high } else { &low };
             heap(&mut out, rings, 7, along * side, wide, 1.0, &mut roll);
@@ -235,7 +249,9 @@ fn body(v: &CloudVolume) -> Vec<[Vec3; 3]> {
         }
     }
     let scale = Vec3::new(v.radius, v.height, v.radius);
-    let lean = Vec3::new(v.lean.x, 0.0, v.lean.y);
+    // (An anvil only knows the wind by its lean.)
+    let lean = if v.form == Form::Anvil { Vec2::ZERO } else { v.lean };
+    let lean = Vec3::new(lean.x, 0.0, lean.y);
     out.into_iter().map(|t| t.map(|p| p * scale + lean * p.y)).collect()
 }
 
@@ -303,6 +319,7 @@ mod tests {
             (Form::Calvus, 7000.0),
             (Form::Capillatus, 9000.0),
             (Form::Supercell, 12_000.0),
+            (Form::Anvil, 200.0),
         ];
         for seed in 0..200 {
             for (form, h) in forms {

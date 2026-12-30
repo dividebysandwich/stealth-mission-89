@@ -746,16 +746,19 @@ impl Weather {
             return None;
         }
         let young = (h >> 48) % 100;
-        let (r, form) = match layer.species {
-            Species::Supercell => (STORM_CELL * 2 / 5 + f(8, 130), Form::Supercell),
-            Species::Squall => (STORM_CELL * 3 / 10 + f(8, 110), Form::Capillatus),
-            Species::AirMass if young < 40 => (STORM_CELL / 4 + f(8, 70), Form::Calvus),
-            _ if young < 15 => (STORM_CELL / 4 + f(8, 90), Form::Calvus),
-            _ => (STORM_CELL / 4 + f(8, (STORM_CELL / 5) as u64), Form::Capillatus),
+        let form = match layer.species {
+            Species::Supercell => Form::Supercell,
+            Species::Squall => Form::Capillatus,
+            Species::AirMass if young < 65 => Form::Calvus,
+            _ if young < 35 => Form::Calvus,
+            _ => Form::Capillatus,
         };
         // Those still growing are lower.
         let height = (layer.top_ft - layer.base_ft) as f32;
         let height = if form == Form::Calvus { 0.72 * height } else { height };
+        let height = (height as i32 - f(40, 8) * 800).max(12_000);
+        // Hardly taller than they are wide at the foot; the highest no wider than others.
+        let r = (height as f32 / FT * (0.38 + 0.0018 * f(8, 100) as f32)).min(480.0) as i32;
         Some(Cloud {
             kind: CloudKind::Cumulonimbus,
             form,
@@ -765,8 +768,8 @@ impl Weather {
             x: site.x,
             y: site.y,
             r,
-            base_ft: layer.base_ft + site.lift_ft,
-            top_ft: layer.base_ft + (height as i32 - f(40, 8) * 800).max(12_000),
+            base_ft: layer.base_ft + site.lift_ft + f(50, 6) * 150,
+            top_ft: layer.base_ft + height,
             rank,
         })
     }
@@ -784,15 +787,15 @@ impl Weather {
         // The main cloud's radius and the others' (shares of a square, and how rare the big
         // ones are), and the clouds' height over their width.
         let (main, others, aspect) = match layer.species {
-            Species::Fair => ((0.13, 0.17, 1.3), (0.06, 0.10), (0.14, 0.30)),
-            Species::Streets => ((0.16, 0.16, 1.2), (0.09, 0.12), (0.16, 0.32)),
-            Species::Trade => ((0.11, 0.17, 1.4), (0.05, 0.10), (0.18, 0.55)),
-            Species::Towering => ((0.18, 0.30, 1.4), (0.08, 0.16), (0.24, 0.72)),
-            Species::OpenCells => ((0.18, 0.20, 1.2), (0.09, 0.14), (0.20, 0.50)),
-            Species::Fractus => ((0.09, 0.14, 1.2), (0.05, 0.09), (0.10, 0.16)),
-            Species::Castellanus => ((0.18, 0.22, 1.2), (0.09, 0.12), (0.20, 0.22)),
-            Species::Lenticular => ((0.65, 0.80, 1.4), (0.50, 0.60), (0.045, 0.045)),
-            _ => ((0.18, 0.27, 1.5), (0.06, 0.16), (0.22, 0.68)),
+            Species::Fair => ((0.12, 0.18, 1.4), (0.05, 0.10), (0.18, 0.42)),
+            Species::Streets => ((0.15, 0.17, 1.2), (0.08, 0.12), (0.18, 0.42)),
+            Species::Trade => ((0.09, 0.19, 1.7), (0.04, 0.09), (0.22, 0.56)),
+            Species::Towering => ((0.20, 0.62, 2.2), (0.08, 0.18), (0.36, 0.66)),
+            Species::OpenCells => ((0.18, 0.28, 1.5), (0.09, 0.16), (0.28, 0.54)),
+            Species::Fractus => ((0.07, 0.14, 1.3), (0.04, 0.08), (0.12, 0.16)),
+            Species::Castellanus => ((0.22, 0.30, 1.2), (0.12, 0.14), (0.17, 0.10)),
+            Species::Lenticular => ((0.65, 0.80, 1.4), (0.50, 0.60), (0.10, 0.08)),
+            _ => ((0.18, 0.36, 1.8), (0.06, 0.16), (0.28, 0.66)),
         };
         let plain = layer.species == Species::Plain;
         let grown = match layer.species {
@@ -805,6 +808,9 @@ impl Weather {
         let cell = CELL as f32;
         let main_r = cell * (main.0 + main.1 * unit(hash(0), 8).powf(main.2)) * grown;
         let stack = layer.species == Species::Lenticular;
+        // No wider than the layer has room to grow them.
+        let span = (layer.top_ft - layer.base_ft) as f32;
+        let main_r = if stack { main_r } else { main_r.min(0.75 * span / FT) };
         let (x, y, r, tall) = if slot == 0 {
             (site.x, site.y, main_r, 1.0)
         } else if stack {
@@ -830,30 +836,35 @@ impl Weather {
         let own = unit(mix(h), 0).powf(1.5);
         let share = if plain { own } else { 0.55 * own + 0.45 * site.vigour };
         let tallest = width * (aspect.0 + aspect.1 * share);
-        let span = (layer.top_ft - layer.base_ft) as f32;
         let (base, height) = if stack {
-            (layer.base_ft + slot as i32 * 1700 + (unit(h, 40) * 500.0) as i32, tallest)
+            (layer.base_ft + slot as i32 * 2800 + (unit(h, 40) * 500.0) as i32, tallest)
         } else {
-            let height = (span * (0.4 + 0.6 * unit(h, 24)) * tall).min(tallest);
+            // The widest reach the top of the layer.
+            let wide = r / (0.75 * span / FT);
+            let height = (span * (0.4 + 0.6 * unit(h, 24).max(wide)) * tall).min(tallest);
             // One level, the condensation level (the shreds hang anywhere).
-            let ragged = if layer.species == Species::Fractus { 7 } else { 3 };
-            let ragged = if plain { 7 } else { ragged };
+            let ragged = match layer.species {
+                Species::Fractus | Species::Towering | Species::Plain => 7,
+                _ => 4,
+            };
             (layer.base_ft + ((h >> 40) % (ragged + 1)) as i32 * 100, height)
         };
         let base = base + site.lift_ft;
-        let height = (height as i32).max(300);
         let form = match layer.species {
             Species::Fractus => Form::Fractus,
             Species::Castellanus => Form::Castellanus,
             Species::Lenticular => Form::Lenticular,
             // Some of the small ones are shreds, forming or drying up.
             _ if slot > 0 && !plain && unit(h, 36) < 0.22 => Form::Fractus,
-            _ => match height as f32 / width {
-                a if a < 0.31 => Form::Humilis,
+            _ => match height / width {
+                a if a < 0.40 => Form::Humilis,
                 a if a < 0.56 => Form::Mediocris,
                 _ => Form::Congestus,
             },
         };
+        // Shreds lie flat.
+        let height = if form == Form::Fractus { height.min(0.28 * width) } else { height };
+        let height = (height as i32).max(300);
         Some(Cloud {
             kind: CloudKind::Cumulus,
             form,

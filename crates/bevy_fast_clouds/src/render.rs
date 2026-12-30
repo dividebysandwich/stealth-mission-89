@@ -147,7 +147,7 @@ pub struct GpuVolume {
     /// Fill, darken, world units per unit of the stored distance, noise offset.
     pub fill: Vec4,
     /// The clouds standing in its sun: centre and strength, half axes, for each. With the half
-    /// axes how far the cloud's top leans over (x, then z).
+    /// axes how far the cloud's top leans over (x, then z), or `library::veer` for an anvil.
     pub shade: [Vec4; 2 * SHADERS],
 }
 
@@ -183,16 +183,6 @@ pub struct CloudFrame {
     pub resolution_scale: u32,
     /// `CloudShading::alpha`.
     pub alpha: f32,
-}
-
-impl CloudFrame {
-    /// Drops the storm cells, the rest staying in order.
-    pub(crate) fn leave_storms(&mut self) {
-        self.volumes.retain(|v| v.misc.z & 1 == 0);
-        let outside = self.volumes.iter().filter(|v| v.misc.y == 0).count() as u32;
-        let all = self.volumes.len() as u32;
-        self.batches = [UVec2::new(0, outside), UVec2::new(outside, all - outside)];
-    }
 }
 
 #[derive(Resource)]
@@ -410,7 +400,11 @@ pub(crate) fn upload_cloud_frame(
                 ),
                 shade: [Vec4::ZERO; 2 * SHADERS],
             };
-            for ((k, s), lean) in shade.iter().enumerate().zip(v.lean.to_array()) {
+            let lean = match v.form {
+                library::Form::Anvil => library::veer(v.seed, v.lean),
+                _ => v.lean,
+            };
+            for ((k, s), lean) in shade.iter().enumerate().zip(lean.to_array()) {
                 gpu.shade[2 * k] = (*base + s.centre).extend(s.strength);
                 gpu.shade[2 * k + 1] = s.radii.max(Vec3::ONE).extend(lean);
             }

@@ -267,7 +267,7 @@ impl Weather {
         // Where rising air condenses: low over the sea and in cold air, high over a hot desert,
         // rising through the day.
         let (lo, hi) = match zone {
-            Zone::Desert => (4500.0, 7500.0),
+            Zone::Desert => (7500.0, 10_500.0),
             Zone::Tropical => (1900.0, 2900.0),
             Zone::Temperate => (2500.0, 4800.0),
             Zone::Subarctic => (1800.0, 3400.0),
@@ -329,7 +329,7 @@ impl Weather {
             }
             Regime::MountainWaves => {
                 let base = d.feet(0.28 * tropopause, 0.42 * tropopause);
-                w.cumulus = layer(Species::Lenticular, d.range(35, 55), base, 5000);
+                w.cumulus = layer(Species::Lenticular, d.range(14, 28), base, 5000);
                 // Rolls across the wind where there are no mountains to make waves.
                 w.stratus = layer(Species::Altocumulus, d.range(14, 30), base + 7000, 900);
                 if d.chance(0.6) {
@@ -348,7 +348,7 @@ impl Weather {
                 w.vis_km = 30;
             }
             Regime::ToweringCumulus => {
-                w.cumulus = layer(Species::Towering, d.range(42, 62), lcl, d.feet(8000.0, 14000.0));
+                w.cumulus = layer(Species::Towering, d.range(42, 62), lcl, d.feet(9000.0, 16000.0));
                 // Tops spreading out under a stable layer.
                 if d.chance(0.35) {
                     let base = d.feet(0.36 * tropopause, 0.45 * tropopause);
@@ -361,7 +361,7 @@ impl Weather {
                 w.vis_km = 25;
             }
             Regime::StratocumulusField => {
-                let base = lcl + d.feet(300.0, 1500.0);
+                let base = (lcl + d.feet(300.0, 1500.0)).min(6500);
                 w.stratus =
                     layer(Species::Stratocumulus, d.range(45, 75), base, d.feet(1200.0, 2400.0));
                 if d.chance(0.6) {
@@ -403,7 +403,7 @@ impl Weather {
             Regime::WarmFront => {
                 let base = d.feet(0.24 * tropopause, 0.36 * tropopause);
                 w.stratus =
-                    layer(Species::Altostratus, d.range(88, 100), base, d.feet(3500.0, 6500.0));
+                    layer(Species::Altostratus, d.range(88, 100), base, d.feet(4500.0, 10000.0));
                 if d.chance(0.4) {
                     w.cumulus = layer(Species::Fractus, d.range(10, 20), lcl, 1500);
                 }

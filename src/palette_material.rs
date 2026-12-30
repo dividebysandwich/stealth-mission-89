@@ -187,7 +187,8 @@ macro_rules! globals_bind_group {
                         ),
                     ));
                     // The ocean's textures (`ocean`): 3 and 4 the cascades, 5 their sampler
-                    // (repeating), 6 the open water mask, 7 its sampler.
+                    // (repeating), 6 the open water mask, 7 its sampler. Then the sheet clouds'
+                    // patterns and their sampler (`weather::sheets`).
                     let get = |h: &bevy::prelude::Handle<bevy::prelude::Image>| {
                         images.get(h).ok_or(AsBindGroupError::RetryNextUpdate)
                     };
@@ -196,6 +197,7 @@ macro_rules! globals_bind_group {
                     // (An aircraft's livery in the mask's place.)
                     let livery = $crate::palette_material::livery_of(self);
                     let mask = get(livery.unwrap_or(&$crate::ocean::OCEAN_MASK))?;
+                    let sheets = get(&$crate::weather::sheets::CLOUD_SHEETS)?;
                     bindings.extend([
                         (
                             3,
@@ -230,6 +232,20 @@ macro_rules! globals_bind_group {
                             OwnedBindingResource::Sampler(
                                 SamplerBindingType::Filtering,
                                 mask.sampler.clone(),
+                            ),
+                        ),
+                        (
+                            8,
+                            OwnedBindingResource::TextureView(
+                                TextureViewDimension::D2Array,
+                                sheets.texture_view.clone(),
+                            ),
+                        ),
+                        (
+                            9,
+                            OwnedBindingResource::Sampler(
+                                SamplerBindingType::Filtering,
+                                sheets.sampler.clone(),
                             ),
                         ),
                     ]);
@@ -299,6 +315,8 @@ macro_rules! globals_bind_group {
                         sampler(5),
                         texture(6, TextureViewDimension::D2),
                         sampler(7),
+                        texture(8, TextureViewDimension::D2Array),
+                        sampler(9),
                     ]);
                 }
                 entries
@@ -604,11 +622,13 @@ pub struct Globals {
     pub city_origin: Vec4,
     /// The stratus sheet's species (`weather::WeatherState::deck`): its field's three lattice
     /// sizes (map units) and how many times it is drawn out (w); the first two lattices' weights
-    /// (the third has the rest) and the direction it is drawn out along (zw); how many times finer
-    /// its billows are, their relief, the light coming through it and how dark its underside is.
+    /// (the third has the rest) and the direction it is drawn out along (zw); its genus' number,
+    /// the height of its relief (m), the light coming through it and how dark its underside is;
+    /// the way its pattern is turned (xy, whole numbers) and set off (zw, in tiles).
     pub deck_cells: Vec4,
     pub deck_weights: Vec4,
     pub deck_look: Vec4,
+    pub deck_grain: Vec4,
     /// The high clouds' genus (`weather::WeatherState::high`): the share of ripples and of an even
     /// veil, the way the wind draws them out (zw).
     pub high: Vec4,
@@ -815,7 +835,8 @@ impl Default for Globals {
             city_origin: Vec4::ZERO,
             deck_cells: Vec4::ONE,
             deck_weights: Vec4::new(1.0, 0.0, 1.0, 0.0),
-            deck_look: Vec4::new(1.0, 1.0, 0.0, 0.0),
+            deck_look: Vec4::ZERO,
+            deck_grain: Vec4::new(2.0, 1.0, 0.0, 0.0),
             high: Vec4::new(0.0, 0.0, 2.0, 1.0),
             ground_detail: Vec4::ZERO,
             reflections: Vec4::ZERO,

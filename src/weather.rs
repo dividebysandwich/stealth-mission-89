@@ -24,7 +24,7 @@ use bevy::prelude::*;
 use bevy_fast_clouds::library::Form as Shape;
 use bevy_fast_clouds::{
     CloudDeck, CloudMode, CloudRenderSettings, CloudShading, CloudSystems, CloudVolume,
-    ConvectiveCloud, FastCloudsPlugin, LayeredClouds,
+    FastCloudsPlugin, LayeredClouds,
 };
 use stealth_campaign::weather::{FADE, Forecast, LAYERS, Now, cloud_fade};
 use stealth_mission::Weather;
@@ -43,6 +43,7 @@ use crate::world::{FloatingOrigin, WU, WorldPos, wu_to_bevy};
 
 mod billboard;
 mod polygon;
+pub mod sheets;
 
 pub struct WeatherPlugin;
 
@@ -55,6 +56,7 @@ impl Plugin for WeatherPlugin {
         .init_resource::<WeatherState>()
         .init_resource::<billboard::Billboards>()
         .init_resource::<polygon::Polygons>()
+        .add_systems(Startup, sheets::add_sheets)
         .add_systems(OnEnter(AppState::Flight), setup_weather.in_set(SetupSet::Spawn))
         .add_systems(OnExit(AppState::Flight), (teardown_weather, billboard::reset, polygon::reset))
         // The menu's scenes show a weather of theirs (`SceneWeather`).
@@ -110,6 +112,11 @@ impl Plugin for WeatherPlugin {
 
 /// Cumulus are drawn this far around the viewpoint (map units, 64 per km).
 const DRAW_RADIUS: i32 = 40 * 64;
+/// The storms': towers ten kilometres high and their anvils are seen from far off.
+const STORM_RADIUS: i32 = 90 * 64;
+/// The slot of a storm's anvil in [`WeatherState::puffs`] (a storm cell is the only one in its
+/// square).
+const ANVIL_SLOT: u8 = 1;
 /// Size of the deck planes (metres from the viewpoint to their edge).
 const DECK_HALF: f32 = 280_000.0;
 /// Horizontal period of the cloud texture (metres, `NOISE_PERIOD` in palette.wgsl).
@@ -347,35 +354,32 @@ impl WeatherState {
         )
     }
 
-    /// `Globals::high`: how much of the high clouds is ripples (x) and an even veil (y), the rest
-    /// streaks, and the way they are drawn out by the wind (zw): one of eight, two steps along one
-    /// axis and one along the other, so that the pattern still repeats every `CIRRUS_PERIOD`.
+    /// `Globals::high`: how much of the high clouds is grains (x) and an even veil (y), the rest
+    /// filaments, and the wind's way ([`way`], zw).
     pub fn high(&self) -> Vec4 {
         let l = &self.weather.high;
-        let (ripples, veil) = match l.species {
+        let (grains, veil) = match l.species {
             Species::Cirrocumulus => (1.0, 0.0),
             Species::Cirrostratus => (0.0, 1.0),
             _ => (0.0, 0.0),
         };
-        let (x, z) = l.downwind();
-        let step = |v: f32, other: f32| if v.abs() >= other.abs() { 2.0 } else { 1.0 };
-        Vec4::new(
-            ripples,
-            veil,
-            step(x, z) * 1f32.copysign(x),
-            (3.0 - step(x, z)) * 1f32.copysign(z),
-        )
+        let (x, z) = way(l);
+        Vec4::new(grains, veil, x, z)
     }
 
-    /// `Globals::deck_cells`, `deck_weights` and `deck_look`: the sheet's field and look.
-    pub fn deck(&self) -> [Vec4; 3] {
-        let f = self.weather.stratus.sheet_field();
+    /// `Globals::deck_cells`, `deck_weights`, `deck_look` and `deck_grain`: the sheet's field, its
+    /// look and how its pattern lies.
+    pub fn deck(&self) -> [Vec4; 4] {
+        let l = &self.weather.stratus;
+        let f = l.sheet_field();
         let [a, b, c] = f.octaves;
-        let look = SheetLook::of(self.weather.stratus.species);
+        let look = SheetLook::of(l.species);
+        let (x, z) = way(l);
         [
             Vec4::new(a.0, b.0, c.0, f.stretch),
             Vec4::new(a.1, b.1, f.along.0, f.along.1),
-            Vec4::new(look.finer, look.relief, look.through, look.dark),
+            Vec4::new(look.genus as f32, look.relief, look.through, look.dark),
+            Vec4::new(x, z, self.roll(0xDEC1), self.roll(0xDEC2)),
         ]
     }
 
@@ -408,11 +412,19 @@ impl WeatherState {
     }
 }
 
+/// The way a layer's wind blows, for the shaders' patterns: one of eight, two steps along one axis
+/// and one along the other, so that a pattern turned that way still repeats with its period.
+fn way(l: &stealth_mission::weather::Layer) -> (f32, f32) {
+    let (x, z) = l.downwind();
+    let step = |v: f32, other: f32| if v.abs() >= other.abs() { 2.0 } else { 1.0 };
+    (step(x, z) * 1f32.copysign(x), (3.0 - step(x, z)) * 1f32.copysign(z))
+}
+
 /// How a sheet looks close up (`Globals::deck_look`).
 struct SheetLook {
-    /// How many times smaller than a stratocumulus' its billows are (a whole number, for the
-    /// pattern's period), and how strong their relief is.
-    finer: f32,
+    /// The shader's number of its genus (`DECK_STRATOCUMULUS`...).
+    genus: u32,
+    /// How deep the hollows of its top are (metres).
     relief: f32,
     /// How much sunlight comes through it, 0..1.
     through: f32,
@@ -422,14 +434,14 @@ struct SheetLook {
 
 impl SheetLook {
     fn of(species: Species) -> Self {
-        let (finer, relief, through, dark) = match species {
-            Species::Altocumulus => (4.0, 1.0, 0.7, -3.5),
-            Species::Altostratus => (1.0, 0.25, 1.0, -0.5),
-            Species::Stratus => (1.0, 0.35, 0.15, 0.5),
-            Species::Nimbostratus => (1.0, 0.45, 0.0, 4.0),
-            _ => (1.0, 1.0, 0.25, 0.0),
+        let (genus, relief, through, dark) = match species {
+            Species::Stratus => (1, 170.0, 0.15, 0.5),
+            Species::Altocumulus => (2, 150.0, 0.7, -3.5),
+            Species::Altostratus => (3, 120.0, 1.0, -0.5),
+            Species::Nimbostratus => (4, 260.0, 0.0, 4.0),
+            _ => (0, 420.0, 0.25, 0.0),
         };
-        Self { finer, relief, through, dark }
+        Self { genus, relief, through, dark }
     }
 }
 
@@ -473,6 +485,20 @@ fn lean(layer: &Layer, form: Form, height: f32, seed: u32) -> Vec2 {
     let wind = Vec2::from(layer.downwind());
     let shear = 0.01 + (0.012 * layer.wind_kt as f32).min(0.4);
     height * (0.01 * wind + share * (shear * wind + 0.08 * Vec2::new(own(0), own(8))))
+}
+
+/// The far part of a storm's anvil and where it stands from the storm (metres): under the
+/// tropopause like its top, all but a little of it downwind, some just spreading, some already
+/// far away.
+fn anvil(storm: &CloudVolume, wind: Vec2) -> (Vec3, CloudVolume) {
+    let own = |k: u64| billboard::hash((storm.seed as u64) << 8 ^ k);
+    let giant = if storm.form == Shape::Supercell { 1.25 } else { 1.0 };
+    let radius = storm.radius * giant * (2.8 + 2.2 * own(1));
+    let height = storm.height * (0.2 + 0.08 * own(2));
+    let at = storm.lean + wind * (0.66 * radius - 0.3 * storm.radius);
+    let up = 0.955 * storm.height - height;
+    let form = Shape::Anvil;
+    (Vec3::new(at.x, up, at.y), CloudVolume { radius, height, form, lean: wind, ..*storm })
 }
 
 #[cfg(test)]
@@ -575,6 +601,8 @@ fn hash(mut z: u64) -> u64 {
 
 /// How much darker storm cells are drawn (fraction of their brightness taken away).
 const STORM_DARKEN: f32 = 0.5;
+/// The same for the low clouds under a full overcast.
+const UNDER_DECK: f32 = 0.8;
 
 #[allow(clippy::too_many_arguments)]
 fn setup_weather(
@@ -902,9 +930,12 @@ fn stream_clouds(
         return;
     }
     state.streamed = Some(((x, y), w.cumulus, w.cumulonimbus));
-    let keep = (DRAW_RADIUS + STORM_CELL) as i64;
     state.puffs.retain(|&(kind, seed, gx, gy, slot), (e, (cx, cy), _)| {
         let (dx, dy) = ((*cx - x) as i64, (*cy - y) as i64);
+        // A storm's anvil goes with it.
+        let (far, slot) =
+            if kind == CloudKind::Cumulonimbus { (STORM_RADIUS, 0) } else { (DRAW_RADIUS, slot) };
+        let keep = (far + STORM_CELL) as i64;
         let near = dx * dx + dy * dy <= keep * keep;
         let still = w.layer_seed(kind) == seed && w.cloud_slot(kind, gx, gy, slot).is_some();
         if !(near && still) {
@@ -913,7 +944,11 @@ fn stream_clouds(
         near && still
     });
     let new: Vec<Cloud> = w
-        .clouds_near(x, y, DRAW_RADIUS)
+        .clouds_near(x, y, STORM_RADIUS)
+        .filter(|c| {
+            let (dx, dy) = ((c.x - x) as f32, (c.y - y) as f32);
+            c.kind == CloudKind::Cumulonimbus || dx.hypot(dy) <= DRAW_RADIUS as f32
+        })
         .filter(|c| !state.puffs.contains_key(&(c.kind, w.layer_seed(c.kind), c.gx, c.gy, c.slot)))
         .collect();
     for c in new {
@@ -931,30 +966,37 @@ fn stream_clouds(
         let lean = lean(layer, c.form, h_m, h as u32);
         // Its middle stays where the simulation's upright cloud is.
         let pos = pos - 0.5 * DVec3::new(lean.x as f64, 0.0, lean.y as f64);
-        let tf = Transform::from_translation((pos - origin.origin).as_vec3());
-        let e = commands
-            .spawn((
-                CloudEntity,
-                CloudShade,
-                CloudVolume {
-                    radius: r_m,
-                    height: h_m,
-                    form: shape(c.form),
-                    seed: h as u32,
-                    lean,
-                    fill: state.fade(c.kind, c.rank),
-                    darken: darken(&state, c.kind),
-                },
-                WorldPos(pos),
-                tf,
-                // Drawn this frame: transforms were already propagated.
-                GlobalTransform::from(tf),
-                Visibility::default(),
-            ))
-            .id();
-        state
-            .puffs
-            .insert((c.kind, w.layer_seed(c.kind), c.gx, c.gy, c.slot), (e, (c.x, c.y), c.rank));
+        let volume = CloudVolume {
+            radius: r_m,
+            height: h_m,
+            form: shape(c.form),
+            seed: h as u32,
+            lean,
+            fill: state.fade(c.kind, c.rank),
+            darken: darken(&state, c.kind),
+        };
+        let mut spawn = |pos: DVec3, volume: CloudVolume, slot: u8| {
+            let tf = Transform::from_translation((pos - origin.origin).as_vec3());
+            let e = commands
+                .spawn((
+                    CloudEntity,
+                    CloudShade,
+                    volume,
+                    WorldPos(pos),
+                    tf,
+                    // Drawn this frame: transforms were already propagated.
+                    GlobalTransform::from(tf),
+                    Visibility::default(),
+                ))
+                .id();
+            let key = (c.kind, w.layer_seed(c.kind), c.gx, c.gy, slot);
+            state.puffs.insert(key, (e, (c.x, c.y), c.rank));
+        };
+        spawn(pos, volume, c.slot);
+        if volume.form.has_anvil() {
+            let (at, anvil) = anvil(&volume, Vec2::from(layer.downwind()));
+            spawn(pos + at.as_dvec3(), anvil, ANVIL_SLOT);
+        }
     }
 }
 
@@ -1076,12 +1118,21 @@ fn cloud_shadows(
     state.shadows = sh;
 }
 
-/// Storm cells are dark, and so is everything under a storm sky or in the rain.
-fn darken(state: &WeatherState, kind: CloudKind) -> f32 {
+/// How much everything is darkened under a storm sky or in the rain.
+fn gloomy(state: &WeatherState) -> f32 {
     let rain = state.weather.sheet_rains() as u32 as f32 * state.cover[1] / 100.0;
+    STORM_DARKEN / 2.0 * state.storm_gloom().max(rain)
+}
+
+/// Storm cells are dark, and so are the shreds and heaps under an overcast.
+fn darken(state: &WeatherState, kind: CloudKind) -> f32 {
+    let w = &state.weather;
     match kind {
         CloudKind::Cumulonimbus => STORM_DARKEN,
-        _ => STORM_DARKEN / 2.0 * state.storm_gloom().max(rain),
+        _ if w.cumulus.base_ft < w.stratus.base_ft => {
+            gloomy(state).max(UNDER_DECK * overcast_share(state.cover[1]))
+        }
+        _ => gloomy(state),
     }
 }
 
@@ -1172,12 +1223,20 @@ fn shade_clouds(
         .map(|l| l.base_ft)
         .min()
         .unwrap_or(0);
+    // Under an overcast no cloud is sunlit, and the far ones fade into the shader's `storm_haze`.
+    let roofed = if state.eye_ft < w.stratus.base_ft as f32 && !state.polygons {
+        overcast_share(state.cover[1])
+    } else {
+        0.0
+    };
+    let lightest = (3.0 * roofed).round() as u8;
     *shading = CloudShading {
         sun_dir: lighting.sun.truncate(),
         ramp: std::array::from_fn(|i| {
             let moonlit = moonlit(i as f32 / 15.0);
             // Grey days (`whiteout` in palette.wgsl).
-            let c = linear(CLOUD_RAMP + i as u8).max(moonlit) * (1.0 - 0.3 * state.gloom) * lit;
+            let c = linear(CLOUD_RAMP + lightest.max(i as u8));
+            let c = c.max(moonlit) * (1.0 - 0.3 * state.gloom) * lit;
             tint(c).extend(1.0)
         }),
         haze_distance: (state.vis_km * 1000.0).max(4000.0),
@@ -1292,15 +1351,13 @@ pub fn layered_on(settings: &crate::settings::Settings) -> bool {
     bevy_fast_clouds::layered::noise::ready()
 }
 
-/// The layered clouds' deck and storm cells (`CloudQuality::Ultra`): the streamed storms and the
-/// stratus layer as the simulation has them. The cumulus are drawn one by one as on High. The deck's planes are hidden
+/// The layered clouds' deck (`CloudQuality::Ultra`): the stratus layer as the simulation has it.
+/// The cumulus and the storms are drawn one by one as on High. The deck's planes are hidden
 /// meanwhile, and the sky leaves the deck out (`WeatherState::deck_volumetric`).
-#[allow(clippy::too_many_arguments)]
 fn layered_clouds(
     settings: Res<crate::settings::Settings>,
     origin: Res<FloatingOrigin>,
     time: Res<Time>,
-    clouds: Query<(&WorldPos, &CloudVolume), With<CloudShade>>,
     mut decks: Query<&mut Visibility, With<DeckPlane>>,
     mut layered: ResMut<LayeredClouds>,
     mut state: ResMut<WeatherState>,
@@ -1312,7 +1369,6 @@ fn layered_clouds(
         v.set_if_neq(want);
     }
     if !on {
-        layered.clouds.clear();
         layered.deck = None;
         return;
     }
@@ -1331,22 +1387,9 @@ fn layered_clouds(
         stretch: field.stretch,
         mean_cover: state.cover[1] / 100.0,
     });
-    layered.clouds = clouds
-        .iter()
-        .filter(|(_, v)| v.form.has_anvil())
-        .map(|(p, v)| ConvectiveCloud {
-            base: p.0,
-            radius: v.radius,
-            height: v.height,
-            fill: v.fill,
-        })
-        .collect();
-    layered.darken = darken(&state, CloudKind::Cumulus);
-    layered.storm_darken = STORM_DARKEN;
+    layered.darken = gloomy(&state);
     // The clouds' texture drifts at a quarter of the wind (knots to m/s; east +x, north -z).
     let (e, n) = state.wind.velocity();
-    // Anvils lean downwind (a calm day: still a direction).
-    layered.wind_dir = Vec2::new(e, -n).try_normalize().unwrap_or(Vec2::new(0.8, 0.6));
     let drift = layered.drift - Vec2::new(e, -n) * 0.514 * 0.25 * time.delta_secs();
     let period = bevy_fast_clouds::layered::NOISE_PERIOD as f32;
     layered.drift = Vec2::new(drift.x.rem_euclid(period), drift.y.rem_euclid(period));
@@ -1368,9 +1411,9 @@ pub enum CloudQuality {
     Low,
     Medium,
     High,
-    /// The layered clouds: the deck and cumulonimbus marched as one sky
-    /// (`bevy_fast_clouds::layered`), the cumulus as on High in more steps; High's hull march
-    /// for all where those can't draw.
+    /// The layered clouds: the deck marched as a volume (`bevy_fast_clouds::layered`), the
+    /// cumulus and the storms as on High in more steps; High's hull march for all where those
+    /// can't draw.
     Ultra,
 }
 

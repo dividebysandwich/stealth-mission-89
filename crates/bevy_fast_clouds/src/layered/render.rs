@@ -1,5 +1,5 @@
-//! The layered clouds' render world: noise textures, the maps around the eye (rebuilt when the
-//! clouds or the map's place change), and per view the march, the temporal resolve into the
+//! The layered clouds' render world: noise textures, the deck's map around the eye (rebuilt when
+//! the deck or the map's place change), and per view the march, the temporal resolve into the
 //! view's history and the composite (drawn between the opaque and the transparent pass, like
 //! the hull march).
 
@@ -40,9 +40,7 @@ use crate::render::{COMPOSITE, CloudCamera, storage_buffers};
 
 const SHADER_DIR: &str = "embedded://bevy_fast_clouds/shaders/";
 const COLOUR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
-const WEATHER_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 const DECK_FORMAT: TextureFormat = TextureFormat::R16Float;
-const MAP_DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 /// A history not drawn for this many frames is dropped.
 const HISTORY_KEEP: u64 = 120;
 
@@ -52,17 +50,6 @@ struct MapUniform {
     field: Vec4,
     cells: Vec4,
     weights: Vec4,
-}
-
-#[derive(Clone, Copy, ShaderType)]
-struct Instances {
-    c: [Vec4; 2 * super::MAX_CONVECTIVE],
-}
-
-impl Default for Instances {
-    fn default() -> Self {
-        Self { c: [Vec4::ZERO; 2 * super::MAX_CONVECTIVE] }
-    }
 }
 
 #[derive(Clone, Copy, ShaderType, Default)]
@@ -75,13 +62,7 @@ pub(crate) fn build_render(app: &mut App) {
     app.init_resource::<LayeredClouds>()
         .init_resource::<LayeredFrame>()
         .add_plugins(ExtractResourcePlugin::<LayeredFrame>::default())
-        .add_systems(
-            PostUpdate,
-            (super::upload_layered_frame, leave_storms)
-                .chain()
-                .in_set(crate::CloudSystems)
-                .after(crate::render::upload_cloud_frame),
-        );
+        .add_systems(PostUpdate, super::upload_layered_frame.in_set(crate::CloudSystems));
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
@@ -105,14 +86,6 @@ pub(crate) fn build_render(app: &mut App) {
         );
 }
 
-/// While the layered clouds draw, the hull march draws only the cumulus (the storm cells still
-/// stand in their sun).
-fn leave_storms(layered: Res<LayeredFrame>, mut frame: ResMut<crate::render::CloudFrame>) {
-    if layered.on {
-        frame.leave_storms();
-    }
-}
-
 #[derive(Resource)]
 struct LayeredPipelines {
     /// Held so the shaders' import stays loaded.
@@ -129,7 +102,6 @@ struct LayeredPipelines {
     composite_layouts: [BindGroupLayoutDescriptor; 2],
     composite_depth_layout: BindGroupLayoutDescriptor,
     webgl2: bool,
-    weather: Option<CachedRenderPipelineId>,
     deck: Option<CachedRenderPipelineId>,
     resolve: Option<CachedRenderPipelineId>,
     march: HashMap<(bool, u32, u32), CachedRenderPipelineId>,
@@ -142,15 +114,11 @@ struct LayeredPipelines {
 /// The maps, the noise and the uniforms.
 #[derive(Resource)]
 struct LayeredMaps {
-    weather: TextureView,
-    weather_depth: TextureView,
     deck: TextureView,
     noise: Option<(TextureView, TextureView)>,
-    weather_gen: u64,
     deck_gen: u64,
     globals: UniformBuffer<LayeredGlobals>,
     map: UniformBuffer<MapUniform>,
-    instances: UniformBuffer<Instances>,
     views: DynamicUniformBuffer<LayeredView>,
 }
 
@@ -225,7 +193,6 @@ fn init_layered(
                     uniform_buffer::<ViewUniform>(true),
                     uniform_buffer::<LayeredGlobals>(false),
                     texture_2d(float),
-                    texture_2d(float),
                     sampler(SamplerBindingType::Filtering),
                     texture_3d(float),
                     texture_3d(float),
@@ -273,9 +240,9 @@ fn init_layered(
         fullscreen: fullscreen.clone(),
         map_layout: BindGroupLayoutDescriptor::new(
             "layered_map_layout",
-            &BindGroupLayoutEntries::sequential(
-                ShaderStages::VERTEX_FRAGMENT,
-                (uniform_buffer::<MapUniform>(false), uniform_buffer::<Instances>(false)),
+            &BindGroupLayoutEntries::single(
+                ShaderStages::FRAGMENT,
+                uniform_buffer::<MapUniform>(false),
             ),
         ),
         march_layouts: [
@@ -315,7 +282,6 @@ fn init_layered(
             ),
         ),
         webgl2,
-        weather: None,
         deck: None,
         resolve: None,
         march: HashMap::new(),
@@ -326,15 +292,11 @@ fn init_layered(
             .create_sampler(&SamplerDescriptor { label: Some("layered_nearest"), ..default() }),
     });
     commands.insert_resource(LayeredMaps {
-        weather: map_texture(&device, "layered_weather", WEATHER_FORMAT),
-        weather_depth: map_texture(&device, "layered_weather_depth", MAP_DEPTH_FORMAT),
         deck: map_texture(&device, "layered_deck", DECK_FORMAT),
         noise: None,
-        weather_gen: 0,
         deck_gen: 0,
         globals: UniformBuffer::default(),
         map: UniformBuffer::default(),
-        instances: UniformBuffer::default(),
         views: DynamicUniformBuffer::default(),
     });
 }
@@ -396,31 +358,7 @@ fn prepare_layered(
         return;
     }
     let p = &mut *pipelines;
-    if p.weather.is_none() {
-        p.weather = Some(pipeline_cache.queue_render_pipeline(RenderPipelineDescriptor {
-            label: Some("layered_weather_map".into()),
-            layout: vec![p.map_layout.clone()],
-            vertex: VertexState {
-                shader: p.maps_shader.clone(),
-                entry_point: Some("quad".into()),
-                buffers: vec![],
-                ..default()
-            },
-            depth_stencil: Some(DepthStencilState {
-                format: MAP_DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(CompareFunction::Less),
-                stencil: default(),
-                bias: default(),
-            }),
-            fragment: Some(FragmentState {
-                shader: p.maps_shader.clone(),
-                entry_point: Some("quad_fragment".into()),
-                targets: vec![target(WEATHER_FORMAT)],
-                ..default()
-            }),
-            ..default()
-        }));
+    if p.deck.is_none() {
         let deck = fullscreen_pipeline(
             p,
             "layered_deck_map",
@@ -485,16 +423,11 @@ fn prepare_layered(
     maps.globals.set(frame.globals);
     maps.globals.write_buffer(&device, &queue);
 
-    // The maps, when they changed (and their pipelines are ready).
-    let weather_dirty = maps.weather_gen != frame.weather_gen;
-    let deck_dirty = maps.deck_gen != frame.deck_gen;
-    if !(weather_dirty || deck_dirty) {
+    // The deck's map, when it changed (and its pipeline is ready).
+    if maps.deck_gen == frame.deck_gen {
         return;
     }
-    let (Some(weather), Some(deck)) = (
-        p.weather.and_then(|id| pipeline_cache.get_render_pipeline(id)),
-        p.deck.and_then(|id| pipeline_cache.get_render_pipeline(id)),
-    ) else {
+    let Some(deck) = p.deck.and_then(|id| pipeline_cache.get_render_pipeline(id)) else {
         return;
     };
     let (_, [field, cells, weights]) = frame.deck_key;
@@ -505,50 +438,17 @@ fn prepare_layered(
         weights,
     });
     maps.map.write_buffer(&device, &queue);
-    let mut instances = Instances::default();
-    for (i, c) in frame.instances.iter().enumerate() {
-        instances.c[2 * i] = c[0];
-        instances.c[2 * i + 1] = c[1];
-    }
-    maps.instances.set(instances);
-    maps.instances.write_buffer(&device, &queue);
-    let (Some(map_binding), Some(inst_binding)) = (maps.map.binding(), maps.instances.binding())
-    else {
+    let Some(map_binding) = maps.map.binding() else {
         return;
     };
     let bind_group = device.create_bind_group(
         "layered_map_bind_group",
         &pipeline_cache.get_bind_group_layout(&p.map_layout),
-        &BindGroupEntries::sequential((map_binding, inst_binding)),
+        &BindGroupEntries::single(map_binding),
     );
     let mut encoder =
         device.create_command_encoder(&CommandEncoderDescriptor { label: Some("layered_maps") });
-    if weather_dirty {
-        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-            label: Some("layered_weather_map"),
-            color_attachments: &[Some(RenderPassColorAttachment {
-                view: &maps.weather,
-                depth_slice: None,
-                resolve_target: None,
-                ops: Operations {
-                    load: LoadOp::Clear(LinearRgba::new(8.0, 0.0, 0.0, 0.0).into()),
-                    store: StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: &maps.weather_depth,
-                depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Store }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(weather);
-        pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..6, 0..frame.instances.len() as u32);
-    }
-    if deck_dirty {
+    {
         let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("layered_deck_map"),
             color_attachments: &[Some(RenderPassColorAttachment {
@@ -570,7 +470,6 @@ fn prepare_layered(
         pass.draw(0..3, 0..1);
     }
     queue.submit([encoder.finish()]);
-    maps.weather_gen = frame.weather_gen;
     maps.deck_gen = frame.deck_gen;
 }
 
@@ -764,7 +663,7 @@ fn draw_layered_clouds(
     let (Some(p), Some(maps)) = (pipelines, maps) else {
         return;
     };
-    if !frame.on || maps.weather_gen != frame.weather_gen || maps.deck_gen != frame.deck_gen {
+    if !frame.on || maps.deck_gen != frame.deck_gen {
         return;
     }
     let Some((shape, detail)) = maps.noise.as_ref() else {
@@ -803,7 +702,6 @@ fn draw_layered_clouds(
             depth.view(),
             view_binding.clone(),
             globals.clone(),
-            &maps.weather,
             &maps.deck,
             &p.clamp_linear,
             shape,

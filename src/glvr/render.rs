@@ -71,6 +71,8 @@ const STAR_UNIT: u32 = 2;
 const OCEAN_UNITS: [u32; 3] = [3, 4, 5];
 /// The clouds' shapes, light and noise.
 const CLOUD_UNITS: [u32; 3] = [6, 7, 8];
+/// The sheet clouds' patterns (`u_cloud_sheets`) throughout.
+const SHEET_UNIT: u32 = 9;
 /// The blasts' uniform block's binding (the clouds' noise unit holds their noise too).
 const BLAST_BLOCK: u32 = 2;
 
@@ -615,6 +617,7 @@ pub(super) fn compile(gl: &glow::Context, shader: &str, defines: &str) -> Result
         gl.uniform_1_i32(at("u_livery").as_ref(), 0);
         gl.uniform_1_i32(at("u_video_tex").as_ref(), 1);
         gl.uniform_1_i32(at("u_stars").as_ref(), STAR_UNIT as i32);
+        gl.uniform_1_i32(at("u_cloud_sheets").as_ref(), SHEET_UNIT as i32);
         for (name, unit) in
             ["u_ocean_disp", "u_ocean_deriv", "u_ocean_mask"].iter().zip(OCEAN_UNITS)
         {
@@ -820,6 +823,7 @@ impl Renderer {
         let (globals, instances, blast_buffer) =
             unsafe { (gl.create_buffer()?, gl.create_buffer()?, gl.create_buffer()?) };
         Self::star_grid(&gl)?;
+        Self::cloud_sheets(&gl)?;
         Self::ocean_textures(&gl)?;
         let samples = if multisample.is_some() { samples } else { 0 };
         // SAFETY: the context is current.
@@ -1130,6 +1134,55 @@ impl Renderer {
                 glow::UNSIGNED_BYTE,
                 glow::PixelUnpackData::Slice(Some(&crate::stars::grid().0)),
             );
+            gl.active_texture(glow::TEXTURE0);
+        }
+        Ok(())
+    }
+
+    /// The sheet clouds' patterns (`weather::sheets`) on texture unit `SHEET_UNIT`, for good.
+    fn cloud_sheets(gl: &glow::Context) -> Result<(), String> {
+        use crate::weather::sheets::{ANISOTROPY, LAYERS, MIPS, SIZE, texels};
+        let target = glow::TEXTURE_2D_ARRAY;
+        // SAFETY: the context is current; `texels` holds every level of every layer, RGBA8.
+        unsafe {
+            let t = gl.create_texture()?;
+            gl.active_texture(glow::TEXTURE0 + SHEET_UNIT);
+            gl.bind_texture(target, Some(t));
+            let size = SIZE as i32;
+            gl.tex_storage_3d(target, MIPS as i32, glow::RGBA8, size, size, LAYERS as i32);
+            for (param, value) in [
+                (glow::TEXTURE_MIN_FILTER, glow::LINEAR_MIPMAP_LINEAR),
+                (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                (glow::TEXTURE_WRAP_S, glow::REPEAT),
+                (glow::TEXTURE_WRAP_T, glow::REPEAT),
+            ] {
+                gl.tex_parameter_i32(target, param, value as i32);
+            }
+            gl.tex_parameter_f32(target, MAX_ANISOTROPY, ANISOTROPY as f32);
+            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
+            let texels = texels();
+            let mut left = &texels[..];
+            for layer in 0..LAYERS as i32 {
+                for level in 0..MIPS {
+                    let size = SIZE >> level;
+                    let (level_texels, rest) = left.split_at((size * size * 4) as usize);
+                    left = rest;
+                    let (level, size) = (level as i32, size as i32);
+                    gl.tex_sub_image_3d(
+                        target,
+                        level,
+                        0,
+                        0,
+                        layer,
+                        size,
+                        size,
+                        1,
+                        glow::RGBA,
+                        glow::UNSIGNED_BYTE,
+                        glow::PixelUnpackData::Slice(Some(level_texels)),
+                    );
+                }
+            }
             gl.active_texture(glow::TEXTURE0);
         }
         Ok(())
