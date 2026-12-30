@@ -493,7 +493,7 @@ fn lean(layer: &Layer, form: Form, height: f32, seed: u32) -> Vec2 {
 fn anvil(storm: &CloudVolume, wind: Vec2) -> (Vec3, CloudVolume) {
     let own = |k: u64| billboard::hash((storm.seed as u64) << 8 ^ k);
     let giant = if storm.form == Shape::Supercell { 1.25 } else { 1.0 };
-    let radius = storm.radius * giant * (2.8 + 2.2 * own(1));
+    let radius = storm.radius * giant * (2.2 + 1.6 * own(1));
     let height = storm.height * (0.2 + 0.08 * own(2));
     let at = storm.lean + wind * (0.66 * radius - 0.3 * storm.radius);
     let up = 0.955 * storm.height - height;

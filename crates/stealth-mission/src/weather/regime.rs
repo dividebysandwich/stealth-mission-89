@@ -197,7 +197,17 @@ impl Regime {
             }
             Self::AirMassStorms => when(warmth > 13.0 && kt < 19.0, 1.0 + 3.0 * sun),
             Self::SquallLine => when(warmth > 7.0 && kt >= 11.0, 3.0),
-            Self::Supercells => when(warmth > 14.0 && kt >= 11.0 && zone != Zone::Desert, 0.7),
+            // They need much warm, moist air and a wind that grows with the height, both at once:
+            // the summer of mild climates; in the tropics the spring, before the westerlies
+            // aloft are gone. Of a hundred storms two to five.
+            Self::Supercells => {
+                let season = match zone {
+                    Zone::Temperate => warmth > 14.0,
+                    Zone::Tropical => (3..=5).contains(&c.month),
+                    Zone::Desert | Zone::Subarctic => false,
+                };
+                when(season && kt >= 14.0, 0.02 + 0.2 * sun)
+            }
             Self::EmbeddedStorms => {
                 if warmth < 10.0 {
                     4.0
@@ -329,9 +339,9 @@ impl Weather {
             }
             Regime::MountainWaves => {
                 let base = d.feet(0.28 * tropopause, 0.42 * tropopause);
-                w.cumulus = layer(Species::Lenticular, d.range(14, 28), base, 5000);
+                w.cumulus = layer(Species::Lenticular, d.range(18, 32), base, 5000);
                 // Rolls across the wind where there are no mountains to make waves.
-                w.stratus = layer(Species::Altocumulus, d.range(14, 30), base + 7000, 900);
+                w.stratus = layer(Species::Altocumulus, d.range(10, 20), base + 7000, 900);
                 if d.chance(0.6) {
                     let cover = d.range(20, 50);
                     w.high = high(&mut d, Species::Cirrus, cover);
@@ -420,7 +430,7 @@ impl Weather {
             Regime::AirMassStorms => {
                 let base = lcl - 300;
                 let top = d.feet(0.86 * tropopause, 1.02 * tropopause);
-                w.cumulonimbus = layer(Species::AirMass, d.range(10, 18), base, top - base);
+                w.cumulonimbus = layer(Species::AirMass, d.range(7, 12), base, top - base);
                 w.cumulus =
                     layer(Species::Towering, d.range(25, 40), base, d.feet(7000.0, 13000.0));
                 if d.chance(0.6) {

@@ -87,9 +87,9 @@ const CLASSES: [Class; 10] = {
         of(Form::Castellanus, 4, 0.42, 1.3, 0.0),
         of(Form::Lenticular, 4, 0.36, 1.3, 0.0),
         of(Form::Fractus, 4, 0.5, 1.3, 0.0),
-        of(Form::Calvus, 4, 2.0, 1.3, 0.0),
-        of(Form::Capillatus, 4, 2.1, 2.2, 0.6),
-        of(Form::Supercell, 2, 2.0, 2.4, 0.7),
+        of(Form::Calvus, 4, 1.45, 1.3, 0.0),
+        of(Form::Capillatus, 4, 1.5, 2.2, 0.6),
+        of(Form::Supercell, 2, 1.55, 2.4, 0.7),
         of(Form::Anvil, 4, 0.7, 1.25, 0.0),
     ]
 };
@@ -714,7 +714,7 @@ fn castellanus(h: f32, rng: &mut Rng) -> Body {
 fn lenticular(h: f32, rng: &mut Rng) -> Body {
     let n = rng.whole((1, 4));
     let thick = 0.94 * h / (0.4 + 0.6 * n as f32);
-    let half = Vec2::new(rng.range(0.6, 0.78), rng.range(0.98, 1.15));
+    let half = Vec2::new(rng.range(0.46, 0.62), rng.range(0.98, 1.15));
     let mut share = 1.0;
     let lenses = (0..n)
         .map(|i| {
@@ -750,16 +750,17 @@ fn fractus(h: f32, rng: &mut Rng) -> Body {
     out.fitted(h)
 }
 
-/// A storm cell: updraughts packed close, broad at the foot, a line of lower ones on its side
-/// away from the wind (which blows along x), and the anvil of a grown one.
+/// A storm: several updraughts grown together into a mass wider than tall, a giant's one mighty
+/// one with a few beside it, a line of lower ones on the side away from the wind (which blows
+/// along x), and the anvil of a grown one.
 fn storm(form: Form, h: f32, rng: &mut Rng) -> Body {
     use std::f32::consts::{PI, TAU};
     let giant = form == Form::Supercell;
     let mut out = Body::default();
     let foot = match form {
-        Form::Supercell => rng.range(0.84, 0.94),
-        Form::Capillatus => rng.range(0.72, 0.84),
-        _ => rng.range(0.6, 0.72),
+        Form::Supercell => rng.range(0.7, 0.8),
+        Form::Capillatus => rng.range(0.58, 0.7),
+        _ => rng.range(0.5, 0.6),
     };
     // One with its anvil keeps its breadth up to it, one without ends in a dome.
     let (top, head) = match form.has_anvil() {
@@ -771,12 +772,13 @@ fn storm(form: Form, h: f32, rng: &mut Rng) -> Body {
     Pile { at: Vec2::ZERO, foot, head, top, lean }.heap(&mut out, rng);
     // Others beside it, not as high.
     let turn = rng.range(0.0, TAU);
-    let n = rng.whole((2, 4));
+    let n = rng.whole(if giant { (3, 4) } else { (4, 6) });
     for i in 0..n {
         let a = turn + (i as f32 + rng.range(-0.25, 0.25)) * TAU / n as f32;
         let r = foot * rng.range(0.5, 0.75);
-        let at = Vec2::from_angle(a) * (0.62 * foot + 0.35 * r);
-        let top = h * rng.range(0.4, 0.8);
+        let at = Vec2::from_angle(a) * (0.85 * foot + 0.4 * r);
+        // (Without an anvil over them they rise unevenly, some about as high as the first.)
+        let top = h * if form.has_anvil() { rng.range(0.4, 0.85) } else { rng.range(0.5, 0.95) };
         let pile = Pile { at, foot: r, head: r * rng.range(0.45, 0.7), top, lean: lean * top / h };
         pile.heap(&mut out, rng);
     }
@@ -1195,7 +1197,9 @@ mod tests {
             assert!(row.windows(2).all(|w| w[0] <= w[1]), "slot {slot}: {row:?}");
             // Some have a gap in the middle.
             let behind = (0..SLOT).map(|z| t[at(0, y, z)]).min().unwrap();
-            assert!(behind < 90, "slot {slot}: dark behind, {behind}");
+            // (A lens is thin along the wind.)
+            let most = if class_of(slot).form == Form::Lenticular { 110 } else { 90 };
+            assert!(behind < most, "slot {slot}: dark behind, {behind}");
         }
     }
 

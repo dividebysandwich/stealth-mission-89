@@ -43,10 +43,15 @@ const VIGOUR_CELL: f32 = 2200.0;
 /// two squall lines (map units).
 const STREET: f32 = 288.0;
 const WAVE: f32 = 760.0;
+/// Between two lenses on the same crest (map units).
+const LENS_ROW: f32 = 900.0;
 const OPEN_CELL: f32 = 1500.0;
 const SQUALL_LINE: f32 = 13_000.0;
-/// How far upwind the waves' mountains are looked for (map units).
-const LEE: [f32; 5] = [450.0, 1000.0, 1750.0, 2700.0, 3900.0];
+/// Between two supercells: each has the sky for 100 km round to itself.
+const SUPERCELL: f32 = 9200.0;
+/// How far upwind the waves' mountains are looked for (map units), and what is left of the waves
+/// there: they die out after a few crests.
+const LEE: [(f32, f32); 4] = [(450.0, 1.0), (1000.0, 0.9), (1750.0, 0.7), (2600.0, 0.5)];
 /// Most the clouds' bases rise with the ground under them (feet).
 const LIFT_FT: i32 = 6000;
 /// Feet per map unit.
@@ -597,7 +602,8 @@ impl Weather {
             CloudKind::Cumulonimbus => 1,
             CloudKind::Stratus => 0,
         };
-        let site = (slots > 0 && self.layer(kind).present()).then(|| self.site(kind, gx, gy));
+        let site =
+            (slots > 0 && self.layer(kind).present()).then(|| self.site(kind, gx, gy)).flatten();
         (0..slots).filter_map(move |slot| {
             let site = site.as_ref()?;
             if kind == CloudKind::Cumulus {
@@ -611,8 +617,9 @@ impl Weather {
     /// Where the clouds of a square stand and how well they grow there. Each cloud has a rank,
     /// the coverage from which it is there: its own number 0..99, moved by the species' pattern
     /// about evenly either way, so that the share of clouds follows the coverage, and by the
-    /// ground (over land that has them, more of them stand on the mountains).
-    fn site(&self, kind: CloudKind, gx: i32, gy: i32) -> Site {
+    /// ground (over land that has them, more of them stand on the mountains). `None` where a
+    /// species that keeps its distance has no place for one.
+    fn site(&self, kind: CloudKind, gx: i32, gy: i32) -> Option<Site> {
         let layer = self.layer(kind);
         let cell = Self::grid(kind);
         let salt = if kind == CloudKind::Cumulonimbus { 0x5354_4F52_4D00_0000 } else { 0 };
@@ -626,6 +633,14 @@ impl Weather {
         let off = |shift: u32| ((main >> shift) % room as u64) as i32 - room / 2;
         let (mut x, mut y) =
             ((gx * cell + cell / 2 + off(16)) as f32, (gy * cell + cell / 2 + off(24)) as f32);
+        // Those that stand far apart have places of their own.
+        match layer.species {
+            Species::Lenticular => (x, y) = self.lone_place(kind, gx, gy, (WAVE, LENS_ROW))?,
+            Species::Supercell => {
+                (x, y) = self.lone_place(kind, gx, gy, (SUPERCELL, SUPERCELL))?;
+            }
+            _ => {}
+        }
         let noise = |cell: f32, x: f32, y: f32, salt: u32| {
             spread(value_noise(x / cell, y / cell, self.layer_seed(kind) ^ salt))
         };
@@ -682,27 +697,25 @@ impl Weather {
                 rank = 10.0 + (0.5 - noise(1300.0, x, y, 0xCA57)) * 75.0;
             }
             Species::Lenticular => {
-                // On the crests of the waves behind the mountains.
-                let (u, v) = turned(x, y);
-                let crest = (u / WAVE + 0.8 * noise(3000.0, v, u, 0x1E45)).fract().abs();
-                let ridge = LEE
-                    .iter()
-                    .map(|&d| {
-                        let up = ground::at(self.theater.map(usize::from), x - dx * d, y - dy * d);
-                        up.height_ft
-                    })
-                    .fold(0.0, f32::max);
-                let waves = if self.theater.is_some() {
-                    ((ridge - 0.5 * here.height_ft - 700.0) / 1500.0).clamp(0.0, 1.0)
-                } else {
-                    1.0
-                };
-                own = 0.3;
-                rank = 70.0 * (2.0 * crest - 1.0).abs() + 100.0 * (1.0 - waves);
+                // On the crests of the waves behind the mountains, the biggest on the first ones.
+                let waves = LEE.iter().map(|&(d, left)| {
+                    let up = ground::at(self.theater.map(usize::from), x - dx * d, y - dy * d);
+                    let over = (up.height_ft - 0.5 * here.height_ft - 700.0) / 1500.0;
+                    left * over.clamp(0.0, 1.0)
+                });
+                let waves = if self.theater.is_some() { waves.fold(0.0, f32::max) } else { vigour };
+                own = 0.35;
+                rank = if waves > 0.0 { 20.0 * (1.0 - waves) } else { 100.0 };
+                vigour = waves;
             }
             Species::AirMass => {
                 own = 1.0;
                 rank = (0.5 - cluster) * 30.0 + 12.0 * here.sea - 10.0 * height;
+            }
+            // Nearly every place has its own.
+            Species::Supercell => {
+                own = 0.04;
+                rank = 0.0;
             }
             Species::Squall => {
                 let (u, v) = turned(x, y);
@@ -724,7 +737,7 @@ impl Weather {
             Species::Castellanus | Species::Lenticular | Species::Plain => 0,
             _ => ((0.55 * here.height_ft / 100.0) as i32 * 100).min(LIFT_FT),
         };
-        Site {
+        Some(Site {
             seed,
             x: x as i32,
             y: y as i32,
@@ -733,7 +746,34 @@ impl Weather {
             cluster,
             vigour: vigour.clamp(0.0, 1.0),
             lift_ft,
-        }
+        })
+    }
+
+    /// The one place for a cloud in a field of `apart` map units along and across the wind, never
+    /// near the field's edge, if it lies in square (gx, gy).
+    fn lone_place(
+        &self,
+        kind: CloudKind,
+        gx: i32,
+        gy: i32,
+        apart: (f32, f32),
+    ) -> Option<(f32, f32)> {
+        let (dx, dy) = self.layer(kind).downwind();
+        let cell = Self::grid(kind);
+        let (cx, cy) = ((gx * cell + cell / 2) as f32, (gy * cell + cell / 2) as f32);
+        // (The place is farther from the field's edge than the square's middle from its corners:
+        // no need to look into the fields beside it.)
+        let i = ((cx * dx + cy * dy) / apart.0).floor();
+        let j = ((cy * dx - cx * dy) / apart.1).floor();
+        let h = mix(((self.layer_seed(kind) as u64) << 32)
+            ^ ((i as i32 as u16 as u64) << 16)
+            ^ j as i32 as u16 as u64
+            ^ 0x1E45_0000_0000);
+        let own = |shift: u32| 0.33 + 0.34 * ((h >> shift) & 0xFFFF) as f32 / 65535.0;
+        let (u, v) = ((i + own(8)) * apart.0, (j + own(32)) * apart.1);
+        let (x, y) = (u * dx - v * dy, u * dy + v * dx);
+        let inside = |p: f32, g: i32| (p as i32).div_euclid(cell) == g;
+        (inside(x, gx) && inside(y, gy)).then_some((x, y))
     }
 
     /// Storm cell of a square of their grid, if there is one.
@@ -749,7 +789,7 @@ impl Weather {
         let form = match layer.species {
             Species::Supercell => Form::Supercell,
             Species::Squall => Form::Capillatus,
-            Species::AirMass if young < 65 => Form::Calvus,
+            Species::AirMass if young < 40 => Form::Calvus,
             _ if young < 35 => Form::Calvus,
             _ => Form::Capillatus,
         };
@@ -757,8 +797,8 @@ impl Weather {
         let height = (layer.top_ft - layer.base_ft) as f32;
         let height = if form == Form::Calvus { 0.72 * height } else { height };
         let height = (height as i32 - f(40, 8) * 800).max(12_000);
-        // Hardly taller than they are wide at the foot; the highest no wider than others.
-        let r = (height as f32 / FT * (0.38 + 0.0018 * f(8, 100) as f32)).min(480.0) as i32;
+        // Several cells grown together: wider than tall, even without the anvil.
+        let r = (height as f32 / FT * (0.58 + 0.0022 * f(8, 100) as f32)).min(700.0) as i32;
         Some(Cloud {
             kind: CloudKind::Cumulonimbus,
             form,
@@ -780,7 +820,16 @@ impl Weather {
         let hash = |s: u64| mix(site.seed ^ (s << 56));
         let h = hash(slot as u64);
         let unit = |h: u64, shift: u32| ((h >> shift) & 0xFFFF) as f32 / 65535.0;
-        let rank = ((h % 100) as f32 * site.own + site.rank).clamp(0.0, 99.0) as u8;
+        let stack = layer.species == Species::Lenticular;
+        let rank = (h % 100) as f32 * site.own + site.rank;
+        // A plate only lies over the one under it, and most lie alone.
+        let under = if stack && slot > 0 {
+            let main = (hash(0) % 100) as f32 * site.own + site.rank;
+            main.max(rank) + 11.0 * slot as f32
+        } else {
+            rank
+        };
+        let rank = under.clamp(0.0, 99.0) as u8;
         if rank >= layer.cover {
             return None;
         }
@@ -789,25 +838,24 @@ impl Weather {
         let (main, others, aspect) = match layer.species {
             Species::Fair => ((0.12, 0.18, 1.4), (0.05, 0.10), (0.18, 0.42)),
             Species::Streets => ((0.15, 0.17, 1.2), (0.08, 0.12), (0.18, 0.42)),
-            Species::Trade => ((0.09, 0.19, 1.7), (0.04, 0.09), (0.22, 0.56)),
-            Species::Towering => ((0.20, 0.62, 2.2), (0.08, 0.18), (0.36, 0.66)),
-            Species::OpenCells => ((0.18, 0.28, 1.5), (0.09, 0.16), (0.28, 0.54)),
+            Species::Trade => ((0.10, 0.20, 1.7), (0.05, 0.09), (0.20, 0.44)),
+            Species::Towering => ((0.24, 0.66, 2.0), (0.12, 0.22), (0.30, 0.52)),
+            Species::OpenCells => ((0.20, 0.30, 1.5), (0.10, 0.17), (0.24, 0.46)),
             Species::Fractus => ((0.07, 0.14, 1.3), (0.04, 0.08), (0.12, 0.16)),
             Species::Castellanus => ((0.22, 0.30, 1.2), (0.12, 0.14), (0.17, 0.10)),
-            Species::Lenticular => ((0.65, 0.80, 1.4), (0.50, 0.60), (0.10, 0.08)),
+            Species::Lenticular => ((0.85, 0.95, 1.3), (0.50, 0.60), (0.08, 0.06)),
             _ => ((0.18, 0.36, 1.8), (0.06, 0.16), (0.28, 0.66)),
         };
         let plain = layer.species == Species::Plain;
         let grown = match layer.species {
             Species::Plain => 0.8 + 0.5 * site.cluster,
-            Species::Lenticular => 1.0,
+            Species::Lenticular => 0.7 + 0.4 * site.vigour,
             _ => 0.75 + 0.5 * site.vigour,
         };
         // The main cloud near the square's middle, bigger where they grow well; the others
         // smaller, hugging it (they run together into one irregular cloud).
         let cell = CELL as f32;
         let main_r = cell * (main.0 + main.1 * unit(hash(0), 8).powf(main.2)) * grown;
-        let stack = layer.species == Species::Lenticular;
         // No wider than the layer has room to grow them.
         let span = (layer.top_ft - layer.base_ft) as f32;
         let main_r = if stack { main_r } else { main_r.min(0.75 * span / FT) };
@@ -1157,7 +1205,15 @@ mod tests {
                         Regime::TradeCumulus => assert_eq!(zone, climate::Zone::Tropical),
                         Regime::OpenCells => assert!(c.warmth() < 7.0 && c.shares().0 < 0.85),
                         Regime::LowStratus => assert!(c.wind.kt < 11.0),
-                        Regime::SquallLine | Regime::Supercells => assert!(c.wind.kt >= 11.0),
+                        Regime::SquallLine => assert!(c.wind.kt >= 11.0),
+                        Regime::Supercells => {
+                            assert!(c.wind.kt >= 14.0);
+                            assert!(match zone {
+                                climate::Zone::Temperate => c.warmth() > 14.0,
+                                climate::Zone::Tropical => (3..=5).contains(&c.month),
+                                _ => false,
+                            });
+                        }
                         Regime::AirMassStorms => assert!(c.warmth() > 13.0),
                         _ => {}
                     }
@@ -1299,6 +1355,10 @@ mod tests {
             assert!(!towers.is_empty(), "{regime:?}");
             for c in towers {
                 assert!(c.r >= 3 * 64 && c.r < STORM_CELL);
+                // Wider than tall, but for the giants, about as wide.
+                let tall = (c.top_ft - c.base_ft) as f32 / FT;
+                let least = if c.form == Form::Supercell { 1.0 } else { 1.1 };
+                assert!(2.0 * c.r as f32 > least * tall, "{c:?}");
                 assert!(c.top_ft > 20000);
                 assert!(!s.los_clear((c.x - 900, c.y, 15_000), (c.x + 900, c.y, 15_000)));
             }
@@ -1309,7 +1369,8 @@ mod tests {
     fn heaps_follow_the_coverage() {
         // The share of the squares' cloud slots that hold a cloud follows the coverage (a strong
         // pattern's falls a little short of a small one).
-        for species in HEAPS {
+        // (The lenses keep their distance, however many there are.)
+        for species in HEAPS.into_iter().filter(|&s| s != Species::Lenticular) {
             let share = |cover| {
                 let w = heaps(species, cover);
                 all(&w, CloudKind::Cumulus, 100).len() * 100 / (100 * 100 * CUMULUS_SLOTS as usize)
@@ -1318,6 +1379,57 @@ mod tests {
             assert!((13..=33).contains(&s), "{species:?} 25: {s}");
             assert!((44..=64).contains(&b), "{species:?} 55: {b}");
         }
+    }
+
+    /// The nearest two of these clouds (map units).
+    fn closest(clouds: &[Cloud]) -> f64 {
+        let apart = |a: &Cloud, b: &Cloud| ((a.x - b.x) as f64).hypot((a.y - b.y) as f64);
+        clouds
+            .iter()
+            .enumerate()
+            .flat_map(|(i, a)| clouds[..i].iter().map(move |b| apart(a, b)))
+            .fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn lenses_lie_over_each_other_not_side_by_side() {
+        for wind_deg in [270, 305, 20] {
+            let mut w = heaps(Species::Lenticular, 32);
+            w.cumulus.wind_deg = wind_deg;
+            let clouds = all(&w, CloudKind::Cumulus, 60);
+            let (mains, plates): (Vec<_>, Vec<_>) = clouds.into_iter().partition(|c| c.slot == 0);
+            assert!((40..200).contains(&mains.len()) && !plates.is_empty(), "{}", mains.len());
+            assert!(closest(&mains) > 0.3 * WAVE as f64, "{}", closest(&mains));
+            for p in plates {
+                let under = mains.iter().find(|m| (m.gx, m.gy) == (p.gx, p.gy)).expect("a lens");
+                assert!(closest(&[p, *under]) < 0.3 * under.r as f64 && p.base_ft > under.base_ft);
+            }
+        }
+    }
+
+    #[test]
+    fn supercells_are_rare_and_alone() {
+        // Every one has the sky for 80 km round to itself.
+        let w = roll(99, &Roll { regime: Some(Regime::Supercells), ..day(3) });
+        let giants = all(&w, CloudKind::Cumulonimbus, 100);
+        assert!((20..=70).contains(&giants.len()), "{}", giants.len());
+        assert!(closest(&giants) > 45.0 * 64.0, "{}", closest(&giants) / 64.0);
+        // Of the storm skies of a summer afternoon in a fresh wind, a few in a hundred.
+        let wind = Wind { kt: 18.0, ..Default::default() };
+        let share = |theater, month| {
+            let c = Conditions { theater, month, hour: 15.0, wind };
+            let picked = (0..4000u32)
+                .filter(|s| {
+                    let seed = s.wrapping_mul(0x9E37_79B9);
+                    Regime::pick(Sky::Storm, &c, seed) == Regime::Supercells
+                })
+                .count();
+            picked as f32 / 4000.0
+        };
+        assert!((0.01..0.06).contains(&share(3, 7)), "{}", share(3, 7));
+        // Cuba: with the last westerlies of the spring, not in the summer.
+        assert!(share(7, 5) > 0.01 && share(7, 6) == 0.0);
+        assert!(share(2, 7) == 0.0 && share(6, 4) == 0.0);
     }
 
     #[test]
@@ -1362,7 +1474,7 @@ mod tests {
                 let (x, y) = (c.x as f32, c.y as f32);
                 let ridge = LEE
                     .iter()
-                    .map(|d| ground::at(Some(theater as usize), x - d, y).height_ft)
+                    .map(|(d, _)| ground::at(Some(theater as usize), x - d, y).height_ft)
                     .fold(0.0, f32::max);
                 assert!(ridge > 700.0, "{theater}: {c:?} behind {ridge} ft");
             }

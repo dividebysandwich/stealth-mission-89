@@ -5047,7 +5047,7 @@ nature. Within a kind the shape, size, height and place of every cloud are left 
 | | Cumulus in streets along the wind | With a fresh wind, by day |
 | | Trade wind cumulus | Over warm seas, day and night |
 | | A mackerel sky: **altocumulus** and **cirrocumulus** | Anywhere |
-| | Lens-shaped clouds, some piled up like plates | In a strong wind, standing in the waves behind mountains |
+| | Lens-shaped clouds, alone or piled up like plates | In a strong wind, one on each crest of the waves behind mountains, the next some 10 km farther on |
 | | Altocumulus with turrets | In warm air, mostly at night and in the morning: thunder to come |
 | **Broken** | Towering cumulus | In warm air by day, tallest over mountains |
 | | Fields or rolls of **stratocumulus** | Anywhere, rarely over deserts |
@@ -5057,13 +5057,13 @@ nature. Within a kind the shape, size, height and place of every cloud are left 
 | | An even deck of stratocumulus | Anywhere |
 | | **Altostratus**, the sun as if behind ground glass | Ahead of rain |
 | | **Nimbostratus**: hours of rain or snow, with dark shreds of cloud under it | Anywhere, rarely over deserts |
-| **Storm** | Single **cumulonimbus**, most still growing, some under an anvil, with sun between them | In warm air and little wind, mostly in the afternoon |
+| **Storm** | Single **cumulonimbus**, some still growing, most under an anvil, with sun between them | In warm air and little wind, mostly in the afternoon |
 | | A squall line: a wall of storms across the wind | In warm air and a fresh wind |
-| | Supercells: one or two giants, visible from 100 km | In very warm air and a fresh wind; rare |
+| | A supercell: one giant, turning, alone for 80 km round | In very warm air and a strong wind, on summer afternoons in the temperate theaters, in spring in the tropical ones; two to five storms in a hundred |
 | | Storms hidden in a layer of rain cloud | Mostly in cold air |
 
 The bases of heaped clouds rise with the ground under them, and are lowest over the sea and in cold air
-and highest over a hot desert in the afternoon. A storm is about as wide as it is tall, and an old one's
+and highest over a hot desert in the afternoon. A storm is wider than it is tall, and an old one's
 anvil trails 20 to 40 km downwind of it. A cloud base is a wall between you and everything that
 needs to see you: a low deck hides you from fighters above it, the streets and rings leave long clear
 lanes, and in a line of storms the gaps are few.
