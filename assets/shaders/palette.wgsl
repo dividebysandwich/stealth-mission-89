@@ -178,6 +178,16 @@ struct Globals {
     city: vec4<f32>,
     // The floating origin (xyz): absolute heights and the windows' pattern. Always supplied.
     city_origin: vec4<f32>,
+    // The stratus sheet's species (`stratus_field_far`, `deck_color`): its field's lattice sizes
+    // (map units) and how many times it is drawn out (w); the weights of the first two lattices
+    // and the direction it is drawn out along (zw); how many times finer its billows are, their
+    // relief, the light coming through it and how many ramp steps its underside is darker.
+    deck_cells: vec4<f32>,
+    deck_weights: vec4<f32>,
+    deck_look: vec4<f32>,
+    // The high clouds' genus (`cirrus_cover`): ripples (x), an even veil (y), else streaks; the
+    // way the wind draws them out (zw, whole numbers).
+    high: vec4<f32>,
     ground_detail: vec4<f32>,
     // Reflections (`PALETTE_GLASS`, `PALETTE_WATER`): x 1 on glass, y 1 on water; zw the main
     // view's size while its water mirrors the picture (water_ssr.rs, `mirror_share`).
@@ -925,23 +935,58 @@ fn stratus_map(world: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(east / map_unit, 32768.0 - north / map_unit);
 }
 
-fn stratus_field_at(m: vec2<f32>) -> f32 {
+// The field where what is smaller than `foot` map units can't be told apart (x), and how far the
+// clouds left out reach over and under it (y).
+fn stratus_field_far(m: vec2<f32>, foot: f32) -> vec2<f32> {
     let seed = u32(globals.stratus.y);
-    return 0.6 * value_noise(m / 512.0, seed) + 0.3 * value_noise(m / 160.0, seed + 1u) + 0.1 * value_noise(m / 48.0, seed + 2u);
+    let cells = globals.deck_cells;
+    let along = globals.deck_weights.zw;
+    let q = vec2<f32>((m.x * along.x + m.y * along.y) / cells.w, m.y * along.x - m.x * along.y);
+    let w = vec3<f32>(globals.deck_weights.xy, 1.0 - globals.deck_weights.x - globals.deck_weights.y);
+    let k = 1.0 - smoothstep(vec3<f32>(0.25), vec3<f32>(0.8), foot / cells.xyz);
+    let n = vec3<f32>(value_noise(q / cells.x, seed), value_noise(q / cells.y, seed + 1u), value_noise(q / cells.z, seed + 2u));
+    return vec2<f32>(dot(w, mix(vec3<f32>(0.5), n, k)), 0.35 * dot(w, 1.0 - k));
 }
 
-fn stratus_field(world: vec3<f32>) -> f32 {
-    return stratus_field_at(stratus_map(world));
+fn stratus_field_at(m: vec2<f32>) -> f32 {
+    return stratus_field_far(m, 0.0).x;
+}
+
+// The field at `world` as seen from the eye `d` metres away.
+fn stratus_field(world: vec3<f32>, d: f32) -> vec2<f32> {
+    let slope = max(abs(world.y - view.world_position.y) / max(d, 1.0), 0.03);
+    return stratus_field_far(stratus_map(world), 0.0015 * d / slope / (32.0 * globals.params.y));
 }
 
 // Stratus coverage 0..1 at a position (soft edge just above the threshold). Far away the
 // gaps would alias into speckle: there it fades to the layer's average coverage.
 fn stratus_cover(world: vec3<f32>) -> f32 {
+    return stratus_sheet(world, false);
+}
+
+// The same, with the sheet's edges as they are drawn (`frayed`): they follow the billows, and the
+// small clouds of an altocumulus come apart between them.
+fn stratus_sheet(world: vec3<f32>, frayed: bool) -> f32 {
     if (globals.clouds.z == 0.0) { return 0.0; }
     let thr = globals.stratus.x;
-    let local = smoothstep(thr, thr + 0.035, stratus_field(world));
     let d = length(world - view.world_position);
+    var f = stratus_field(world, d);
+    let look = globals.deck_look;
+    let fray = select(0.06, 0.16, look.x > 1.0);
+    let soft = select(0.035, 0.08, look.x > 1.0);
+    if (frayed && MODERN && look.y > 0.9 && f.x > thr - f.y && f.x < thr + soft + f.y + fray) {
+        let scale = select(1.0, 2.0, world.y > view.world_position.y) * look.x;
+        let b = billows((world.xz + globals.noise.xy) * scale, billow_lod(d, scale), 2u);
+        f.x -= fray * (1.0 - smoothstep(0.45, 0.8, b.x));
+    }
+    let local = smoothstep(thr - f.y, thr + soft + f.y, f.x);
     return mix(local, globals.noise.w, smoothstep(25000.0, 70000.0, d));
+}
+
+// The distance that says which billows are too fine to see, for a pattern `scale` times finer (a
+// high sheet of small clouds is seen less aslant than the ground's).
+fn billow_lod(dist: f32, scale: f32) -> f32 {
+    return dist * scale * select(1.0, 0.4, globals.deck_look.x > 1.0);
 }
 
 fn cloud_noise(world: vec3<f32>, dist: f32) -> f32 {
@@ -1036,30 +1081,38 @@ fn billows(p: vec2<f32>, dist: f32, octaves: u32) -> vec3<f32> {
 }
 
 // The sheet's colour at `world`, `dist` metres off: its top (n up) lit by the sun as billows,
-// its underside mottled by how thick it is.
+// its underside mottled by how thick it is, the sun showing through a thin one as through ground
+// glass.
 fn deck_color(world: vec3<f32>, n: vec3<f32>, dist: f32) -> vec3<f32> {
     let at = world.xz + globals.noise.xy;
-    let thick = smoothstep(0.0, 0.16, stratus_field(world) - globals.stratus.x);
+    let thick = smoothstep(0.0, 0.16, stratus_field(world, dist).x - globals.stratus.x);
+    let look = globals.deck_look;
     // Whole regions stand higher or lower.
     let swell = 0.6 * swell_noise(at, 10240.0, 91u) + 0.4 * swell_noise(at, 4096.0, 94u);
     if (n.y < 0.0) {
         // Light comes through where it is thin; the billows hang down.
-        let b = billows(at * 2.0, 2.0 * dist, 3u);
-        var shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
+        let b = billows(at * 2.0 * look.x, billow_lod(dist, 2.0 * look.x), 3u);
+        var shade = 4.5 + look.w + 4.0 * thick + look.y * (15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5));
+        let s = sky_sun_dir();
+        let c = max(dot(world - view.world_position, s) / max(dist, 1.0), 0.0);
+        let through = look.z * (1.0 - 0.45 * thick) * smoothstep(-0.05, 0.1, s.y);
+        shade -= 5.0 * through * pow(c, 5.0);
         if (cloud_blocks()) {
             // (The billows a little stronger.)
-            shade = round((shade + 6.0 * (b.x - 0.65)) / UNDER_SHADE) * UNDER_SHADE;
+            shade = round((shade + 6.0 * look.y * (b.x - 0.65)) / UNDER_SHADE) * UNDER_SHADE;
         }
-        return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
+        let glow = cloud_steps(through * (0.25 * pow(c, 24.0) + 0.5 * pow(c, 300.0)), TOP_SHADES);
+        let lit = cloud_ramp(clamp(shade, 2.0 - 2.0 * look.z, 14.0), dist, true) + glow * sun_colour(s.y);
+        return min(lit, vec3<f32>(1.0));
     }
-    let b = billows(at, dist, 4u);
+    let b = billows(at * look.x, billow_lod(dist, look.x), 4u);
     let sun = globals.sun.xyz;
-    let up = normalize(vec3<f32>(-b.y, 1.0, -b.z));
+    let up = normalize(vec3<f32>(-b.y * look.y, 1.0, -b.z * look.y));
     // The slopes to the sun bright, those away from it in soft shade (cloud lets light through),
     // the creases between the billows darkest.
     let facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
     let crease = smoothstep(0.72, 0.3, b.x);
-    let deep = cloud_steps(clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0), TOP_SHADES);
+    let deep = cloud_steps(clamp(1.0 - facing + look.y * (0.45 * crease + 0.8 * (0.5 - swell)), 0.0, 1.0), TOP_SHADES);
     // Air is clear above the clouds.
     let hazed = dist * globals.weather.z / max(globals.weather.z, CLEAR_HAZE);
     let c = cloud_ramp(9.0 * deep, hazed, true);
@@ -1118,9 +1171,9 @@ fn deck_facet(world: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(v.x + dx.x * to.x + dy.x * to.y, slope, fract(way * 7.0 + 0.37 * r.x + 0.21 * r.y));
 }
 
-// The sheet's coverage as drawn: hard edged polygons, or `stratus_cover`.
+// The sheet's coverage as drawn: hard edged polygons, or `stratus_sheet`.
 fn deck_cover(world: vec3<f32>) -> f32 {
-    if (!polygon_clouds() || globals.clouds.z == 0.0) { return stratus_cover(world); }
+    if (!polygon_clouds() || globals.clouds.z == 0.0) { return stratus_sheet(world, true); }
     let d = length(world - view.world_position);
     // An edge about a pixel wide.
     let edge = 2e-4 + 1.5e-7 * d;
@@ -1163,8 +1216,9 @@ fn deck_facet_color(world: vec3<f32>, n: vec3<f32>, dist: f32, modern: bool) -> 
 }
 
 // --- Cirrus ------------------------------------------------------------------------------------
-// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): soft streaks combed
-// by the wind and patches of small ripples, in banks with clear sky between them.
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`), in banks with clear sky
+// between them. Cirrus: soft streaks combed by the wind, small ripples in patches; cirrocumulus:
+// ripples all over; cirrostratus: an even veil with a halo round the sun (`Globals.high`).
 
 // The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
 const CIRRUS_PERIOD: f32 = 655360.0;
@@ -1188,6 +1242,14 @@ fn cirrus_noise(p: vec2<f32>, cell: vec2<f32>, foot: vec2<f32>, seed: u32) -> f3
     return mix(0.5, v, k);
 }
 
+// The direction to the sun in the sky.
+fn sky_sun_dir() -> vec3<f32> {
+    return select(globals.sun.xyz, normalize(globals.sky_sun.xyz), globals.sky_sun.w > 0.0);
+}
+
+// The halo of ice crystals: a ring 22 degrees from the sun.
+const HALO: f32 = 0.384;
+
 // How much of the sky the cirrus covers where a ray from the eye along `nd` meets the sheet
 // after `d` metres, at `hit`: 0..1.
 fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
@@ -1198,14 +1260,17 @@ fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
     let at = hit.xz + globals.cirrus.zw;
     // Along the wind and across it (whole multiples of x and z keep the pattern's period; both
     // are 2.24 times too long).
-    var p = vec2<f32>(2.0 * at.x + at.y, 2.0 * at.y - at.x);
+    let along = globals.high.zw;
+    var p = vec2<f32>(along.x * at.x + along.y * at.y, along.x * at.y - along.y * at.x);
+    let veil = globals.high.y;
     let foot = vec2<f32>(0.0035 * d / slope);
     let swing = cirrus_noise(p, vec2<f32>(163840.0), foot, 201u) - 0.5;
     let curl = cirrus_noise(p, vec2<f32>(40960.0), foot, 202u) - 0.5;
     p.y += 50000.0 * swing + 9000.0 * curl;
     // The banks.
-    let bank = 0.6 * cirrus_noise(p, vec2<f32>(163840.0, 81920.0), foot, 203u)
+    let banks = 0.6 * cirrus_noise(p, vec2<f32>(163840.0, 81920.0), foot, 203u)
         + 0.4 * cirrus_noise(p, vec2<f32>(81920.0, 20480.0), foot, 204u);
+    let bank = mix(banks, 0.45 + 0.4 * banks, veil);
     let want = 0.78 - 0.55 * globals.cirrus.x;
     let there = smoothstep(want - 0.22, want + 0.3, bank);
     if (there <= 0.0) { return 0.0; }
@@ -1215,18 +1280,29 @@ fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
     let streaks = smoothstep(0.1, 1.0, f + 0.3 * (there - 0.5));
     // The ripples, faint but for some patches.
     let q = vec2<f32>(p.x + p.y, p.y - p.x);
-    let ripple = 0.55 * cirrus_noise(q, vec2<f32>(4096.0, 2560.0), foot, 207u)
-        + 0.45 * cirrus_noise(q + vec2<f32>(3000.0 * curl, 0.0), vec2<f32>(2048.0, 1280.0), foot, 208u);
+    // (Half as large in a cirrocumulus.)
+    let size = vec2<f32>(4096.0, 2560.0) * select(1.0, 0.5, globals.high.x > 0.5);
+    let ripple = 0.55 * cirrus_noise(q, size, foot, 207u)
+        + 0.45 * cirrus_noise(q + vec2<f32>(3000.0 * curl, 0.0), 0.5 * size, foot, 208u);
     let rippled = 0.15 + 0.85 * smoothstep(-0.02, 0.3, curl);
     let grain = 1.0 + 0.75 * rippled * (1.3 * ripple - 0.8);
-    return cloud_steps(min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge, CIRRUS_STEPS);
+    let combed = (0.25 + 0.7 * streaks) * grain;
+    let grains = 0.12 + (0.55 + 0.5 * streaks) * smoothstep(0.42, 0.64, ripple);
+    // The halo, on the inside sharper than on the outside.
+    let sun = sky_sun_dir();
+    let away = acos(clamp(dot(nd, sun), -1.0, 1.0)) - HALO;
+    let off_ring = away / select(0.045, 0.014, away < 0.0);
+    let ring = exp(-off_ring * off_ring) * smoothstep(-0.05, 0.1, sun.y);
+    let even = 0.4 + 0.2 * streaks + 0.35 * ring;
+    let kind = mix(mix(combed, grains, globals.high.x), even, veil);
+    return cloud_steps(min(there * kind, 1.0) * edge, CIRRUS_STEPS);
 }
 
 // The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
 // colours at dusk, dark at night.
 fn cirrus_colour(nd: vec3<f32>) -> vec3<f32> {
     let h = sun_height();
-    let sun = select(globals.sun.xyz, normalize(globals.sky_sun.xyz), globals.sky_sun.w > 0.0);
+    let sun = sky_sun_dir();
     let low = (1.0 - smoothstep(0.02, 0.3, h)) * smoothstep(-0.14, -0.03, h);
     let through = pow(max(dot(nd, sun), 0.0), 8.0) * smoothstep(-0.05, 0.1, h);
     let c = pal(CLOUD_RAMP) * mix(vec3<f32>(1.5), 1.9 * sun_colour(h), 0.75 * low);

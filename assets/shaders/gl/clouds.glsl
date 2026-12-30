@@ -237,7 +237,11 @@ vec2 ray_box(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
 // Where a point of the box is in the atlas (the shape one of four ways round, library.rs
 // `turned`).
 vec3 atlas_uvw(GpuVolume vol, vec3 p) {
-    vec3 at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
+    vec3 lean = vec3(vol.shade[1].w, 0.0, vol.shade[3].w);
+    vec3 size = vol.box_max - vol.box_min - abs(lean);
+    vec3 foot = vol.box_min - min(lean, vec3(0.0));
+    float up = (p.y - foot.y) / size.y;
+    vec3 at = clamp((p - foot - lean * up) / size, vec3(0.5 / SLOT), vec3(1.0 - 0.5 / SLOT));
     vec3 q = (vol.misc.w & 1u) != 0u ? at.zyx : at;
     vec3 uvw = (vol.misc.w & 2u) != 0u ? vec3(1.0 - q.x, q.y, 1.0 - q.z) : q;
     float slot = float(vol.misc.x);
@@ -250,8 +254,16 @@ vec3 light_uvw(GpuVolume vol, vec3 uvw) {
     return vec3(uvw.xy, (uvw.z + float(vol.misc.w)) / TURNS);
 }
 
+const uint TEXTURE_SMOOTH = 1u;
+const uint TEXTURE_RAGGED = 2u;
+
+float by_texture(GpuVolume vol, float storm, float smooth_one, float ragged, float other) {
+    uint t = vol.misc.z >> 1u;
+    return t == TEXTURE_SMOOTH ? smooth_one : t == TEXTURE_RAGGED ? ragged : (vol.misc.z & 1u) != 0u ? storm : other;
+}
+
 float noise_tile(GpuVolume vol) {
-    return (vol.misc.z != 0u ? 1.7 : 1.0) * sqrt(vol.radius * 900.0);
+    return by_texture(vol, 1.7, 2.6, 0.8, 1.0) * sqrt(vol.radius * 900.0);
 }
 
 // How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
@@ -274,7 +286,8 @@ float eroded(GpuVolume vol, float body, float e, float h) {
     // A cloud building up or thinning out: less body, more holes.
     float b = body - 0.8 * (1.0 - vol.fill.x);
     // The base stays flat.
-    float cut = ERODE * (vol.misc.z != 0u ? 0.7 : 1.0) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    float flat_base = (vol.misc.z >> 1u) == TEXTURE_RAGGED ? 1.0 : 0.45;
+    float cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.0) * e * mix(flat_base, 1.0, smoothstep(0.02, 0.22, h));
     float d = sat((b - cut) / (1.0 - cut));
     // Firm close behind the edge.
     return sqrt(sqrt(d) * d);
@@ -388,7 +401,7 @@ void main() {
     vec3 sun = globals.sun.xyz;
     float cos_t = dot(rd, sun);
     float tile = noise_tile(vol);
-    float sigma = EXTINCTION / vol.radius;
+    float sigma = EXTINCTION * by_texture(vol, 1.0, 0.8, 0.4, 1.0) / vol.radius;
 #ifdef FINE
     float fine_step = 0.016 * vol.radius;
 #else

@@ -63,6 +63,9 @@ pub struct CloudDeck {
     pub unit: f32,
     /// The field's octaves: (cell size in units, weight), three of them.
     pub octaves: [(f32, f32); 3],
+    /// Direction (x, z) the field is drawn out along, and how many times.
+    pub along: Vec2,
+    pub stretch: f32,
     /// The share of the sky it covers on average, 0..1 (drawn far away).
     pub mean_cover: f32,
 }
@@ -143,8 +146,8 @@ pub struct LayeredFrame {
     /// Bumped when the weather map or the deck's field must be drawn again.
     pub weather_gen: u64,
     pub deck_gen: u64,
-    /// The deck field's seed, unit and octaves (what its map depends on).
-    pub deck_key: (u32, u32, [u32; 6]),
+    /// What the deck's map depends on.
+    pub deck_key: DeckKey,
     pub origin: DVec3,
     pub steps: u32,
     pub resolution_scale: u32,
@@ -152,12 +155,16 @@ pub struct LayeredFrame {
     pub alpha: f32,
 }
 
+/// The deck's seed and its field's uniform (layered_maps.wgsl `MapUniform`): unit, direction (zw);
+/// octaves' cells, stretch; octaves' weights.
+pub(crate) type DeckKey = (u32, [Vec4; 3]);
+
 /// The weather map as last built and when to build it again.
 #[derive(Default)]
 pub(crate) struct MapState {
     anchor: Option<DVec2>,
     instances: Vec<[Vec4; 2]>,
-    deck_key: Option<(u32, u32, [u32; 6])>,
+    deck_key: Option<DeckKey>,
 }
 
 type LodCameras<'w, 's> = Query<'w, 's, &'static GlobalTransform, With<crate::render::CloudCamera>>;
@@ -223,16 +230,13 @@ pub(crate) fn upload_layered_frame(
         state.instances = instances.clone();
     }
     let deck_key = clouds.deck.map(|d| {
+        let [a, b, c] = d.octaves;
         (
-            d.seed,
-            d.unit.to_bits(),
+            d.seed & 0xFFFF,
             [
-                d.octaves[0].0.to_bits(),
-                d.octaves[0].1.to_bits(),
-                d.octaves[1].0.to_bits(),
-                d.octaves[1].1.to_bits(),
-                d.octaves[2].0.to_bits(),
-                d.octaves[2].1.to_bits(),
+                Vec4::new((d.seed & 0xFFFF) as f32, d.unit, d.along.x, d.along.y),
+                Vec4::new(a.0, b.0, c.0, d.stretch),
+                Vec4::new(a.1, b.1, c.1, 0.0),
             ],
         )
     });

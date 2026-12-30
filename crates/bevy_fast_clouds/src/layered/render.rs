@@ -497,13 +497,12 @@ fn prepare_layered(
     ) else {
         return;
     };
-    let (seed, unit, oct) = frame.deck_key;
-    let f = |bits: u32| f32::from_bits(bits);
+    let (_, [field, cells, weights]) = frame.deck_key;
     maps.map.set(MapUniform {
         anchor: Vec4::new(frame.anchor.x as f32, frame.anchor.y as f32, super::MAP_HALF, 0.0),
-        field: Vec4::new((seed & 0xFFFF) as f32, f(unit), 0.0, 0.0),
-        cells: Vec4::new(f(oct[0]), f(oct[2]), f(oct[4]), 1.0),
-        weights: Vec4::new(f(oct[1]), f(oct[3]), f(oct[5]), 0.0),
+        field,
+        cells,
+        weights,
     });
     maps.map.write_buffer(&device, &queue);
     let mut instances = Instances::default();

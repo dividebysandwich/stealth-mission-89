@@ -545,12 +545,15 @@ pub struct Renderer {
 /// `shader` from the folder `SM89_GL_SHADERS` if that is set (development: no rebuild to change
 /// one).
 fn dev_source(shader: &str) -> std::borrow::Cow<'_, str> {
-    let name = match shader {
-        PALETTE_SHADER => "palette.glsl",
-        CLOUDS_SHADER => "clouds.glsl",
-        BLAST_SHADER => "blast.glsl",
-        super::cloud_cover::SHADER => "cloud_cover.glsl",
-        _ => return shader.into(),
+    // (Compared, not matched: a pattern may only be 100,000 bytes long.)
+    let names = [
+        (PALETTE_SHADER, "palette.glsl"),
+        (CLOUDS_SHADER, "clouds.glsl"),
+        (BLAST_SHADER, "blast.glsl"),
+        (super::cloud_cover::SHADER, "cloud_cover.glsl"),
+    ];
+    let Some((_, name)) = names.into_iter().find(|(s, _)| *s == shader) else {
+        return shader.into();
     };
     let file = std::env::var_os("SM89_GL_SHADERS").map(|dir| std::path::Path::new(&dir).join(name));
     match file.map(std::fs::read_to_string) {
@@ -2038,7 +2041,6 @@ impl Renderer {
                 glow::PixelUnpackData::Slice(Some(texels)),
             );
         };
-        let mut uploads = library::LIGHT_UPLOADS;
         if self.cloud_textures.is_none() {
             let (Some(shapes), Some(noise)) = (library::get(), noise::get()) else {
                 return Ok(false);
@@ -2092,20 +2094,12 @@ impl Renderer {
                 }
             }
             self.cloud_textures = Some(([shape, light, texture], [0; library::LIGHTS]));
-            uploads = library::LIGHTS;
         }
         let Some((textures, lit)) = &mut self.cloud_textures else { return Ok(false) };
         // SAFETY: the context is current.
         unsafe { gl.bind_texture(glow::TEXTURE_3D, Some(textures[1])) };
-        for (k, (light, lit)) in c.light.slots.iter().zip(lit).enumerate() {
-            if let Some((generation, texels)) = light
-                && uploads > 0
-                && lit != generation
-            {
-                write_slot(library::light_corner(k), glow::RED, texels);
-                *lit = *generation;
-                uploads -= 1;
-            }
+        for (k, texels) in library::light_uploads(&c.light, lit) {
+            write_slot(library::light_corner(k), glow::RED, texels);
         }
         // SAFETY: the context is current.
         unsafe { gl.bind_texture(glow::TEXTURE_3D, None) };

@@ -270,6 +270,7 @@ pub fn setup_from_mission(m: &Mission, start_dir: &[i16]) -> MissionSetup {
         start: Some(start_pose(m, start_dir)),
         freecam: false,
         weather: Some(m.weather.sky),
+        regime: m.settings.regime,
         cloud_cover: m.settings.cloud_cover,
         wind: m.settings.wind,
     }
@@ -298,6 +299,7 @@ pub fn from_args(app: &mut App) {
     let cloud_cover = crate::settings::cover_arg(&args);
     let data = MissionData::load().expect("mission data");
     let mut settings = settings(theater, roe, kind, opponents, lockheed, weather, cloud_cover);
+    settings.regime = crate::settings::regime_arg(&args);
     settings.wind = crate::settings::wind_arg(&args);
     // `--free-flight`: no enemy, a route over random places (single missions).
     if args.iter().any(|a| a == "--free-flight") {
@@ -452,6 +454,7 @@ pub fn ensure_mission(
             setup.weather,
             setup.cloud_cover,
         );
+        s.regime = setup.regime;
         s.wind = setup.wind;
         settings_for(&mut s, settings.aircraft);
         match generate(&data, &s, seed) {

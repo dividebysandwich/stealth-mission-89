@@ -8,8 +8,9 @@
 struct MapUniform {
     // The map's centre (world x, z), half span (m).
     anchor: vec4<f32>,
-    // Field seed, unit (metres).
+    // Field seed, unit (metres), the direction it is drawn out along (zw).
     field: vec4<f32>,
+    // Its octaves' sizes, and how many times it is drawn out (w).
     cells: vec4<f32>,
     weights: vec4<f32>,
 }
@@ -95,7 +96,9 @@ fn deck_field(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let half = map.anchor.z;
     let world = map.anchor.xy + vec2<f32>((in.uv.x - 0.5) * 2.0 * half, (0.5 - in.uv.y) * 2.0 * half);
     let unit = map.field.y;
-    let m = vec2<f32>(world.x / unit, 32768.0 + world.y / unit);
+    let at = vec2<f32>(world.x / unit, 32768.0 + world.y / unit);
+    let a = map.field.zw;
+    let m = vec2<f32>((at.x * a.x + at.y * a.y) / map.cells.w, at.y * a.x - at.x * a.y);
     let seed = u32(map.field.x);
     let f = map.weights.x * value_noise(m / map.cells.x, seed)
         + map.weights.y * value_noise(m / map.cells.y, seed + 1u)

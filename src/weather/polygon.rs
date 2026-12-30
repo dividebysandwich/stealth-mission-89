@@ -12,6 +12,7 @@ use bevy::camera::visibility::NoFrustumCulling;
 use bevy::mesh::{Indices, MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy_fast_clouds::CloudVolume;
+use bevy_fast_clouds::library::Form;
 
 use super::billboard::hash;
 use super::{CloudEntity, CloudShade, WeatherState};
@@ -93,7 +94,7 @@ pub(super) fn draw_polygons(
         // Building up and thinning out, it grows and shrinks.
         let size = fill as f32 / STEPS;
         let dark = (darken as f32 / STEPS * DARKER).round() as u32;
-        for t in body(v.radius, v.height, v.storm, v.seed) {
+        for t in body(v) {
             pos.extend(t.map(|q| (offset + q * size).to_array()));
             words.extend([0xFFE0 + dark; 3]);
         }
@@ -154,47 +155,88 @@ pub(super) fn draw_polygons(
 /// A ring of a body: height over the cloud's height, radius over the cloud's.
 type Ring = (f32, f32);
 
-/// The faces of a cloud (radius `r`, height `h`, metres, its base's middle at the origin), wound
-/// to be seen from outside.
-fn body(r: f32, h: f32, storm: bool, seed: u32) -> Vec<[Vec3; 3]> {
+/// The faces of a cloud (metres, its base's middle at the origin), wound to be seen from outside.
+fn body(v: &CloudVolume) -> Vec<[Vec3; 3]> {
+    use std::f32::consts::TAU;
+    let seed = v.seed;
     let mut k = 0u64;
     let mut roll = |lo: f32, hi: f32| {
         k += 1;
         lo + (hi - lo) * hash((seed as u64) << 20 ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15))
     };
     let mut out = Vec::new();
-    if storm {
-        // The tower, spreading into the anvil; lower heaps at its foot.
-        let tower: [Ring; 5] = [(0.0, 0.85), (0.3, 0.95), (0.7, 0.7), (0.88, 1.6), (0.97, 1.45)];
-        heap(&mut out, &tower, 9, Vec3::ZERO, Vec2::ONE, 1.0, &mut roll);
-        let turn = roll(0.0, std::f32::consts::TAU);
-        for i in 0..2 {
-            let a = turn + i as f32 * roll(1.2, 2.6);
-            let at = Vec3::new(a.cos(), 0.0, a.sin()) * 0.8;
-            let rings: [Ring; 3] = [(0.0, 0.5), (0.12, 0.52), (0.24, 0.3)];
-            heap(&mut out, &rings, 6, at, Vec2::ONE, roll(0.25, 0.36), &mut roll);
+    // A direction of its own, and the one across it.
+    let turn = roll(0.0, TAU);
+    let along = Vec3::new(turn.cos(), 0.0, turn.sin());
+    let across = Vec3::new(-along.z, 0.0, along.x);
+    match v.form {
+        Form::Calvus | Form::Capillatus | Form::Supercell => {
+            // The tower, spreading into the anvil or ending in a dome; lower heaps at its foot.
+            let anvil = if v.form == Form::Supercell { 1.9 } else { 1.6 };
+            let grown = [(0.0, 0.85), (0.3, 0.95), (0.7, 0.7), (0.88, anvil), (0.97, 0.9 * anvil)];
+            let growing = [(0.0, 0.85), (0.25, 0.95), (0.5, 0.75), (0.72, 0.8), (0.92, 0.42)];
+            let tower: [Ring; 5] = if v.form.has_anvil() { grown } else { growing };
+            heap(&mut out, &tower, 9, Vec3::ZERO, Vec2::ONE, 1.0, &mut roll);
+            for i in 0..roll(1.0, 3.99) as i32 {
+                let a = turn + i as f32 * roll(1.2, 2.6);
+                let at = Vec3::new(a.cos(), 0.0, a.sin()) * 0.8;
+                let rings: [Ring; 3] = [(0.0, 0.5), (0.12, 0.52), (0.24, 0.3)];
+                heap(&mut out, &rings, 6, at, Vec2::ONE, roll(0.25, 0.4), &mut roll);
+            }
         }
-    } else {
-        // One main heap off the middle and up to three lower ones run into it, along the
-        // cloud's longer way.
-        let turn = roll(0.0, std::f32::consts::TAU);
-        let along = Vec3::new(turn.cos(), 0.0, turn.sin());
-        let across = Vec3::new(-along.z, 0.0, along.x);
-        let side = roll(-0.25, 0.25);
-        let rings: [Ring; 4] = [(0.0, 0.6), (0.22, 0.72), (0.62, 0.62), (0.89, 0.38)];
-        let wide = Vec2::new(roll(0.85, 1.1), roll(0.85, 1.1));
-        heap(&mut out, &rings, 7, along * side, wide, 1.0, &mut roll);
-        let n = roll(1.0, 3.99) as i32;
-        for i in 0..n {
-            let out_way = if i % 2 == 0 { -side.signum() } else { side.signum() };
-            let d = along * out_way * roll(0.4, 0.62) + across * roll(-0.4, 0.4);
-            let rings: [Ring; 3] = [(0.0, 0.36), (0.3, 0.44), (0.82, 0.27)];
-            let wide = Vec2::new(roll(0.8, 1.2), roll(0.8, 1.2));
-            heap(&mut out, &rings, 6, d, wide, roll(0.5, 0.78), &mut roll);
+        Form::Lenticular => {
+            // One flat lens, longer across the wind.
+            let wind = v.lean.normalize_or(Vec2::X);
+            let rings: [Ring; 4] = [(0.0, 0.4), (0.35, 1.0), (0.6, 0.85), (0.88, 0.45)];
+            let wide = Vec2::new(roll(0.6, 0.75), roll(0.95, 1.1));
+            heap(&mut out, &rings, 11, Vec3::ZERO, wide, 1.0, &mut roll);
+            for p in out.iter_mut().flatten() {
+                let q = wind.rotate(Vec2::new(p.x, p.z));
+                *p = Vec3::new(q.x, p.y, q.y);
+            }
+        }
+        Form::Castellanus => {
+            // Turrets of all sizes in a row.
+            let n = roll(4.0, 5.99) as i32;
+            for i in 0..n {
+                let t = 2.0 * i as f32 / (n - 1) as f32 - 1.0;
+                let at = along * 0.8 * t + across * roll(-0.12, 0.12);
+                let rings: [Ring; 3] = [(0.0, 0.34), (0.35, 0.3), (0.8, 0.2)];
+                heap(&mut out, &rings, 5, at, Vec2::ONE, roll(0.45, 1.0), &mut roll);
+            }
+        }
+        Form::Fractus => {
+            // Shreds, each at a height of its own.
+            for _ in 0..roll(3.0, 5.99) as i32 {
+                let base = Vec3::Y * roll(0.0, 0.4);
+                let at = along * roll(-0.8, 0.8) + across * roll(-0.4, 0.4) + base;
+                let rings: [Ring; 2] = [(0.0, 0.22), (0.5, 0.3)];
+                let wide = Vec2::new(roll(0.7, 1.4), roll(0.7, 1.4));
+                heap(&mut out, &rings, 5, at, wide, roll(0.35, 0.55), &mut roll);
+            }
+        }
+        Form::Humilis | Form::Mediocris | Form::Congestus => {
+            // One main heap off the middle and some lower ones run into it, a tall one drawn in
+            // under its head.
+            let side = roll(-0.25, 0.25);
+            let tall = v.form == Form::Congestus;
+            let low: [Ring; 4] = [(0.0, 0.6), (0.22, 0.72), (0.62, 0.62), (0.89, 0.38)];
+            let high: [Ring; 5] = [(0.0, 0.6), (0.2, 0.7), (0.5, 0.5), (0.72, 0.56), (0.92, 0.3)];
+            let wide = Vec2::new(roll(0.8, 1.15), roll(0.8, 1.15));
+            let rings: &[Ring] = if tall { &high } else { &low };
+            heap(&mut out, rings, 7, along * side, wide, 1.0, &mut roll);
+            for i in 0..roll(0.0, 3.99) as i32 {
+                let out_way = if i % 2 == 0 { -side.signum() } else { side.signum() };
+                let d = along * out_way * roll(0.35, 0.66) + across * roll(-0.45, 0.45);
+                let rings: [Ring; 3] = [(0.0, 0.36), (0.3, 0.44), (0.82, 0.27)];
+                let wide = Vec2::new(roll(0.7, 1.25), roll(0.7, 1.25));
+                heap(&mut out, &rings, 6, d, wide, roll(0.3, 0.82), &mut roll);
+            }
         }
     }
-    let scale = Vec3::new(r, h, r);
-    out.into_iter().map(|t| t.map(|p| p * scale)).collect()
+    let scale = Vec3::new(v.radius, v.height, v.radius);
+    let lean = Vec3::new(v.lean.x, 0.0, v.lean.y);
+    out.into_iter().map(|t| t.map(|p| p * scale + lean * p.y)).collect()
 }
 
 /// Adds a closed heap of `n`-sided rings to `out` (in cloud radii across, cloud heights up): a
@@ -244,18 +286,34 @@ fn heap(
 mod tests {
     use super::*;
 
+    fn cloud(form: Form, h: f32, seed: u32) -> CloudVolume {
+        let lean = Vec2::new(0.2, 0.1) * h;
+        CloudVolume { radius: 1000.0, height: h, form, seed, lean, fill: 1.0, darken: 0.0 }
+    }
+
     #[test]
     fn bodies_are_closed_and_face_outwards() {
+        let forms = [
+            (Form::Humilis, 400.0),
+            (Form::Mediocris, 900.0),
+            (Form::Congestus, 2000.0),
+            (Form::Castellanus, 600.0),
+            (Form::Lenticular, 180.0),
+            (Form::Fractus, 250.0),
+            (Form::Calvus, 7000.0),
+            (Form::Capillatus, 9000.0),
+            (Form::Supercell, 12_000.0),
+        ];
         for seed in 0..200 {
-            for (h, storm) in [(700.0, false), (9000.0, true)] {
-                let faces = body(1000.0, h, storm, seed);
+            for (form, h) in forms {
+                let faces = body(&cloud(form, h, seed));
                 assert!(faces.len() < 200, "{}", faces.len());
                 // Each heap is closed and wound outwards: its volume is positive, and the faces'
                 // areas cancel out.
                 let volume: f32 = faces.iter().map(|[a, b, c]| a.dot(b.cross(*c)) / 6.0).sum();
                 let area: Vec3 = faces.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a)).sum();
                 assert!(volume > 0.0, "seed {seed}: {volume}");
-                assert!(area.length() < 1e-2 * 1000.0 * h, "seed {seed}: {area}");
+                assert!(area.length() < 1e-2 * 1000.0 * h, "{form:?} {seed}: {area}");
                 // The bases face down, and nothing stands out of the simulation's height.
                 for t in &faces {
                     assert!(t.iter().all(|p| (-1.0..=h * 1.001).contains(&p.y)));
@@ -269,6 +327,7 @@ mod tests {
 
     #[test]
     fn clouds_differ() {
-        assert_ne!(body(1000.0, 700.0, false, 1), body(1000.0, 700.0, false, 2));
+        let of = |seed| body(&cloud(Form::Mediocris, 900.0, seed));
+        assert_ne!(of(1), of(2));
     }
 }

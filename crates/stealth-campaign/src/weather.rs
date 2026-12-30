@@ -1,15 +1,16 @@
 //! Campaign weather: a sequence of phases of 10-22 hours of the
-//! sky's clock, each a weather preset rolled from the campaign seed alone. Every computer of
-//! a session derives the same weather from the setup and the campaign clock, so none of it is
-//! sent or saved.
+//! sky's clock, each a weather preset and one of its kinds of sky ([`Regime`]) rolled from the
+//! campaign seed alone. Every computer of a session derives the same weather from the setup and
+//! the campaign clock, so none of it is sent or saved.
 //!
-//! Between two phases the weather changes over a few minutes. A layer present in both (at
-//! about the same altitude) keeps its clouds and only grows or thins; otherwise the old layer
-//! thins out before the new one builds up. Cumulus and cumulonimbus come and go in their rank
+//! Between two phases the weather changes over a few minutes. A layer present in both (of the
+//! same clouds, at about the same altitude) keeps them and only grows or thins; otherwise the
+//! old layer thins out before the new one builds up. The cumulus the warm ground makes wane at
+//! night ([`Layer::cover_at`]). Cumulus and cumulonimbus come and go in their rank
 //! order ([`Cloud::rank`](stealth_mission::weather::Cloud)), stratus by its coverage
 //! threshold, so at every moment one [`Weather`] holds for the lines of sight.
 
-use stealth_mission::weather::{Layer, Sky, Weather, odds};
+use stealth_mission::weather::{Conditions, Layer, Regime, Sky, Weather, climate, odds};
 use stealth_mission::wind::{self, Wind, WindLevel};
 
 use crate::CampaignSetup;
@@ -28,8 +29,8 @@ struct Phase {
     len: f64,
     change: f64,
     weather: Weather,
-    /// Cumulus, stratus, cumulonimbus layer kept from the previous phase.
-    kept: [bool; 3],
+    /// Cumulus, stratus, cumulonimbus and high layer kept from the previous phase.
+    kept: [bool; LAYERS],
     /// The phase's mean wind.
     wind: Wind,
 }
@@ -39,9 +40,9 @@ struct Phase {
 pub struct Now {
     /// What the lines of sight see: the clouds at least half built up.
     pub weather: Weather,
-    /// Cumulus, stratus and cumulonimbus coverage (percent, unrounded) for drawing; a cloud of
-    /// rank r is drawn with the opacity [`cloud_fade`].
-    pub cover: [f32; 3],
+    /// Cumulus, stratus, cumulonimbus and high cloud coverage (percent, unrounded) for drawing;
+    /// a cloud of rank r is drawn with the opacity [`cloud_fade`].
+    pub cover: [f32; LAYERS],
     /// Stratus field threshold 0..1 of the drawn deck.
     pub stratus_threshold: f32,
     /// Storm cells built up, 0..1.
@@ -92,12 +93,15 @@ fn campaign_odds(theater: [u8; 5]) -> [u8; 5] {
     [clear, scattered, broken, overcast, storm].map(|v| v.max(0) as u8)
 }
 
-fn layers(w: &mut Weather) -> [&mut Layer; 3] {
-    [&mut w.cumulus, &mut w.stratus, &mut w.cumulonimbus]
+/// Cumulus, stratus, cumulonimbus and high clouds.
+pub const LAYERS: usize = 4;
+
+fn layers(w: &mut Weather) -> [&mut Layer; LAYERS] {
+    [&mut w.cumulus, &mut w.stratus, &mut w.cumulonimbus, &mut w.high]
 }
 
 fn layer(w: &Weather, i: usize) -> Layer {
-    [w.cumulus, w.stratus, w.cumulonimbus][i]
+    [w.cumulus, w.stratus, w.cumulonimbus, w.high][i]
 }
 
 /// Hours of the sky over which the sea follows the wind, and the samples taken.
@@ -119,8 +123,10 @@ pub struct Forecast {
     seed: u64,
     theater: usize,
     odds: [u8; 5],
-    /// Campaign seconds per hour of the sky.
+    month: u8,
+    /// Campaign seconds per hour of the sky, and the hour of the day it starts at.
     hour: f64,
+    start_hour: f64,
     phases: Vec<Phase>,
     /// Stratus thresholds of the last layer seeds.
     tables: Vec<(u32, [u16; 101])>,
@@ -133,7 +139,9 @@ impl Forecast {
             seed: mix((setup.seed as u64) << 8 ^ setup.theater as u64 ^ 0x5745_4154_4845_5200),
             theater: setup.theater,
             odds: campaign_odds(odds(setup.theater)),
+            month: climate::month(setup.theater, setup.era),
             hour: 3600.0 / setup.sky_ratio.max(0.01) as f64,
+            start_hour: setup.start_hour as f64,
             phases: Vec::new(),
             tables: Vec::new(),
         })
@@ -168,25 +176,6 @@ impl Forecast {
         if sky == Sky::Storm && prev.is_some_and(|p| p.weather.sky == Sky::Storm) {
             sky = if h(4) % 2 == 0 { Sky::Scattered } else { Sky::Broken };
         }
-        let v = std::array::from_fn(|i| (h(10 + i as u64) % 1000) as i32);
-        let mut weather = Weather::from_sky(sky, h(5) as u32, v);
-        let mut kept = [false; 3];
-        for (i, l) in layers(&mut weather).into_iter().enumerate() {
-            if !l.present() {
-                continue;
-            }
-            l.seed = h(20 + i as u64) as u32 | 1;
-            // A layer at about the same altitude carries on.
-            if let Some(p) = prev.map(|p| layer(&p.weather, i))
-                && p.present()
-                && (i == 2 || (p.base_ft - l.base_ft).abs() <= 2000)
-            {
-                (l.base_ft, l.top_ft, l.seed) = (p.base_ft, p.top_ft, p.seed);
-                kept[i] = true;
-            }
-        }
-        let change = prev
-            .map_or(0.0, |p| (CHANGE_SECS + (h(6) % 241) as f64).min(0.4 * len).min(0.4 * p.len));
         // The wind turns up to 60° either way from the last phase's, drawn back towards the
         // theater's prevailing direction; its strength fits the sky (storms blow hardest).
         let prevailing = wind::prevailing(self.theater);
@@ -194,7 +183,40 @@ impl Forecast {
         let back = ((prevailing - last + 540.0).rem_euclid(360.0)) - 180.0;
         let from = last + 0.3 * back + (wind::unit(h(40), 0) - 0.5) * 120.0;
         let wind = Wind::of_level(Wind::pick_level(sky, h(41)), from, h(42));
+        // The kind of sky fits the middle of the phase.
+        let conditions = Conditions {
+            theater: self.theater,
+            month: self.month,
+            hour: self.hour_of_day(start + 0.5 * len),
+            wind,
+        };
+        let seed = h(5) as u32;
+        let mut weather =
+            Weather::of_regime(Regime::pick(sky, &conditions, seed), &conditions, seed);
+        let mut kept = [false; LAYERS];
+        for (i, l) in layers(&mut weather).into_iter().enumerate() {
+            if !l.present() {
+                continue;
+            }
+            l.seed = h(20 + i as u64) as u32 | 1;
+            // A layer of the same clouds at about the same altitude carries on.
+            if let Some(p) = prev.map(|p| layer(&p.weather, i))
+                && p.present()
+                && p.species == l.species
+                && (i >= 2 || (p.base_ft - l.base_ft).abs() <= 2000)
+            {
+                *l = Layer { cover: l.cover, ..p };
+                kept[i] = true;
+            }
+        }
+        let change = prev
+            .map_or(0.0, |p| (CHANGE_SECS + (h(6) % 241) as f64).min(0.4 * len).min(0.4 * p.len));
         Phase { start, len, change, weather, kept, wind }
+    }
+
+    /// The hour of the day (0..24) at campaign second `clock`.
+    fn hour_of_day(&self, clock: f64) -> f32 {
+        (self.start_hour + clock / self.hour).rem_euclid(24.0) as f32
     }
 
     /// Index of the phase at `clock`, rolling phases up to the one after it.
@@ -268,10 +290,11 @@ impl Forecast {
         if p < 0.5 {
             w.sky = a.sky;
         }
-        let mut cover = [0.0; 3];
+        let hour = self.hour_of_day(clock);
+        let mut cover = [0.0; LAYERS];
         for (i, l) in layers(&mut w).into_iter().enumerate() {
             let (la, lb) = (layer(&a, i), layer(&b, i));
-            let (from, to) = (la.cover as f32, lb.cover as f32);
+            let (from, to) = (la.cover_at(hour), lb.cover_at(hour));
             let (src, c) = if cur.kept[i] {
                 (lb, from + (to - from) * p)
             } else if !la.present() {
@@ -283,7 +306,7 @@ impl Forecast {
             } else {
                 (lb, to * (2.0 * p - 1.0))
             };
-            let seen = if i == 1 { c.round() as i32 } else { seen_cover(c) };
+            let seen = if i % 2 == 1 { c.round() as i32 } else { seen_cover(c) };
             *l = Layer { cover: seen.clamp(0, 100) as u8, ..src };
             cover[i] = c;
         }
@@ -367,7 +390,7 @@ mod tests {
         let mut prev = f.at(0.0);
         for s in 1..(30.0 * DAY) as i32 {
             let now = f.at(s as f64);
-            for i in 0..3 {
+            for i in 0..LAYERS {
                 assert!((now.cover[i] - prev.cover[i]).abs() < 2.0, "{s}: {i}");
             }
             // (The field's upper tail: the first percent covers few, high spots.)

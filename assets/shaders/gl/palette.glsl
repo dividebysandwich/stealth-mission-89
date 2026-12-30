@@ -68,6 +68,11 @@ layout(std140) uniform Globals {
     // The towns' lights and floating origin (also for absolute heights; always supplied).
     vec4 city;
     vec4 city_origin;
+    // The stratus sheet's species and the high clouds' genus (palette.wgsl `deck_cells`...).
+    vec4 deck_cells;
+    vec4 deck_weights;
+    vec4 deck_look;
+    vec4 high;
     vec4 ground_detail;
     // Reflections (the `REFLECT` variants): x 1 on glass, y 1 on water.
     vec4 reflections;
@@ -718,21 +723,56 @@ vec2 stratus_map(vec3 world) {
     return vec2(east / map_unit, 32768.0 - north / map_unit);
 }
 
-float stratus_field_at(vec2 m) {
+// The field where what is smaller than `foot` map units can't be told apart (x), and how far the
+// clouds left out reach over and under it (y).
+vec2 stratus_field_far(vec2 m, float foot) {
     uint seed = uint(g.stratus.y);
-    return 0.6 * value_noise(m / 512.0, seed) + 0.3 * value_noise(m / 160.0, seed + 1u) + 0.1 * value_noise(m / 48.0, seed + 2u);
+    vec4 cells = g.deck_cells;
+    vec2 along = g.deck_weights.zw;
+    vec2 q = vec2((m.x * along.x + m.y * along.y) / cells.w, m.y * along.x - m.x * along.y);
+    vec3 w = vec3(g.deck_weights.xy, 1.0 - g.deck_weights.x - g.deck_weights.y);
+    vec3 k = 1.0 - smoothstep(vec3(0.25), vec3(0.8), foot / cells.xyz);
+    vec3 n = vec3(value_noise(q / cells.x, seed), value_noise(q / cells.y, seed + 1u), value_noise(q / cells.z, seed + 2u));
+    return vec2(dot(w, mix(vec3(0.5), n, k)), 0.35 * dot(w, 1.0 - k));
 }
 
-float stratus_field(vec3 world) {
-    return stratus_field_at(stratus_map(world));
+float stratus_field_at(vec2 m) {
+    return stratus_field_far(m, 0.0).x;
+}
+
+// The field at `world` as seen from the eye `d` metres away.
+vec2 stratus_field(vec3 world, float d) {
+    float slope = max(abs(world.y - eye_pos().y) / max(d, 1.0), 0.03);
+    return stratus_field_far(stratus_map(world), 0.0015 * d / slope / (32.0 * g.params.y));
+}
+
+vec3 billows(vec2 p, float dist, uint octaves);
+
+// Which billows are too fine to see, for a pattern `scale` times finer (palette.wgsl).
+float billow_lod(float dist, float scale) {
+    return dist * scale * (g.deck_look.x > 1.0 ? 0.4 : 1.0);
+}
+
+// The sheet's coverage, with its edges following the billows as they are drawn (`frayed`).
+float stratus_sheet(vec3 world, bool frayed) {
+    if (g.clouds.z == 0.0) { return 0.0; }
+    float thr = g.stratus.x;
+    float d = length(world - eye_pos());
+    vec2 f = stratus_field(world, d);
+    vec4 look = g.deck_look;
+    float fray = look.x > 1.0 ? 0.16 : 0.06;
+    float soft = look.x > 1.0 ? 0.08 : 0.035;
+    if (frayed && MODERN && look.y > 0.9 && f.x > thr - f.y && f.x < thr + soft + f.y + fray) {
+        float scale = (world.y > eye_pos().y ? 2.0 : 1.0) * look.x;
+        vec3 b = billows((world.xz + g.noise.xy) * scale, billow_lod(d, scale), 2u);
+        f.x -= fray * (1.0 - smoothstep(0.45, 0.8, b.x));
+    }
+    float local_ = smoothstep(thr - f.y, thr + soft + f.y, f.x);
+    return mix(local_, g.noise.w, smoothstep(25000.0, 70000.0, d));
 }
 
 float stratus_cover(vec3 world) {
-    if (g.clouds.z == 0.0) { return 0.0; }
-    float thr = g.stratus.x;
-    float local_ = smoothstep(thr, thr + 0.035, stratus_field(world));
-    float d = length(world - eye_pos());
-    return mix(local_, g.noise.w, smoothstep(25000.0, 70000.0, d));
+    return stratus_sheet(world, false);
 }
 
 float cloud_noise(vec3 world, float dist) {
@@ -836,27 +876,42 @@ vec3 billows(vec2 p, float dist, uint octaves) {
     return vec3(sum.x / 0.94, sum.yz * BILLOW_TALL);
 }
 
+vec3 sun_colour(float h);
+
+// The direction to the sun in the sky.
+vec3 sky_sun_dir() {
+    return g.sky_sun.w > 0.0 ? normalize(g.sky_sun.xyz) : g.sun.xyz;
+}
+
 // The sheet's colour at `world`, `dist` metres off: its top (n up) lit by the sun as billows,
-// its underside mottled by how thick it is.
+// its underside mottled by how thick it is, the sun showing through a thin one as through ground
+// glass.
 vec3 deck_color(vec3 world, vec3 n, float dist) {
     vec2 at = world.xz + g.noise.xy;
-    float thick = smoothstep(0.0, 0.16, stratus_field(world) - g.stratus.x);
+    float thick = smoothstep(0.0, 0.16, stratus_field(world, dist).x - g.stratus.x);
+    vec4 look = g.deck_look;
     // Whole regions stand higher or lower.
     float swell = 0.6 * swell_noise(at, 10240.0, 91u) + 0.4 * swell_noise(at, 4096.0, 94u);
     if (n.y < 0.0) {
         // Light comes through where it is thin; the billows hang down.
-        vec3 b = billows(at * 2.0, 2.0 * dist, 3u);
-        float shade = 4.5 + 4.0 * thick + 15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5);
-        return cloud_ramp(clamp(shade, 2.0, 14.0), dist, true);
+        vec3 b = billows(at * 2.0 * look.x, billow_lod(dist, 2.0 * look.x), 3u);
+        float shade = 4.5 + look.w + 4.0 * thick + look.y * (15.0 * (b.x - 0.65) + 8.0 * (swell - 0.5));
+        vec3 s = sky_sun_dir();
+        float c = max(dot(world - eye_pos(), s) / max(dist, 1.0), 0.0);
+        float through = look.z * (1.0 - 0.45 * thick) * smoothstep(-0.05, 0.1, s.y);
+        shade -= 5.0 * through * pow(c, 5.0);
+        float glow = through * (0.25 * pow(c, 24.0) + 0.5 * pow(c, 300.0));
+        vec3 lit = cloud_ramp(clamp(shade, 2.0 - 2.0 * look.z, 14.0), dist, true) + glow * sun_colour(s.y);
+        return min(lit, vec3(1.0));
     }
-    vec3 b = billows(at, dist, 4u);
+    vec3 b = billows(at * look.x, billow_lod(dist, look.x), 4u);
     vec3 sun = g.sun.xyz;
-    vec3 up = normalize(vec3(-b.y, 1.0, -b.z));
+    vec3 up = normalize(vec3(-b.y * look.y, 1.0, -b.z * look.y));
     // The slopes to the sun bright, those away from it in soft shade (cloud lets light through),
     // the creases between the billows darkest.
     float facing = clamp(0.35 + 0.65 * dot(up, sun) + 0.35 * dot(up.xz, sun.xz), 0.0, 1.0);
     float crease = 1.0 - smoothstep(0.3, 0.72, b.x);
-    float deep = clamp(1.0 - facing + 0.45 * crease + 0.8 * (0.5 - swell), 0.0, 1.0);
+    float deep = clamp(1.0 - facing + look.y * (0.45 * crease + 0.8 * (0.5 - swell)), 0.0, 1.0);
     // Air is clear above the clouds.
     float hazed = dist * g.weather.z / max(g.weather.z, CLEAR_HAZE);
     vec3 c = cloud_ramp(9.0 * deep, hazed, true);
@@ -904,9 +959,9 @@ vec4 deck_facet(vec3 world) {
     return vec4(v.x + dx.x * to.x + dy.x * to.y, slope, fract(way * 7.0 + 0.37 * r.x + 0.21 * r.y));
 }
 
-// The sheet's coverage as drawn: hard edged polygons, or `stratus_cover`.
+// The sheet's coverage as drawn: hard edged polygons, or `stratus_sheet`.
 float deck_cover(vec3 world) {
-    if (!polygon_clouds() || g.clouds.z == 0.0) { return stratus_cover(world); }
+    if (!polygon_clouds() || g.clouds.z == 0.0) { return stratus_sheet(world, true); }
     float d = length(world - eye_pos());
     // An edge about a pixel wide.
     float edge = 2e-4 + 1.5e-7 * d;
@@ -1173,8 +1228,9 @@ float night_dark() {
 }
 
 // --- Cirrus (palette.wgsl) ----------------------------------------------------------------------
-// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`): soft streaks combed
-// by the wind and patches of small ripples, in banks with clear sky between them.
+// A thin sheet of ice clouds high over the weather (weather.rs `cirrus`), in banks with clear sky
+// between them. Cirrus: soft streaks combed by the wind, small ripples in patches; cirrocumulus:
+// ripples all over; cirrostratus: an even veil with a halo round the sun (`Globals.high`).
 
 // The pattern repeats after this many metres (weather.rs `CIRRUS_PERIOD`).
 const float CIRRUS_PERIOD = 655360.0;
@@ -1198,6 +1254,9 @@ float cirrus_noise(vec2 p, vec2 cell, vec2 foot, uint seed) {
     return mix(0.5, v, k);
 }
 
+// The halo of ice crystals: a ring 22 degrees from the sun.
+const float HALO = 0.384;
+
 // How much of the sky the cirrus covers where a ray from the eye along `nd` meets the sheet
 // after `d` metres, at `hit`: 0..1.
 float cirrus_cover(vec3 hit, vec3 nd, float d) {
@@ -1208,14 +1267,17 @@ float cirrus_cover(vec3 hit, vec3 nd, float d) {
     vec2 at = hit.xz + g.cirrus.zw;
     // Along the wind and across it (whole multiples of x and z keep the pattern's period; both
     // are 2.24 times too long).
-    vec2 p = vec2(2.0 * at.x + at.y, 2.0 * at.y - at.x);
+    vec2 along = g.high.zw;
+    vec2 p = vec2(along.x * at.x + along.y * at.y, along.x * at.y - along.y * at.x);
+    float veil = g.high.y;
     vec2 foot = vec2(0.0035 * d / slope);
     float swing = cirrus_noise(p, vec2(163840.0), foot, 201u) - 0.5;
     float curl = cirrus_noise(p, vec2(40960.0), foot, 202u) - 0.5;
     p.y += 50000.0 * swing + 9000.0 * curl;
     // The banks.
-    float bank = 0.6 * cirrus_noise(p, vec2(163840.0, 81920.0), foot, 203u)
+    float banks = 0.6 * cirrus_noise(p, vec2(163840.0, 81920.0), foot, 203u)
         + 0.4 * cirrus_noise(p, vec2(81920.0, 20480.0), foot, 204u);
+    float bank = mix(banks, 0.45 + 0.4 * banks, veil);
     float want = 0.78 - 0.55 * g.cirrus.x;
     float there = smoothstep(want - 0.22, want + 0.3, bank);
     if (there <= 0.0) { return 0.0; }
@@ -1225,17 +1287,27 @@ float cirrus_cover(vec3 hit, vec3 nd, float d) {
     float streaks = smoothstep(0.1, 1.0, f + 0.3 * (there - 0.5));
     // The ripples, faint but for some patches.
     vec2 q = vec2(p.x + p.y, p.y - p.x);
-    float ripple = 0.55 * cirrus_noise(q, vec2(4096.0, 2560.0), foot, 207u)
-        + 0.45 * cirrus_noise(q + vec2(3000.0 * curl, 0.0), vec2(2048.0, 1280.0), foot, 208u);
+    vec2 size = vec2(4096.0, 2560.0) * (g.high.x > 0.5 ? 0.5 : 1.0);
+    float ripple = 0.55 * cirrus_noise(q, size, foot, 207u)
+        + 0.45 * cirrus_noise(q + vec2(3000.0 * curl, 0.0), 0.5 * size, foot, 208u);
     float rippled = 0.15 + 0.85 * smoothstep(-0.02, 0.3, curl);
     float grain = 1.0 + 0.75 * rippled * (1.3 * ripple - 0.8);
-    return min(there * (0.25 + 0.7 * streaks) * grain, 1.0) * edge;
+    float combed = (0.25 + 0.7 * streaks) * grain;
+    float grains = 0.12 + (0.55 + 0.5 * streaks) * smoothstep(0.42, 0.64, ripple);
+    // The halo, on the inside sharper than on the outside.
+    vec3 sun = sky_sun_dir();
+    float away = acos(clamp(dot(nd, sun), -1.0, 1.0)) - HALO;
+    float off_ring = away / (away < 0.0 ? 0.014 : 0.045);
+    float ring = exp(-off_ring * off_ring) * smoothstep(-0.05, 0.1, sun.y);
+    float even = 0.4 + 0.2 * streaks + 0.35 * ring;
+    float kind = mix(mix(combed, grains, g.high.x), even, veil);
+    return min(there * kind, 1.0) * edge;
 }
 
 // The cirrus' colour along `nd`: white by day, the sun shining through it, in the low sun's
 // colours at dusk, dark at night.
 vec3 cirrus_colour(vec3 nd) {
-    vec3 sun = g.sky_sun.w > 0.0 ? normalize(g.sky_sun.xyz) : g.sun.xyz;
+    vec3 sun = sky_sun_dir();
     float h = sun.y;
     float low = (1.0 - smoothstep(0.02, 0.3, h)) * smoothstep(-0.14, -0.03, h);
     float through = pow(max(dot(nd, sun), 0.0), 8.0) * smoothstep(-0.05, 0.1, h);

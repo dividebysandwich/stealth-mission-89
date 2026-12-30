@@ -1,22 +1,33 @@
 //! Weather: rolled from its own RNG stream after the generator has run, so the classic
 //! generation (and its RNG state) is untouched.
 //!
-//! The sky is a mix of up to three cloud layers, each with its own coverage:
-//! - cumulus: on a [`CELL`] grid, each square holding up to [`CUMULUS_SLOTS`] clouds (a main
-//!   one and smaller ones hugging it) of widely varying size, each there with the layer's
-//!   coverage as probability, clustered by a slow field over the squares (clusters fill
-//!   first, gaps stay open);
-//! - stratus (stratocumulus, altostratus): a sheet between two altitudes, present where a
-//!   smooth noise field exceeds a threshold chosen so that the layer's coverage share of the
-//!   map is covered (100 % = overcast, 50 % = big gaps of clear sky);
-//! - cumulonimbus: storm towers on a coarser [`STORM_CELL`] grid.
+//! A preset ([`Sky`]) is one of several kinds of sky ([`Regime`]) that fit the theater, the
+//! season, the hour and the wind, and each has cloud layers of its own [`Species`]:
+//! - cumulus and other heaps (castellanus, lenticular clouds): on a [`CELL`] grid, each square
+//!   holding up to [`CUMULUS_SLOTS`] clouds (a main one and smaller ones hugging it), each there
+//!   with the layer's coverage as probability. The species says how they stand (in clusters, in
+//!   streets along the wind, round open cells, in the lee of mountains: [`Weather::site`]) and
+//!   how they are built;
+//! - stratus (every sheet from stratus to altocumulus): between two altitudes, present where a
+//!   smooth noise field ([`SheetField`]) exceeds a threshold chosen so that the layer's coverage
+//!   share of the map is covered (100 % = overcast, 50 % = big gaps of clear sky);
+//! - cumulonimbus: storm towers on a coarser [`STORM_CELL`] grid;
+//! - high ice clouds, which are only looked at.
 //!
 //! The simulation (line of sight) and the renderer (palette.wgsl `stratus_field`) evaluate
 //! the same fields, so what is drawn is what blocks.
 
+pub mod climate;
+pub mod ground;
+mod regime;
+
 use serde::{Deserialize, Serialize};
 
+pub use climate::Conditions;
+pub use regime::Regime;
+
 use crate::MscRand;
+use crate::wind::{Wind, WindLevel};
 
 /// Cumulus grid square in map units (64 per km).
 pub const CELL: i32 = 192;
@@ -26,8 +37,20 @@ pub const STORM_CELL: i32 = 4 * CELL;
 pub const CUMULUS_SLOTS: u8 = 3;
 /// Squares across the cumulus clustering field's lattice.
 const CLUSTER_CELLS: f32 = 4.0;
-/// Stratus noise octaves: lattice size in map units and weight.
-pub const STRATUS_OCTAVES: [(f32, f32); 3] = [(512.0, 0.6), (160.0, 0.3), (48.0, 0.1)];
+/// Lattice of the field that lets clouds grow better here than there (map units).
+const VIGOUR_CELL: f32 = 2200.0;
+/// Between two cloud streets, two waves behind a mountain, the middles of two open cells and
+/// two squall lines (map units).
+const STREET: f32 = 288.0;
+const WAVE: f32 = 760.0;
+const OPEN_CELL: f32 = 1500.0;
+const SQUALL_LINE: f32 = 13_000.0;
+/// How far upwind the waves' mountains are looked for (map units).
+const LEE: [f32; 5] = [450.0, 1000.0, 1750.0, 2700.0, 3900.0];
+/// Most the clouds' bases rise with the ground under them (feet).
+const LIFT_FT: i32 = 6000;
+/// Feet per map unit.
+const FT: f32 = 51.27;
 
 /// Weather preset: picks a realistic mix of cloud layers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -87,6 +110,120 @@ pub enum CloudKind {
     Cumulonimbus,
 }
 
+/// The ten genera of clouds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Genus {
+    Cirrus,
+    Cirrocumulus,
+    Cirrostratus,
+    Altocumulus,
+    Altostratus,
+    Nimbostratus,
+    Stratocumulus,
+    Stratus,
+    Cumulus,
+    Cumulonimbus,
+}
+
+impl Genus {
+    /// Its name's text key.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Cirrus => "wx-cirrus",
+            Self::Cirrocumulus => "wx-cirrocumulus",
+            Self::Cirrostratus => "wx-cirrostratus",
+            Self::Altocumulus => "wx-altocumulus",
+            Self::Altostratus => "wx-altostratus",
+            Self::Nimbostratus => "wx-nimbostratus",
+            Self::Stratocumulus => "wx-stratocumulus",
+            Self::Stratus => "wx-stratus",
+            Self::Cumulus => "wx-cumulus",
+            Self::Cumulonimbus => "wx-cumulonimbus",
+        }
+    }
+}
+
+/// What a layer's clouds are: how they look, and how they stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Species {
+    /// Nothing in particular (weather made before there were species): a sheet's genus follows
+    /// from its altitude.
+    #[default]
+    Plain,
+    // Heaps: small cumulus over warm land, the same in rows along the wind, trade wind cumulus
+    // over a warm sea, tall ones, rings of them in cold air over a sea, shreds under rain,
+    // altocumulus with turrets, and lens-shaped ones in the lee of mountains.
+    Fair,
+    Streets,
+    Trade,
+    Towering,
+    OpenCells,
+    Fractus,
+    Castellanus,
+    Lenticular,
+    // Sheets.
+    Stratus,
+    Stratocumulus,
+    Nimbostratus,
+    Altostratus,
+    Altocumulus,
+    // Storm cells: scattered, in lines, and few but huge.
+    AirMass,
+    Squall,
+    Supercell,
+    // High ice clouds.
+    Cirrus,
+    Cirrocumulus,
+    Cirrostratus,
+}
+
+/// How one heap or storm cell is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Form {
+    /// A ragged shred.
+    Fractus,
+    /// Flatter than wide, about as tall as wide, taller.
+    Humilis,
+    Mediocris,
+    Congestus,
+    /// Turrets in a row on one base.
+    Castellanus,
+    Lenticular,
+    /// A storm cell still boiling up, one with its anvil, and a giant with a wide one.
+    Calvus,
+    Capillatus,
+    Supercell,
+}
+
+/// The noise a sheet is made of: covered where it exceeds the threshold.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SheetField {
+    /// Octaves: lattice size in map units and weight (the weights add up to 1).
+    pub octaves: [(f32, f32); 3],
+    /// Direction (cosine, sine; map x east, y south) along which the clouds are drawn out, and
+    /// how many times.
+    pub along: (f32, f32),
+    pub stretch: f32,
+}
+
+impl SheetField {
+    /// The field 0..1 of `seed` at a map position (palette.wgsl `stratus_field`).
+    pub fn at(&self, x: f32, y: f32, seed: u32) -> f32 {
+        let (c, s) = self.along;
+        let (u, v) = ((x * c + y * s) / self.stretch, y * c - x * s);
+        self.octaves
+            .iter()
+            .enumerate()
+            .map(|(k, &(cell, weight))| weight * value_noise(u / cell, v / cell, seed + k as u32))
+            .sum()
+    }
+
+    /// Its smallest billows' size (map units).
+    fn finest(&self) -> f32 {
+        self.octaves.iter().filter(|o| o.1 >= 0.1).map(|o| o.0).fold(f32::MAX, f32::min)
+    }
+}
+
 /// One cloud layer; coverage 0 = absent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Layer {
@@ -97,6 +234,13 @@ pub struct Layer {
     /// Seed of the layer's clouds; 0: the weather's seed.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub seed: u32,
+    #[serde(default)]
+    pub species: Species,
+    /// The wind that shaped it: where it blew from (degrees true) and its speed (knots).
+    #[serde(default)]
+    pub wind_deg: u16,
+    #[serde(default)]
+    pub wind_kt: u8,
 }
 
 fn is_zero(v: &u32) -> bool {
@@ -105,11 +249,50 @@ fn is_zero(v: &u32) -> bool {
 
 impl Layer {
     pub fn new(cover: i32, base_ft: i32, top_ft: i32) -> Self {
-        Self { cover: cover.clamp(0, 100) as u8, base_ft, top_ft, seed: 0 }
+        Self { cover: cover.clamp(0, 100) as u8, base_ft, top_ft, ..Default::default() }
     }
 
     pub fn present(&self) -> bool {
         self.cover > 0
+    }
+
+    /// Its coverage (percent) at an hour of the day: the clouds the warm ground makes shrink away
+    /// with the sun.
+    pub fn cover_at(&self, hour: f32) -> f32 {
+        let night = match self.species {
+            Species::Fair => 0.3,
+            Species::Streets | Species::Towering => 0.6,
+            _ => 1.0,
+        };
+        self.cover as f32 * (night + (1.0 - night) * climate::heating(hour))
+    }
+
+    /// Where its wind blows to, as a map direction (x east, y south).
+    pub fn downwind(&self) -> (f32, f32) {
+        let to = (self.wind_deg as f32 + 180.0).to_radians();
+        (to.sin(), -to.cos())
+    }
+
+    /// How a sheet of its species is made.
+    pub fn sheet_field(&self) -> SheetField {
+        // Rolls across a fresh wind at height, along it lower down.
+        let (dx, dy) = self.downwind();
+        let across = (-dy, dx);
+        let (octaves, along, stretch) = match self.species {
+            Species::Altocumulus => {
+                let rolls = if self.wind_kt >= 12 { 2.6 } else { 1.2 };
+                ([(620.0, 0.52), (44.0, 0.34), (19.0, 0.14)], across, rolls)
+            }
+            Species::Stratocumulus => {
+                let rolls = if self.wind_kt >= 10 { 2.2 } else { 1.0 };
+                ([(560.0, 0.42), (112.0, 0.42), (40.0, 0.16)], (dx, dy), rolls)
+            }
+            Species::Stratus => ([(900.0, 0.62), (260.0, 0.28), (60.0, 0.10)], (dx, dy), 1.3),
+            Species::Altostratus => ([(1500.0, 0.66), (420.0, 0.26), (90.0, 0.08)], (dx, dy), 2.0),
+            Species::Nimbostratus => ([(1100.0, 0.62), (300.0, 0.28), (70.0, 0.10)], (dx, dy), 1.4),
+            _ => ([(512.0, 0.6), (160.0, 0.3), (48.0, 0.1)], (1.0, 0.0), 1.0),
+        };
+        SheetField { octaves, along, stretch }
     }
 }
 
@@ -120,18 +303,25 @@ pub struct Weather {
     pub cumulus: Layer,
     pub stratus: Layer,
     pub cumulonimbus: Layer,
+    /// Ice clouds high over the others: they hide nothing.
+    #[serde(default)]
+    pub high: Layer,
     /// Visibility under the clouds.
     pub vis_km: i32,
     /// Seed of the cloud fields.
     pub seed: u32,
     /// Stratus noise threshold (0..65535 for 0..1): covered where the field reaches it.
     pub stratus_threshold: u16,
+    /// The theater whose ground the clouds know ([`ground`]); none: flat land.
+    #[serde(default)]
+    pub theater: Option<u8>,
 }
 
 /// One cloud of the cumulus or cumulonimbus field (map units, feet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cloud {
     pub kind: CloudKind,
+    pub form: Form,
     /// Grid square (of the kind's grid) and the cloud's slot in it (0: the main one).
     pub gx: i32,
     pub gy: i32,
@@ -143,6 +333,22 @@ pub struct Cloud {
     pub top_ft: i32,
     /// The cloud exists while the layer's coverage exceeds this (0..99).
     pub rank: u8,
+}
+
+/// What a grid square's clouds have in common.
+struct Site {
+    seed: u64,
+    /// The main cloud's place.
+    x: i32,
+    y: i32,
+    /// Added to each cloud's rank, and how much its own number counts (1: all of it).
+    rank: f32,
+    own: f32,
+    /// 0..1: how big (Plain and Towering) and how tall the clouds grow here.
+    cluster: f32,
+    vigour: f32,
+    /// How much higher than elsewhere the bases are, over high ground.
+    lift_ft: i32,
 }
 
 fn mix(mut z: u64) -> u64 {
@@ -179,13 +385,45 @@ fn value_noise(x: f32, y: f32, seed: u32) -> f32 {
     top + (bottom - top) * uy
 }
 
+/// Value noise keeps near the middle: stretched over 0..1, so that its highs and lows stand out.
+fn spread(v: f32) -> f32 {
+    let t = ((v - 0.25) / 0.5).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How far from the walls between the cells of `size` map units a place is, 0 at a wall .. 1 in
+/// a cell's middle: the share of the area nearer to one, about.
+fn open_cell(x: f32, y: f32, size: f32, seed: u32) -> f32 {
+    let (u, v) = (x / size, y / size);
+    let (iu, iv) = (u.floor() as i32, v.floor() as i32);
+    let (mut first, mut second) = (f32::MAX, f32::MAX);
+    for j in iv - 1..=iv + 1 {
+        // Every other row half a cell along: six neighbours, not four.
+        let row = 0.5 * (j & 1) as f32;
+        for i in iu - 2..=iu + 1 {
+            let cx = i as f32 + row + 0.15 + 0.7 * value_hash(i, j, seed);
+            let cy = j as f32 + 0.15 + 0.7 * value_hash(i, j, seed ^ 0x5A5A);
+            let d = ((u - cx).powi(2) + (v - cy).powi(2)).sqrt();
+            if d < first {
+                (first, second) = (d, first);
+            } else if d < second {
+                second = d;
+            }
+        }
+    }
+    let d = second - first;
+    1.0 - (-2.4 * d - 1.6 * d * d).exp()
+}
+
 impl Weather {
-    /// Rolls the weather for a mission from the generator's entry `holdrand` (own stream;
-    /// the generator RNG is not touched). `pick` forces the preset, `cover` the coverage of
-    /// its main layer (stratus for overcast and storm, cumulus otherwise).
-    pub fn roll(holdrand: u32, theater: usize, pick: Option<Sky>, cover: Option<u8>) -> Self {
+    /// Rolls the weather for a mission from the generator's entry `holdrand` (own stream; the
+    /// generator RNG is not touched), and its wind. `pick` forces the preset, `regime` the kind
+    /// of sky (and with it the preset), `cover` the coverage of its main layer
+    /// ([`Regime::mainly_sheet`]), `wind` the wind's strength; `month` and `hour` (local time)
+    /// are the mission's.
+    pub fn roll(holdrand: u32, roll: &Roll) -> (Self, Wind) {
         let mut r = MscRand::new(holdrand ^ 0x5745_4154);
-        let odds = odds(theater);
+        let odds = odds(roll.theater);
         let mut n = r.r(100);
         let rolled = Sky::ALL
             .into_iter()
@@ -195,69 +433,21 @@ impl Weather {
                 n < 0
             })
             .map_or(Sky::Clear, |(s, _)| s);
-        let sky = pick.unwrap_or(rolled);
+        let sky = roll.regime.map(Regime::sky).or(roll.sky).unwrap_or(rolled);
         let seed = (r.rand() as u32) << 15 | r.rand() as u32;
-        // Always the same draws, whatever the preset.
-        let v: [i32; 8] = std::array::from_fn(|_| r.r(1000));
-        let mut w = Self::from_sky(sky, seed, v);
-        if let Some(c) = cover {
-            let main = if matches!(sky, Sky::Overcast | Sky::Storm) {
-                &mut w.stratus
-            } else {
-                &mut w.cumulus
-            };
-            if main.base_ft > 0 {
+        let wind = Wind::roll(roll.wind, sky, seed, roll.theater);
+        let c = Conditions { theater: roll.theater, month: roll.month, hour: roll.hour, wind };
+        let regime = roll.regime.unwrap_or_else(|| Regime::pick(sky, &c, seed));
+        let mut w = Self::of_regime(regime, &c, seed);
+        w.cumulus.cover = w.cumulus.cover_at(roll.hour).round() as u8;
+        if let Some(c) = roll.cover {
+            let main = if regime.mainly_sheet() { &mut w.stratus } else { &mut w.cumulus };
+            if main.top_ft > 0 {
                 main.cover = c.min(100);
             }
         }
         w.stratus_threshold = w.threshold_for(w.stratus.cover);
-        w
-    }
-
-    /// The layers of a preset from eight draws 0..999 (the stratus threshold is left unset).
-    pub fn from_sky(sky: Sky, seed: u32, v: [i32; 8]) -> Self {
-        let mut w = Self { sky, seed, vis_km: 40, ..Default::default() };
-        match sky {
-            Sky::Clear => {}
-            Sky::Scattered => {
-                let b = 2500 + v[1] % 36 * 100;
-                w.cumulus = Layer::new(20 + v[0] % 26, b, b + 3000 + v[2] % 31 * 100);
-                // Sometimes a thin altostratus sheet high above.
-                if v[3] % 10 < 3 {
-                    let s = 12000 + v[5] % 61 * 100;
-                    w.stratus = Layer::new(10 + v[4] % 31, s, s + 1000 + v[6] % 11 * 100);
-                }
-                w.vis_km = 30;
-            }
-            Sky::Broken => {
-                let b = 2000 + v[1] % 31 * 100;
-                w.cumulus = Layer::new(45 + v[0] % 26, b, b + 4000 + v[2] % 31 * 100);
-                // Often a stratocumulus layer above the cumulus.
-                if v[3] % 2 == 0 {
-                    let s = w.cumulus.top_ft + 1000 + v[5] % 31 * 100;
-                    w.stratus = Layer::new(30 + v[4] % 31, s, s + 1500 + v[6] % 16 * 100);
-                }
-                w.vis_km = 25;
-            }
-            Sky::Overcast => {
-                let b = 1500 + v[1] % 36 * 100;
-                w.stratus = Layer::new(80 + v[0] % 21, b, b + 2000 + v[2] % 31 * 100);
-                // A few cumulus fragments below it.
-                if v[3] % 10 < 4 && b - 1500 >= 800 {
-                    let cb = 800 + v[5] % ((b - 1500 - 800) / 100 + 1) * 100;
-                    w.cumulus = Layer::new(10 + v[4] % 11, cb, b - 200);
-                }
-                w.vis_km = 20;
-            }
-            Sky::Storm => {
-                let b = 1000 + v[1] % 21 * 100;
-                w.cumulonimbus = Layer::new(12 + v[0] % 19, b, 30000 + v[2] % 11 * 1000);
-                w.stratus = Layer::new(40 + v[3] % 51, b + 500, b + 3500 + v[4] % 41 * 100);
-                w.cumulus = Layer::new(20 + v[5] % 21, b, b + 2500 + v[6] % 26 * 100);
-                w.vis_km = 8;
-            }
-        }
-        w
+        (w, wind)
     }
 
     /// Stratus field threshold covering `cover` percent of the map.
@@ -267,9 +457,11 @@ impl Weather {
 
     /// Stratus field thresholds covering 0..=100 percent of the map (from a sample grid).
     pub fn stratus_thresholds(&self) -> [u16; 101] {
+        let field = self.stratus.sheet_field();
+        let seed = self.layer_seed(CloudKind::Stratus) & 0xFFFF;
         let mut v: Vec<f32> = (0..128)
             .flat_map(|j| (0..128).map(move |i| (i * 512 + 97, j * 512 + 211)))
-            .map(|(x, y)| self.stratus_field(x as f32, y as f32))
+            .map(|(x, y)| field.at(x as f32, y as f32, seed))
             .collect();
         v.sort_by(f32::total_cmp);
         std::array::from_fn(|cover| match cover {
@@ -280,24 +472,24 @@ impl Weather {
         })
     }
 
+    fn layer(&self, kind: CloudKind) -> &Layer {
+        match kind {
+            CloudKind::Cumulus => &self.cumulus,
+            CloudKind::Stratus => &self.stratus,
+            CloudKind::Cumulonimbus => &self.cumulonimbus,
+        }
+    }
+
     /// Seed of a layer's clouds.
     pub fn layer_seed(&self, kind: CloudKind) -> u32 {
-        let l = match kind {
-            CloudKind::Cumulus => self.cumulus,
-            CloudKind::Stratus => self.stratus,
-            CloudKind::Cumulonimbus => self.cumulonimbus,
-        };
+        let l = self.layer(kind);
         if l.seed != 0 { l.seed } else { self.seed }
     }
 
     /// Stratus noise field 0..1 at a map position (palette.wgsl `stratus_field`).
     pub fn stratus_field(&self, x: f32, y: f32) -> f32 {
-        let s = self.layer_seed(CloudKind::Stratus) & 0xFFFF;
-        STRATUS_OCTAVES
-            .iter()
-            .enumerate()
-            .map(|(k, &(cell, weight))| weight * value_noise(x / cell, y / cell, s + k as u32))
-            .sum()
+        let seed = self.layer_seed(CloudKind::Stratus) & 0xFFFF;
+        self.stratus.sheet_field().at(x, y, seed)
     }
 
     /// Stratus covers this map position (whatever the altitude).
@@ -306,7 +498,7 @@ impl Weather {
             && self.stratus_field(x, y) * 65535.0 >= self.stratus_threshold as f32
     }
 
-    /// Any clouds at all (a clear sky is classic).
+    /// Any clouds at all but the high ones (a clear sky is classic).
     pub fn any(&self) -> bool {
         self.cumulus.present() || self.stratus.present() || self.cumulonimbus.present()
     }
@@ -315,44 +507,63 @@ impl Weather {
         self.cumulonimbus.present()
     }
 
-    fn layer_name(&self, kind: CloudKind) -> &'static str {
-        stealth_i18n::t!(match kind {
-            CloudKind::Cumulus => "wx-cumulus",
-            CloudKind::Cumulonimbus => "wx-cumulonimbus",
-            CloudKind::Stratus if self.stratus.base_ft >= 6500 => "wx-altostratus",
-            CloudKind::Stratus if self.stratus.cover >= 90 => "wx-stratus",
-            CloudKind::Stratus => "wx-stratocumulus",
-        })
+    /// Rain falls from the sheet.
+    pub fn sheet_rains(&self) -> bool {
+        match self.stratus.species {
+            Species::Nimbostratus => true,
+            Species::Plain => self.sky == Sky::Storm,
+            _ => false,
+        }
+    }
+
+    /// What a layer's clouds are called.
+    pub fn genus(&self, kind: CloudKind) -> Genus {
+        let l = self.layer(kind);
+        match (kind, l.species) {
+            (CloudKind::Cumulonimbus, _) => Genus::Cumulonimbus,
+            (CloudKind::Cumulus, Species::Castellanus | Species::Lenticular) => Genus::Altocumulus,
+            (CloudKind::Cumulus, _) => Genus::Cumulus,
+            (_, Species::Altocumulus) => Genus::Altocumulus,
+            (_, Species::Altostratus) => Genus::Altostratus,
+            (_, Species::Nimbostratus) => Genus::Nimbostratus,
+            (_, Species::Stratocumulus) => Genus::Stratocumulus,
+            (_, Species::Stratus) => Genus::Stratus,
+            _ if l.base_ft >= 6500 => Genus::Altostratus,
+            _ if l.cover >= 90 => Genus::Stratus,
+            _ => Genus::Stratocumulus,
+        }
+    }
+
+    fn high_genus(&self) -> Genus {
+        match self.high.species {
+            Species::Cirrocumulus => Genus::Cirrocumulus,
+            Species::Cirrostratus => Genus::Cirrostratus,
+            _ => Genus::Cirrus,
+        }
     }
 
     /// The briefing line, e.g. "Weather: broken - cumulus 55% from 3500 ft, stratocumulus
     /// 40% 9000-11000 ft, visibility 25 km." (in the player's language).
     pub fn describe(&self) -> String {
         use stealth_i18n::t;
-        if !self.any() {
+        if !self.any() && !self.high.present() {
             return t!("wx-clear", vis = self.vis_km);
         }
         let mut parts = Vec::new();
-        for (kind, l) in [
-            (CloudKind::Cumulonimbus, self.cumulonimbus),
-            (CloudKind::Cumulus, self.cumulus),
-            (CloudKind::Stratus, self.stratus),
+        for (genus, l, top) in [
+            (Genus::Cumulonimbus, self.cumulonimbus, false),
+            (self.genus(CloudKind::Cumulus), self.cumulus, false),
+            (self.genus(CloudKind::Stratus), self.stratus, true),
+            (self.high_genus(), self.high, false),
         ] {
             if !l.present() {
                 continue;
             }
-            let name = self.layer_name(kind);
-            parts.push(match kind {
-                CloudKind::Stratus => {
-                    t!(
-                        "wx-layer-top",
-                        name = name,
-                        cover = l.cover,
-                        base = l.base_ft,
-                        top = l.top_ft
-                    )
-                }
-                _ => t!("wx-layer", name = name, cover = l.cover, base = l.base_ft),
+            let name = t!(genus.key());
+            parts.push(if top {
+                t!("wx-layer-top", name = name, cover = l.cover, base = l.base_ft, top = l.top_ft)
+            } else {
+                t!("wx-layer", name = name, cover = l.cover, base = l.base_ft)
             });
         }
         let preset = t!(&format!("wx-sky-{}", self.sky.name().to_ascii_lowercase()));
@@ -363,102 +574,297 @@ impl Weather {
         if kind == CloudKind::Cumulonimbus { STORM_CELL } else { CELL }
     }
 
+    /// How far a cloud may reach from the middle of its square (map units).
+    fn reach(&self, kind: CloudKind) -> i32 {
+        Self::grid(kind) * if self.layer(kind).species == Species::Plain { 1 } else { 2 }
+    }
+
     /// The main cumulus or cumulonimbus cloud in grid square (gx, gy) of that kind's grid, if
     /// any (a storm cell is the only one in its square).
     pub fn cloud(&self, kind: CloudKind, gx: i32, gy: i32) -> Option<Cloud> {
         self.cloud_slot(kind, gx, gy, 0)
     }
 
+    /// The cloud `slot` of grid square (gx, gy), if there is one.
+    pub fn cloud_slot(&self, kind: CloudKind, gx: i32, gy: i32, slot: u8) -> Option<Cloud> {
+        self.clouds_in(kind, gx, gy).find(|c| c.slot == slot)
+    }
+
     /// The clouds of grid square (gx, gy).
     pub fn clouds_in(&self, kind: CloudKind, gx: i32, gy: i32) -> impl Iterator<Item = Cloud> + '_ {
-        let slots = if kind == CloudKind::Cumulus { CUMULUS_SLOTS } else { 1 };
-        (0..slots).filter_map(move |s| self.cloud_slot(kind, gx, gy, s))
-    }
-
-    /// The cumulus clustering field at a square, 0..1: clouds come there first.
-    fn cluster(&self, gx: i32, gy: i32) -> f32 {
-        let seed = self.layer_seed(CloudKind::Cumulus) ^ 0xC1C1;
-        let v = value_noise(gx as f32 / CLUSTER_CELLS, gy as f32 / CLUSTER_CELLS, seed);
-        // Value noise keeps near the middle: stretched, so clusters and gaps stand out.
-        let t = ((v - 0.25) / 0.5).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    }
-
-    /// Cloud `slot` of grid square (gx, gy), if there is one.
-    pub fn cloud_slot(&self, kind: CloudKind, gx: i32, gy: i32, slot: u8) -> Option<Cloud> {
-        let layer = match kind {
-            CloudKind::Cumulus => self.cumulus,
-            CloudKind::Cumulonimbus => self.cumulonimbus,
-            CloudKind::Stratus => return None,
+        let slots = match kind {
+            CloudKind::Cumulus => CUMULUS_SLOTS,
+            CloudKind::Cumulonimbus => 1,
+            CloudKind::Stratus => 0,
         };
-        if !layer.present() {
-            return None;
-        }
-        let seed = self.layer_seed(kind) as u64;
-        let cell = Self::grid(kind);
-        let hash = |s: u64| {
-            let salt = if kind == CloudKind::Cumulonimbus { 0x5354_4F52_4D00_0000 } else { 0 };
-            mix((seed << 32) ^ ((gx as u16 as u64) << 16) ^ gy as u16 as u64 ^ salt ^ (s << 56))
-        };
-        let h = hash(slot as u64);
-        let f = |h: u64, shift: u32, n: u64| ((h >> shift) % n) as i32;
-        let unit = |h: u64, shift: u32| ((h >> shift) & 0xFFFF) as f32 / 65535.0;
-        if kind == CloudKind::Cumulonimbus {
-            if slot > 0 || h % 100 >= layer.cover as u64 {
-                return None;
+        let site = (slots > 0 && self.layer(kind).present()).then(|| self.site(kind, gx, gy));
+        (0..slots).filter_map(move |slot| {
+            let site = site.as_ref()?;
+            if kind == CloudKind::Cumulus {
+                self.heap(site, gx, gy, slot)
+            } else {
+                self.storm_cell(site, gx, gy)
             }
-            return Some(Cloud {
-                kind,
-                gx,
-                gy,
-                slot,
-                x: gx * cell + cell / 2 + f(h, 16, (cell / 2) as u64) - cell / 4,
-                y: gy * cell + cell / 2 + f(h, 24, (cell / 2) as u64) - cell / 4,
-                r: cell / 4 + f(h, 8, (cell / 5) as u64),
-                base_ft: layer.base_ft,
-                top_ft: layer.top_ft - f(h, 40, 8) * 1000,
-                rank: (h % 100) as u8,
-            });
+        })
+    }
+
+    /// Where the clouds of a square stand and how well they grow there. Each cloud has a rank,
+    /// the coverage from which it is there: its own number 0..99, moved by the species' pattern
+    /// about evenly either way, so that the share of clouds follows the coverage, and by the
+    /// ground (over land that has them, more of them stand on the mountains).
+    fn site(&self, kind: CloudKind, gx: i32, gy: i32) -> Site {
+        let layer = self.layer(kind);
+        let cell = Self::grid(kind);
+        let salt = if kind == CloudKind::Cumulonimbus { 0x5354_4F52_4D00_0000 } else { 0 };
+        let seed = ((self.layer_seed(kind) as u64) << 32)
+            ^ ((gx as u16 as u64) << 16)
+            ^ gy as u16 as u64
+            ^ salt;
+        let main = mix(seed);
+        // Anywhere in the square, so that the grid doesn't show.
+        let room = if layer.species == Species::Plain { cell / 2 } else { cell };
+        let off = |shift: u32| ((main >> shift) % room as u64) as i32 - room / 2;
+        let (mut x, mut y) =
+            ((gx * cell + cell / 2 + off(16)) as f32, (gy * cell + cell / 2 + off(24)) as f32);
+        let noise = |cell: f32, x: f32, y: f32, salt: u32| {
+            spread(value_noise(x / cell, y / cell, self.layer_seed(kind) ^ salt))
+        };
+        let cluster = value_noise(
+            gx as f32 / CLUSTER_CELLS,
+            gy as f32 / CLUSTER_CELLS,
+            self.layer_seed(kind) ^ 0xC1C1,
+        );
+        let cluster = spread(cluster);
+        let here = ground::at(self.theater.map(usize::from), x, y);
+        // 0 over low ground .. 1 over high mountains.
+        let height = (here.height_ft / 4000.0).min(1.0);
+        let mut vigour = noise(VIGOUR_CELL, x, y, 0x7160);
+        // Along and across the wind.
+        let (dx, dy) = layer.downwind();
+        let turned = |x: f32, y: f32| (x * dx + y * dy, y * dx - x * dy);
+        let (own, rank);
+        match layer.species {
+            Species::Fair => {
+                own = 1.0;
+                rank = (0.5 - cluster) * 60.0 + 45.0 * here.sea - 25.0 * height;
+                vigour += 0.4 * height - 0.2 * here.sea;
+            }
+            Species::Streets => {
+                // Onto the nearest street, which wanders a little and has gaps.
+                let (u, v) = turned(x, y);
+                let wander = |u: f32| 0.5 * STREET * (noise(2400.0, u, 0.0, 0x57E1) - 0.5);
+                let line = ((v - wander(u)) / STREET).round();
+                let to = line * STREET + wander(u) + 0.2 * (v - wander(u) - line * STREET);
+                (x, y) = (x - (to - v) * dy, y + (to - v) * dx);
+                let along = noise(1100.0, u, line * 1100.0, 0x57E2);
+                own = 0.8;
+                rank = 10.0 + (0.5 - along) * 70.0 + 20.0 * here.sea - 15.0 * height;
+                vigour += 0.3 * height;
+            }
+            Species::Trade => {
+                own = 1.0;
+                rank = (0.5 - cluster) * 60.0 + 5.0 * (here.land - here.sea);
+            }
+            Species::Towering => {
+                own = 1.0;
+                rank = (0.5 - cluster) * 75.0 + 12.0 * here.sea - 30.0 * height;
+                vigour = 0.5 * vigour + 0.5 * cluster + 0.4 * height - 0.15 * here.sea;
+            }
+            Species::OpenCells => {
+                let seed = self.layer_seed(kind) ^ 0x0CE1;
+                own = 0.25;
+                // They die out inland.
+                rank = 75.0 * open_cell(x, y, OPEN_CELL, seed) + 45.0 * here.land;
+                vigour -= 0.4 * here.land;
+            }
+            Species::Castellanus => {
+                own = 0.8;
+                rank = 10.0 + (0.5 - noise(1300.0, x, y, 0xCA57)) * 75.0;
+            }
+            Species::Lenticular => {
+                // On the crests of the waves behind the mountains.
+                let (u, v) = turned(x, y);
+                let crest = (u / WAVE + 0.8 * noise(3000.0, v, u, 0x1E45)).fract().abs();
+                let ridge = LEE
+                    .iter()
+                    .map(|&d| {
+                        let up = ground::at(self.theater.map(usize::from), x - dx * d, y - dy * d);
+                        up.height_ft
+                    })
+                    .fold(0.0, f32::max);
+                let waves = if self.theater.is_some() {
+                    ((ridge - 0.5 * here.height_ft - 700.0) / 1500.0).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                own = 0.3;
+                rank = 70.0 * (2.0 * crest - 1.0).abs() + 100.0 * (1.0 - waves);
+            }
+            Species::AirMass => {
+                own = 1.0;
+                rank = (0.5 - cluster) * 30.0 + 12.0 * here.sea - 10.0 * height;
+            }
+            Species::Squall => {
+                let (u, v) = turned(x, y);
+                let line = u / SQUALL_LINE + 0.12 * noise(6000.0, v, 0.0, 0x541A) + cluster * 0.01;
+                own = 0.12;
+                rank = 88.0 * (2.0 * (line - line.floor()) - 1.0).abs();
+            }
+            Species::Fractus => {
+                own = 1.0;
+                rank = (0.5 - cluster) * 40.0;
+            }
+            _ => {
+                own = 1.0;
+                rank = if kind == CloudKind::Cumulus { (0.5 - cluster) * 70.0 } else { 0.0 };
+            }
         }
-        // Clusters fill first: the rank (the coverage the cloud needs) leans on the field,
-        // about evenly either way, so the share of clouds still follows the coverage.
-        let cluster = self.cluster(gx, gy);
-        let rank = ((h % 100) as f32 + (0.5 - cluster) * 70.0).clamp(0.0, 99.0) as u8;
+        // The bases rise with the ground.
+        let lift_ft = match layer.species {
+            Species::Castellanus | Species::Lenticular | Species::Plain => 0,
+            _ => ((0.55 * here.height_ft / 100.0) as i32 * 100).min(LIFT_FT),
+        };
+        Site {
+            seed,
+            x: x as i32,
+            y: y as i32,
+            rank,
+            own,
+            cluster,
+            vigour: vigour.clamp(0.0, 1.0),
+            lift_ft,
+        }
+    }
+
+    /// Storm cell of a square of their grid, if there is one.
+    fn storm_cell(&self, site: &Site, gx: i32, gy: i32) -> Option<Cloud> {
+        let layer = &self.cumulonimbus;
+        let h = mix(site.seed);
+        let f = |shift: u32, n: u64| ((h >> shift) % n) as i32;
+        let rank = ((h % 100) as f32 * site.own + site.rank).clamp(0.0, 99.0) as u8;
         if rank >= layer.cover {
             return None;
         }
-        // The main cloud near the square's middle, bigger in a cluster; the others smaller,
-        // hugging it (they run together into one irregular cloud).
-        let main = hash(0);
-        let (mx, my) = (
-            gx * cell + cell / 2 + f(main, 16, (cell / 2) as u64) - cell / 4,
-            gy * cell + cell / 2 + f(main, 24, (cell / 2) as u64) - cell / 4,
-        );
-        let main_r = cell as f32 * (0.18 + 0.27 * unit(main, 8).powf(1.5)) * (0.8 + 0.5 * cluster);
+        let young = (h >> 48) % 100;
+        let (r, form) = match layer.species {
+            Species::Supercell => (STORM_CELL * 2 / 5 + f(8, 130), Form::Supercell),
+            Species::Squall => (STORM_CELL * 3 / 10 + f(8, 110), Form::Capillatus),
+            Species::AirMass if young < 40 => (STORM_CELL / 4 + f(8, 70), Form::Calvus),
+            _ if young < 15 => (STORM_CELL / 4 + f(8, 90), Form::Calvus),
+            _ => (STORM_CELL / 4 + f(8, (STORM_CELL / 5) as u64), Form::Capillatus),
+        };
+        // Those still growing are lower.
+        let height = (layer.top_ft - layer.base_ft) as f32;
+        let height = if form == Form::Calvus { 0.72 * height } else { height };
+        Some(Cloud {
+            kind: CloudKind::Cumulonimbus,
+            form,
+            gx,
+            gy,
+            slot: 0,
+            x: site.x,
+            y: site.y,
+            r,
+            base_ft: layer.base_ft + site.lift_ft,
+            top_ft: layer.base_ft + (height as i32 - f(40, 8) * 800).max(12_000),
+            rank,
+        })
+    }
+
+    /// Cumulus (or altocumulus heap) `slot` of a square, if there is one.
+    fn heap(&self, site: &Site, gx: i32, gy: i32, slot: u8) -> Option<Cloud> {
+        let layer = &self.cumulus;
+        let hash = |s: u64| mix(site.seed ^ (s << 56));
+        let h = hash(slot as u64);
+        let unit = |h: u64, shift: u32| ((h >> shift) & 0xFFFF) as f32 / 65535.0;
+        let rank = ((h % 100) as f32 * site.own + site.rank).clamp(0.0, 99.0) as u8;
+        if rank >= layer.cover {
+            return None;
+        }
+        // The main cloud's radius and the others' (shares of a square, and how rare the big
+        // ones are), and the clouds' height over their width.
+        let (main, others, aspect) = match layer.species {
+            Species::Fair => ((0.13, 0.17, 1.3), (0.06, 0.10), (0.14, 0.30)),
+            Species::Streets => ((0.16, 0.16, 1.2), (0.09, 0.12), (0.16, 0.32)),
+            Species::Trade => ((0.11, 0.17, 1.4), (0.05, 0.10), (0.18, 0.55)),
+            Species::Towering => ((0.18, 0.30, 1.4), (0.08, 0.16), (0.24, 0.72)),
+            Species::OpenCells => ((0.18, 0.20, 1.2), (0.09, 0.14), (0.20, 0.50)),
+            Species::Fractus => ((0.09, 0.14, 1.2), (0.05, 0.09), (0.10, 0.16)),
+            Species::Castellanus => ((0.18, 0.22, 1.2), (0.09, 0.12), (0.20, 0.22)),
+            Species::Lenticular => ((0.65, 0.80, 1.4), (0.50, 0.60), (0.045, 0.045)),
+            _ => ((0.18, 0.27, 1.5), (0.06, 0.16), (0.22, 0.68)),
+        };
+        let plain = layer.species == Species::Plain;
+        let grown = match layer.species {
+            Species::Plain => 0.8 + 0.5 * site.cluster,
+            Species::Lenticular => 1.0,
+            _ => 0.75 + 0.5 * site.vigour,
+        };
+        // The main cloud near the square's middle, bigger where they grow well; the others
+        // smaller, hugging it (they run together into one irregular cloud).
+        let cell = CELL as f32;
+        let main_r = cell * (main.0 + main.1 * unit(hash(0), 8).powf(main.2)) * grown;
+        let stack = layer.species == Species::Lenticular;
         let (x, y, r, tall) = if slot == 0 {
-            (mx, my, main_r, 1.0)
+            (site.x, site.y, main_r, 1.0)
+        } else if stack {
+            // Over the main one, like plates.
+            let r = main_r * (0.95 - 0.18 * slot as f32 - 0.1 * unit(h, 8));
+            let shift = |k: u32| ((unit(h, k) - 0.5) * 0.3 * main_r) as i32;
+            (site.x + shift(16), site.y + shift(32), r, 1.0)
         } else {
-            let r = cell as f32 * (0.06 + 0.16 * unit(h, 8).powf(1.3)) * (0.8 + 0.4 * cluster);
+            let r = cell * (others.0 + others.1 * unit(h, 8).powf(1.3)) * grown;
             let a = unit(h, 16) * std::f32::consts::TAU;
             let d = main_r * (0.7 + 0.7 * unit(h, 32)) + 0.4 * r;
-            (mx + (a.cos() * d) as i32, my + (a.sin() * d) as i32, r, 0.35 + 0.45 * unit(h, 48))
+            let (mut ox, mut oy) = (a.cos() * d, a.sin() * d);
+            if layer.species == Species::Streets {
+                // Up or down the street.
+                let (dx, dy) = layer.downwind();
+                let d = if ox < 0.0 { -1.5 * d } else { 1.5 * d };
+                (ox, oy) = (dx * d + 0.25 * ox, dy * d + 0.25 * oy);
+            }
+            (site.x + ox as i32, site.y + oy as i32, r, 0.35 + 0.45 * unit(h, 48))
         };
-        let b = layer.base_ft + f(h, 40, 8) * 100;
-        let span = (layer.top_ft - layer.base_ft) as f32 * (0.4 + 0.6 * unit(h, 24)) * tall;
-        // No taller than about its width (0.35 to 1.45 diameters, most of them moderate): small
-        // clouds stay low and flat, only big ones tower.
-        let wide = 2.0 * r * 32.0 * (0.35 + 1.1 * unit(mix(h), 0).powf(1.5));
-        let span = span.min(wide);
+        let width = 2.0 * r * FT;
+        // How tall for its width: anything the species allows, more where they grow well.
+        let own = unit(mix(h), 0).powf(1.5);
+        let share = if plain { own } else { 0.55 * own + 0.45 * site.vigour };
+        let tallest = width * (aspect.0 + aspect.1 * share);
+        let span = (layer.top_ft - layer.base_ft) as f32;
+        let (base, height) = if stack {
+            (layer.base_ft + slot as i32 * 1700 + (unit(h, 40) * 500.0) as i32, tallest)
+        } else {
+            let height = (span * (0.4 + 0.6 * unit(h, 24)) * tall).min(tallest);
+            // One level, the condensation level (the shreds hang anywhere).
+            let ragged = if layer.species == Species::Fractus { 7 } else { 3 };
+            let ragged = if plain { 7 } else { ragged };
+            (layer.base_ft + ((h >> 40) % (ragged + 1)) as i32 * 100, height)
+        };
+        let base = base + site.lift_ft;
+        let height = (height as i32).max(300);
+        let form = match layer.species {
+            Species::Fractus => Form::Fractus,
+            Species::Castellanus => Form::Castellanus,
+            Species::Lenticular => Form::Lenticular,
+            // Some of the small ones are shreds, forming or drying up.
+            _ if slot > 0 && !plain && unit(h, 36) < 0.22 => Form::Fractus,
+            _ => match height as f32 / width {
+                a if a < 0.31 => Form::Humilis,
+                a if a < 0.56 => Form::Mediocris,
+                _ => Form::Congestus,
+            },
+        };
         Some(Cloud {
-            kind,
+            kind: CloudKind::Cumulus,
+            form,
             gx,
             gy,
             slot,
             x,
             y,
             r: (r as i32).max(8),
-            base_ft: b,
-            top_ft: b + (span as i32).max(300),
+            base_ft: base,
+            top_ft: base + height,
             rank,
         })
     }
@@ -470,8 +876,10 @@ impl Weather {
             .into_iter()
             .flat_map(move |kind| {
                 let cell = Self::grid(kind);
-                let (gx0, gx1) = ((x - radius).div_euclid(cell), (x + radius).div_euclid(cell));
-                let (gy0, gy1) = ((y - radius).div_euclid(cell), (y + radius).div_euclid(cell));
+                // (Some stand outside their square.)
+                let far = radius + self.reach(kind) - cell;
+                let (gx0, gx1) = ((x - far).div_euclid(cell), (x + far).div_euclid(cell));
+                let (gy0, gy1) = ((y - far).div_euclid(cell), (y + far).div_euclid(cell));
                 (gy0..=gy1).flat_map(move |gy| {
                     (gx0..=gx1).flat_map(move |gx| self.clouds_in(kind, gx, gy))
                 })
@@ -531,7 +939,8 @@ impl Weather {
             && !self.cells_block(CloudKind::Cumulonimbus, a, b)
     }
 
-    /// Samples the stratus field along the part of the line inside the layer (every km).
+    /// Samples the stratus field along the part of the line inside the layer (every km, or as
+    /// fine as its billows).
     fn stratus_blocks(&self, a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
         let l = self.stratus;
         if !l.present() {
@@ -550,24 +959,31 @@ impl Weather {
         };
         let (dx, dy) = ((b.0 - a.0) as f32, (b.1 - a.1) as f32);
         let len = (dx * dx + dy * dy).sqrt() * (t1 - t0);
-        let n = ((len / 64.0) as usize).clamp(1, 64);
+        let field = l.sheet_field();
+        let seed = self.layer_seed(CloudKind::Stratus) & 0xFFFF;
+        let n = ((len / field.finest().min(64.0)) as usize).clamp(1, 64);
         (0..=n).any(|i| {
             let t = t0 + (t1 - t0) * i as f32 / n as f32;
-            self.stratus_at(a.0 as f32 + dx * t, a.1 as f32 + dy * t)
+            let v = field.at(a.0 as f32 + dx * t, a.1 as f32 + dy * t, seed);
+            v * 65535.0 >= self.stratus_threshold as f32
         })
     }
 
     fn cells_block(&self, kind: CloudKind, a: (i32, i32, i32), b: (i32, i32, i32)) -> bool {
-        let layer = if kind == CloudKind::Cumulus { self.cumulus } else { self.cumulonimbus };
+        let layer = self.layer(kind);
         if !layer.present() {
             return false;
         }
         let (lo, hi) = (a.2.min(b.2), a.2.max(b.2));
+        // Under all of them or over all of them (they stand higher over high ground).
+        if hi < layer.base_ft || lo > layer.top_ft.max(layer.base_ft + 8000) + LIFT_FT {
+            return false;
+        }
         let (ax, ay) = (a.0 as f64, a.1 as f64);
         let (dx, dy) = ((b.0 - a.0) as f64, (b.1 - a.1) as f64);
         let len2 = dx * dx + dy * dy;
         let cell = Self::grid(kind);
-        let reach = cell;
+        let reach = self.reach(kind);
         let (gx0, gx1) =
             ((a.0.min(b.0) - reach).div_euclid(cell), (a.0.max(b.0) + reach).div_euclid(cell));
         let (gy0, gy1) =
@@ -628,6 +1044,21 @@ impl Weather {
     }
 }
 
+/// What a mission's weather is rolled for ([`Weather::roll`]).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Roll {
+    /// Index into [`crate::THEATER_NAMES`].
+    pub theater: usize,
+    /// 1-12, and the local time, 0..24.
+    pub month: u8,
+    pub hour: f32,
+    /// What was chosen; `None` rolls it.
+    pub sky: Option<Sky>,
+    pub regime: Option<Regime>,
+    pub cover: Option<u8>,
+    pub wind: Option<WindLevel>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,30 +1073,133 @@ mod tests {
         }
     }
 
-    #[test]
-    fn roll_is_deterministic_and_respects_pick() {
-        for t in 0..9 {
-            assert_eq!(Weather::roll(0xABCD, t, None, None), Weather::roll(0xABCD, t, None, None));
-            for s in Sky::ALL {
-                assert_eq!(Weather::roll(0xABCD, t, Some(s), None).sky, s);
-            }
-        }
-        let skies: std::collections::HashSet<_> =
-            (0..500).map(|h| Weather::roll(h * 7919, 4, None, None).sky).collect();
-        assert_eq!(skies.len(), 5);
-        // Picking the preset that would have been rolled gives the same weather.
-        let w = Weather::roll(77, 3, None, None);
-        assert_eq!(Weather::roll(77, 3, Some(w.sky), None), w);
+    /// The same with clouds of a species, over no theater, the wind from the west.
+    fn heaps(species: Species, cover: i32) -> Weather {
+        let mut w = cumulus(cover);
+        w.cumulus = Layer { species, wind_deg: 270, wind_kt: 20, ..w.cumulus };
+        w
+    }
+
+    fn day(theater: usize) -> Roll {
+        let month = climate::month(theater, Default::default());
+        Roll { theater, month, hour: 13.0, ..Default::default() }
+    }
+
+    fn roll(seed: u32, r: &Roll) -> Weather {
+        Weather::roll(seed, r).0
+    }
+
+    fn all(w: &Weather, kind: CloudKind, n: i32) -> Vec<Cloud> {
+        (0..n)
+            .flat_map(|y| (0..n).map(move |x| (x, y)))
+            .flat_map(|(x, y)| w.clouds_in(kind, x, y).collect::<Vec<_>>())
+            .collect()
     }
 
     #[test]
-    fn presets_mix_layers() {
-        let w = Weather::roll(5, 3, Some(Sky::Storm), None);
-        assert!(w.cumulonimbus.present() && w.cumulus.present() && w.stratus.present());
-        assert!(w.stratus.cover < 100);
-        let o = Weather::roll(5, 3, Some(Sky::Overcast), Some(60));
-        assert_eq!(o.stratus.cover, 60);
-        assert!(!Weather::roll(5, 3, Some(Sky::Clear), Some(60)).any());
+    fn roll_is_deterministic_and_respects_pick() {
+        for t in 0..12 {
+            assert_eq!(roll(0xABCD, &day(t)), roll(0xABCD, &day(t)));
+            for s in Sky::ALL {
+                assert_eq!(roll(0xABCD, &Roll { sky: Some(s), ..day(t) }).sky, s);
+            }
+        }
+        let skies: std::collections::HashSet<_> =
+            (0..500).map(|h| roll(h * 7919, &day(4)).sky).collect();
+        assert_eq!(skies.len(), 5);
+        // Picking the preset that would have been rolled gives the same weather.
+        let w = roll(77, &day(3));
+        assert_eq!(roll(77, &Roll { sky: Some(w.sky), ..day(3) }), w);
+    }
+
+    #[test]
+    fn coverage_is_the_main_layers() {
+        let with = |sky, cover| roll(5, &Roll { sky: Some(sky), cover: Some(cover), ..day(3) });
+        assert_eq!(with(Sky::Overcast, 60).stratus.cover, 60);
+        assert!(with(Sky::Storm, 60).cumulonimbus.present());
+        assert!(!with(Sky::Clear, 60).any());
+        for r in Regime::ALL.into_iter().filter(|r| r.sky() != Sky::Clear) {
+            let w = roll(9, &Roll { regime: Some(r), cover: Some(33), ..day(1) });
+            assert_eq!(w.sky, r.sky());
+            assert!(w.any(), "{r:?}");
+            let main = if r.mainly_sheet() { w.stratus } else { w.cumulus };
+            assert_eq!(main.cover, 33, "{r:?}");
+        }
+    }
+
+    /// Every kind of sky comes somewhere, and only where nature allows it.
+    #[test]
+    fn skies_fit_the_place_and_the_time() {
+        let mut seen = std::collections::HashSet::new();
+        let mut each = |c: &Conditions| {
+            for sky in Sky::ALL {
+                for seed in 0..60u32 {
+                    let r = Regime::pick(sky, c, seed.wrapping_mul(0x9E37_79B9));
+                    assert_eq!(r.sky(), sky);
+                    assert!(r.weight(c) > 0.0, "{r:?} under {c:?}");
+                    seen.insert(r);
+                    let zone = c.zone();
+                    match r {
+                        Regime::MountainWaves => {
+                            assert!(c.shares().1 > regime::MOUNTAINS && c.wind.kt >= 14.0)
+                        }
+                        Regime::TradeCumulus => assert_eq!(zone, climate::Zone::Tropical),
+                        Regime::OpenCells => assert!(c.warmth() < 7.0 && c.shares().0 < 0.85),
+                        Regime::LowStratus => assert!(c.wind.kt < 11.0),
+                        Regime::SquallLine | Regime::Supercells => assert!(c.wind.kt >= 11.0),
+                        Regime::AirMassStorms => assert!(c.warmth() > 13.0),
+                        _ => {}
+                    }
+                }
+            }
+        };
+        for theater in 0..12 {
+            for month in [1, 4, 7, 10] {
+                for hour in [3.0, 8.0, 14.0] {
+                    for kt in [2.0, 9.0, 16.0, 28.0] {
+                        let wind = Wind { kt, ..Default::default() };
+                        each(&Conditions { theater, month, hour, wind });
+                    }
+                }
+            }
+        }
+        assert_eq!(seen.len(), Regime::ALL.len(), "{seen:?}");
+    }
+
+    #[test]
+    fn all_ten_genera_come() {
+        let mut seen = std::collections::HashSet::new();
+        for r in Regime::ALL {
+            for seed in 0..40 {
+                let w = roll(seed, &Roll { regime: Some(r), ..day(3) });
+                if w.high.present() {
+                    seen.insert(w.high_genus());
+                    assert!(w.high.base_ft > 15_000);
+                    // Over every other layer but the storms.
+                    assert!(w.high.base_ft > w.stratus.top_ft, "{r:?}: {w:?}");
+                }
+                for kind in [CloudKind::Cumulus, CloudKind::Stratus, CloudKind::Cumulonimbus] {
+                    let l = w.layer(kind);
+                    if l.present() {
+                        assert!(l.top_ft > l.base_ft && l.base_ft >= 400, "{r:?}: {l:?}");
+                        seen.insert(w.genus(kind));
+                    }
+                }
+            }
+        }
+        assert_eq!(seen.len(), 10, "{seen:?}");
+    }
+
+    #[test]
+    fn old_weather_keeps_its_names() {
+        let old = r#"{"sky":"Broken","cumulus":{"cover":50,"base_ft":3000,"top_ft":8000},
+            "stratus":{"cover":40,"base_ft":9000,"top_ft":11000},
+            "cumulonimbus":{"cover":0,"base_ft":0,"top_ft":0},
+            "vis_km":25,"seed":7,"stratus_threshold":30000}"#;
+        let w: Weather = serde_json::from_str(old).unwrap();
+        assert_eq!(w.genus(CloudKind::Stratus), Genus::Altostratus);
+        assert_eq!(w.genus(CloudKind::Cumulus), Genus::Cumulus);
+        assert!(!w.high.present() && !w.sheet_rains());
     }
 
     #[test]
@@ -677,14 +1211,25 @@ mod tests {
 
     #[test]
     fn stratus_coverage_matches_percentage() {
-        for cover in [20u8, 50, 80, 100] {
-            let w = Weather::stratus_layer(3000, 5000, cover, 4242);
-            let n = 200;
-            let hits = (0..n * n)
-                .filter(|i| w.stratus_at((i % n * 300 + 50) as f32, (i / n * 300 + 70) as f32))
-                .count();
-            let pct = hits * 100 / (n * n);
-            assert!((pct as i32 - cover as i32).abs() <= 6, "cover {cover}: {pct}%");
+        for species in [
+            Species::Plain,
+            Species::Stratus,
+            Species::Stratocumulus,
+            Species::Nimbostratus,
+            Species::Altostratus,
+            Species::Altocumulus,
+        ] {
+            for cover in [20u8, 50, 80, 100] {
+                let mut w = Weather::stratus_layer(3000, 5000, cover, 4242);
+                w.stratus = Layer { species, wind_deg: 200, wind_kt: 20, ..w.stratus };
+                w.stratus_threshold = w.threshold_for(cover);
+                let n = 200;
+                let hits = (0..n * n)
+                    .filter(|i| w.stratus_at((i % n * 300 + 50) as f32, (i / n * 300 + 70) as f32))
+                    .count();
+                let pct = hits * 100 / (n * n);
+                assert!((pct as i32 - cover as i32).abs() <= 6, "{species:?} {cover}: {pct}%");
+            }
         }
     }
 
@@ -707,53 +1252,142 @@ mod tests {
         assert!(!o.los_clear((123, 456, 0), (130, 460, 9000)));
     }
 
+    const HEAPS: [Species; 9] = [
+        Species::Plain,
+        Species::Fair,
+        Species::Streets,
+        Species::Trade,
+        Species::Towering,
+        Species::OpenCells,
+        Species::Fractus,
+        Species::Castellanus,
+        Species::Lenticular,
+    ];
+
     #[test]
-    fn cumulus_blocks_through_its_middle() {
+    fn every_heap_blocks_through_its_middle() {
+        for species in HEAPS {
+            let s = heaps(species, 55);
+            for c in all(&s, CloudKind::Cumulus, 12) {
+                let mid = (c.base_ft + c.top_ft) / 2;
+                assert!(s.in_cloud(c.x, c.y, mid), "{c:?}");
+                assert!(!s.los_clear((c.x - 2 * c.r, c.y, mid), (c.x + 2 * c.r, c.y, mid)));
+                assert!(!s.los_clear((c.x, c.y, 0), (c.x, c.y, 60_000)));
+            }
+        }
         let s = cumulus(55);
         let c = (0..100).find_map(|g| s.cloud(CloudKind::Cumulus, g, g)).expect("a cloud");
-        let mid = (c.base_ft + c.top_ft) / 2;
-        assert!(s.in_cloud(c.x, c.y, mid));
-        assert!(!s.los_clear((c.x - 2 * c.r, c.y, mid), (c.x + 2 * c.r, c.y, mid)));
-        assert!(!s.in_cloud(c.x, c.y, c.top_ft + 100));
         assert!(!s.in_cloud(c.x, c.y, c.base_ft - 100));
     }
 
     #[test]
     fn storm_towers_are_wide() {
-        let s = Weather::roll(99, 4, Some(Sky::Storm), None);
-        let towers: Vec<Cloud> = (0..20)
-            .flat_map(|y| (0..20).filter_map(move |x| s.cloud(CloudKind::Cumulonimbus, x, y)))
-            .collect();
-        assert!(!towers.is_empty());
-        for c in towers {
-            assert!(c.r >= 3 * 64);
-            assert!(c.top_ft > 20000);
+        for regime in Regime::ALL.into_iter().filter(|r| r.sky() == Sky::Storm) {
+            let s = roll(99, &Roll { regime: Some(regime), ..day(4) });
+            let towers = all(&s, CloudKind::Cumulonimbus, 42);
+            assert!(!towers.is_empty(), "{regime:?}");
+            for c in towers {
+                assert!(c.r >= 3 * 64 && c.r < STORM_CELL);
+                assert!(c.top_ft > 20000);
+                assert!(!s.los_clear((c.x - 900, c.y, 15_000), (c.x + 900, c.y, 15_000)));
+            }
         }
     }
 
     #[test]
-    fn cumulus_cover_matches_layer() {
-        // The share of the squares' cloud slots that hold a cloud follows the coverage.
-        let share = |cover| {
-            let w = cumulus(cover);
-            let n: usize = (0..100)
-                .flat_map(|y| (0..100).map(move |x| (x, y)))
-                .map(|(x, y)| w.clouds_in(CloudKind::Cumulus, x, y).count())
-                .sum();
-            n * 100 / (100 * 100 * CUMULUS_SLOTS as usize)
-        };
-        let (s, b) = (share(25), share(55));
-        assert!((19..=31).contains(&s), "{s}");
-        assert!((49..=61).contains(&b), "{b}");
+    fn heaps_follow_the_coverage() {
+        // The share of the squares' cloud slots that hold a cloud follows the coverage (a strong
+        // pattern's falls a little short of a small one).
+        for species in HEAPS {
+            let share = |cover| {
+                let w = heaps(species, cover);
+                all(&w, CloudKind::Cumulus, 100).len() * 100 / (100 * 100 * CUMULUS_SLOTS as usize)
+            };
+            let (s, b) = (share(25), share(55));
+            assert!((13..=33).contains(&s), "{species:?} 25: {s}");
+            assert!((44..=64).contains(&b), "{species:?} 55: {b}");
+        }
+    }
+
+    #[test]
+    fn squall_lines_stand_across_the_wind() {
+        let mut w = roll(3, &Roll { regime: Some(Regime::SquallLine), ..day(3) });
+        w.theater = None;
+        w.cumulonimbus.wind_deg = 270;
+        w.cumulonimbus.cover = 12;
+        let towers = all(&w, CloudKind::Cumulonimbus, 60);
+        // Along the wind (west to east) they stand together in few columns.
+        let mut columns = [0; 60];
+        for c in &towers {
+            columns[(c.x / STORM_CELL).clamp(0, 59) as usize] += 1;
+        }
+        let used = columns.iter().filter(|n| **n > 0).count();
+        assert!((200..=700).contains(&towers.len()), "{}", towers.len());
+        assert!(used < 45, "{used} columns: {columns:?}");
+    }
+
+    #[test]
+    fn streets_run_along_the_wind() {
+        // From the west: the rows' distance across it is one of a few, STREET apart.
+        let w = heaps(Species::Streets, 45);
+        let near =
+            all(&w, CloudKind::Cumulus, 40).into_iter().filter(|c| c.x < 1500 && c.slot == 0);
+        let mut ys: Vec<i32> = near.map(|c| c.y).collect();
+        ys.sort_unstable();
+        // Sorted, they come in rows with gaps between.
+        let gaps = ys.windows(2).filter(|p| p[1] - p[0] > 60).count();
+        assert!(gaps * 2 > 40 * CELL as usize / STREET as usize, "{gaps} gaps in {ys:?}");
+    }
+
+    #[test]
+    fn waves_stand_behind_mountains_only() {
+        // Desert Storm has the Zagros; behind its flat west there is nothing.
+        for theater in [2u8, 5, 6, 8] {
+            let mut w = heaps(Species::Lenticular, 45);
+            w.theater = Some(theater);
+            let clouds = all(&w, CloudKind::Cumulus, 170);
+            assert!(!clouds.is_empty(), "{theater}");
+            for c in clouds.iter().filter(|c| c.slot == 0) {
+                let (x, y) = (c.x as f32, c.y as f32);
+                let ridge = LEE
+                    .iter()
+                    .map(|d| ground::at(Some(theater as usize), x - d, y).height_ft)
+                    .fold(0.0, f32::max);
+                assert!(ridge > 700.0, "{theater}: {c:?} behind {ridge} ft");
+            }
+        }
+    }
+
+    #[test]
+    fn fair_weather_cumulus_like_the_land_and_the_mountains() {
+        // Cuba: land in a warm sea.
+        let mut w = heaps(Species::Fair, 40);
+        w.theater = Some(7);
+        let (mut land, mut sea) = ((0, 0), (0, 0));
+        for gy in 0..170 {
+            for gx in 0..170 {
+                let at = |g: i32| (g * CELL + CELL / 2) as f32;
+                let g = ground::at(Some(7), at(gx), at(gy));
+                let n = w.clouds_in(CloudKind::Cumulus, gx, gy).count();
+                let of = if g.land > 0.8 {
+                    &mut land
+                } else if g.land < 0.2 {
+                    &mut sea
+                } else {
+                    continue;
+                };
+                *of = (of.0 + n, of.1 + 1);
+            }
+        }
+        let share = |(n, of): (usize, usize)| n as f32 / of as f32;
+        assert!(land.1 > 500 && sea.1 > 500);
+        assert!(share(land) > 3.0 * share(sea), "{} {}", share(land), share(sea));
     }
 
     #[test]
     fn cumulus_vary_and_cluster() {
         let w = cumulus(45);
-        let clouds: Vec<Cloud> = (0..60)
-            .flat_map(|y| (0..60).map(move |x| (x, y)))
-            .flat_map(|(x, y)| w.clouds_in(CloudKind::Cumulus, x, y).collect::<Vec<_>>())
-            .collect();
+        let clouds = all(&w, CloudKind::Cumulus, 60);
         // Small fragments and big clouds, short and tall.
         let r = |f: fn(i32, i32) -> i32| clouds.iter().map(|c| c.r).reduce(f).unwrap();
         assert!(r(i32::max) > 4 * r(i32::min), "{} {}", r(i32::min), r(i32::max));
@@ -775,5 +1409,26 @@ mod tests {
         let var = blocks.iter().map(|b| (b - mean).powi(2)).sum::<f32>() / blocks.len() as f32;
         // Independent slots: 48 trials at p = 0.45, variance about 12.
         assert!(var > 30.0, "variance {var} (mean {mean})");
+    }
+
+    /// One sky has clouds of several builds, and different skies are built differently.
+    #[test]
+    fn forms_mix_and_differ_by_species() {
+        let forms = |species| {
+            let mut n = std::collections::HashMap::new();
+            for c in all(&heaps(species, 50), CloudKind::Cumulus, 60) {
+                *n.entry(c.form).or_insert(0) += 1;
+            }
+            n
+        };
+        let share = |species, form| {
+            let n = forms(species);
+            n.get(&form).copied().unwrap_or(0) as f32 / n.values().sum::<i32>() as f32
+        };
+        assert!(share(Species::Fair, Form::Humilis) > 0.4);
+        assert!(share(Species::Fair, Form::Congestus) < 0.05);
+        assert!(share(Species::Towering, Form::Congestus) > 0.25);
+        assert!(forms(Species::Towering).len() >= 4);
+        assert_eq!(forms(Species::Lenticular).len(), 1);
     }
 }

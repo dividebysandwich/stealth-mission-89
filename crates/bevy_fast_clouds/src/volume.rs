@@ -2,6 +2,8 @@
 
 use bevy::prelude::*;
 
+use crate::library::Form;
+
 /// Most clouds drawn at once.
 pub const MAX_VOLUMES: usize = 512;
 
@@ -12,8 +14,11 @@ pub struct CloudVolume {
     /// Radius and height (world units).
     pub radius: f32,
     pub height: f32,
-    pub storm: bool,
+    pub form: Form,
     pub seed: u32,
+    /// How far its top stands from over its base's middle, x and z (world units): blown over by
+    /// the wind, which its anvil follows.
+    pub lean: Vec2,
     /// 0..1: how built up it is (0: not drawn).
     pub fill: f32,
     /// 0..1: how much darker it is drawn in its own shadow (storm cells).
@@ -41,7 +46,7 @@ pub struct Shading {
     pub base: Vec3,
     pub radius: f32,
     pub height: f32,
-    pub storm: bool,
+    pub form: Form,
     pub fill: f32,
 }
 
@@ -49,13 +54,13 @@ impl Shading {
     /// Its body (a storm cell's tower, then its anvil).
     fn ellipsoids(&self) -> impl Iterator<Item = (Vec3, Vec3)> {
         let up = |f: f32| self.base + Vec3::Y * self.height * f;
-        let body = if self.storm {
+        let body = if self.form.is_storm() {
             (up(0.45), Vec3::new(1.0 * self.radius, 0.52 * self.height, 1.0 * self.radius))
         } else {
             (up(0.4), Vec3::new(0.85 * self.radius, 0.55 * self.height, 0.85 * self.radius))
         };
         let anvil = (up(0.9), Vec3::new(1.7 * self.radius, 0.09 * self.height, 1.7 * self.radius));
-        std::iter::once(body).chain(self.storm.then_some(anvil))
+        std::iter::once(body).chain(self.form.has_anvil().then_some(anvil))
     }
 }
 
@@ -78,7 +83,7 @@ pub fn shaders(clouds: &[Shading], sun: Vec3) -> Vec<[Shade; SHADERS]> {
                 if along <= 0.0 || along > SHADE_REACH {
                     continue;
                 }
-                let reach = o.radius * if o.storm { 1.7 } else { 1.0 };
+                let reach = o.radius * if o.form.has_anvil() { 1.7 } else { 1.0 };
                 let off = (to - sun * along).length();
                 if off > size + reach.max(0.5 * o.height) {
                     continue;
@@ -115,7 +120,8 @@ mod tests {
 
     fn cloud(x: f32, storm: bool) -> Shading {
         let (radius, height) = if storm { (4000.0, 10_000.0) } else { (900.0, 900.0) };
-        Shading { base: Vec3::new(x, 1000.0, 0.0), radius, height, storm, fill: 1.0 }
+        let form = if storm { Form::Capillatus } else { Form::Mediocris };
+        Shading { base: Vec3::new(x, 1000.0, 0.0), radius, height, form, fill: 1.0 }
     }
 
     #[test]

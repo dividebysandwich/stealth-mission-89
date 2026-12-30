@@ -39,6 +39,8 @@ const MIN_STEP: f32 = 30.0;
 // before its far part is drawn as one slab.
 const BAND_RANGE: f32 = 44000.0;
 const DECK_RANGE: f32 = 40000.0;
+// An overcast deck's far part lets through 1/e of the light over this (m).
+const FAR_FADE: f32 = 1500.0;
 // Scene depth beyond this (m) is the sky's background, not geometry.
 const SKY_DEPTH: f32 = 400000.0;
 // Noise tiles (m). Each must divide NOISE_PERIOD: positions wrap there, and a tile that
@@ -162,20 +164,26 @@ fn deck_cover(p: vec3<f32>) -> f32 {
     return deck_cover_edge(p).x;
 }
 
-// The deck's coverage (x) and how much of its density is left at its edges (y).
-fn deck_cover_edge(p: vec3<f32>) -> vec2<f32> {
+// The deck's own coverage 0..1 (x), and how far p is past its map, where only the average is
+// known (y).
+fn deck_local(p: vec3<f32>) -> vec2<f32> {
     let uv = map_uv(p);
     let thr = globals.deck.z;
     let field = textureSampleLevel(deck_map, map_sampler, uv, 0.0).r;
     // A wide transition: the deck thins out over a few hundred metres either side of its edge.
     // Its density follows the cube of this (even thin cloud is opaque seen edge on), so the
-    // visible edge stays near the threshold and frays out past it.
-    let local = smoothstep(thr - 0.3, thr + 0.3, field);
-    // Past the map: the layer's average.
+    // visible edge stays near the threshold and frays out past it. Narrower far away, where the
+    // thinnest cloud in the gaps would be a sprinkling of dots.
+    let wide = mix(0.3, 0.1, smoothstep(9000.0, 24000.0, distance(p.xz, view.world_position.xz)));
     let off = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
-    let far = smoothstep(0.42, 0.5, off);
+    return vec2<f32>(smoothstep(thr - wide, thr + wide, field), smoothstep(0.42, 0.5, off));
+}
+
+// The deck's coverage (x) and how much of its density is left at its edges (y).
+fn deck_cover_edge(p: vec3<f32>) -> vec2<f32> {
+    let own = deck_local(p);
     let mean = globals.deck_field.x;
-    return vec2<f32>(mix(local, mean, far), mix(local * local * local, smoothstep(0.0, 0.85, mean), far));
+    return vec2<f32>(mix(own.x, mean, own.y), mix(own.x * own.x * own.x, smoothstep(0.0, 0.85, mean), own.y));
 }
 
 fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
@@ -183,9 +191,9 @@ fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
     if (globals.deck.w == 0.0) { return s; }
     let h = (p.y - globals.deck.x) / max(globals.deck.y - globals.deck.x, 1.0);
     if (h < 0.0 || h > 1.0) { return s; }
-    let ce = deck_cover_edge(p);
-    let cover = ce.x;
-    if (cover <= 0.001) { return s; }
+    let own = deck_local(p);
+    let cover = own.x;
+    if (cover <= 0.001 && own.y <= 0.0) { return s; }
     let n = shape_at(np, DECK_TILE);
     let fbm = shape_fbm(n);
     // A lumpy base and a top heaped where the noise is, thinning at the edges of the field.
@@ -200,8 +208,12 @@ fn deck_density(p: vec3<f32>, np: vec3<f32>, detail: bool) -> Sample {
         let fray = mix(1.0, 0.3, smoothstep(0.4, 0.95, cover));
         d = sat(remap(d, mix(e, 1.0 - e, sat(h * 3.0)) * fray, 1.0));
     }
-    // Thin towards the edges: soft outlines rather than hard ones.
-    s.density = d * 1.2 * ce.y;
+    // Thin towards the edges: soft outlines rather than hard ones. Past the map an even haze as
+    // thick as the average (the slab that goes on from there): the noise repeats, and its peaks
+    // alone would show as rows of dots.
+    let mean = globals.deck_field.x;
+    let even = mix(mean / (FAR_FADE * SIGMA), 1.2, smoothstep(0.7, 1.0, mean));
+    s.density = mix(d * 1.2 * cover * cover * cover, even, own.y);
     s.height = h;
     s.core = cover * smoothstep(0.1, 0.6, h) * (1.0 - smoothstep(0.7, 1.0, h));
     return s;
@@ -593,7 +605,7 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
         let f1 = min(deck_span.y, t_scene);
         if (f1 > f0) {
             let cover = globals.deck_field.x;
-            let alpha = 1.0 - exp(-(f1 - f0) * cover / 1500.0);
+            let alpha = 1.0 - exp(-(f1 - f0) * cover / FAR_FADE);
             let from_above = cam.y > globals.deck.y;
             let sun_up = max(globals.sun.y, 0.0);
             // As the marched deck looks there: hazed alike, so the two meet without a seam.

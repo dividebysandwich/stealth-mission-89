@@ -16,11 +16,13 @@ struct GpuVolume {
     radius: f32,
     box_max: vec3<f32>,
     height: f32,
-    // Slot, camera inside, storm, which way round.
+    // Slot, camera inside, 1 for a storm cell with its anvil and its texture times 2, which way
+    // round.
     misc: vec4<u32>,
     // Fill, darken, world units per unit of the stored distance, noise offset.
     fill: vec4<f32>,
-    // The two clouds standing in its sun: centre (world) and strength, half axes.
+    // The two clouds standing in its sun: centre (world) and strength, half axes; with those how
+    // far the cloud's top leans over, x and z.
     shade: array<vec4<f32>, 4>,
 }
 
@@ -243,10 +245,14 @@ fn ray_box(ro: vec3<f32>, rd: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>) -> ve
     return vec2<f32>(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
-// Where a point of the box is in the atlas. The shape stands one of four ways round (library.rs
-// `turned`).
+// Where a point of the box is in the atlas. The shape leans over and stands one of four ways
+// round (library.rs `turned`).
 fn atlas_uvw(vol: GpuVolume, p: vec3<f32>) -> vec3<f32> {
-    let at = clamp((p - vol.box_min) / (vol.box_max - vol.box_min), vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
+    let lean = vec3<f32>(vol.shade[1].w, 0.0, vol.shade[3].w);
+    let size = vol.box_max - vol.box_min - abs(lean);
+    let foot = vol.box_min - min(lean, vec3<f32>(0.0));
+    let up = (p.y - foot.y) / size.y;
+    let at = clamp((p - foot - lean * up) / size, vec3<f32>(0.5 / SLOT), vec3<f32>(1.0 - 0.5 / SLOT));
     let q = select(at, at.zyx, (vol.misc.w & 1u) != 0u);
     let uvw = select(q, vec3<f32>(1.0 - q.x, q.y, 1.0 - q.z), (vol.misc.w & 2u) != 0u);
     let slot = f32(vol.misc.x);
@@ -274,16 +280,33 @@ fn erosion(vol: GpuVolume, p: vec3<f32>, level: f32, near: f32) -> f32 {
     return e;
 }
 
+// How the noise cuts into a cloud (library.rs `Form::texture`): billows, hardly at all (a lens),
+// or right through it (a shred).
+const TEXTURE_SMOOTH: u32 = 1u;
+const TEXTURE_RAGGED: u32 = 2u;
+
+fn cloud_texture(vol: GpuVolume) -> u32 {
+    return vol.misc.z >> 1u;
+}
+
+// For a storm cell, a lens, a shred, any other cloud.
+fn by_texture(vol: GpuVolume, storm: f32, smooth_one: f32, ragged: f32, other: f32) -> f32 {
+    let t = cloud_texture(vol);
+    let plain = select(other, storm, (vol.misc.z & 1u) != 0u);
+    return select(select(plain, ragged, t == TEXTURE_RAGGED), smooth_one, t == TEXTURE_SMOOTH);
+}
+
 fn noise_tile(vol: GpuVolume) -> f32 {
-    return select(1.0, 1.7, vol.misc.z != 0u) * sqrt(vol.radius * 900.0);
+    return by_texture(vol, 1.7, 2.6, 0.8, 1.0) * sqrt(vol.radius * 900.0);
 }
 
 // The density where the body is `body` and the noise takes `e`, `h` up the cloud.
 fn eroded(vol: GpuVolume, body: f32, e: f32, h: f32) -> f32 {
     // A cloud building up or thinning out: less body, more holes.
     let b = body - 0.8 * (1.0 - vol.fill.x);
-    // The base stays flat.
-    let cut = ERODE * select(1.0, 0.7, vol.misc.z != 0u) * e * mix(0.45, 1.0, smoothstep(0.02, 0.22, h));
+    // The base stays flat (but a shred's).
+    let flat_base = select(0.45, 1.0, cloud_texture(vol) == TEXTURE_RAGGED);
+    let cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.0) * e * mix(flat_base, 1.0, smoothstep(0.02, 0.22, h));
     let d = sat((b - cut) / (1.0 - cut));
     // Firm close behind the edge.
     return sqrt(sqrt(d) * d);
@@ -409,7 +432,7 @@ fn fragment(in: VsOut) -> FragOut {
     let sun = globals.sun.xyz;
     let cos_t = dot(rd, sun);
     let tile = noise_tile(vol);
-    let sigma = EXTINCTION / vol.radius;
+    let sigma = EXTINCTION * by_texture(vol, 1.0, 0.8, 0.4, 1.0) / vol.radius;
 #ifdef FINE
     let fine_step = 0.016 * vol.radius;
 #else

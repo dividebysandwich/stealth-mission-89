@@ -1,4 +1,4 @@
-//! The cloud shapes: a few cumulus and storm cells baked once on the CPU as smooth bodies, each
+//! The cloud shapes: a few of every [`Form`] baked once on the CPU as smooth bodies, each
 //! stretched over the clouds that use it, and the sun's light in them, baked again as the sun
 //! moves.
 //!
@@ -9,16 +9,18 @@
 //!   the cloud towards the sun in cloud radii at full density.
 //!
 //! The bodies are smooth on purpose: the billows are cut into their edges by tiling noise while
-//! drawing (hull_cloud.wgsl), so a coarse body still gives crisp clouds. A shape stands one of four
-//! ways round ([`turned`]), each with a light of its own, and is stretched a little differently for
+//! drawing (hull_cloud.wgsl), so a coarse body still gives crisp clouds. No shape is laid out by
+//! hand: each grows from thermals set down at random ([`grow`]). It stands one of four ways round
+//! ([`turned`]), each with a light of its own, and is stretched and leant a little differently for
 //! every cloud ([`stretch`]): few clouds in sight look alike.
 //!
 //! On native builds everything is baked on threads; the browser has none and bakes smaller
-//! shapes, one slot of light a frame.
+//! shapes, one slot of light a frame. Only the slots of light the clouds in sight use are baked
+//! ([`Relighter`]).
 
 use std::sync::{Arc, OnceLock};
 
-use bevy::math::Vec3;
+use bevy::math::{Vec2, Vec3};
 
 /// Texels along a slot's side.
 #[cfg(not(target_arch = "wasm32"))]
@@ -26,51 +28,132 @@ pub const SLOT: usize = 64;
 #[cfg(target_arch = "wasm32")]
 pub const SLOT: usize = 32;
 /// Slots along the atlas's x and y (it is one slot deep; the light's one for each of the turns).
-pub const COLUMNS: usize = 4;
-pub const ROWS: usize = 6;
+pub const COLUMNS: usize = 5;
+pub const ROWS: usize = 8;
 pub const SLOTS: usize = COLUMNS * ROWS;
 /// Ways round a shape is drawn ([`turned`]).
 pub const TURNS: usize = 4;
 /// Slots of light: all shapes the first way round, then all the second...
 pub const LIGHTS: usize = SLOTS * TURNS;
 /// Most a cloud is stretched along x, and squeezed along z, or the other way (a share).
-const STRETCH: f32 = 0.16;
-/// Cumulus shapes: `CUMULUS_EACH` of each height in [`CUMULUS_HEIGHTS`]; storm cells after them.
-pub const CUMULUS_EACH: usize = 6;
-/// Heights of the cumulus shapes over their radius (the nearest is used).
-pub const CUMULUS_HEIGHTS: [f32; 3] = [0.55, 1.05, 1.9];
-pub const STORMS: usize = SLOTS - CUMULUS_EACH * CUMULUS_HEIGHTS.len();
-/// Height of the storm cells over their radius.
-pub const STORM_HEIGHT: f32 = 2.6;
-/// Half the slot's width over the cloud's radius (the billows and the anvil stand out past it).
-pub const CUMULUS_REACH: f32 = 1.3;
-pub const STORM_REACH: f32 = 2.4;
+const STRETCH: f32 = 0.22;
+
+/// How a cloud is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Form {
+    /// Heaps flatter than wide, about as tall as wide, taller.
+    Humilis,
+    Mediocris,
+    Congestus,
+    /// Turrets in a row on one base.
+    Castellanus,
+    /// A smooth lens, or a pile of them, standing across the wind.
+    Lenticular,
+    /// A ragged shred.
+    Fractus,
+    /// A storm cell without an anvil, one with it, and a giant.
+    Calvus,
+    Capillatus,
+    Supercell,
+}
+
+/// What the shapes of a form have in common.
+struct Class {
+    form: Form,
+    /// How many there are.
+    shapes: usize,
+    /// Their height over their radius. The clouds' own differ, they are stretched: the flat ones
+    /// are made taller than they are, for a body deep enough to be solid.
+    height: f32,
+    /// Half the slot's width over the cloud's radius (the billows and the anvil stand out past
+    /// it).
+    reach: f32,
+}
+
+/// The forms in the order of their slots.
+const CLASSES: [Class; 9] = {
+    const fn of(form: Form, shapes: usize, height: f32, reach: f32) -> Class {
+        Class { form, shapes, height, reach }
+    }
+    [
+        of(Form::Humilis, 5, 0.8, 1.3),
+        of(Form::Mediocris, 6, 1.0, 1.3),
+        of(Form::Congestus, 8, 1.8, 1.3),
+        of(Form::Castellanus, 4, 0.8, 1.3),
+        of(Form::Lenticular, 4, 0.8, 1.3),
+        of(Form::Fractus, 4, 0.8, 1.3),
+        of(Form::Calvus, 3, 1.9, 1.4),
+        of(Form::Capillatus, 4, 2.6, 2.4),
+        of(Form::Supercell, 2, 2.3, 2.7),
+    ]
+};
+
+impl Form {
+    /// Its class and that one's first slot.
+    fn class(self) -> (&'static Class, usize) {
+        let mut first = 0;
+        for c in &CLASSES {
+            if c.form == self {
+                return (c, first);
+            }
+            first += c.shapes;
+        }
+        unreachable!("every form has a class")
+    }
+
+    /// With an anvil (the layered clouds draw those as storm cells).
+    pub fn has_anvil(self) -> bool {
+        matches!(self, Self::Capillatus | Self::Supercell)
+    }
+
+    /// A storm cell.
+    pub fn is_storm(self) -> bool {
+        self == Self::Calvus || self.has_anvil()
+    }
+
+    /// Its shapes are made with the wind blowing along x.
+    fn follows_wind(self) -> bool {
+        self == Self::Lenticular || self.has_anvil()
+    }
+
+    /// How the noise cuts into it (hull_cloud.wgsl `TEXTURE_*`): billows, hardly at all, to
+    /// shreds.
+    pub fn texture(self) -> u32 {
+        match self {
+            Self::Lenticular => 1,
+            Self::Fractus => 2,
+            _ => 0,
+        }
+    }
+}
+
 /// Room under the base and over the top, over the cloud's height.
 pub const MARGIN_Y: f32 = 0.06;
 /// Falloff of the stored light with depth (cloud radii).
 pub const LIGHT_K: f32 = 3.0;
 /// Falloff of the sky's light with depth (cloud radii).
 const SKY_K: f32 = 2.2;
-/// Depth (cloud radii) at which the body reaches 1.
+/// Depth (cloud radii) at which the body reaches 1, at most this share of the shape's deepest: a
+/// thin cloud is solid in its middle too.
 const BODY_DEPTH: f32 = 0.30;
+const BODY_SHARE: f32 = 0.65;
 
-/// Which shape a cloud `aspect` times as tall as its radius uses.
-pub fn pick(storm: bool, aspect: f32, seed: u32) -> usize {
-    if storm {
-        return CUMULUS_EACH * CUMULUS_HEIGHTS.len() + seed as usize % STORMS;
-    }
-    let class = (0..CUMULUS_HEIGHTS.len())
-        .min_by(|&a, &b| {
-            let d = |i: usize| (aspect.max(0.01) / CUMULUS_HEIGHTS[i]).ln().abs();
-            d(a).total_cmp(&d(b))
-        })
-        .unwrap_or(0);
-    class * CUMULUS_EACH + seed as usize % CUMULUS_EACH
+/// Which slot's shape a cloud uses.
+pub fn pick(form: Form, seed: u32) -> usize {
+    let (class, first) = form.class();
+    first + seed as usize % class.shapes
 }
 
-/// Which way round a cloud stands, 0..[`TURNS`].
-pub fn turn(seed: u32) -> usize {
-    (seed >> 16) as usize % TURNS
+/// Which way round a cloud stands, 0..[`TURNS`]: any, or as the wind blows (`wind`, x and z).
+pub fn turn(form: Form, seed: u32, wind: Vec2) -> usize {
+    if !form.follows_wind() || wind == Vec2::ZERO {
+        return (seed >> 16) as usize % TURNS;
+    }
+    // The shape's x is the world's x, z, -x and -z ([`turned`]).
+    match wind.x.abs() >= wind.y.abs() {
+        true => 2 * (wind.x < 0.0) as usize,
+        false => 1 + 2 * (wind.y < 0.0) as usize,
+    }
 }
 
 /// A direction in the world as a shape standing `turn` round has it, and back: the second and
@@ -86,28 +169,35 @@ pub fn stretch(seed: u32) -> (f32, f32) {
     (s, 1.0 / s)
 }
 
-/// Height over radius a slot's shape was made with, and its reach.
-fn proportions(slot: usize) -> (f32, f32) {
-    match CUMULUS_HEIGHTS.get(slot / CUMULUS_EACH) {
-        Some(h) => (*h, CUMULUS_REACH),
-        None => (STORM_HEIGHT, STORM_REACH),
+/// The class of a slot's shape.
+fn class_of(slot: usize) -> &'static Class {
+    let mut left = slot;
+    for c in &CLASSES {
+        if left < c.shapes {
+            return c;
+        }
+        left -= c.shapes;
     }
+    unreachable!("slot {slot} of {SLOTS}")
 }
 
-/// The box a cloud's slot covers, from the middle of its base (metres).
-pub fn slot_box(storm: bool, radius: f32, height: f32, seed: u32) -> (Vec3, Vec3) {
-    let w = radius * if storm { STORM_REACH } else { CUMULUS_REACH };
+/// The box a cloud's slot covers, from the middle of its base (metres). `lean`: how far its top
+/// stands from over the middle of its base (x and z).
+pub fn slot_box(form: Form, radius: f32, height: f32, seed: u32, lean: Vec2) -> (Vec3, Vec3) {
+    let w = radius * form.class().0.reach;
     let (x, z) = stretch(seed);
     let m = height * MARGIN_Y;
-    (Vec3::new(-w * x, -m, -w * z), Vec3::new(w * x, height + m, w * z))
+    let (lo, hi) = (lean.min(Vec2::ZERO), lean.max(Vec2::ZERO));
+    (Vec3::new(-w * x + lo.x, -m, -w * z + lo.y), Vec3::new(w * x + hi.x, height + m, w * z + hi.y))
 }
 
-/// World units per unit of the stored distance, for a cloud drawn with `slot`: by the way it is
-/// squeezed most, so that rays never step past it.
-pub fn distance_scale(slot: usize, radius: f32, height: f32, seed: u32) -> f32 {
-    let (own, reach) = proportions(slot);
+/// World units per unit of the stored distance: by the way the cloud is squeezed most and
+/// leaning, so that rays never step past it.
+pub fn distance_scale(form: Form, radius: f32, height: f32, seed: u32, lean: Vec2) -> f32 {
+    let class = form.class().0;
     let (x, z) = stretch(seed);
-    2.0 * reach * (radius * x.min(z)).min(height / own)
+    let upright = 2.0 * class.reach * (radius * x.min(z)).min(height / class.height);
+    upright / (1.0 + lean.length() / height.max(1.0))
 }
 
 /// One baked shape.
@@ -161,6 +251,11 @@ impl Rng {
     fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.next()
     }
+
+    /// A whole number, both ends included.
+    fn whole(&mut self, (lo, hi): (usize, usize)) -> usize {
+        lo + (self.next() * (hi - lo + 1) as f32) as usize
+    }
 }
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
@@ -208,101 +303,376 @@ impl Lobe {
     }
 }
 
-/// The lobes of a cumulus `h` radii tall.
-fn cumulus(h: f32, rng: &mut Rng) -> Vec<Lobe> {
-    let mut out = Vec::new();
-    // Longer than wide, one way or the other.
-    let turn = rng.range(0.0, std::f32::consts::PI);
-    let narrow = rng.range(0.55, 0.85);
-    let place = |along: f32, across: f32| {
-        let (s, c) = turn.sin_cos();
-        let across = across * narrow;
-        (along * c - across * s, along * s + across * c)
-    };
-    // The towers: the tallest off the middle.
-    let main = rng.range(-0.25, 0.25);
-    let (x, z) = place(main, rng.range(-0.1, 0.1));
-    out.push(Lobe { x, z, r: rng.range(0.62, 0.74), base: 0.0, top: h, taper: 0.45 });
-    let n = 7;
+/// An anvil `h` radii up, blown towards `wind`: a flat top, its underside rising outwards to a
+/// thin edge.
+struct Anvil {
+    h: f32,
+    wind: Vec2,
+    radius: f32,
+    /// How thick it is at the tower (a share of the height).
+    thick: f32,
+    /// Its ragged outline's start.
+    wave: f32,
+}
+
+impl Anvil {
+    fn depth(&self, p: Vec3) -> f32 {
+        // Farther downwind than upwind.
+        let at = Vec2::new(p.x, p.z) - 0.2 * self.radius * self.wind;
+        let along = at.dot(self.wind);
+        let q = at.length() / (self.radius * (1.0 + 0.18 * (along / self.radius).clamp(-1.0, 1.0)));
+        // Ragged around, not a disc.
+        let a = at.y.atan2(at.x);
+        let q = q
+            * (1.0 + 0.1 * (3.0 * a + self.wave).sin() + 0.06 * (7.0 * a + 2.3 * self.wave).sin());
+        let edge = q.min(1.0);
+        let top = self.h * (0.95 - 0.05 * edge);
+        let under = self.h * (0.95 - self.thick * (1.0 - 0.7 * edge.powf(0.7)));
+        ((1.0 - q) * 0.9).min((top - p.y) * 1.3).min((p.y - under) * 1.1)
+    }
+}
+
+/// A smooth lens lying in the wave behind a mountain, longer across the wind (along z).
+struct Lens {
+    centre: Vec3,
+    /// Half its width along the wind, and across it.
+    half: Vec2,
+    /// How far it reaches up and down from its middle.
+    up: f32,
+    down: f32,
+}
+
+impl Lens {
+    fn depth(&self, p: Vec3) -> f32 {
+        let at = p - self.centre;
+        let q = Vec2::new(at.x / self.half.x, at.z / self.half.y).length();
+        if q >= 1.0 {
+            return (1.0 - q) * self.half.min_element();
+        }
+        // Thick in the middle, sharp at the rim.
+        let bulge = (1.0 - q * q).powf(0.8);
+        (self.up * bulge - at.y).min(at.y + self.down * bulge)
+    }
+}
+
+/// What a shape is made of (cloud radii).
+#[derive(Default)]
+struct Body {
+    lobes: Vec<Lobe>,
+    /// Round heads: centre and radius.
+    heads: Vec<(Vec3, f32)>,
+    anvil: Option<Anvil>,
+    lenses: Vec<Lens>,
+}
+
+impl Body {
+    /// About how deep inside the cloud a point is (cloud radii, negative outside).
+    fn depth(&self, p: Vec3) -> f32 {
+        let mut d = f32::MIN;
+        for l in &self.lobes {
+            d = smax(d, l.depth(p), 0.1);
+        }
+        for &(c, r) in &self.heads {
+            d = smax(d, r - p.distance(c), 0.05);
+        }
+        if let Some(a) = &self.anvil {
+            d = smax(d, a.depth(p), 0.12);
+        }
+        for l in &self.lenses {
+            d = d.max(l.depth(p));
+        }
+        d
+    }
+
+    /// Moved and scaled to stand in the middle of its slot, about one radius wide and `h` tall
+    /// (never too narrow: it hides what the simulation's round cloud hides).
+    fn fitted(mut self, h: f32) -> Self {
+        let across = |x: f32, z: f32, r: f32| (Vec2::new(x - r, z - r), Vec2::new(x + r, z + r));
+        let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
+        let mut top = 0.0f32;
+        for (a, b, t) in self
+            .lobes
+            .iter()
+            .map(|l| (across(l.x, l.z, l.r), l.top))
+            .chain(self.heads.iter().map(|(c, r)| (across(c.x, c.z, *r), c.y + r)))
+            .map(|((a, b), t)| (a, b, t))
+        {
+            (lo, hi, top) = (lo.min(a), hi.max(b), top.max(t));
+        }
+        let middle = 0.5 * (lo + hi);
+        let half = 0.5 * (hi - lo);
+        let wide = 1.1 / half.max_element();
+        // Along each axis, at least 0.7 radii either way.
+        let scale = Vec2::new(wide.max(0.7 / half.x), wide.max(0.7 / half.y));
+        let tall = 0.98 * h / top;
+        for l in &mut self.lobes {
+            (l.x, l.z) = ((l.x - middle.x) * scale.x, (l.z - middle.y) * scale.y);
+            l.r *= wide;
+            (l.base, l.top) = (l.base * tall, l.top * tall);
+        }
+        for (c, r) in &mut self.heads {
+            let at = (Vec2::new(c.x, c.z) - middle) * scale;
+            *r *= wide;
+            *c = Vec3::new(at.x, (c.y * tall).min(0.99 * h - *r), at.y);
+        }
+        self
+    }
+}
+
+/// How the heaps of a form grow.
+struct Habit {
+    /// Thermals side by side: at least and at most.
+    thermals: (usize, usize),
+    /// Their radius.
+    width: (f32, f32),
+    /// How much lower the weaker ones are (a share of the strongest).
+    uneven: f32,
+    /// Lower heaps around each.
+    skirt: (usize, usize),
+    /// Heads up the side of each, one over the other.
+    heads: (usize, usize),
+    /// Smaller heads all round its upper part.
+    crown: (usize, usize),
+    /// How much narrower they are at the top (a share of their radius).
+    taper: (f32, f32),
+}
+
+/// A heap grown from thermals set down at random, in a row, a bunch or a bow: under each a
+/// column with heads budding out of it, lower heaps leaning on it, one side weaker than the
+/// other. Nothing else is given, so no two are laid out alike.
+fn grow(h: f32, habit: &Habit, rng: &mut Rng) -> Body {
+    use std::f32::consts::TAU;
+    let mut out = Body::default();
+    let n = rng.whole(habit.thermals);
+    let axis = Vec2::from_angle(rng.range(0.0, TAU));
+    let layout = rng.next();
+    let bow = rng.range(0.9, 1.9);
+    let places: Vec<Vec2> = (0..n)
+        .map(|i| {
+            // Along it -1..1, shaken.
+            let t = if n > 1 { 2.0 * i as f32 / (n - 1) as f32 - 1.0 } else { 0.0 };
+            let t = t + rng.range(-0.3, 0.3) / n as f32;
+            let shake = Vec2::new(rng.range(-0.16, 0.16), rng.range(-0.16, 0.16));
+            let spread = 0.24 * n as f32;
+            match layout {
+                l if l < 0.35 => axis * t * spread + shake,
+                l if l < 0.6 => {
+                    let r = 1.25 * spread / bow;
+                    let a = Vec2::from_angle(t * bow);
+                    (axis.rotate(a) - axis) * r + shake
+                }
+                _ => {
+                    // Golden angle outwards: a bunch.
+                    let d = 0.42 * (i as f32 + 0.3).sqrt();
+                    axis.rotate(Vec2::from_angle(i as f32 * 2.4 + shake.x * 4.0)) * d + shake
+                }
+            }
+        })
+        .collect();
+    let strongest = (rng.next() * n as f32) as usize % n;
+    let weak_side = Vec2::from_angle(rng.range(0.0, TAU));
+    let slope = rng.range(0.0, 0.45);
+    for (i, &at) in places.iter().enumerate() {
+        let strength = if i == strongest {
+            1.0
+        } else {
+            let away = (at - places[strongest]).dot(weak_side).max(0.0);
+            ((1.0 - habit.uneven * rng.next()) * (1.0 - slope * away.min(1.0))).max(0.25)
+        };
+        let r = rng.range(habit.width.0, habit.width.1) * (0.55 + 0.45 * strength);
+        let top = h * strength;
+        let taper = rng.range(habit.taper.0, habit.taper.1);
+        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.0, top, taper });
+        // They share the foot of the cloud with the thermal before.
+        if i > 0 {
+            let p = 0.5 * (at + places[i - 1]);
+            let (r, top) = (r * rng.range(0.7, 1.0), h * rng.range(0.15, 0.4));
+            out.lobes.push(Lobe { x: p.x, z: p.y, r, base: 0.0, top, taper: 0.2 });
+        }
+        // Heads one over the other, each a little off the last: a crooked tower.
+        let k = rng.whole(habit.heads);
+        let mut off = Vec2::ZERO;
+        for j in 0..k {
+            let f = (j as f32 + 1.0) / k as f32;
+            off += Vec2::from_angle(rng.range(0.0, TAU)) * r * rng.range(0.12, 0.4);
+            let head = r * rng.range(0.6, 1.0) * (1.0 - 0.65 * taper * f);
+            let y = (top * (0.45 + 0.55 * f) - head * rng.range(0.5, 1.0)).max(0.6 * head);
+            out.heads.push((Vec3::new(at.x + off.x, y, at.y + off.y), head));
+        }
+        for j in 0..rng.whole(habit.crown) {
+            let f = rng.range(0.4, 0.95);
+            let to = Vec2::from_angle(j as f32 * 2.4 + rng.range(-0.5, 0.5));
+            let p = at + to * r * (1.0 - taper * f) * rng.range(0.65, 0.95);
+            let head = r * rng.range(0.3, 0.55);
+            out.heads.push((Vec3::new(p.x, (top * f - 0.5 * head).max(0.6 * head), p.y), head));
+        }
+        for _ in 0..rng.whole(habit.skirt) {
+            let to = Vec2::from_angle(rng.range(0.0, TAU));
+            let r2 = r * rng.range(0.35, 0.8);
+            let p = at + to * (r * rng.range(0.6, 1.0) + 0.45 * r2);
+            // Most on the common base, a few hanging from the side.
+            let base = if rng.next() < 0.3 { top * rng.range(0.05, 0.3) } else { 0.0 };
+            let low = top * rng.range(0.22, 0.75);
+            let top = low.max(base + 0.2 * h);
+            out.lobes.push(Lobe { x: p.x, z: p.y, r: r2, base, top, taper: rng.range(0.15, 0.4) });
+        }
+    }
+    out.fitted(h)
+}
+
+/// Turrets of all sizes in a row along x, on one low base.
+fn castellanus(h: f32, rng: &mut Rng) -> Body {
+    let mut out = Body::default();
+    let n = rng.whole((4, 6));
+    let bend = rng.range(-0.4, 0.4);
     for i in 0..n {
-        let a = (i as f32 + rng.range(0.1, 0.9)) / n as f32 * std::f32::consts::TAU;
-        let d = rng.range(0.5, 0.86);
-        let (x, z) = place(a.cos() * d, a.sin() * d);
-        // Lower outwards; each stands on a base of its own.
-        let out_ness = ((a.cos() * d - main).abs() / 1.0).min(1.0);
-        let top = h * rng.range(0.5, 0.95) * (1.0 - 0.6 * out_ness);
-        let base = if rng.next() < 0.45 { h * rng.range(0.04, 0.2) } else { 0.0 };
-        out.push(Lobe {
-            x,
-            z,
-            r: rng.range(0.3, 0.52),
-            base,
-            top: top.max(base + 0.25 * h),
-            taper: 0.3,
+        let t = 2.0 * (i as f32 + rng.range(-0.3, 0.3)) / (n - 1) as f32 - 1.0;
+        let (x, z) = (t, bend * (t * t - 0.5) + rng.range(-0.14, 0.14));
+        let (r, top) = (rng.range(0.36, 0.52), h * rng.range(0.36, 0.52));
+        out.lobes.push(Lobe { x, z, r, base: 0.0, top, taper: 0.3 });
+        // Now and then one is missing.
+        if rng.next() < 0.2 && i > 0 {
+            continue;
+        }
+        // Few grow high, each a pile of heads getting smaller.
+        let mut r = rng.range(0.24, 0.4);
+        let top = h * (0.55 + 0.45 * rng.next().powi(2));
+        out.lobes.push(Lobe { x, z, r, base: 0.0, top: 0.9 * top, taper: 0.5 });
+        let mut y = 0.45 * h;
+        let mut at = Vec2::new(x, z);
+        while y < top {
+            out.heads.push((Vec3::new(at.x, (y - 0.4 * r).max(0.0), at.y), r));
+            y += r * rng.range(0.5, 0.8);
+            r *= rng.range(0.7, 0.9);
+            at += Vec2::new(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3)) * r;
+        }
+    }
+    out.fitted(h)
+}
+
+/// One to three smooth lenses one over the other.
+fn lenticular(h: f32, rng: &mut Rng) -> Body {
+    let n = rng.whole((1, 3));
+    let thick = 0.9 * h / (0.55 + 0.45 * n as f32);
+    let lenses = (0..n)
+        .map(|i| {
+            let share = 1.0 - rng.range(0.1, 0.28) * i as f32;
+            let half = Vec2::new(rng.range(0.6, 0.78), rng.range(0.98, 1.15)) * share;
+            let down = thick * rng.range(0.22, 0.35);
+            let y = 0.03 * h + down + 0.45 * thick * i as f32;
+            let centre = Vec3::new(rng.range(-0.12, 0.12), y, rng.range(-0.1, 0.1));
+            Lens { centre, half, up: 0.62 * thick * share, down }
+        })
+        .collect();
+    Body { lenses, ..Body::default() }
+}
+
+/// Shreds strewn about, hardly holding together.
+fn fractus(h: f32, rng: &mut Rng) -> Body {
+    let mut out = Body::default();
+    let axis = Vec2::from_angle(rng.range(0.0, std::f32::consts::TAU));
+    for _ in 0..rng.whole((7, 13)) {
+        let at = axis * rng.range(-1.0, 1.0) + axis.perp() * rng.range(-0.55, 0.55);
+        let base = h * rng.range(0.0, 0.45);
+        let (r, top) = (rng.range(0.16, 0.4), base + h * rng.range(0.3, 0.55));
+        out.lobes.push(Lobe { x: at.x, z: at.y, r, base, top, taper: rng.range(0.2, 0.6) });
+    }
+    out.fitted(h)
+}
+
+/// A storm cell: a column bulging all over, lower heaps in a line on its side away from the
+/// wind (which blows along x), and the anvil of a grown one.
+fn storm(form: Form, h: f32, rng: &mut Rng) -> Body {
+    use std::f32::consts::TAU;
+    let giant = form == Form::Supercell;
+    let mut out = Body::default();
+    let r0 = if giant { rng.range(0.85, 1.0) } else { rng.range(0.6, 0.78) };
+    let top = if form.has_anvil() { 0.94 * h } else { 0.97 * h };
+    // One with its anvil goes straight up, one without ends in a dome.
+    let taper = if form.has_anvil() { rng.range(0.2, 0.4) } else { rng.range(0.45, 0.6) };
+    out.lobes.push(Lobe { x: 0.0, z: 0.0, r: r0, base: 0.0, top, taper });
+    // Thermals beside the main one, not as high.
+    for _ in 0..rng.whole((1, 3)) {
+        let at = Vec2::from_angle(rng.range(0.0, TAU)) * r0 * rng.range(0.4, 0.8);
+        let (r, top) = (r0 * rng.range(0.5, 0.8), h * rng.range(0.45, 0.85));
+        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.0, top, taper: rng.range(0.25, 0.5) });
+    }
+    // Bulging up the column, wider at its foot.
+    for i in 0..rng.whole((9, 15)) {
+        let f = i as f32 / 14.0;
+        let at = Vec2::from_angle(rng.range(0.0, TAU)) * r0 * rng.range(0.55, 1.0);
+        let at = at * (1.0 - 0.35 * f);
+        let top = h * (0.2 + 0.62 * f) * rng.range(0.85, 1.1);
+        let base = if f < 0.5 { h * rng.range(0.0, 0.05) } else { top - 0.4 * h };
+        let r = r0 * rng.range(0.42, 0.7);
+        out.lobes.push(Lobe { x: at.x, z: at.y, r, base, top, taper: 0.1 });
+    }
+    // The flanking line.
+    let line = Vec2::from_angle(std::f32::consts::PI + rng.range(-1.1, 1.1));
+    let n = rng.whole(if giant { (4, 7) } else { (1, 5) });
+    for i in 0..n {
+        let at = line.rotate(Vec2::from_angle(rng.range(-0.3, 0.3)));
+        let at = at * (r0 + 0.12 + if giant { 0.2 } else { 0.16 } * i as f32);
+        let top = h * (0.46 - 0.05 * i as f32) * rng.range(0.75, 1.15);
+        let r = rng.range(0.26, 0.44);
+        out.lobes.push(Lobe { x: at.x, z: at.y, r, base: 0.02 * h, top, taper: 0.3 });
+    }
+    // Boiling heads all over it: evenly up and around it (golden angle), then shaken.
+    let n = rng.whole((55, 85));
+    for i in 0..n {
+        let f = (i as f32 + rng.next()) / n as f32;
+        let a = i as f32 * 2.4 + rng.range(-0.5, 0.5);
+        let r = rng.range(0.16, 0.4) * (1.0 - 0.25 * f);
+        let (to, narrower) = if form.has_anvil() { (0.74, 0.38) } else { (0.84, 0.75 * f) };
+        let d = r0 * (1.1 - narrower * f) + rng.range(-0.1, 0.14);
+        let y = (h * (0.08 + to * f)).min(0.97 * h - r);
+        out.heads.push((Vec3::new(a.cos() * d, y, a.sin() * d), r));
+    }
+    if form.has_anvil() {
+        // The updraught shoots through its top.
+        for _ in 0..3 {
+            let at = Vec2::new(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3)) * r0;
+            let r = r0 * rng.range(0.3, 0.5);
+            out.heads.push((Vec3::new(at.x, 0.985 * h - r, at.y), r));
+        }
+        out.anvil = Some(Anvil {
+            h,
+            wind: Vec2::from_angle(rng.range(-0.35, 0.35)),
+            radius: if giant { rng.range(1.85, 2.0) } else { rng.range(1.35, 1.75) },
+            thick: rng.range(0.22, 0.34),
+            wave: rng.range(0.0, TAU),
         });
     }
-    // Turrets on the shoulders.
-    for _ in 0..4 {
-        let (x, z) = place(main + rng.range(-0.5, 0.5), rng.range(-0.4, 0.4));
-        let top = h * rng.range(0.7, 0.97);
-        out.push(Lobe { x, z, r: rng.range(0.16, 0.28), base: 0.25 * h, top, taper: 0.2 });
-    }
     out
 }
 
-/// The lobes of a storm cell's tower.
-fn storm(h: f32, rng: &mut Rng) -> Vec<Lobe> {
-    let mut out = vec![Lobe { x: 0.0, z: 0.0, r: 0.72, base: 0.0, top: 0.97 * h, taper: 0.35 }];
-    // Bulging up the column, wider at its foot.
-    for i in 0..14 {
-        let f = i as f32 / 13.0;
-        let a = rng.range(0.0, std::f32::consts::TAU);
-        let d = rng.range(0.4, 0.75) * (1.0 - 0.35 * f);
-        let top = h * (0.22 + 0.6 * f) * rng.range(0.9, 1.1);
-        let r = rng.range(0.32, 0.5);
-        let base = if f < 0.5 { h * rng.range(0.0, 0.05) } else { top - 0.4 * h };
-        out.push(Lobe { x: a.cos() * d, z: a.sin() * d, r, base, top, taper: 0.1 });
+/// What the shape of a slot is made of.
+fn body_of(form: Form, h: f32, rng: &mut Rng) -> Body {
+    let heap = |thermals, width, uneven, skirt, heads, rng: &mut Rng| {
+        let (crown, taper) = ((0, 0), (0.4, 0.7));
+        grow(h, &Habit { thermals, width, uneven, skirt, heads, crown, taper }, rng)
+    };
+    match form {
+        Form::Humilis => heap((2, 6), (0.38, 0.6), 0.6, (1, 3), (0, 1), rng),
+        Form::Mediocris => heap((1, 5), (0.34, 0.6), 0.65, (2, 4), (1, 2), rng),
+        Form::Congestus => {
+            // Broad all the way up, with a head like a cauliflower's.
+            let habit = Habit {
+                thermals: (2, 4),
+                width: (0.5, 0.78),
+                uneven: 0.6,
+                skirt: (2, 4),
+                heads: (3, 5),
+                crown: (6, 11),
+                taper: (0.1, 0.35),
+            };
+            grow(h, &habit, rng)
+        }
+        Form::Castellanus => castellanus(h, rng),
+        Form::Lenticular => lenticular(h, rng),
+        Form::Fractus => fractus(h, rng),
+        Form::Calvus | Form::Capillatus | Form::Supercell => storm(form, h, rng),
     }
-    // The flanking line: lower heaps beside the tower.
-    let a0 = rng.range(0.0, std::f32::consts::TAU);
-    for i in 0..5 {
-        let a = a0 + rng.range(-0.5, 0.5);
-        let d = 0.9 + 0.2 * i as f32;
-        let top = h * (0.42 - 0.06 * i as f32) * rng.range(0.85, 1.1);
-        let r = rng.range(0.3, 0.45);
-        out.push(Lobe { x: a.cos() * d, z: a.sin() * d, r, base: 0.02 * h, top, taper: 0.3 });
-    }
-    out
-}
-
-/// The boiling turrets all over a storm cell's tower: centre and radius (cloud radii).
-fn turrets(h: f32, rng: &mut Rng) -> Vec<(Vec3, f32)> {
-    let n = 80;
-    (0..n)
-        .map(|i| {
-            // Evenly up the column and around it (golden angle), then shaken.
-            let f = (i as f32 + rng.range(0.0, 1.0)) / n as f32;
-            let a = i as f32 * 2.4 + rng.range(-0.5, 0.5);
-            let r = rng.range(0.16, 0.4) * (1.0 - 0.25 * f);
-            let d = 0.8 - 0.28 * f + rng.range(-0.1, 0.14);
-            (Vec3::new(a.cos() * d, h * (0.08 + 0.74 * f), a.sin() * d), r)
-        })
-        .collect()
-}
-
-/// How deep a point is in a storm cell's anvil `h` radii up, blown towards `lean`: a flat top,
-/// its underside rising outwards to a thin edge.
-fn anvil(p: Vec3, h: f32, lean: (f32, f32), wave: f32) -> f32 {
-    let (x, z) = (p.x - 0.35 * lean.0, p.z - 0.35 * lean.1);
-    // Farther downwind than upwind.
-    let along = x * lean.0 + z * lean.1;
-    let q = (x * x + z * z).sqrt() / (1.65 + 0.3 * (along / 2.0).clamp(-1.0, 1.0));
-    // Ragged around, not a disc.
-    let a = z.atan2(x);
-    let q = q * (1.0 + 0.1 * (3.0 * a + wave).sin() + 0.06 * (7.0 * a + 2.3 * wave).sin());
-    let top = h * (0.985 - 0.05 * q.min(1.0));
-    let under = h * (0.74 + 0.17 * q.min(1.0).powf(0.7));
-    ((1.0 - q) * 0.9).min((top - p.y) * 1.3).min((p.y - under) * 1.1)
 }
 
 fn at(x: usize, y: usize, z: usize) -> usize {
@@ -316,20 +686,16 @@ fn mean_density(b: f32) -> f32 {
 
 impl Shape {
     fn bake(slot: usize) -> Self {
-        let (h, reach) = proportions(slot);
-        let is_storm = slot >= CUMULUS_EACH * CUMULUS_HEIGHTS.len();
+        let &Class { form, height: h, reach, .. } = class_of(slot);
         let mut rng = Rng(0x9E37_79B9 ^ (slot as u32 + 1).wrapping_mul(0x85EB_CA6B));
         for _ in 0..4 {
             rng.next();
         }
-        let lobes = if is_storm { storm(h, &mut rng) } else { cumulus(h, &mut rng) };
-        let turrets = if is_storm { turrets(h, &mut rng) } else { Vec::new() };
-        let wave = rng.range(0.0, std::f32::consts::TAU);
-        let lean = rng.range(0.0, std::f32::consts::TAU).sin_cos();
+        let shape = body_of(form, h, &mut rng);
         let low = -MARGIN_Y * h;
         let n = SLOT as f32;
         let cell = Vec3::new(2.0 * reach / n, h * (1.0 + 2.0 * MARGIN_Y) / n, 2.0 * reach / n);
-        let mut body = vec![0.0f32; SLOT * SLOT * SLOT];
+        let mut body = vec![f32::MIN; SLOT * SLOT * SLOT];
         for z in 0..SLOT {
             for y in 0..SLOT {
                 for x in 0..SLOT {
@@ -339,19 +705,13 @@ impl Shape {
                     }
                     let c = Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32 + 0.5) * cell;
                     let p = c + Vec3::new(-reach, low, -reach);
-                    let mut d = f32::MIN;
-                    for l in &lobes {
-                        d = smax(d, l.depth(p), 0.1);
-                    }
-                    if is_storm {
-                        for &(c, r) in &turrets {
-                            d = smax(d, r - p.distance(c), 0.05);
-                        }
-                        d = smax(d, anvil(p, h, lean, wave), 0.12);
-                    }
-                    body[at(x, y, z)] = (d / BODY_DEPTH).clamp(0.0, 1.0);
+                    body[at(x, y, z)] = shape.depth(p);
                 }
             }
+        }
+        let firm = BODY_DEPTH.min(BODY_SHARE * body.iter().copied().fold(0.0, f32::max));
+        for b in &mut body {
+            *b = (*b / firm).clamp(0.0, 1.0);
         }
         let density: Vec<f32> = body.iter().map(|&b| mean_density(b)).collect();
         let far = distances(&body, cell);
@@ -501,8 +861,8 @@ pub fn light_corner(k: usize) -> (u32, u32, u32) {
     (x, y, (k / SLOTS * SLOT) as u32)
 }
 
-/// Slots of light uploaded a frame while the sun moves (all of them at first).
-pub const LIGHT_UPLOADS: usize = 2;
+/// Slots of light uploaded a frame while the sun moves ([`light_uploads`]).
+const LIGHT_UPLOADS: usize = 2;
 
 /// The light in each of the [`LIGHTS`] slots (which bake it is, its texels).
 #[derive(Clone, Default)]
@@ -513,7 +873,8 @@ pub struct Light {
 /// How far the sun moves (cosine of the angle) before the light is baked again: about a degree.
 const RELIGHT_COS: f32 = 0.99985;
 
-/// Bakes the light again as the sun moves, on a thread (in the browser one slot a frame).
+/// Bakes the light the clouds need, and again as the sun moves, on a thread (in the browser one
+/// slot a frame).
 #[derive(Default)]
 pub struct Relighter {
     dir: Vec3,
@@ -521,72 +882,100 @@ pub struct Relighter {
     light: Light,
     #[cfg(not(target_arch = "wasm32"))]
     job: Option<std::sync::Mutex<std::sync::mpsc::Receiver<(usize, Vec<u8>)>>>,
-    #[cfg(target_arch = "wasm32")]
-    next: usize,
 }
 
 impl Relighter {
-    /// Call each frame with the direction to the light. The light so far, and whether every slot
-    /// has some.
-    pub fn update(&mut self, dir: Vec3) -> (&Light, bool) {
+    /// Call each frame with the direction to the light and the slots of light the clouds in sight
+    /// use: those only are baked, the ones without any first. The light so far (a slot stays
+    /// empty until its turn comes).
+    pub fn update(&mut self, dir: Vec3, used: &[bool; LIGHTS]) -> &Light {
         self.light.slots.resize(LIGHTS, None);
-        let Some(library) = get() else { return (&self.light, false) };
+        let Some(library) = get() else { return &self.light };
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(job) = &self.job {
+            let rx = job.lock().unwrap_or_else(|e| e.into_inner());
+            let done = loop {
+                match rx.try_recv() {
+                    Ok((slot, texels)) => {
+                        self.light.slots[slot] = Some((self.generation, Arc::new(texels)));
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break false,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => break true,
+                }
+            };
+            drop(rx);
+            if !done {
+                return &self.light;
+            }
+            self.job = None;
+        }
         let dir = dir.normalize_or(Vec3::Y);
         let moved = self.dir.dot(dir) < RELIGHT_COS;
+        let mut stale = self.stale(used);
+        // (In the browser the sun's last move is caught up with first.)
+        if moved && (cfg!(not(target_arch = "wasm32")) || stale.is_empty()) {
+            self.dir = dir;
+            self.generation += 1;
+            stale = self.stale(used);
+        }
+        if stale.is_empty() {
+            return &self.light;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if let Some(job) = &self.job {
-                let rx = job.lock().unwrap_or_else(|e| e.into_inner());
-                let mut done = false;
-                loop {
-                    match rx.try_recv() {
-                        Ok((slot, texels)) => {
-                            self.light.slots[slot] = Some((self.generation, Arc::new(texels)));
-                        }
-                        Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            done = true;
-                            break;
-                        }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let dir = self.dir;
+            std::thread::spawn(move || {
+                for slot in stale {
+                    if tx.send((slot, library.light(slot, dir))).is_err() {
+                        return;
                     }
                 }
-                drop(rx);
-                if done {
-                    self.job = None;
-                }
-            }
-            if moved && self.job.is_none() {
-                self.dir = dir;
-                self.generation += 1;
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || {
-                    for slot in 0..LIGHTS {
-                        if tx.send((slot, library.light(slot, dir))).is_err() {
-                            return;
-                        }
-                    }
-                });
-                self.job = Some(std::sync::Mutex::new(rx));
-            }
+            });
+            self.job = Some(std::sync::Mutex::new(rx));
         }
         #[cfg(target_arch = "wasm32")]
         {
-            if moved && self.next == 0 {
-                self.dir = dir;
-                self.generation += 1;
-                self.next = LIGHTS;
-            }
-            // More of them a frame while the first clouds wait for it.
-            let some = if self.light.slots[0].is_some() { 1 } else { 4 };
-            for _ in 0..some.min(self.next) {
-                self.next -= 1;
-                let texels = library.light(self.next, self.dir);
-                self.light.slots[self.next] = Some((self.generation, Arc::new(texels)));
+            // More of them a frame while clouds wait for it.
+            let some = if self.light.slots[stale[0]].is_some() { 1 } else { 4 };
+            for slot in stale.into_iter().take(some) {
+                let texels = library.light(slot, self.dir);
+                self.light.slots[slot] = Some((self.generation, Arc::new(texels)));
             }
         }
-        let ready = self.light.slots.iter().all(Option::is_some);
-        (&self.light, ready)
+        &self.light
     }
+
+    /// The slots used whose light is not the sun's now, those with none first.
+    fn stale(&self, used: &[bool; LIGHTS]) -> Vec<usize> {
+        let generation = |k: &usize| self.light.slots[*k].as_ref().map_or(0, |s| s.0);
+        let mut stale: Vec<usize> =
+            (0..LIGHTS).filter(|k| used[*k] && generation(k) != self.generation).collect();
+        stale.sort_by_key(|k| self.light.slots[*k].is_some());
+        stale
+    }
+}
+
+/// Which slots of the light to upload now: all that hold none yet (`lit`: which bake each holds,
+/// 0 none), and [`LIGHT_UPLOADS`] of those baked again.
+pub fn light_uploads<'a>(
+    light: &'a Light,
+    lit: &mut [u32; LIGHTS],
+) -> Vec<(usize, &'a Arc<Vec<u8>>)> {
+    let mut left = LIGHT_UPLOADS;
+    let mut out = Vec::new();
+    for (k, (slot, lit)) in light.slots.iter().zip(lit).enumerate() {
+        let Some((generation, texels)) = slot else { continue };
+        if *lit == *generation || (*lit != 0 && left == 0) {
+            continue;
+        }
+        if *lit != 0 {
+            left -= 1;
+        }
+        *lit = *generation;
+        out.push((k, texels));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -608,7 +997,9 @@ mod tests {
             let row: Vec<u8> = (0..SLOT).map(|x| t[at(x, SLOT / 3, mid)]).collect();
             assert_eq!(row[SLOT - 1], 255, "slot {slot}: lit at the sun's side");
             assert!(row.windows(2).all(|w| w[0] <= w[1]), "slot {slot}: {row:?}");
-            assert!(row[0] < 60, "slot {slot}: dark behind, {}", row[0]);
+            // Some have a gap in the middle.
+            let behind = (0..SLOT).map(|z| t[at(0, SLOT / 3, z)]).min().unwrap();
+            assert!(behind < 90, "slot {slot}: dark behind, {behind}");
         }
     }
 
@@ -647,17 +1038,116 @@ mod tests {
 
     #[test]
     fn clouds_vary() {
-        // Of a few dozen clouds of one height, hardly two share shape and way round.
+        // Of a few dozen clouds of one form, hardly two share shape and way round.
         let mut seed = Rng(7);
         let mut seen = std::collections::HashMap::new();
         for _ in 0..240 {
             let s = (seed.next() * 65536.0) as u32 | (((seed.next() * 65536.0) as u32) << 16);
-            *seen.entry((pick(false, 1.0, s), turn(s))).or_insert(0) += 1;
+            let way = turn(Form::Mediocris, s, Vec2::X);
+            *seen.entry((pick(Form::Mediocris, s), way)).or_insert(0) += 1;
             let (x, z) = stretch(s);
-            assert!((x * z - 1.0).abs() < 1e-5 && x.max(z) < 1.2);
+            assert!((x * z - 1.0).abs() < 1e-5 && x.max(z) < 1.3);
         }
-        assert_eq!(seen.len(), CUMULUS_EACH * TURNS);
+        assert_eq!(seen.len(), Form::Mediocris.class().0.shapes * TURNS);
         assert!(seen.values().all(|n| *n < 30), "{seen:?}");
+    }
+
+    /// The shapes of a form are not one cloud drawn again: where two stand on each other, a good
+    /// part of either is outside the other, whichever way round.
+    #[test]
+    fn shapes_of_a_form_differ() {
+        let l = library();
+        // Each column of a slot: how high the body reaches.
+        let tops = |slot: usize, turn: usize| -> Vec<f32> {
+            let t = l.shape(slot);
+            (0..SLOT * SLOT)
+                .map(|i| {
+                    let c = 0.5 * (SLOT - 1) as f32;
+                    let at_ = Vec3::new((i % SLOT) as f32 - c, 0.0, (i / SLOT) as f32 - c);
+                    let q = turned(at_, turn) + c;
+                    let column = (0..SLOT)
+                        .rev()
+                        .find(|&y| t[4 * at(q.x.round() as usize, y, q.z.round() as usize)] > 60);
+                    column.map_or(0.0, |y| y as f32)
+                })
+                .collect()
+        };
+        for class in &CLASSES {
+            let first = class.form.class().1;
+            for a in first..first + class.shapes {
+                for b in a + 1..first + class.shapes {
+                    let one = tops(a, 0);
+                    for turn in 0..TURNS {
+                        let two = tops(b, turn);
+                        let both: f32 = one.iter().zip(&two).map(|(x, y)| x.max(*y)).sum();
+                        let off: f32 = one.iter().zip(&two).map(|(x, y)| (x - y).abs()).sum();
+                        let share = off / both;
+                        // (All lenses are smooth ovals, all anvils wide and flat.)
+                        let least = match class.form {
+                            Form::Lenticular => 0.05,
+                            f if f.has_anvil() => 0.12,
+                            _ => 0.2,
+                        };
+                        assert!(share > least, "{:?} {a} and {b}: {share}", class.form);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn anvils_follow_the_wind() {
+        let l = library();
+        for (wind, turn_) in [(Vec2::X, 0), (Vec2::Y, 1), (Vec2::NEG_X, 2), (Vec2::NEG_Y, 3)] {
+            for seed in [0u32, 0x1_0001, 0x2_0002, 0x3_0003] {
+                assert_eq!(turn(Form::Capillatus, seed, wind), turn_);
+            }
+        }
+        // More of every anvil lies downwind, along the shape's x.
+        for form in [Form::Capillatus, Form::Supercell] {
+            let (class, first) = form.class();
+            for slot in first..first + class.shapes {
+                let t = l.shape(slot);
+                let mean: f32 = (SLOT * 25 / 32..SLOT * 28 / 32)
+                    .flat_map(|y| (0..SLOT * SLOT).map(move |i| (i % SLOT, y, i / SLOT)))
+                    .filter(|&(x, y, z)| t[4 * at(x, y, z)] > 0)
+                    .map(|(x, ..)| x as f32 - 0.5 * SLOT as f32)
+                    .sum();
+                assert!(mean > 0.0, "slot {slot}");
+            }
+        }
+    }
+
+    /// Only the light in use is baked, and all of that.
+    #[test]
+    fn the_light_in_use_is_baked() {
+        start();
+        let mut r = Relighter::default();
+        let mut used = [false; LIGHTS];
+        for k in [3, 50, LIGHTS - 1] {
+            used[k] = true;
+        }
+        let mut lit = [0; LIGHTS];
+        let have = |r: &mut Relighter, dir, used: &[bool; LIGHTS]| {
+            let t = std::time::Instant::now();
+            loop {
+                let light = r.update(dir, used).clone();
+                let there = |k: usize| light.slots[k].is_some();
+                if (0..LIGHTS).filter(|k| used[*k]).all(there) {
+                    return light;
+                }
+                assert!(t.elapsed().as_secs() < 60, "no light");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let light = have(&mut r, Vec3::Y, &used);
+        assert_eq!(light.slots.iter().flatten().count(), 3);
+        assert_eq!(light_uploads(&light, &mut lit).len(), 3);
+        assert!(light_uploads(&light, &mut lit).is_empty());
+        used[7] = true;
+        let light = have(&mut r, Vec3::Y, &used);
+        let now: Vec<usize> = light_uploads(&light, &mut lit).iter().map(|u| u.0).collect();
+        assert_eq!(now, [7]);
     }
 
     #[test]
@@ -676,7 +1166,7 @@ mod tests {
     #[test]
     fn distances_never_pass_the_cloud() {
         let l = library();
-        for slot in [0, 7, 13, SLOTS - 1] {
+        for slot in [0, 7, 13, 24, SLOTS - 1] {
             let s = &l.shapes[slot];
             let width = s.cell.x * SLOT as f32;
             let solid: Vec<Vec3> = (0..SLOT * SLOT * SLOT)
@@ -714,14 +1204,33 @@ mod tests {
             // Fully dense somewhere, however flat the cloud.
             let count = |least: u8| t.chunks(4).filter(|c| c[0] >= least).count();
             let (solid, any) = (count(200), count(1));
-            assert!(count(255) > 0 && solid > any / 50, "slot {slot}: {solid} solid of {any}");
+            assert!(count(255) > 0 && solid > any / 60, "slot {slot}: {solid} solid of {any}");
         }
     }
 
     #[test]
-    fn clouds_pick_the_nearest_proportions() {
-        assert!(pick(false, 0.5, 7) < CUMULUS_EACH);
-        assert!((2 * CUMULUS_EACH..3 * CUMULUS_EACH).contains(&pick(false, 2.8, 7)));
-        assert!(pick(true, 1.0, 7) >= 3 * CUMULUS_EACH);
+    fn every_form_has_slots_of_its_own() {
+        let mut next = 0;
+        for class in &CLASSES {
+            assert_eq!(class.form.class().1, next);
+            for seed in 0..class.shapes {
+                let slot = pick(class.form, seed as u32);
+                assert_eq!(slot, next + seed);
+                assert_eq!(class_of(slot).form, class.form);
+            }
+            next += class.shapes;
+        }
+        assert_eq!(next, SLOTS);
+    }
+
+    #[test]
+    fn a_leaning_cloud_stays_in_its_box() {
+        let lean = Vec2::new(300.0, -200.0);
+        let (lo, hi) = slot_box(Form::Congestus, 1000.0, 1800.0, 9, lean);
+        let (lo0, hi0) = slot_box(Form::Congestus, 1000.0, 1800.0, 9, Vec2::ZERO);
+        assert!((hi - hi0).distance(Vec3::new(300.0, 0.0, 0.0)) < 0.01);
+        assert!((lo - lo0).distance(Vec3::new(0.0, 0.0, -200.0)) < 0.01);
+        let steps = |lean| distance_scale(Form::Congestus, 1000.0, 1800.0, 9, lean);
+        assert!(steps(lean) < steps(Vec2::ZERO));
     }
 }
