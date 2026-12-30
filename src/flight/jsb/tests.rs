@@ -546,6 +546,53 @@ fn flies_on_from_old_saves() {
     }
 }
 
+/// Flown by hand, off the runway with the stick back: it leaves in trim and goes on up at a
+/// climb's angle with the stick let go, the gear still out; a push brings it down.
+#[test]
+fn leaves_the_runway_in_trim() {
+    for (name, k) in kinds() {
+        if !airframe(k.fdm).unwrap().by_hand || k.aero.vtol.is_some() {
+            continue;
+        }
+        for push in [0.0, -0.4] {
+            let mut f = Flight::new(k.clone(), Aircraft::new_on_runway(k.fuel));
+            f.a.flaps = true;
+            f.c.throttle = Some(1.0);
+            while f.a.on_ground && f.t < 60.0 {
+                f.c.pitch = if f.a.velocity > f.a.stall_speed { 0.8 } else { 0.0 };
+                f.step(1.0 / 120.0);
+            }
+            assert!(!f.a.on_ground, "{name} stays on the ground");
+            f.run(0.5);
+            f.c.pitch = 0.0;
+            let trim = f.a.stick_trim.y;
+            let (mut steepest, mut level) = (0.0f32, None);
+            let from = f.t;
+            // (It may skip once on its wheels yet.)
+            while f.t - from < 30.0 && !(f.a.on_ground && f.t - from > 2.0) {
+                // (The push after a second, until it no longer climbs.)
+                let (_, pitch, _) = f.a.euler();
+                if f.t - from > 1.0 && level.is_none() {
+                    f.c.pitch = push;
+                    if push < 0.0 && f.a.climb_rate < 0.0 {
+                        level = Some(f.t - from);
+                        break;
+                    }
+                }
+                steepest = steepest.max(pitch);
+                f.step(1.0 / 120.0);
+            }
+            println!("{name}: trim {trim:.2}, stick {push}: steepest {steepest:.2} {}", f.report());
+            assert!(steepest < 0.45, "{name} pitches up to {steepest}");
+            if push < 0.0 {
+                assert!(level.is_some_and(|t| t < 8.0), "{name} climbs on against the push");
+            } else {
+                assert!(!f.a.on_ground && f.a.climb_rate > 0.0, "{name} sinks back");
+            }
+        }
+    }
+}
+
 /// The stick held back after a take-off with the flaps, as one does: slow, it still climbs away
 /// (the A-6 had more drag than thrust there, and sank back to the ground past the runway).
 #[test]

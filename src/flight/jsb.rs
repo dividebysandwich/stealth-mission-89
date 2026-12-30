@@ -187,6 +187,9 @@ const YAW_DAMPING: f64 = 2.0;
 const TRIM_TIME: f64 = 1.0;
 const TRIM_SPEED: f64 = 0.12;
 const TRIM_PATH: f32 = 0.35;
+/// With the stick held the auto trim leaves this much of a difference alone (g, and as much
+/// again for each g the stick asks for).
+const TRIM_SLACK: f64 = 0.25;
 /// Banks less than this (rad) the auto trim takes out.
 const LEVELLED: f32 = 0.06;
 /// What the reaction jets turn the aircraft by at full stick with their valves open (rad/s^2:
@@ -258,8 +261,6 @@ struct Hand {
     qbar: f32,
     alpha: f32,
     per_alpha: f32,
-    /// How the air turns the aircraft now (rad/s^2).
-    twist: DVec3,
 }
 
 /// The game's directions (Bevy: east, up, south) and the model's (north, east, down).
@@ -390,19 +391,42 @@ impl State {
         let omega = (-self.stiffness).max(1.0).sqrt();
         let damper = ((2.0 * DAMPED * omega - natural) / -elevator).clamp(0.0, MOST_DAMPING);
         let turning = (h.load - h.level) as f64 * G / v;
-        if !self.by_hand {
-            // Taken over from the wheels or the autopilot: trimmed as the aircraft flies now.
+        let taken_over = !self.by_hand;
+        if taken_over {
+            // Taken over from the wheels or the autopilot: trimmed as the aircraft flies now. By
+            // all that turns it, the engines' push too (below the centre of gravity they raise
+            // the nose), but for what slows the rotation it leaves the runway with: trimmed
+            // against that, the nose went on up by itself.
             self.by_hand = true;
-            let still = self.surfaces.x - h.twist.y / elevator;
+            let steady = self.motion.pqr_dot.y - self.damping.1 * (rates.y - turning);
+            let still = self.surfaces.x - steady / elevator;
             self.trim.x = still + per_g * (h.hold - h.load) as f64;
             self.trim.y = if rates.x.abs() < 0.05 { self.surfaces.y } else { 0.0 };
             self.trim.z = 0.0;
-        } else if h.auto_trim && h.pitch_free {
-            let want = (h.hold - h.load) as f64 * per_g / TRIM_TIME.max(2.0 / omega);
-            self.trim.x += want.clamp(-TRIM_SPEED, TRIM_SPEED) * dt;
         }
         let pull = h.stick.y as f64;
         let load = pull * if pull >= 0.0 { h.pull } else { h.push } as f64;
+        if h.auto_trim && !taken_over {
+            let mut error = (h.hold - h.load) as f64;
+            if !h.pitch_free {
+                // The stick held: the trim gives way where the aircraft does more than the stick
+                // asks for (a lag is not that), and never adds to a pull, which may be into the
+                // stall. (Left alone meanwhile, the trim of a slow aircraft was worth several g
+                // once it was fast, more than the whole push of the stick: the nose could not
+                // be brought down.)
+                let over = error + load;
+                let slack = TRIM_SLACK * (1.0 + load.abs());
+                error = if over < 0.0 {
+                    (over + slack).min(0.0)
+                } else if pull < 0.0 {
+                    (over - slack).max(0.0)
+                } else {
+                    0.0
+                };
+            }
+            let want = error * per_g / TRIM_TIME.max(2.0 / omega);
+            self.trim.x += want.clamp(-TRIM_SPEED, TRIM_SPEED) * dt;
+        }
         let to_pitch = self.trim.x + per_g * load + damper * (rates.y - turning);
 
         // --- roll: the aileron that turns it at the rate the stick asks for.
@@ -736,7 +760,7 @@ pub(super) fn step(
         }
         let want = control_laws(a, controls, k, ae, &d, sticks, dt);
         if f.by_hand && !want.automatic && d.jet <= 0.0 {
-            let hand = hand(a, controls, ae, &d, sticks, inertia.inverse(), f, &others);
+            let hand = hand(a, controls, ae, &d, sticks);
             a.fdm.fly_by_hand(f, &hand, h);
             // The loop takes over from the motion as it is.
             let r = a.fdm.motion.rates;
@@ -853,17 +877,7 @@ fn follow(a: &mut Aircraft, f: &Airframe, want: &RateCommand, d: &AirData, dt: f
 }
 
 /// The pilot's hand on an aircraft without a flight computer, and what there is to fly.
-#[allow(clippy::too_many_arguments)]
-fn hand(
-    a: &Aircraft,
-    controls: &FlightControls,
-    ae: &Aero,
-    d: &AirData,
-    sticks: Vec3,
-    inverse_inertia: DMat3,
-    f: &Airframe,
-    others: &[(P, f64)],
-) -> Hand {
+fn hand(a: &Aircraft, controls: &FlightControls, ae: &Aero, d: &AirData, sticks: Vec3) -> Hand {
     let (_, _, roll) = a.euler();
     let gamma = d.vhat.y.clamp(-1.0, 1.0).asin();
     let load = d.load.unwrap_or(1.0);
@@ -892,10 +906,11 @@ fn hand(
     let (roll_fault, pitch_fault) = a.damage.control_bias(a.time);
     let rate = ae.roll_rate * (d.qbar / modern::ROLL_Q_FULL).clamp(0.25, 1.0);
     let (roll_free, _) = stick_released(controls);
-    let surfaces = positions(a.fdm.surfaces, others);
     Hand {
         stick: sticks + Vec3::new(roll_fault, pitch_fault, 0.0),
-        pitch_free: sticks.y.abs() < modern::STICK_FREE,
+        // (The pilot's own: the turbulence that shakes it with the gear out is not his hand,
+        // and it kept the auto trim off while the aircraft sank back to the runway.)
+        pitch_free: controls.pitch.powi(2) < modern::STICK_FREE,
         roll_free,
         auto_trim: a.auto_trim,
         pull,
@@ -910,7 +925,6 @@ fn hand(
         qbar: d.qbar,
         alpha: d.alpha,
         per_alpha,
-        twist: inverse_inertia * f.model.moment_with(&a.fdm.motion, &surfaces),
     }
 }
 
