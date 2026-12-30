@@ -417,7 +417,8 @@ pub(super) fn update(
         .map_or(stealth_sim::LaserDesignation::Off, |c| c.sim.ground_designation());
     tgp.sensor_target = tgp.irads_target(designation, los);
     if lock && soi {
-        let target = los.and_then(|p| combat.as_deref().and_then(|c| unit_near(c, p, &ground)));
+        let target =
+            los.and_then(|p| combat.as_deref().and_then(|c| unit_near(c, origin, p, &ground)));
         if let Some(pick) = irads_lock(tgp, los, target) {
             hud.mode = HudMode::Gnd;
             match pick {

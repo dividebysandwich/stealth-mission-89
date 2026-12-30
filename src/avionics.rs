@@ -4440,7 +4440,7 @@ pub(crate) fn update_pod(
     if (cz || lock_now)
         && tgp.track.is_none()
         && let Some(p) = at
-        && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, p, &ground))
+        && let Some(snap) = combat.as_deref().and_then(|c| unit_near(c, origin, p, &ground))
     {
         snapped = true;
         match snap {
@@ -4536,8 +4536,56 @@ pub(crate) fn vehicle_at(c: &crate::combat::Combat, k: usize, ground: &Terrain) 
     Some(ground.on(crate::sim_render::map_point(x, y, 0.0)))
 }
 
-/// The unit nearest the pod's ground point `p` within `POD_SNAP`, friend or foe.
-pub(crate) fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -> Option<Snap> {
+/// How high a strategic facility's buildings stand (m): the power plant's stacks, the others'
+/// halls and towers.
+fn facility_height(kind: stealth_sim::aaa::GroundKind) -> f64 {
+    if kind == stealth_sim::aaa::GroundKind::PowerPlant { 95.0 } else { 40.0 }
+}
+
+/// How far (m, across the ground) the line of sight from `origin` down to its ground point `p`
+/// passes from `at` while it is no more than `height` above the ground point: a cross laid on a
+/// tall building has its ground point well behind it.
+fn sight_passes(origin: DVec3, p: DVec3, at: DVec3, height: f64) -> f64 {
+    let up = origin.y - p.y;
+    let from = if up > height { p + (origin - p) * (height / up) } else { origin };
+    let (a, b, q) = (DVec2::new(from.x, from.z), DVec2::new(p.x, p.z), DVec2::new(at.x, at.z));
+    let ab = b - a;
+    let t = if ab.length_squared() > 0.0 {
+        ((q - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    (a + ab * t).distance(q)
+}
+
+/// The strategic facility whose grounds and buildings the pod (at `origin`) looks at, its ground
+/// point `p`: its centre is open ground between buildings far wider than `POD_SNAP`.
+fn facility_near(
+    c: &crate::combat::Combat,
+    origin: DVec3,
+    p: DVec3,
+    ground: &Terrain,
+) -> Option<Snap> {
+    (0..c.sim.units().len())
+        .filter_map(|k| {
+            let kind = c.sim.units()[k].kind;
+            let reach = kind.grounds_m().filter(|_| kind.structure())?;
+            let at = vehicle_at(c, k, ground)?;
+            let d = sight_passes(origin, p, at, facility_height(kind));
+            (d <= reach).then_some((Snap::Gun(k, at), d))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(r, _)| r)
+}
+
+/// The unit nearest the pod's ground point `p` within `POD_SNAP`, friend or foe; none there, the
+/// strategic facility the pod (at `origin`) looks at.
+pub(crate) fn unit_near(
+    c: &crate::combat::Combat,
+    origin: DVec3,
+    p: DVec3,
+    ground: &Terrain,
+) -> Option<Snap> {
     use stealth_sim::oflags;
     let centre = |x: i32, y: i32| {
         let (e, n) = crate::combat::map_wu(x, y);
@@ -4569,6 +4617,7 @@ pub(crate) fn unit_near(c: &crate::combat::Combat, p: DVec3, ground: &Terrain) -
         .filter(|&(_, d)| d <= POD_SNAP)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(r, _)| r)
+        .or_else(|| facility_near(c, origin, p, ground))
 }
 
 /// The pod's line of sight seen from the AC-130's body as (azimuth right of the nose,
@@ -5926,6 +5975,30 @@ mod tests {
     fn area_point(tgp: &TgpState) -> DVec3 {
         let TgpMode::Area(p) = tgp.mode else { panic!("{:?}", tgp.mode) };
         p
+    }
+
+    #[test]
+    fn sight_on_a_tall_building_passes_its_facility() {
+        // From 3000 m, 10 km out, the cross on a stack's top 50 m north of the centre: the
+        // ground point lies some 300 m behind, the sight passes the centre no farther than the stack.
+        let origin = DVec3::new(0.0, 3000.0, 10_000.0);
+        let top = DVec3::new(0.0, 95.0, -50.0);
+        let p = origin + (top - origin) * (3000.0 / (3000.0 - 95.0));
+        assert!(p.z < -300.0, "{p}");
+        assert!((sight_passes(origin, p, DVec3::ZERO, 95.0) - 50.0).abs() < 1.0);
+        // No higher than the building: a point as far behind low halls is not on them.
+        assert!(sight_passes(origin, p, DVec3::ZERO, 40.0) > 100.0);
+        // Off to the side it is the distance across (from the stack).
+        let side = DVec3::new(200.0, 0.0, 0.0);
+        assert!((sight_passes(origin, p, side, 95.0) - 206.0).abs() < 1.0);
+        // Looking straight down.
+        let d = sight_passes(
+            DVec3::new(60.0, 3000.0, 0.0),
+            DVec3::new(60.0, 0.0, 0.0),
+            DVec3::ZERO,
+            95.0,
+        );
+        assert!((d - 60.0).abs() < 1e-6);
     }
 
     #[test]
