@@ -5,9 +5,9 @@
 //! scene's that read shader globals of their own (the theater's day palette, a high sun).
 
 use bevy::camera::RenderTarget;
-use bevy::camera::primitives::Aabb;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use bevy::render::storage::ShaderBuffer;
 use bevy_egui::egui;
@@ -34,7 +34,7 @@ const FOV: f32 = 30.0;
 const TURN: f32 = 0.5;
 const PITCH: f32 = 0.3;
 /// The share of the picture the turning model fills at most (in width or height).
-const FILL: f32 = 1.0;
+const FILL: f32 = 0.95;
 /// Turns sampled for the framing, and the height of its slices (metres).
 const SAMPLES: usize = 24;
 const SLICE: f32 = 0.25;
@@ -166,7 +166,7 @@ fn update(
     time: Res<Time<Real>>,
     children: Query<&Children>,
     meshes: Query<Option<&RenderLayers>, With<Mesh3d>>,
-    bounds: Query<(&Aabb, &GlobalTransform, &InheritedVisibility)>,
+    shown: Query<(&Mesh3d, &GlobalTransform, &InheritedVisibility)>,
     mut roots: Query<(&mut Transform, &GlobalTransform), With<PreviewModel>>,
     mut cams: Query<&mut Transform, (With<Camera>, Without<PreviewModel>)>,
     (mut buffers, mut materials, mut rotor_materials, lit, rotors): (
@@ -301,18 +301,22 @@ fn update(
     }
     preview.yaw = (preview.yaw + TURN * time.delta_secs()) % std::f32::consts::TAU;
     tf.rotation = Quat::from_rotation_y(preview.yaw);
-    // Framed by its shown meshes' boxes, in the root's own frame (the same however it turns).
+    // Framed by its shown meshes' vertices (their boxes' corners would reach well past them,
+    // and off centre), in the root's own frame (the same however it turns).
     let to_root = global.affine().inverse();
     for e in children.iter_descendants(root) {
-        let Ok((aabb, mesh, vis)) = bounds.get(e) else { continue };
+        let Ok((mesh, transform, vis)) = shown.get(e) else { continue };
         if !vis.get() {
             continue;
         }
-        let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
-        for i in 0..8 {
-            let corner =
-                Vec3::new([-1.0, 1.0][i & 1], [-1.0, 1.0][i >> 1 & 1], [-1.0, 1.0][i >> 2]);
-            let p = to_root.transform_point3(mesh.transform_point(c + h * corner));
+        let Some(Ok(VertexAttributeValues::Float32x3(points))) =
+            assets.mesh_data.get(&mesh.0).map(|m| m.try_attribute(Mesh::ATTRIBUTE_POSITION))
+        else {
+            continue;
+        };
+        let to_root = to_root * transform.affine();
+        for &p in points {
+            let p = to_root.transform_point3(p.into());
             let r = preview.profile.entry((p.y / SLICE).floor() as i32).or_default();
             *r = r.max(p.xz().length());
         }
