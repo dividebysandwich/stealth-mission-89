@@ -22,8 +22,9 @@ use crate::rotor_blur::RotorMaterial;
 pub(crate) type Twins<M> = std::collections::HashMap<AssetId<M>, Handle<M>>;
 use crate::settings::{AppState, Settings};
 
-/// Picture size (pixels).
-const W: u32 = 520;
+/// Picture size (pixels): the shape of its box in the full VEHICLE column (`menu::VEHICLE_SPAN`),
+/// 322 x 121 points.
+const W: u32 = 692;
 const H: u32 = 260;
 /// Where the model turns: far below the menu's scene, out of its camera's sight.
 const AT: Vec3 = Vec3::new(0.0, -30_000.0, 0.0);
