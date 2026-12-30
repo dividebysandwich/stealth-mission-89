@@ -188,8 +188,12 @@ fn resize(
     let Ok((entity, mut window, on)) = window.single_mut() else { return };
     size.now = window.resolution.physical_size().into();
     size.follow(window.mode, time.delta_secs());
-    // (Known from the second frame on.)
-    let Some(monitor) = on.and_then(|on| monitors.get(on.0).ok()) else { return };
+    // (Known from the second frame on. Bevy looks for it only when the window changes, and
+    // Wayland tells it after the first frame: asked again until it is known.)
+    let Some(monitor) = on.and_then(|on| monitors.get(on.0).ok()) else {
+        window.set_changed();
+        return;
+    };
     size.monitor = monitor.physical_size().into();
     // (Only for the list: X11 has to ask its server each time.)
     if options.open {
