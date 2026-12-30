@@ -435,7 +435,11 @@ impl State {
         if h.auto_trim && h.roll_free {
             // (Near level it is levelled: the propellers' torque leaves it leaning.)
             let lean = if h.bank.abs() < LEVELLED { h.bank as f64 * 0.3 } else { 0.0 };
-            let by = -(rates.x + lean) * (roll_damping + more) / aileron;
+            // Against the rate the roll is settling at, not the one it still has: a roll that is
+            // dying out by itself after the stick was let go would be trimmed against all the
+            // way, and the aircraft rolled back by as much as it had coasted.
+            let settling = rates.x + self.motion.pqr_dot.x / (roll_damping + more);
+            let by = -(settling + lean) * (roll_damping + more) / aileron;
             self.trim.y += by.clamp(-TRIM_SPEED, TRIM_SPEED) * dt;
         }
         let rate = (h.stick.x * h.roll_rate) as f64;

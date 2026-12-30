@@ -618,3 +618,32 @@ fn climbs_away_with_the_stick_held() {
         assert!(!f.a.on_ground && f.a.altitude > 300.0, "{name} does not climb away");
     }
 }
+
+/// The stick let go after a roll, the roll ends there: it doesn't roll back (the roll trim once
+/// took the dying roll for a lean, and gave back all the aircraft had coasted).
+#[test]
+fn a_roll_ends_where_it_is_let_go() {
+    for (name, k) in kinds() {
+        for kts in [250.0, 450.0] {
+            for hold in [0.5, 1.2] {
+                let mut f = Flight::new(k.clone(), airborne(8000.0, kts, 80.0));
+                f.run(1.0);
+                f.c.roll = 1.0;
+                f.run(hold);
+                f.c.roll = 0.0;
+                let (mut turned, mut most) = (0.0f64, 0.0f64);
+                for _ in 0..480 {
+                    f.step(1.0 / 120.0);
+                    turned += f.a.fdm.motion.rates.x / 120.0;
+                    most = most.max(turned);
+                }
+                let back = (most - turned).to_degrees();
+                println!(
+                    "{name} at {kts} kt, {hold} s: on by {:.1}, back {back:.1}",
+                    most.to_degrees()
+                );
+                assert!(back < 5.0, "{name} at {kts} kt, {hold} s: rolls back {back:.1} deg");
+            }
+        }
+    }
+}
