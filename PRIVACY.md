@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Stealth Mission 89**, published by Playspoon. Last updated: 29 December 2026.
+**Stealth Mission 89**, published by Playspoon. Last updated: 30 December 2026.
 
 This policy covers the game on all systems, including the browser version at stealth-mission.com,
 and the public server list at sm-master.playspoon.com. Older versions of the game may lack some of
@@ -10,8 +10,10 @@ the features described here.
 
 - The game has no accounts, advertising, analytics or telemetry, and sends no crash reports.
 - Single player works offline. Your settings, saves, recordings and logs stay on your device.
-- Data leaves your device when you use multiplayer, download an optional voice or speech model,
-  or turn on Tacview streaming to another computer.
+- When it starts, the downloaded game asks stealth-mission.com whether there is a newer version.
+  You can turn this off.
+- Other data leaves your device only when you use multiplayer, download an optional voice or
+  speech model, or turn on Tacview streaming to another computer.
 - If you host a game on the public server list, your IP address and the names of your players
   are public while it is listed.
 
@@ -26,6 +28,18 @@ Cloud, may copy them. Logs reach us only if you send them to us, for example in 
 They can contain file paths with your system user name, so check them before you post them.
 
 ## Data sent over the internet
+
+### The check for a new version
+
+When the downloaded game shows its main menu for the first time after it starts, it requests a
+small file from stealth-mission.com that says which version is the latest. The request carries
+your IP address (like any web request) and the version of your game. There is no additional
+identifier in that request. If the file names a newer version, the main menu says so. The game
+does not download or install anything by itself.
+
+The check is on by default. You can turn it off in the options (*Check for new versions* under
+OPTIONS > GAME) or with `--no-update-check` on the command line. The browser version does not make
+this request, because the page it is loaded from is always the latest version.
 
 ### The public server list
 
@@ -116,6 +130,8 @@ device to check the programs that connect. The game does not save it or send it 
 ## Your choices
 
 - Play single player, which needs no connection.
+- Turn off *Check for new versions* in the options, so the game does not contact
+  stealth-mission.com when it starts.
 - Switch off the public server list when you host (`--no-master` on a dedicated server). Players
   can still join by address.
 - Choose a player name that does not identify you.

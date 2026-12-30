@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Id-daqs tal-kokpit (u tad-dinja) fil-headset
         100%: daqs naturali
+options-section-updates = Aġġornamenti
+options-update-check = Iċċekkja għal verżjonijiet ġodda
+    .facts =
+        Kull darba li tibda tistaqsi lil stealth-mission.com jekk hemmx verżjoni aktar ġdida
+        Il-menu ewlieni jurihielek. Ma jitniżżel xejn
 options-section-gif = Reġistrazzjoni GIF
 options-gif-size = DAQS
 options-gif-rate = FRAMES

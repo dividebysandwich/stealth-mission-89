@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Розмір кабіни (і світу) в шоломі
         100%: натуральна величина
+options-section-updates = Оновлення
+options-update-check = Перевіряти нові версії
+    .facts =
+        Під час кожного запуску запитує stealth-mission.com, чи є новіша версія
+        Головне меню її показує. Нічого не завантажується
 options-section-gif = Запис GIF
 options-gif-size = РОЗМІР
 options-gif-rate = КАДРИ

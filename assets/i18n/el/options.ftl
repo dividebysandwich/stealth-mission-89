@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Μέγεθος του πιλοτηρίου (και του κόσμου) στο headset
         100%: φυσικό μέγεθος
+options-section-updates = Ενημερώσεις
+options-update-check = Έλεγχος για νέες εκδόσεις
+    .facts =
+        Ρωτά το stealth-mission.com σε κάθε εκκίνηση αν υπάρχει νεότερη έκδοση
+        Το κύριο μενού τη δείχνει. Δεν γίνεται καμία λήψη
 options-section-gif = Εγγραφή GIF
 options-gif-size = ΜΕΓΕΘΟΣ
 options-gif-rate = ΚΑΡΕ

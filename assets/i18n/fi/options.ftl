@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Ohjaamon (ja maailman) koko lasien sisällä
         100 %: luonnollinen koko
+options-section-updates = Päivitykset
+options-update-check = Tarkista uudet versiot
+    .facts =
+        Kysyy jokaisella käynnistyksellä sivustolta stealth-mission.com, onko uudempaa versiota
+        Päävalikko näyttää sen. Mitään ei ladata
 options-section-gif = GIF-tallennus
 options-gif-size = KOKO
 options-gif-rate = KUVAT

@@ -536,6 +536,8 @@ menu-quit = VÄLJU
 menu-quit-confirm = LÕPETADA MÄNG?
     .text = Tagasi töölauale.
 menu-version = VERSIOON { $version }
+menu-new-version = UUS VERSIOON { $version } ON SAADAVAL
+    .facts = Avab allalaadimislehe
 
 ## Üksikmissiooni ekraan
 

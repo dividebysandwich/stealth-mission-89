@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Cockpitens (och världens) storlek i headsetet
         100 %: naturlig storlek
+options-section-updates = Uppdateringar
+options-update-check = Sök efter nya versioner
+    .facts =
+        Frågar stealth-mission.com vid varje start om det finns en nyare version
+        Huvudmenyn visar den. Inget laddas ned
 options-section-gif = GIF-inspelning
 options-gif-size = STORLEK
 options-gif-rate = BILDER

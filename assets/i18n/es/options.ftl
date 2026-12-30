@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Tamaño de la cabina (y del mundo) en el visor
         100 %: tamaño real
+options-section-updates = Actualizaciones
+options-update-check = Buscar nuevas versiones
+    .facts =
+        Pregunta a stealth-mission.com en cada inicio si hay una versión más reciente
+        El menú principal la muestra. No se descarga nada
 options-section-gif = Grabación GIF
 options-gif-size = TAMAÑO
 options-gif-rate = FPS

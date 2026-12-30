@@ -536,6 +536,8 @@ menu-quit = IŠEITI
 menu-quit-confirm = IŠEITI IŠ ŽAIDIMO?
     .text = Grįžti į darbalaukį.
 menu-version = VERSIJA { $version }
+menu-new-version = YRA NAUJA VERSIJA { $version }
+    .facts = Atidaro atsisiuntimo puslapį
 
 ## Pavienės misijos ekranas
 

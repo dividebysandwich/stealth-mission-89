@@ -536,6 +536,8 @@ menu-quit = LOPETA
 menu-quit-confirm = LOPETETAANKO PELI?
     .text = Takaisin työpöydälle.
 menu-version = VERSIO { $version }
+menu-new-version = UUSI VERSIO { $version } SAATAVILLA
+    .facts = Avaa lataussivun
 
 ## Yksittäisen tehtävän näyttö
 

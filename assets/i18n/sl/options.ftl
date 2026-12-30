@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Velikost kabine (in sveta) v očalih
         100 %: naravna velikost
+options-section-updates = Posodobitve
+options-update-check = Preveri nove različice
+    .facts =
+        Ob vsakem zagonu vpraša stealth-mission.com, ali obstaja novejša različica
+        Glavni meni jo prikaže. Nič se ne prenese
 options-section-gif = Snemanje GIF
 options-gif-size = VELIKOST
 options-gif-rate = SLIKE

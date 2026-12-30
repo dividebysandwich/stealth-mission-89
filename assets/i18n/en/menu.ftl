@@ -547,6 +547,8 @@ menu-quit = QUIT
 menu-quit-confirm = QUIT THE GAME?
     .text = Back to the desktop.
 menu-version = VERSION { $version }
+menu-new-version = NEW VERSION { $version } AVAILABLE
+    .facts = Opens the download page
 
 ## Single mission screen
 

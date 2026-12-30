@@ -536,6 +536,8 @@ menu-quit = QUITTER
 menu-quit-confirm = QUITTER LE JEU ?
     .text = Retour au bureau.
 menu-version = VERSION { $version }
+menu-new-version = NOUVELLE VERSION { $version } DISPONIBLE
+    .facts = Ouvre la page de téléchargement
 
 ## Écran de mission simple
 

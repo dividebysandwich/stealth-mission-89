@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Rozmiar kokpitu (i świata) w goglach
         100%: naturalna wielkość
+options-section-updates = Aktualizacje
+options-update-check = Sprawdzaj nowe wersje
+    .facts =
+        Przy każdym uruchomieniu pyta stealth-mission.com, czy jest nowsza wersja
+        Menu główne ją pokazuje. Nic nie jest pobierane
 options-section-gif = Nagrywanie GIF
 options-gif-size = ROZMIAR
 options-gif-rate = KLATKI

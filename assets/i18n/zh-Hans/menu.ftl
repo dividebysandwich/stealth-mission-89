@@ -536,6 +536,8 @@ menu-quit = 退出
 menu-quit-confirm = 退出游戏?
     .text = 返回桌面。
 menu-version = 版本 { $version }
+menu-new-version = 新版本 { $version } 可用
+    .facts = 打开下载页面
 
 ## 单次任务界面
 

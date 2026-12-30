@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Dimensiunea cockpitului (și a lumii) în cască
         100%: mărime naturală
+options-section-updates = Actualizări
+options-update-check = Caută versiuni noi
+    .facts =
+        Întreabă stealth-mission.com la fiecare pornire dacă există o versiune mai nouă
+        Meniul principal o afișează. Nu se descarcă nimic
 options-section-gif = Înregistrare GIF
 options-gif-size = MĂRIME
 options-gif-rate = CADRE

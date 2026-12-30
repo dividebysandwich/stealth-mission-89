@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Kabīnes (un pasaules) izmērs austiņās
         100%: dabiskais izmērs
+options-section-updates = Atjauninājumi
+options-update-check = Pārbaudīt jaunas versijas
+    .facts =
+        Katrā palaišanas reizē jautā stealth-mission.com, vai ir jaunāka versija
+        Galvenā izvēlne to parāda. Nekas netiek lejupielādēts
 options-section-gif = GIF ierakstīšana
 options-gif-size = IZMĒRS
 options-gif-rate = KADRI

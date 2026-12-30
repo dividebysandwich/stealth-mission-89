@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Ukuran kokpit (dan dunia) di headset
         100%: ukuran asli
+options-section-updates = Pembaruan
+options-update-check = Periksa versi baru
+    .facts =
+        Menanyakan stealth-mission.com setiap kali dimulai apakah ada versi yang lebih baru
+        Menu utama menampilkannya. Tidak ada yang diunduh
 options-section-gif = Rekaman GIF
 options-gif-size = UKURAN
 options-gif-rate = BINGKAI

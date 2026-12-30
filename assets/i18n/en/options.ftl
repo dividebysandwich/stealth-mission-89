@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Size of the cockpit (and the world) in the headset
         100%: life size
+options-section-updates = Updates
+options-update-check = Check for new versions
+    .facts =
+        Asks stealth-mission.com at every start whether there is a newer version
+        The main menu shows it. Nothing is downloaded
 options-section-gif = GIF recording
 options-gif-size = SIZE
 options-gif-rate = RATE

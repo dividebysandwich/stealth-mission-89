@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         ヘッドセット内のコックピット（と世界）のサイズ
         100%：実物大
+options-section-updates = アップデート
+options-update-check = 新しいバージョンを確認
+    .facts =
+        起動のたびに stealth-mission.com に新しいバージョンがあるか問い合わせます
+        メインメニューに表示します。何もダウンロードしません
 options-section-gif = GIF録画
 options-gif-size = サイズ
 options-gif-rate = フレーム

@@ -211,6 +211,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.seat_height = d.seat_height;
             s.vr_cockpit_scale = d.vr_cockpit_scale;
             s.auto_record = d.auto_record;
+            s.update_check = d.update_check;
             s.tacview_real_time = d.tacview_real_time;
             s.gif_scale = d.gif_scale;
             s.gif_fps = d.gif_fps;
@@ -323,8 +324,27 @@ fn game_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
         vr_size_options(ui, settings);
         crate::menu::recording_options(ui, settings);
         gif_options(ui, settings);
+        update_option(ui, settings);
     });
     flow.finish(ui);
+}
+
+/// Whether the main menu asks the game's site for a newer version (`update_check`).
+fn update_option(ui: &mut egui::Ui, settings: &mut SettingsMut) {
+    // The browser build is the site's own version.
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
+    section(ui, t!("options-section-updates"));
+    let s = settings.bypass_change_detection();
+    if facts(
+        ui.checkbox(&mut s.update_check, t!("options-update-check")),
+        t_lines!("options-update-check.facts"),
+    )
+    .changed()
+    {
+        settings.set_changed();
+    }
 }
 
 fn style_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {

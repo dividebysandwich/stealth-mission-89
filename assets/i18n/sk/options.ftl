@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Veľkosť kokpitu (a sveta) v headsete
         100 %: v životnej veľkosti
+options-section-updates = Aktualizácie
+options-update-check = Kontrolovať nové verzie
+    .facts =
+        Pri každom spustení sa opýta stealth-mission.com, či existuje novšia verzia
+        Hlavná ponuka ju zobrazí. Nič sa nesťahuje
 options-section-gif = Nahrávanie GIF
 options-gif-size = VEĽKOSŤ
 options-gif-rate = SNÍMKY

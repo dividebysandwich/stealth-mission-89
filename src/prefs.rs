@@ -70,6 +70,8 @@ pub struct Prefs {
     pub realistic_ai_flight: bool,
     /// Every flight is recorded.
     pub auto_record: bool,
+    /// The main menu asks the game's site for a newer version.
+    pub update_check: bool,
     /// How many AI wingmen come along on single, career and campaign missions.
     pub wingmen: u8,
     /// The old switch (one wingman), read from older files.
@@ -207,6 +209,7 @@ impl Default for Prefs {
             realistic_terrain: true,
             realistic_ai_flight: true,
             auto_record: true,
+            update_check: true,
             wingmen: 0,
             wingman: false,
             apron_start: false,
@@ -372,6 +375,7 @@ impl Prefs {
             realistic_terrain: s.realistic_terrain,
             realistic_ai_flight: s.realistic_ai_flight,
             auto_record: s.auto_record,
+            update_check: s.update_check,
             wingmen: s.wingmen,
             wingman: false,
             apron_start: s.apron_start,
@@ -492,6 +496,7 @@ impl Prefs {
         s.realistic_damage |= self.realistic_damage;
         // (`--tacview` records whatever they say.)
         s.auto_record &= self.auto_record || std::env::args().any(|a| a == "--tacview");
+        s.update_check &= self.update_check;
         s.wingmen = s.wingmen.max(self.wingmen).max(self.wingman as u8);
         s.apron_start |= self.apron_start;
         s.cold_start |= self.cold_start;
@@ -635,6 +640,7 @@ impl Prefs {
         self.atc_vary_station = s.atc_vary_station;
         self.vr_cockpit_scale = s.vr_cockpit_scale;
         self.auto_record = s.auto_record;
+        self.update_check = s.update_check;
         self.wingmen = s.wingmen;
         self.wingman = false;
         self.apron_start = s.apron_start;

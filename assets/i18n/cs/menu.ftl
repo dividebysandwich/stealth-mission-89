@@ -536,6 +536,8 @@ menu-quit = KONEC
 menu-quit-confirm = UKONČIT HRU?
     .text = Zpět na plochu.
 menu-version = VERZE { $version }
+menu-new-version = K DISPOZICI JE NOVÁ VERZE { $version }
+    .facts = Otevře stránku ke stažení
 
 ## Obrazovka jednotlivé mise
 

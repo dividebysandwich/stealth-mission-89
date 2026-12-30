@@ -199,6 +199,8 @@ mod trails;
 mod tts;
 mod typhoon;
 mod unit_icons;
+#[cfg(not(target_arch = "wasm32"))]
+mod update_check;
 mod vapour_cone;
 mod vga;
 mod viewer;

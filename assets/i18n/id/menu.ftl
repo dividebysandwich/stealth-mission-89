@@ -536,6 +536,8 @@ menu-quit = KELUAR
 menu-quit-confirm = KELUAR DARI PERMAINAN?
     .text = Kembali ke desktop.
 menu-version = VERSI { $version }
+menu-new-version = VERSI BARU { $version } TERSEDIA
+    .facts = Membuka halaman unduhan
 
 ## Layar misi tunggal
 

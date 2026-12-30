@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Cockpiti (ja maailma) suurus peakomplektis
         100%: elusuurus
+options-section-updates = Uuendused
+options-update-check = Otsi uusi versioone
+    .facts =
+        Küsib igal käivitusel saidilt stealth-mission.com, kas on uuem versioon
+        Peamenüü näitab seda. Midagi ei laadita alla
 options-section-gif = GIF-salvestus
 options-gif-size = SUURUS
 options-gif-rate = KAADRID

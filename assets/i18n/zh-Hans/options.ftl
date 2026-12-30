@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         头显中座舱（和世界）的大小
         100%：与实物等大
+options-section-updates = 更新
+options-update-check = 检查新版本
+    .facts =
+        每次启动时询问 stealth-mission.com 是否有更新的版本
+        主菜单会显示新版本。不会下载任何内容
 options-section-gif = GIF 录制
 options-gif-size = 尺寸
 options-gif-rate = 帧率

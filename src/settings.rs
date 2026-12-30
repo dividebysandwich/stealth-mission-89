@@ -121,6 +121,9 @@ pub struct Settings {
     /// Every flight is recorded as an ACMI file (`recordings::record`); off with
     /// `--no-recording` (`--tacview`: on whatever the options say).
     pub auto_record: bool,
+    /// The main menu asks the game's site for a newer version (`update_check`); off with
+    /// `--no-update-check`.
+    pub update_check: bool,
     /// `--wingmen <n>` (`--wingman`: 1): how many AI wingmen (0-3) come along (single, career
     /// and campaign missions).
     pub wingmen: u8,
@@ -608,6 +611,7 @@ impl Settings {
             realistic_ai_flight: !has("--classic-ai-flight"),
             realistic_terrain: !has("--classic-terrain"),
             auto_record: has("--tacview") || !has("--no-recording"),
+            update_check: !has("--no-update-check"),
             wingmen: get(&a, "--wingmen")
                 .and_then(|n| n.parse::<u8>().ok())
                 .unwrap_or(has("--wingman") as u8)

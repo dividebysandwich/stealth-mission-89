@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         헤드셋 속 조종석(과 세계)의 크기
         100%: 실물 크기
+options-section-updates = 업데이트
+options-update-check = 새 버전 확인
+    .facts =
+        시작할 때마다 stealth-mission.com에 새 버전이 있는지 확인합니다
+        메인 메뉴에 표시합니다. 아무것도 다운로드하지 않습니다
 options-section-gif = GIF 녹화
 options-gif-size = 크기
 options-gif-rate = 프레임

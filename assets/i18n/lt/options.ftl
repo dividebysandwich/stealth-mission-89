@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Kabinos (ir pasaulio) dydis ausinėje
         100 %: natūralus dydis
+options-section-updates = Naujiniai
+options-update-check = Tikrinti, ar yra naujų versijų
+    .facts =
+        Kiekvieną kartą paleidus klausia stealth-mission.com, ar yra naujesnė versija
+        Pagrindinis meniu ją parodo. Niekas neatsiunčiama
 options-section-gif = GIF įrašymas
 options-gif-size = DYDIS
 options-gif-rate = KADRAI

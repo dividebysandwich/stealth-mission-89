@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         A pilótafülke (és a világ) mérete a headsetben
         100%: valódi méret
+options-section-updates = Frissítések
+options-update-check = Új verziók keresése
+    .facts =
+        Minden indításkor megkérdezi a stealth-mission.com oldalt, van-e újabb verzió
+        A főmenü jelzi. Semmi sem töltődik le
 options-section-gif = GIF-felvétel
 options-gif-size = MÉRET
 options-gif-rate = KÉPKOCKA

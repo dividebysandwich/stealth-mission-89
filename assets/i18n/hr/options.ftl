@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Veličina kokpita (i svijeta) u headsetu
         100 %: prirodna veličina
+options-section-updates = Ažuriranja
+options-update-check = Provjeri nove verzije
+    .facts =
+        Pri svakom pokretanju pita stealth-mission.com postoji li novija verzija
+        Glavni izbornik je prikazuje. Ništa se ne preuzima
 options-section-gif = Snimanje GIF-a
 options-gif-size = VELIČINA
 options-gif-rate = SLIKE

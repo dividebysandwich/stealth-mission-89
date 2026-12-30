@@ -536,6 +536,8 @@ menu-quit = IZLAZ
 menu-quit-confirm = IZAĆI IZ IGRE?
     .text = Povratak na radnu površinu.
 menu-version = VERZIJA { $version }
+menu-new-version = DOSTUPNA JE NOVA VERZIJA { $version }
+    .facts = Otvara stranicu za preuzimanje
 
 ## Zaslon pojedinačne misije
 

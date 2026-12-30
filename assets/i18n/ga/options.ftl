@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Méid an chockpit (agus an domhain) sa cheannsraith
         100%: méid iarbhír
+options-section-updates = Nuashonruithe
+options-update-check = Seiceáil le haghaidh leaganacha nua
+    .facts =
+        Fiafraíonn sé de stealth-mission.com ag gach tosú an bhfuil leagan níos nuaí ann
+        Taispeánann an príomh-roghchlár é. Ní íoslódáiltear aon rud
 options-section-gif = Taifeadadh GIF
 options-gif-size = MÉID
 options-gif-rate = FRÁMAÍ

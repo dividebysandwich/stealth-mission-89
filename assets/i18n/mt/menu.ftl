@@ -536,6 +536,8 @@ menu-quit = OĦROĠ
 menu-quit-confirm = OĦROĠ MIL-LOGĦBA?
     .text = Lura għad-desktop.
 menu-version = VERŻJONI { $version }
+menu-new-version = VERŻJONI ĠDIDA { $version } DISPONIBBLI
+    .facts = Tiftaħ il-paġna tat-tniżżil
 
 ## Skrin tal-missjoni waħda
 

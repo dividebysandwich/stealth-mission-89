@@ -536,6 +536,8 @@ menu-quit = WYJŚĆ
 menu-quit-confirm = WYJŚĆ Z GRY?
     .text = Powrót na pulpit.
 menu-version = WERSJA { $version }
+menu-new-version = DOSTĘPNA NOWA WERSJA { $version }
+    .facts = Otwiera stronę pobierania
 
 ## Ekran pojedynczej misji
 

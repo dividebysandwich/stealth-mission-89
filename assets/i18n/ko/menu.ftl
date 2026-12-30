@@ -536,6 +536,8 @@ menu-quit = 종료
 menu-quit-confirm = 게임을 종료합니까?
     .text = 바탕 화면으로 돌아갑니다.
 menu-version = 버전 { $version }
+menu-new-version = 새 버전 { $version } 사용 가능
+    .facts = 다운로드 페이지를 엽니다
 
 ## 단일 임무 화면
 

@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Taille du cockpit (et du monde) dans le casque
         100 % : taille réelle
+options-section-updates = Mises à jour
+options-update-check = Rechercher les nouvelles versions
+    .facts =
+        Demande à stealth-mission.com à chaque démarrage s'il existe une version plus récente
+        Le menu principal l'affiche. Rien n'est téléchargé
 options-section-gif = Enregistrement GIF
 options-gif-size = TAILLE
 options-gif-rate = CADENCE

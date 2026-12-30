@@ -536,6 +536,8 @@ menu-quit = IZIET
 menu-quit-confirm = IZIET NO SPĒLES?
     .text = Atpakaļ uz darbvirsmu.
 menu-version = VERSIJA { $version }
+menu-new-version = PIEEJAMA JAUNA VERSIJA { $version }
+    .facts = Atver lejupielādes lapu
 
 ## Vienas misijas ekrāns
 

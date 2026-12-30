@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Dimensione del cockpit (e del mondo) nel visore
         100%: grandezza reale
+options-section-updates = Aggiornamenti
+options-update-check = Cerca nuove versioni
+    .facts =
+        Chiede a stealth-mission.com a ogni avvio se esiste una versione più recente
+        Il menu principale la mostra. Non viene scaricato nulla
 options-section-gif = Registrazione GIF
 options-gif-size = DIMENSIONE
 options-gif-rate = FPS

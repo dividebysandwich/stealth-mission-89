@@ -536,6 +536,8 @@ menu-quit = SCAOIL
 menu-quit-confirm = SCOIR AN CLUICHE?
     .text = Ar ais chuig an deasc.
 menu-version = LEAGAN { $version }
+menu-new-version = LEAGAN NUA { $version } AR FÁIL
+    .facts = Osclaíonn sé an leathanach íoslódála
 
 ## Scáileán na misean aonair
 

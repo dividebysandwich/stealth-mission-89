@@ -536,6 +536,8 @@ menu-quit = SAIR
 menu-quit-confirm = SAIR DO JOGO?
     .text = Voltar para a área de trabalho.
 menu-version = VERSÃO { $version }
+menu-new-version = NOVA VERSÃO { $version } DISPONÍVEL
+    .facts = Abre a página de download
 
 ## Tela de missão avulsa
 
