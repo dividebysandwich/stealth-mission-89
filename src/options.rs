@@ -19,6 +19,7 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 use stealth_i18n::{Language, list_name, t, t_lines};
 
+use crate::fullscreen::{Size, WindowSize};
 use crate::hotas::InputConfig;
 use crate::layout::{Flow, Span, Split, screen_window};
 use crate::menu::{
@@ -115,6 +116,7 @@ pub fn options_ui(
     ctx: &egui::Context,
     w: &mut OptionsWindow,
     settings: &mut SettingsMut,
+    window: &mut WindowSize,
     head: Option<crate::headtrack::Source>,
     dialog: &mut crate::input_dialog::InputDialog,
     bindings: &InputConfig,
@@ -155,7 +157,8 @@ pub fn options_ui(
         ui.separator();
         let split = Split::new(ui, "options");
         split.body(ui, |ui| {
-            tab_options(ui, w.tab, settings, head, dialog, &mut w.voices, &mut w.speech, bindings)
+            let (voices, speech) = (&mut w.voices, &mut w.speech);
+            tab_options(ui, w.tab, settings, window, head, dialog, voices, speech, bindings)
         });
         split.footer(ui, |ui| {
             ui.add_space(4.0);
@@ -190,7 +193,7 @@ fn defaults() -> Settings {
     d
 }
 
-/// A tab's settings back to `d`'s: the language, the window's mode, the voices and the
+/// A tab's settings back to `d`'s: the language, the window's mode and size, the voices and the
 /// microphone stay as they are, the key bindings have their own.
 fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
     match tab {
@@ -211,6 +214,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
             s.seat_height = d.seat_height;
             s.vr_cockpit_scale = d.vr_cockpit_scale;
             s.auto_record = d.auto_record;
+            s.update_check = d.update_check;
             s.tacview_real_time = d.tacview_real_time;
             s.gif_scale = d.gif_scale;
             s.gif_fps = d.gif_fps;
@@ -267,6 +271,7 @@ fn tab_options(
     ui: &mut egui::Ui,
     tab: Tab,
     settings: &mut SettingsMut,
+    window: &mut WindowSize,
     head: Option<crate::headtrack::Source>,
     dialog: &mut crate::input_dialog::InputDialog,
     voices: &mut bool,
@@ -275,7 +280,7 @@ fn tab_options(
 ) {
     match tab {
         Tab::Game => game_options(ui, settings),
-        Tab::Graphics => graphics_options(ui, settings),
+        Tab::Graphics => graphics_options(ui, settings, window),
         Tab::Sound => sound_options(ui, settings, voices, speech, bindings),
         Tab::Controls => control_options(ui, settings, head, dialog),
     }
@@ -323,8 +328,27 @@ fn game_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
         vr_size_options(ui, settings);
         crate::menu::recording_options(ui, settings);
         gif_options(ui, settings);
+        update_option(ui, settings);
     });
     flow.finish(ui);
+}
+
+/// Whether the main menu asks the game's site for a newer version (`update_check`).
+fn update_option(ui: &mut egui::Ui, settings: &mut SettingsMut) {
+    // The browser build is the site's own version.
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
+    section(ui, t!("options-section-updates"));
+    let s = settings.bypass_change_detection();
+    if facts(
+        ui.checkbox(&mut s.update_check, t!("options-update-check")),
+        t_lines!("options-update-check.facts"),
+    )
+    .changed()
+    {
+        settings.set_changed();
+    }
 }
 
 fn style_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
@@ -481,17 +505,52 @@ fn gif_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
     }
 }
 
-/// The window: fullscreen, vertical sync, the frame rate limit (the desktop's), and the menus'
-/// size: true if one changed.
-fn display_options(ui: &mut egui::Ui, s: &mut Settings) -> bool {
+/// The window's size, from a list: greyed out in fullscreen.
+fn window_size_option(ui: &mut egui::Ui, fullscreen: bool, window: &mut WindowSize) {
+    let name = |size: Size| match size {
+        Size::Pixels(w, h) => format!("{w} x {h}"),
+        Size::Maximum => t!("options-window-size-maximum").to_string(),
+    };
+    ui.add_enabled_ui(!fullscreen, |ui| {
+        ui.label(t!("options-window-size"));
+        let mut size = window.current();
+        let combo = egui::ComboBox::from_id_salt("window_size")
+            .selected_text(name(size))
+            .width(130.0)
+            // (All of them, without scrolling.)
+            .height(400.0)
+            .show_ui(ui, |ui| {
+                // (F11 while the list is open.)
+                if fullscreen {
+                    return ui.close();
+                }
+                for choice in window.choices() {
+                    ui.selectable_value(&mut size, choice, name(choice));
+                }
+            });
+        facts(combo.response, t_lines!("options-window-size.facts"))
+            .on_disabled_hover_text(t!("options-window-size-forced"));
+        if size != window.current() {
+            window.chosen = Some(size);
+        }
+    });
+}
+
+/// The window: fullscreen or its size, vertical sync, the frame rate limit (the desktop's), and
+/// the menus' size: true if a setting changed.
+fn display_options(ui: &mut egui::Ui, s: &mut Settings, window: &mut WindowSize) -> bool {
     section(ui, t!("options-section-display"));
     let mut toggled = false;
     if crate::fullscreen::DISPLAY_OPTIONS {
-        toggled |= facts(
-            ui.checkbox(&mut s.fullscreen, t!("options-fullscreen")),
-            t_lines!("options-fullscreen.facts"),
-        )
-        .changed();
+        ui.horizontal(|ui| {
+            toggled |= facts(
+                ui.checkbox(&mut s.fullscreen, t!("options-fullscreen")),
+                t_lines!("options-fullscreen.facts"),
+            )
+            .changed();
+            ui.add_space(16.0);
+            window_size_option(ui, s.fullscreen, window);
+        });
         let forced = std::env::args().any(|a| a == "--novsync");
         let check = ui.add_enabled(!forced, egui::Checkbox::new(&mut s.vsync, t!("options-vsync")));
         toggled |= facts(check, t_lines!("options-vsync.facts")).changed();
@@ -571,9 +630,9 @@ fn preset_options(ui: &mut egui::Ui, s: &mut Settings) -> bool {
     chosen.is_some()
 }
 
-fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut) {
+fn graphics_options(ui: &mut egui::Ui, settings: &mut SettingsMut, window: &mut WindowSize) {
     let s = settings.bypass_change_detection();
-    let mut toggled = display_options(ui, s);
+    let mut toggled = display_options(ui, s, window);
     section(ui, t!("options-section-rendering"));
     toggled |= preset_options(ui, s);
     toggled |= switches(
@@ -1178,5 +1237,100 @@ mod reset_tests {
         reset_tab(Tab::Game, &mut s, &d);
         assert_eq!(s.engine_volume, d.engine_volume);
         assert_eq!(s.classic_hud, d.classic_hud);
+    }
+}
+
+#[cfg(test)]
+mod window_size_tests {
+    use super::*;
+
+    /// The window's size option alone, under a simulated mouse.
+    struct Page {
+        ctx: egui::Context,
+        fullscreen: bool,
+        window: WindowSize,
+        /// The texts drawn in the last frame, and where.
+        texts: Vec<(String, egui::Pos2)>,
+    }
+
+    impl Page {
+        fn new(fullscreen: bool) -> Self {
+            // (A monitor with room for all the sizes, the menus' own rows.)
+            let window = WindowSize::on_monitor((1500, 800), (5120, 2880));
+            let ctx = egui::Context::default();
+            ctx.all_styles_mut(crate::menu::apply_terminal_style);
+            let mut page = Self { ctx, fullscreen, window, texts: vec![] };
+            page.frame(vec![]);
+            page
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            fn read(shape: &egui::Shape, texts: &mut Vec<(String, egui::Pos2)>) {
+                match shape {
+                    egui::Shape::Text(t) => {
+                        texts.push((t.galley.text().into(), t.visual_bounding_rect().center()));
+                    }
+                    egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| read(s, texts)),
+                    _ => {}
+                }
+            }
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 700.0));
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..default() };
+            let Self { ctx, fullscreen, window, texts } = self;
+            let mut out = ctx.run_ui(input, |ui| {
+                ui.horizontal(|ui| window_size_option(ui, *fullscreen, window));
+            });
+            out.textures_delta.clear();
+            texts.clear();
+            out.shapes.iter().for_each(|s| read(&s.shape, texts));
+        }
+
+        fn shows(&self, text: &str) -> bool {
+            self.texts.iter().any(|t| t.0 == text)
+        }
+
+        fn click(&mut self, text: &str) {
+            let pos = self.texts.iter().find(|t| t.0 == text).expect("the text is shown").1;
+            let button = egui::PointerButton::Primary;
+            for pressed in [true, false] {
+                let press =
+                    egui::Event::PointerButton { pos, button, pressed, modifiers: default() };
+                self.frame(vec![egui::Event::PointerMoved(pos), press]);
+            }
+            // (The list opens or closes, then it is measured and drawn.)
+            (0..3).for_each(|_| self.frame(vec![]));
+        }
+    }
+
+    /// The window's own size shows, even one that is not in the list; the list shows all of its
+    /// sizes without scrolling, and a click takes one.
+    #[test]
+    fn a_size_is_chosen_from_the_list() {
+        let mut page = Page::new(false);
+        assert!(page.shows("1500 x 800") && !page.shows("1600 x 900"));
+        page.click("1500 x 800");
+        assert!(page.shows("1024 x 768") && page.shows("Maximum"));
+        assert_eq!(page.window.chosen, None);
+        page.click("1600 x 900");
+        assert_eq!(page.window.chosen, Some(Size::Pixels(1600, 900)));
+        page.click("1500 x 800");
+        page.click("Maximum");
+        assert_eq!(page.window.chosen, Some(Size::Maximum));
+    }
+
+    /// In fullscreen the list doesn't open, and one that was open closes.
+    #[test]
+    fn no_size_is_chosen_in_fullscreen() {
+        let mut page = Page::new(true);
+        page.click("1500 x 800");
+        assert!(page.shows("1500 x 800") && !page.shows("1600 x 900"));
+        assert_eq!(page.window.chosen, None);
+        page.fullscreen = false;
+        page.frame(vec![]);
+        page.click("1500 x 800");
+        assert!(page.shows("1600 x 900"));
+        page.fullscreen = true;
+        (0..3).for_each(|_| page.frame(vec![]));
+        assert!(!page.shows("1600 x 900"));
     }
 }

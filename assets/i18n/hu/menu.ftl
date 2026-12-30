@@ -536,6 +536,8 @@ menu-quit = KILÉPÉS
 menu-quit-confirm = KILÉPSZ A JÁTÉKBÓL?
     .text = Vissza az asztalra.
 menu-version = VERZIÓ { $version }
+menu-new-version = ÚJ VERZIÓ ÉRHETŐ EL: { $version }
+    .facts = Megnyitja a letöltési oldalt
 
 ## Egyedi küldetés képernyő
 

@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Cockpitens (och världens) storlek i headsetet
         100 %: naturlig storlek
+options-section-updates = Uppdateringar
+options-update-check = Sök efter nya versioner
+    .facts =
+        Frågar stealth-mission.com vid varje start om det finns en nyare version
+        Huvudmenyn visar den. Inget laddas ned
 options-section-gif = GIF-inspelning
 options-gif-size = STORLEK
 options-gif-rate = BILDER
@@ -94,6 +99,12 @@ options-msaa = Kantutjämning (MSAA)
 options-section-display = Skärm
 options-fullscreen = Helskärm
     .facts = Fönstret fyller skärmen (även Alt Enter eller F11)
+options-window-size = Fönsterstorlek
+    .facts =
+        Fönstrets storlek i pixlar utanför helskärm, sparad till nästa start. Listan visar de storlekar som får plats på skärmen
+        Maximum: hela skrivbordet utan att täcka aktivitetsfältet
+options-window-size-maximum = Maximum
+options-window-size-forced = Av så länge helskärm är på
 options-vsync = Vertikal synkronisering
     .facts = Bildrutor väntar på skärmens uppdatering: ingen tearing. Av: så många bildrutor som datorn ritar
 options-fps-cap = Bildfrekvensgräns

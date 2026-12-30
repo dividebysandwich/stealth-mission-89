@@ -536,6 +536,8 @@ menu-quit = BEENDEN
 menu-quit-confirm = SPIEL BEENDEN?
     .text = Zurück zum Desktop.
 menu-version = VERSION { $version }
+menu-new-version = NEUE VERSION { $version } VERFÜGBAR
+    .facts = Öffnet die Download-Seite
 
 ## Einzelmissionsbildschirm
 

@@ -536,6 +536,8 @@ menu-quit = IZHOD
 menu-quit-confirm = ZAPUSTITI IGRO?
     .text = Nazaj na namizje.
 menu-version = RAZLIČICA { $version }
+menu-new-version = NA VOLJO JE NOVA RAZLIČICA { $version }
+    .facts = Odpre stran za prenos
 
 ## Zaslon posamezne misije
 

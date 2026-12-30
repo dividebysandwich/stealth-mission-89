@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         헤드셋 속 조종석(과 세계)의 크기
         100%: 실물 크기
+options-section-updates = 업데이트
+options-update-check = 새 버전 확인
+    .facts =
+        시작할 때마다 stealth-mission.com에 새 버전이 있는지 확인합니다
+        메인 메뉴에 표시합니다. 아무것도 다운로드하지 않습니다
 options-section-gif = GIF 녹화
 options-gif-size = 크기
 options-gif-rate = 프레임
@@ -94,6 +99,12 @@ options-msaa = 안티앨리어싱 (MSAA)
 options-section-display = 화면
 options-fullscreen = 전체 화면
     .facts = 창이 화면을 가득 채웁니다 (Alt Enter 또는 F11로도 전환)
+options-window-size = 창 크기
+    .facts =
+        전체 화면이 아닐 때 창의 크기(픽셀). 다음 시작에도 유지됩니다. 이 화면에 들어가는 크기만 표시합니다
+        최대: 작업 표시줄을 가리지 않고 바탕 화면 전체를 채웁니다
+options-window-size-maximum = 최대
+options-window-size-forced = 전체 화면이 켜져 있는 동안은 꺼짐
 options-vsync = 수직 동기화
     .facts = 프레임이 화면 갱신을 기다립니다: 화면 찢어짐 없음. 끄면 컴퓨터가 그리는 만큼의 프레임
 options-fps-cap = 프레임 속도 제한

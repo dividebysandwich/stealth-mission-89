@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Méid an chockpit (agus an domhain) sa cheannsraith
         100%: méid iarbhír
+options-section-updates = Nuashonruithe
+options-update-check = Seiceáil le haghaidh leaganacha nua
+    .facts =
+        Fiafraíonn sé de stealth-mission.com ag gach tosú an bhfuil leagan níos nuaí ann
+        Taispeánann an príomh-roghchlár é. Ní íoslódáiltear aon rud
 options-section-gif = Taifeadadh GIF
 options-gif-size = MÉID
 options-gif-rate = FRÁMAÍ
@@ -94,6 +99,12 @@ options-msaa = Frith-ailiasú (MSAA)
 options-section-display = Taispeáint
 options-fullscreen = Lánscáileán
     .facts = Líonann an fhuinneog an scáileán (Alt Enter nó F11 freisin)
+options-window-size = Méid na fuinneoige
+    .facts =
+        Méid na fuinneoige i bpicteilíní lasmuigh den lánscáileán, coinnithe don chéad tosú eile. Tá na méideanna a oireann don scáileán seo ar an liosta
+        Uasmhéid: an deasc ar fad, gan an tascbharra a chlúdach
+options-window-size-maximum = Uasmhéid
+options-window-size-forced = As cé go bhfuil an lánscáileán air
 options-vsync = Sioncrónú ingearach
     .facts = Fanann frámaí le hathnuachan an scáileáin: gan stróiceadh. As: an oiread frámaí agus a tharraingíonn an ríomhaire
 options-fps-cap = Teorainn ráta frámaí

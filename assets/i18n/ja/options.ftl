@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         ヘッドセット内のコックピット（と世界）のサイズ
         100%：実物大
+options-section-updates = アップデート
+options-update-check = 新しいバージョンを確認
+    .facts =
+        起動のたびに stealth-mission.com に新しいバージョンがあるか問い合わせます
+        メインメニューに表示します。何もダウンロードしません
 options-section-gif = GIF録画
 options-gif-size = サイズ
 options-gif-rate = フレーム
@@ -94,6 +99,12 @@ options-msaa = アンチエイリアス（MSAA）
 options-section-display = 画面
 options-fullscreen = フルスクリーン
     .facts = ウィンドウを画面いっぱいに表示します (Alt Enter または F11 でも切り替え)
+options-window-size = ウィンドウの大きさ
+    .facts =
+        フルスクリーンでないときのウィンドウの大きさ (ピクセル)。次の起動でも使われます。この画面に収まる大きさだけを表示します
+        最大：タスクバーを隠さずにデスクトップ全体に広げます
+options-window-size-maximum = 最大
+options-window-size-forced = フルスクリーンがオンの間はオフ
 options-vsync = 垂直同期
     .facts = フレームが画面の更新を待ちます: ティアリングなし。オフ: コンピューターが描けるだけのフレーム
 options-fps-cap = フレームレート上限

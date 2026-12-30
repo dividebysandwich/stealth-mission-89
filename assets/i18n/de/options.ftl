@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Größe des Cockpits (und der Welt) im Headset
         100 %: Originalgröße
+options-section-updates = Updates
+options-update-check = Nach neuen Versionen suchen
+    .facts =
+        Fragt bei jedem Start stealth-mission.com, ob es eine neuere Version gibt
+        Das Hauptmenü zeigt sie an. Es wird nichts heruntergeladen
 options-section-gif = GIF-Aufnahme
 options-gif-size = GRÖSSE
 options-gif-rate = RATE
@@ -94,6 +99,12 @@ options-msaa = Kantenglättung (MSAA)
 options-section-display = Anzeige
 options-fullscreen = Vollbild
     .facts = Das Fenster füllt den Bildschirm (auch Alt Enter oder F11)
+options-window-size = Fenstergröße
+    .facts =
+        Größe des Fensters in Pixeln außerhalb des Vollbilds, bleibt für den nächsten Start. Die Liste enthält die Größen, die auf diesen Bildschirm passen
+        Maximum: der ganze Desktop, ohne die Taskleiste zu verdecken
+options-window-size-maximum = Maximum
+options-window-size-forced = Aus, solange Vollbild an ist
 options-vsync = Vertikale Synchronisation
     .facts = Bilder warten auf den Bildaufbau des Bildschirms: kein Tearing. Aus: so viele Bilder, wie der Rechner zeichnet
 options-fps-cap = Bildratenbegrenzung

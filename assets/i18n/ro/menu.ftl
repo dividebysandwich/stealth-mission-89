@@ -536,6 +536,8 @@ menu-quit = IEȘIRE
 menu-quit-confirm = IEȘI DIN JOC?
     .text = Înapoi la desktop.
 menu-version = VERSIUNEA { $version }
+menu-new-version = VERSIUNE NOUĂ { $version } DISPONIBILĂ
+    .facts = Deschide pagina de descărcare
 
 ## Ecranul misiunii simple
 

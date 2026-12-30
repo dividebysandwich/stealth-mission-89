@@ -113,6 +113,7 @@ Cockpit and graphics
   --detail-benchmark           lower the graphics detail to the menu's frame rate (the
                                browser build does this on its first visit)
   --ui-zoom <f>                interface scale (default: fit the window)
+  --no-update-check            do not ask the game's site for a newer version (OPTIONS > GAME)
 
 Tacview
   --no-recording               do not record the flights (Tacview ACMI files)

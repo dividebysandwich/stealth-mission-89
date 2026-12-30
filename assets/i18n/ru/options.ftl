@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Размер кабины (и мира) в шлеме
         100%: натуральная величина
+options-section-updates = Обновления
+options-update-check = Проверять новые версии
+    .facts =
+        При каждом запуске спрашивает stealth-mission.com, есть ли более новая версия
+        Главное меню её показывает. Ничего не загружается
 options-section-gif = Запись GIF
 options-gif-size = РАЗМЕР
 options-gif-rate = КАДРЫ
@@ -94,6 +99,12 @@ options-msaa = Сглаживание (MSAA)
 options-section-display = Экран
 options-fullscreen = Полный экран
     .facts = Окно занимает весь экран (также Alt Enter или F11)
+options-window-size = Размер окна
+    .facts =
+        Размер окна в пикселях вне полного экрана, сохраняется до следующего запуска. В списке размеры, которые помещаются на этом экране
+        Максимум: весь рабочий стол, не закрывая панель задач
+options-window-size-maximum = Максимум
+options-window-size-forced = Отключено, пока включён полный экран
 options-vsync = Вертикальная синхронизация
     .facts = Кадры ждут обновления экрана: без разрывов. Выкл.: столько кадров, сколько рисует компьютер
 options-fps-cap = Ограничение частоты кадров

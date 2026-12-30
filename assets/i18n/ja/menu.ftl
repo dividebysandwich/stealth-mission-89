@@ -536,6 +536,8 @@ menu-quit = 終了
 menu-quit-confirm = ゲームを終了しますか?
     .text = デスクトップに戻ります。
 menu-version = バージョン { $version }
+menu-new-version = 新しいバージョン { $version } があります
+    .facts = ダウンロードページを開きます
 
 ## Single mission screen
 

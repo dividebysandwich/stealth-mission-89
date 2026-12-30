@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Μέγεθος του πιλοτηρίου (και του κόσμου) στο headset
         100%: φυσικό μέγεθος
+options-section-updates = Ενημερώσεις
+options-update-check = Έλεγχος για νέες εκδόσεις
+    .facts =
+        Ρωτά το stealth-mission.com σε κάθε εκκίνηση αν υπάρχει νεότερη έκδοση
+        Το κύριο μενού τη δείχνει. Δεν γίνεται καμία λήψη
 options-section-gif = Εγγραφή GIF
 options-gif-size = ΜΕΓΕΘΟΣ
 options-gif-rate = ΚΑΡΕ
@@ -94,6 +99,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Οθόνη
 options-fullscreen = Πλήρης οθόνη
     .facts = Το παράθυρο γεμίζει την οθόνη (επίσης Alt Enter ή F11)
+options-window-size = Μέγεθος παραθύρου
+    .facts =
+        Το μέγεθος του παραθύρου σε pixel εκτός πλήρους οθόνης, διατηρείται για την επόμενη εκκίνηση. Η λίστα έχει τα μεγέθη που χωράνε σε αυτή την οθόνη
+        Μέγιστο: όλη η επιφάνεια εργασίας, χωρίς να καλύπτεται η γραμμή εργασιών
+options-window-size-maximum = Μέγιστο
+options-window-size-forced = Ανενεργό όσο η πλήρης οθόνη είναι ενεργή
 options-vsync = Κάθετος συγχρονισμός
     .facts = Τα καρέ περιμένουν την ανανέωση της οθόνης: χωρίς σκίσιμο. Ανενεργό: όσα καρέ σχεδιάζει ο υπολογιστής
 options-fps-cap = Όριο ρυθμού καρέ

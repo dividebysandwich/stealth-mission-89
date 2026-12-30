@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Size of the cockpit (and the world) in the headset
         100%: life size
+options-section-updates = Updates
+options-update-check = Check for new versions
+    .facts =
+        Asks stealth-mission.com at every start whether there is a newer version
+        The main menu shows it. Nothing is downloaded
 options-section-gif = GIF recording
 options-gif-size = SIZE
 options-gif-rate = RATE
@@ -95,6 +100,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Display
 options-fullscreen = Fullscreen
     .facts = The window fills the screen (also Alt Enter or F11)
+options-window-size = Window size
+    .facts =
+        The window's size in pixels out of fullscreen, kept for the next start. The list has the sizes that fit this screen
+        Maximum: the whole desktop, without covering the taskbar
+options-window-size-maximum = Maximum
+options-window-size-forced = Off while Fullscreen is on
 options-vsync = Vertical sync
     .facts = Frames wait for the screen's refresh: no tearing. Off: as many frames as the computer draws
 options-fps-cap = Frame rate limit

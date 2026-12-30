@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Velikost kabine (in sveta) v očalih
         100 %: naravna velikost
+options-section-updates = Posodobitve
+options-update-check = Preveri nove različice
+    .facts =
+        Ob vsakem zagonu vpraša stealth-mission.com, ali obstaja novejša različica
+        Glavni meni jo prikaže. Nič se ne prenese
 options-section-gif = Snemanje GIF
 options-gif-size = VELIKOST
 options-gif-rate = SLIKE
@@ -94,6 +99,12 @@ options-msaa = Glajenje robov (MSAA)
 options-section-display = Zaslon
 options-fullscreen = Celozaslonski način
     .facts = Okno zapolni zaslon (tudi Alt Enter ali F11)
+options-window-size = Velikost okna
+    .facts =
+        Velikost okna v slikovnih pikah zunaj celozaslonskega načina, shranjena za naslednji zagon. Na seznamu so velikosti, ki gredo na ta zaslon
+        Največja: celotno namizje, brez prekrivanja opravilne vrstice
+options-window-size-maximum = Največja
+options-window-size-forced = Izklopljeno, dokler je celozaslonski način vklopljen
 options-vsync = Navpična sinhronizacija
     .facts = Sličice počakajo na osvežitev zaslona: brez trganja. Izklopljeno: toliko sličic, kot jih računalnik nariše
 options-fps-cap = Omejitev hitrosti sličic

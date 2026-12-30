@@ -537,6 +537,8 @@ menu-quit-confirm = SPEL AFSLUITEN?
     .text = Terug naar het bureaublad.
 
 menu-version = VERSIE { $version }
+menu-new-version = NIEUWE VERSIE { $version } BESCHIKBAAR
+    .facts = Opent de downloadpagina
 
 ## Scherm voor een enkele missie
 

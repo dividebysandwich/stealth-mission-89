@@ -21,6 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "fdm"
 G = 32.174
+# The thrust falls with the air's density to this power (about a third of it left at 36,000 ft).
+THRUST_LAPSE = 0.8
 
 # Name: the `Aero` constant, a title, span and length (ft), mean chord (ft), engines and how far
 # from the middle they sit (ft), the wheelbase and track (ft), how high the centre of gravity is
@@ -218,7 +220,12 @@ def aerodynamics(a, s):
         function("force", "CDsep", "The flow separating in hard turns", value(a.cd_sep),
                  "      <pow>\n       <max>\n        <difference>\n"
                  "         <sqrt><property>aero/cl-squared</property></sqrt>\n"
-                 f"         <value> {a.cl_sep} </value>\n        </difference>\n"
+                 f"         <value> {a.cl_sep} </value>\n"
+                 # (The flaps' lift is not the wing's at its limit: counted, a take-off with
+                 # them had more drag than the A-6 has thrust.)
+                 "         <product>\n          <property>fcs/flap-pos-norm</property>\n"
+                 f"          <value> {a.cl_flaps} </value>\n         </product>\n"
+                 "        </difference>\n"
                  "        <value> 0 </value>\n       </max>\n       <value> 2 </value>\n      </pow>\n"),
         function("force", "CDstall", "Drag past the stall",
                  table(alpha, [(-1.571, 1.3), (-0.6, 0.35), (neg - 0.05, 0.0), (0.0, 0.0),
@@ -430,7 +437,7 @@ def aircraft(name, s, a):
 
 def engine(name, s, a):
     n = s["engines"]
-    lapse = constant("THRUST_LAPSE")
+    lapse = THRUST_LAPSE
     mil = a.thrust_ratio * a.ref_weight / n
     ab = max(a.ab_thrust_ratio - a.thrust_ratio, 0.0) * a.ref_weight / n
     heights = [-5000] + list(range(0, 65000, 5000))

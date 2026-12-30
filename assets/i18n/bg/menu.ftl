@@ -536,6 +536,8 @@ menu-quit = ИЗХОД
 menu-quit-confirm = ИЗХОД ОТ ИГРАТА?
     .text = Обратно към работния плот.
 menu-version = ВЕРСИЯ { $version }
+menu-new-version = НАЛИЧНА Е НОВА ВЕРСИЯ { $version }
+    .facts = Отваря страницата за изтегляне
 
 ## Екран за единична мисия
 

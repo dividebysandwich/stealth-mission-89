@@ -536,6 +536,8 @@ menu-quit = AFSLUT
 menu-quit-confirm = AFSLUT SPILLET?
     .text = Tilbage til skrivebordet.
 menu-version = VERSION { $version }
+menu-new-version = NY VERSION { $version } TILGÆNGELIG
+    .facts = Åbner downloadsiden
 
 ## Skærm for enkeltmission
 

@@ -536,6 +536,8 @@ menu-quit = USCIRE
 menu-quit-confirm = USCIRE DAL GIOCO?
     .text = Torna al desktop.
 menu-version = VERSIONE { $version }
+menu-new-version = NUOVA VERSIONE { $version } DISPONIBILE
+    .facts = Apre la pagina di download
 
 ## Schermata di missione singola
 

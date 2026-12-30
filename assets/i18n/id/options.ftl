@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Ukuran kokpit (dan dunia) di headset
         100%: ukuran asli
+options-section-updates = Pembaruan
+options-update-check = Periksa versi baru
+    .facts =
+        Menanyakan stealth-mission.com setiap kali dimulai apakah ada versi yang lebih baru
+        Menu utama menampilkannya. Tidak ada yang diunduh
 options-section-gif = Rekaman GIF
 options-gif-size = UKURAN
 options-gif-rate = BINGKAI
@@ -94,6 +99,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Tampilan
 options-fullscreen = Layar penuh
     .facts = Jendela memenuhi layar (juga Alt Enter atau F11)
+options-window-size = Ukuran jendela
+    .facts =
+        Ukuran jendela dalam piksel di luar layar penuh, disimpan untuk permulaan berikutnya. Daftar berisi ukuran yang muat di layar ini
+        Maksimum: seluruh desktop, tanpa menutupi bilah tugas
+options-window-size-maximum = Maksimum
+options-window-size-forced = Mati selama layar penuh aktif
 options-vsync = Sinkronisasi vertikal
     .facts = Bingkai menunggu penyegaran layar: tanpa sobekan. Mati: sebanyak bingkai yang digambar komputer
 options-fps-cap = Batas laju bingkai

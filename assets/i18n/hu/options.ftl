@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         A pilótafülke (és a világ) mérete a headsetben
         100%: valódi méret
+options-section-updates = Frissítések
+options-update-check = Új verziók keresése
+    .facts =
+        Minden indításkor megkérdezi a stealth-mission.com oldalt, van-e újabb verzió
+        A főmenü jelzi. Semmi sem töltődik le
 options-section-gif = GIF-felvétel
 options-gif-size = MÉRET
 options-gif-rate = KÉPKOCKA
@@ -94,6 +99,12 @@ options-msaa = Élsimítás (MSAA)
 options-section-display = Megjelenítés
 options-fullscreen = Teljes képernyő
     .facts = Az ablak kitölti a képernyőt (Alt Enter vagy F11 is)
+options-window-size = Ablakméret
+    .facts =
+        Az ablak mérete képpontban, ha nem teljes képernyős; a következő indításra is megmarad. A listában az erre a képernyőre ráférő méretek vannak
+        Maximum: a teljes asztal, a tálca eltakarása nélkül
+options-window-size-maximum = Maximum
+options-window-size-forced = Kikapcsolva, amíg a teljes képernyő be van kapcsolva
 options-vsync = Függőleges szinkron
     .facts = A képkockák megvárják a képernyő frissítését: nincs szakadás. Ki: annyi képkocka, amennyit a gép rajzol
 options-fps-cap = Képkockasebesség-korlát

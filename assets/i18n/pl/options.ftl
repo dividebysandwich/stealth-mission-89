@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Rozmiar kokpitu (i świata) w goglach
         100%: naturalna wielkość
+options-section-updates = Aktualizacje
+options-update-check = Sprawdzaj nowe wersje
+    .facts =
+        Przy każdym uruchomieniu pyta stealth-mission.com, czy jest nowsza wersja
+        Menu główne ją pokazuje. Nic nie jest pobierane
 options-section-gif = Nagrywanie GIF
 options-gif-size = ROZMIAR
 options-gif-rate = KLATKI
@@ -94,6 +99,12 @@ options-msaa = Wygładzanie krawędzi (MSAA)
 options-section-display = Ekran
 options-fullscreen = Pełny ekran
     .facts = Okno wypełnia ekran (także Alt Enter lub F11)
+options-window-size = Rozmiar okna
+    .facts =
+        Rozmiar okna w pikselach poza pełnym ekranem, zapamiętany do następnego uruchomienia. Lista zawiera rozmiary, które mieszczą się na tym ekranie
+        Maksimum: cały pulpit, bez zasłaniania paska zadań
+options-window-size-maximum = Maksimum
+options-window-size-forced = Wyłączone, gdy pełny ekran jest włączony
 options-vsync = Synchronizacja pionowa
     .facts = Klatki czekają na odświeżenie ekranu: bez rozrywania. Wył.: tyle klatek, ile komputer narysuje
 options-fps-cap = Limit klatek

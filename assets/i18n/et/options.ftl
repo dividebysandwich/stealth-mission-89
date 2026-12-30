@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Cockpiti (ja maailma) suurus peakomplektis
         100%: elusuurus
+options-section-updates = Uuendused
+options-update-check = Otsi uusi versioone
+    .facts =
+        Küsib igal käivitusel saidilt stealth-mission.com, kas on uuem versioon
+        Peamenüü näitab seda. Midagi ei laadita alla
 options-section-gif = GIF-salvestus
 options-gif-size = SUURUS
 options-gif-rate = KAADRID
@@ -94,6 +99,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Kuva
 options-fullscreen = Täisekraan
     .facts = Aken täidab ekraani (ka Alt Enter või F11)
+options-window-size = Akna suurus
+    .facts =
+        Akna suurus pikslites väljaspool täisekraani, jääb järgmiseks käivituseks meelde. Loendis on suurused, mis sellele ekraanile mahuvad
+        Maksimum: kogu töölaud, tegumiriba katmata
+options-window-size-maximum = Maksimum
+options-window-size-forced = Väljas, kuni täisekraan on sees
 options-vsync = Vertikaalne sünkroonimine
     .facts = Kaadrid ootavad ekraani värskendust: rebenemiseta. Väljas: nii palju kaadreid, kui arvuti joonistab
 options-fps-cap = Kaadrisageduse piir

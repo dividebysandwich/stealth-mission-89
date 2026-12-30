@@ -536,6 +536,8 @@ menu-quit = ВИЙТИ
 menu-quit-confirm = ВИЙТИ З ГРИ?
     .text = Повернення на робочий стіл.
 menu-version = ВЕРСІЯ { $version }
+menu-new-version = ДОСТУПНА НОВА ВЕРСІЯ { $version }
+    .facts = Відкриває сторінку завантаження
 
 ## Екран одиночної місії
 

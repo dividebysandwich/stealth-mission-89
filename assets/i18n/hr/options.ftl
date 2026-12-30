@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Veličina kokpita (i svijeta) u headsetu
         100 %: prirodna veličina
+options-section-updates = Ažuriranja
+options-update-check = Provjeri nove verzije
+    .facts =
+        Pri svakom pokretanju pita stealth-mission.com postoji li novija verzija
+        Glavni izbornik je prikazuje. Ništa se ne preuzima
 options-section-gif = Snimanje GIF-a
 options-gif-size = VELIČINA
 options-gif-rate = SLIKE
@@ -94,6 +99,12 @@ options-msaa = Izglađivanje rubova (MSAA)
 options-section-display = Prikaz
 options-fullscreen = Cijeli zaslon
     .facts = Prozor ispunjava zaslon (također Alt Enter ili F11)
+options-window-size = Veličina prozora
+    .facts =
+        Veličina prozora u pikselima izvan cijelog zaslona, zapamćena za sljedeće pokretanje. Popis sadrži veličine koje stanu na ovaj zaslon
+        Maksimum: cijela radna površina, bez prekrivanja programske trake
+options-window-size-maximum = Maksimum
+options-window-size-forced = Isključeno dok je cijeli zaslon uključen
 options-vsync = Vertikalna sinkronizacija
     .facts = Sličice čekaju osvježavanje zaslona: bez kidanja. Isključeno: onoliko sličica koliko računalo iscrta
 options-fps-cap = Ograničenje broja sličica

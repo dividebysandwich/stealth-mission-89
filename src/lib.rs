@@ -199,6 +199,8 @@ mod trails;
 mod tts;
 mod typhoon;
 mod unit_icons;
+#[cfg(not(target_arch = "wasm32"))]
+mod update_check;
 mod vapour_cone;
 mod vga;
 mod viewer;
@@ -320,7 +322,8 @@ pub fn run() {
                 visible: !fullscreen::hidden(),
                 // `--window-size WxH` (screenshots; `--menu-video` and `--window-hidden`
                 // 1920x1080). Otherwise 1280x768: the single mission screen needs about 760
-                // logical pixels (Bevy's 1280x720 cut its bottom).
+                // logical pixels (Bevy's 1280x720 cut its bottom). A size chosen in OPTIONS
+                // follows once the monitor is known (`fullscreen::WindowSize`).
                 resolution: menu_video::window_size().map_or_else(
                     || bevy::window::WindowResolution::new(1280, 768),
                     |(w, h)| bevy::window::WindowResolution::new(w, h),

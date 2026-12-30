@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Kabinos (ir pasaulio) dydis ausinėje
         100 %: natūralus dydis
+options-section-updates = Naujiniai
+options-update-check = Tikrinti, ar yra naujų versijų
+    .facts =
+        Kiekvieną kartą paleidus klausia stealth-mission.com, ar yra naujesnė versija
+        Pagrindinis meniu ją parodo. Niekas neatsiunčiama
 options-section-gif = GIF įrašymas
 options-gif-size = DYDIS
 options-gif-rate = KADRAI
@@ -94,6 +99,12 @@ options-msaa = Glotninimas (MSAA)
 options-section-display = Ekranas
 options-fullscreen = Visas ekranas
     .facts = Langas užpildo ekraną (taip pat Alt Enter arba F11)
+options-window-size = Lango dydis
+    .facts =
+        Lango dydis pikseliais ne viso ekrano režimu, išsaugomas kitam paleidimui. Sąraše yra dydžiai, telpantys šiame ekrane
+        Maksimumas: visas darbalaukis, neuždengiant užduočių juostos
+options-window-size-maximum = Maksimumas
+options-window-size-forced = Išjungta, kol visas ekranas įjungtas
 options-vsync = Vertikalioji sinchronizacija
     .facts = Kadrai laukia ekrano atnaujinimo: be plyšimų. Išjungta: tiek kadrų, kiek kompiuteris nupiešia
 options-fps-cap = Kadrų dažnio riba

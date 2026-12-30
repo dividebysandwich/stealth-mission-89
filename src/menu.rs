@@ -52,7 +52,8 @@ impl Plugin for MenuPlugin {
             )
             .add_systems(EguiPrimaryContextPass, menu_ui.run_if(in_state(AppState::Menu)));
         #[cfg(not(target_arch = "wasm32"))]
-        app.add_systems(Update, crate::exchange::dropped_files);
+        app.add_systems(Update, crate::exchange::dropped_files)
+            .add_systems(Update, crate::update_check::ask.run_if(in_state(AppState::Menu)));
         // `--export-maps <dir>`: write every theater's map picture (the master server's) and exit.
         if let Some(dir) = std::env::args().skip_while(|a| a != "--export-maps").nth(1) {
             app.insert_resource(crate::planner::MapExport::new(dir))
@@ -412,6 +413,7 @@ fn settings_args(cmd: &mut std::process::Command, settings: &crate::settings::Se
         (!settings.realistic_terrain, "--classic-terrain"),
         (!settings.realistic_ai_flight, "--classic-ai-flight"),
         (!settings.auto_record, "--no-recording"),
+        (!settings.update_check, "--no-update-check"),
         (settings.tacview_real_time, "--tacview-real-time"),
         (settings.air_defence, "--air-defence"),
         (settings.head_tracking, "--head-tracking"),
@@ -2066,6 +2068,22 @@ fn main_screen(
                 .size(11.0)
                 .color(DIM),
             );
+            // A newer version on the game's site (`update_check`): a click opens its downloads.
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(version) =
+                crate::update_check::newer().filter(|_| settings.update_check)
+            {
+                let text = egui::RichText::new(t!("menu-new-version", version = version))
+                    .size(13.0)
+                    .color(AMBER);
+                let notice = ui.add(egui::Label::new(text).sense(egui::Sense::click()));
+                if facts(notice, t_lines!("menu-new-version.facts"))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(crate::update_check::DOWNLOAD_URL));
+                }
+            }
         });
     });
 }
@@ -2164,7 +2182,7 @@ pub(crate) fn menu_ui(
         ResMut<crate::loadout::LoadoutWindow>,
         ResMut<crate::campaign::CampaignWindow>,
         ResMut<crate::multiplayer_menu::MultiplayerWindow>,
-        ResMut<crate::options::OptionsWindow>,
+        (ResMut<crate::options::OptionsWindow>, ResMut<crate::fullscreen::WindowSize>),
         ResMut<crate::savegame::SavesWindow>,
         ResMut<crate::aircraft_preview::AircraftPreview>,
         (ResMut<crate::reference::ReferenceWindow>, ResMut<crate::recordings::RecordingsWindow>),
@@ -2179,7 +2197,7 @@ pub(crate) fn menu_ui(
         mut loadout,
         mut campaign,
         mut multiplayer,
-        mut options,
+        (mut options, mut window_size),
         mut saves,
         mut preview,
         (mut reference, mut recordings),
@@ -2704,6 +2722,7 @@ pub(crate) fn menu_ui(
         ctx,
         &mut options,
         &mut settings,
+        &mut window_size,
         head.source,
         &mut dialog,
         &input_config,

@@ -56,6 +56,11 @@ options-vr-size =
     .facts =
         Dimensiunea cockpitului (și a lumii) în cască
         100%: mărime naturală
+options-section-updates = Actualizări
+options-update-check = Caută versiuni noi
+    .facts =
+        Întreabă stealth-mission.com la fiecare pornire dacă există o versiune mai nouă
+        Meniul principal o afișează. Nu se descarcă nimic
 options-section-gif = Înregistrare GIF
 options-gif-size = MĂRIME
 options-gif-rate = CADRE
@@ -94,6 +99,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Afișaj
 options-fullscreen = Ecran complet
     .facts = Fereastra umple ecranul (și Alt Enter sau F11)
+options-window-size = Dimensiunea ferestrei
+    .facts =
+        Dimensiunea ferestrei în pixeli în afara ecranului complet, păstrată pentru următoarea pornire. Lista conține dimensiunile care încap pe acest ecran
+        Maxim: tot desktopul, fără a acoperi bara de activități
+options-window-size-maximum = Maxim
+options-window-size-forced = Dezactivată cât timp ecranul complet este activ
 options-vsync = Sincronizare verticală
     .facts = Cadrele așteaptă reîmprospătarea ecranului: fără rupturi. Oprită: câte cadre desenează calculatorul
 options-fps-cap = Limită de cadre

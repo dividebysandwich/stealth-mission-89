@@ -536,6 +536,8 @@ menu-quit = AVSLUTA
 menu-quit-confirm = AVSLUTA SPELET?
     .text = Tillbaka till skrivbordet.
 menu-version = VERSION { $version }
+menu-new-version = NY VERSION { $version } TILLGÄNGLIG
+    .facts = Öppnar nedladdningssidan
 
 ## Skärmen för enstaka uppdrag
 
