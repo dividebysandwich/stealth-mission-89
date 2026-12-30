@@ -94,6 +94,12 @@ options-msaa = Reunanpehmennys (MSAA)
 options-section-display = Näyttö
 options-fullscreen = Koko näyttö
     .facts = Ikkuna täyttää näytön (myös Alt Enter tai F11)
+options-window-size = Ikkunan koko
+    .facts =
+        Ikkunan koko pikseleinä, kun koko näyttö ei ole käytössä; säilyy seuraavaan käynnistykseen. Luettelossa ovat tälle näytölle mahtuvat koot
+        Maksimi: koko työpöytä tehtäväpalkkia peittämättä
+options-window-size-maximum = Maksimi
+options-window-size-forced = Pois, kun koko näyttö on päällä
 options-vsync = Pystytahdistus
     .facts = Kuvat odottavat näytön päivitystä: ei repeilyä. Pois: niin monta kuvaa kuin tietokone piirtää
 options-fps-cap = Kuvataajuuden raja

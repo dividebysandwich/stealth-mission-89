@@ -94,6 +94,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Weergave
 options-fullscreen = Volledig scherm
     .facts = Het venster vult het scherm (ook Alt Enter of F11)
+options-window-size = Venstergrootte
+    .facts =
+        De grootte van het venster in pixels buiten volledig scherm, bewaard voor de volgende start. De lijst toont de groottes die op dit scherm passen
+        Maximum: het hele bureaublad, zonder de taakbalk te bedekken
+options-window-size-maximum = Maximum
+options-window-size-forced = Uit zolang volledig scherm aan staat
 options-vsync = Verticale synchronisatie
     .facts = Beelden wachten op de verversing van het scherm: geen tearing. Uit: zoveel beelden als de computer tekent
 options-fps-cap = Beeldsnelheidslimiet

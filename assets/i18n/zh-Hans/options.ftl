@@ -94,6 +94,12 @@ options-msaa = 抗锯齿（MSAA）
 options-section-display = 显示
 options-fullscreen = 全屏
     .facts = 窗口占满屏幕 (也可按 Alt Enter 或 F11)
+options-window-size = 窗口大小
+    .facts =
+        非全屏时窗口的大小 (像素), 下次启动时保留。只显示此屏幕容得下的大小
+        最大：占满桌面，不遮挡任务栏
+options-window-size-maximum = 最大
+options-window-size-forced = 全屏开启时关闭
 options-vsync = 垂直同步
     .facts = 帧等待屏幕刷新: 无撕裂。关闭: 电脑能画多少帧就画多少帧
 options-fps-cap = 帧率上限

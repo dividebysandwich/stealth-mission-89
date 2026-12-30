@@ -94,6 +94,12 @@ options-msaa = Anti-aliasing (MSAA)
 options-section-display = Wiri
 options-fullscreen = Skrin sħiħ
     .facts = It-tieqa timla l-iskrin (ukoll Alt Enter jew F11)
+options-window-size = Daqs tat-tieqa
+    .facts =
+        Id-daqs tat-tieqa f'pixels barra mill-iskrin sħiħ, jinżamm għall-bidu li jmiss. Il-lista fiha d-daqsijiet li joqogħdu fuq dan l-iskrin
+        Massimu: id-desktop kollu, mingħajr ma tgħatti t-taskbar
+options-window-size-maximum = Massimu
+options-window-size-forced = Mitfi sakemm l-iskrin sħiħ ikun mixgħul
 options-vsync = Sinkronizzazzjoni vertikali
     .facts = Il-frejms jistennew l-aġġornament tal-iskrin: ebda tiċrit. Mitfi: daqs kemm frejms jpinġi l-kompjuter
 options-fps-cap = Limitu tar-rata tal-frejms

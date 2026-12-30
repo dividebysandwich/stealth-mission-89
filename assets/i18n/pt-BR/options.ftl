@@ -94,6 +94,12 @@ options-msaa = Antisserrilhamento (MSAA)
 options-section-display = Tela
 options-fullscreen = Tela cheia
     .facts = A janela ocupa a tela toda (também Alt Enter ou F11)
+options-window-size = Tamanho da janela
+    .facts =
+        O tamanho da janela em pixels fora da tela cheia, guardado para o próximo início. A lista traz os tamanhos que cabem nesta tela
+        Máximo: toda a área de trabalho, sem cobrir a barra de tarefas
+options-window-size-maximum = Máximo
+options-window-size-forced = Desligado enquanto a tela cheia estiver ativa
 options-vsync = Sincronização vertical
     .facts = Os quadros esperam a atualização da tela: sem cortes. Desligada: tantos quadros quanto o computador desenhar
 options-fps-cap = Limite de quadros

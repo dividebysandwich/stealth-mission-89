@@ -94,6 +94,12 @@ options-msaa = Glotninimas (MSAA)
 options-section-display = Ekranas
 options-fullscreen = Visas ekranas
     .facts = Langas užpildo ekraną (taip pat Alt Enter arba F11)
+options-window-size = Lango dydis
+    .facts =
+        Lango dydis pikseliais ne viso ekrano režimu, išsaugomas kitam paleidimui. Sąraše yra dydžiai, telpantys šiame ekrane
+        Maksimumas: visas darbalaukis, neuždengiant užduočių juostos
+options-window-size-maximum = Maksimumas
+options-window-size-forced = Išjungta, kol visas ekranas įjungtas
 options-vsync = Vertikalioji sinchronizacija
     .facts = Kadrai laukia ekrano atnaujinimo: be plyšimų. Išjungta: tiek kadrų, kiek kompiuteris nupiešia
 options-fps-cap = Kadrų dažnio riba

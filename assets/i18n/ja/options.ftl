@@ -94,6 +94,12 @@ options-msaa = アンチエイリアス（MSAA）
 options-section-display = 画面
 options-fullscreen = フルスクリーン
     .facts = ウィンドウを画面いっぱいに表示します (Alt Enter または F11 でも切り替え)
+options-window-size = ウィンドウの大きさ
+    .facts =
+        フルスクリーンでないときのウィンドウの大きさ (ピクセル)。次の起動でも使われます。この画面に収まる大きさだけを表示します
+        最大：タスクバーを隠さずにデスクトップ全体に広げます
+options-window-size-maximum = 最大
+options-window-size-forced = フルスクリーンがオンの間はオフ
 options-vsync = 垂直同期
     .facts = フレームが画面の更新を待ちます: ティアリングなし。オフ: コンピューターが描けるだけのフレーム
 options-fps-cap = フレームレート上限
