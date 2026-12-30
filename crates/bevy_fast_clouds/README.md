@@ -10,7 +10,8 @@
 >   haze, lightning) instead of the demo key/area/storm lights; `dither` draws whole ramp
 >   colours with a 4x4 ordered dither (the game's classic look).
 > - `CloudVolume::core`: solid sphere cores eroded by the ridges; march steps per LOD;
->   volumes sorted far to near; `WaveletVolume::with_floor` for flat cumulus bases.
+>   volumes marched near to far, the pixels already opaque skipped (`cloud_mask.wgsl`);
+>   `WaveletVolume::with_floor` for flat cumulus bases.
 > - The examples are not included; the notes below describe the upstream crate.
 
 
