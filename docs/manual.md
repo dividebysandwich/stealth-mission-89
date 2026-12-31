@@ -3628,6 +3628,23 @@ others in the air, the missiles, the radar sites and airfields. The theater is l
 one of its real airbases at the game's scale, so the rest of it lies only roughly where the real places
 are. Recordings saved by earlier versions of the game play as well, with fewer details.
 
+**The terrain in Tacview.** By itself Tacview shows the real world's mountains, which are not the
+game's: aircraft and vehicles would be inside them. So the game gives Tacview its own terrain:
+
+- On Windows with Tacview installed, the first recorded flight in a theater writes that theater's
+  elevation map (32 MB) and a small Tacview add-on to `%APPDATA%\Tacview`. Restart Tacview after it.
+- For a Tacview on another computer, or run with Wine, start the game with
+  `--export-tacview-terrain <folder>`: it writes all the theaters (400 MB) and the add-on there. Copy
+  what is in the folder into `%APPDATA%\Tacview`.
+
+In Tacview, switch **Stealth Mission 89** on in the *Add-ons* menu: it shows the terrain of the
+recording's theater, and hides the game's terrain from recordings of other games. Without the add-on the
+maps are always there, also under other games' flights over the same countries. The terrain must be set to
+the real world's in *Options > Terrain*. The ground keeps the pictures of the real places, only its
+heights are the game's. Recordings made before version 0.31 do not name their theater and have their
+ground units a little too high. To be rid of the terrain, delete the `StealthMission89` folders in
+`Data\Terrain\Custom` and `AddOns`.
+
 **Tacview real-time telemetry.** With it checked, the game hosts a Tacview session while you
 fly: in Tacview choose *Record > Real-Time Telemetry*, address `127.0.0.1`, port `42674`, no
 password. Tacview can join before or during the flight; the session lasts one flight (one sortie

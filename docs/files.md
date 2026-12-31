@@ -42,6 +42,11 @@ first start without a `config` folder copies them over; the old files are left w
 | `tacview/*.acmi` | Recordings of the flights (Tacview files), played under TOOLS > RECORDINGS | no: large |
 | `assets/` (Linux AppImage only) | The game's shaders and data, copied there on every start | no |
 
+With Tacview installed on Windows, the game also writes to Tacview's own folder
+(`src/tacview_terrain.rs`): `%APPDATA%\Tacview\Data\Terrain\Custom\StealthMission89` (the elevation
+map of each theater flown in, 32 MB) and `%APPDATA%\Tacview\AddOns\StealthMission89` (the add-on that
+shows it).
+
 ## The log
 
 The game writes its log on every start where the system keeps programs' logs

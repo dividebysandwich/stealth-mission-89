@@ -188,6 +188,7 @@ mod strike_eagle;
 mod sunbeams;
 mod tacview;
 mod tacview_real_time;
+mod tacview_terrain;
 mod terrain;
 mod text_entry;
 mod tf_page;
@@ -279,6 +280,9 @@ pub fn run() {
     dedicated::run_if_asked();
     // `--help`: the command line options.
     help::run_if_asked();
+    // `--export-tacview-terrain`: the theaters' ground for Tacview.
+    #[cfg(not(target_arch = "wasm32"))]
+    tacview_terrain::export_if_asked();
     // No GPU: a window that says so, not Bevy's panic. glvr draws with OpenGL.
     #[cfg(any(target_os = "linux", windows))]
     if gl_vr.is_none() {

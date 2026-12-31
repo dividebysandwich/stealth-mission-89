@@ -75,7 +75,7 @@ pub struct Object {
     power: Vec<(f64, f32, f32)>,
     /// Who fired it (0: nobody said).
     pub parent: u64,
-    /// Its altitudes are metres as drawn, not the simulation's feet drawn compressed.
+    /// It lives in metres as drawn, not in the simulation's feet drawn compressed.
     metres: bool,
 }
 
@@ -251,6 +251,9 @@ pub struct Recording {
     pub sounds: Vec<(f64, u8, u8)>,
     pub guns: Vec<(f64, Option<Calibre>, DVec3)>,
     pub cockpit: Vec<(f64, Cockpit)>,
+    /// All heights are written on the aircraft's scale (`tacview::tacview_height`); in older
+    /// recordings the ground units and drones have theirs as drawn.
+    one_scale: bool,
 }
 
 impl Recording {
@@ -514,8 +517,8 @@ pub fn parse(mut input: impl BufRead, progress: &Progress) -> Result<Recording, 
         .ok()
         .filter(|m| m.theater_code.eq_ignore_ascii_case(&rec.theater));
     rec.hour = local_hour(&reference, lon0);
-    let end = rec.end;
-    rec.objects = objects.into_iter().filter_map(|o| object(o, lat0, end)).collect();
+    let (end, one_scale) = (rec.end, rec.one_scale);
+    rec.objects = objects.into_iter().filter_map(|o| object(o, lat0, end, one_scale)).collect();
     if rec.cockpit.is_empty() {
         rec.sounds_from_tracks();
     }
@@ -590,6 +593,7 @@ fn own_line<'a>(
                 rec.cockpit.push((now, c));
             }
         }
+        "heights" => rec.one_scale = rest == "feet",
         "model" => {
             if let Some(o) = id(words.next()).and_then(object) {
                 o.model = int(words.next());
@@ -686,7 +690,7 @@ fn true_feet(y: f64) -> f64 {
     }
 }
 
-fn object(o: Open, lat0: f64, end: f64) -> Option<Object> {
+fn object(o: Open, lat0: f64, end: f64, one_scale: bool) -> Option<Object> {
     if o.keys.is_empty() {
         return None;
     }
@@ -721,7 +725,7 @@ fn object(o: Open, lat0: f64, end: f64) -> Option<Object> {
         .map(|k| {
             let north = k.lat * 111_200.0;
             let east = k.lon * 111_320.0 * (lat0 + k.lat).to_radians().cos();
-            let y = if metres { k.alt } else { drawn_height(k.alt) };
+            let y = if metres && !one_scale { k.alt } else { drawn_height(k.alt) };
             let rot = Aircraft::from_euler(
                 k.heading.to_radians(),
                 k.pitch.to_radians(),
@@ -853,6 +857,22 @@ mod tests {
         assert_eq!(r.seconds_of_day(10.0), 3620.0);
         assert_eq!(r.blasts, [Blast { t: 10.0, at: (5, 6, 0), kind: -100 }]);
         assert_eq!(r.tiles, [(0.0, (1, 2, -3, 4), Some(261)), (10.0, (1, 2, -3, 4), None)]);
+    }
+
+    /// A tank on a hill is as high as it was, in a new recording and in an old one.
+    #[test]
+    fn ground_heights_old_and_new() {
+        let tank = |own: &str, alt: f64| {
+            let r = text(&format!(
+                "#0\n{own}100000,T=1|1|{alt}|0|0|90,Type=Ground+Heavy+Armor+Vehicle+Tank,Name=T-55\n\
+                 //SM89 unit 100000 T55\n#5\n"
+            ))
+            .unwrap();
+            r.objects[0].keys[0].at.y
+        };
+        let new = tank("//SM89 heights feet\n", crate::tacview::tacview_height(120.0));
+        assert!((new - 120.0).abs() < 1e-6, "{new}");
+        assert_eq!(tank("", 120.0), 120.0);
     }
 
     /// What was heard reads back as it was written.

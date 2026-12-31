@@ -302,6 +302,8 @@ fn stream(
     }
     let writer = telemetry.writer.get_or_insert_with(|| {
         server.send(Msg::Begin);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::tacview_terrain::install(&mission.0.theater_code);
         AcmiWriter::new(&mission.0)
     });
     let mut text = String::new();

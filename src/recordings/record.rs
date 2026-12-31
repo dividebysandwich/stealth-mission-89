@@ -208,7 +208,10 @@ fn record(
         };
         let writer = AcmiWriter::from_now(&mission.0, &combat.record).with_own_lines();
         match Tape::start(&named, writer) {
-            Ok(t) => recorder.tape = Some(t),
+            Ok(t) => {
+                recorder.tape = Some(t);
+                crate::tacview_terrain::install(&mission.0.theater_code);
+            }
             Err(e) => {
                 warn!("recording {}: {e}", named.file_name());
                 recorder.failed = true;

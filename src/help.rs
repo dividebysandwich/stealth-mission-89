@@ -123,6 +123,9 @@ Tacview
                                where it is hosted (default 127.0.0.1:42674; 0.0.0.0 lets
                                another computer join)
   --tacview-password <text>    the password Tacview must give to join
+  --export-tacview-terrain <folder>
+                               write the theaters' terrain for Tacview and exit: copy it into
+                               %APPDATA%\\Tacview (done by itself on Windows with Tacview)
 
 Multiplayer
   --connect <host[:port]>      join a server

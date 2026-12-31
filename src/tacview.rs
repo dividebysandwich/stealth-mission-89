@@ -1,7 +1,8 @@
 //! The flight as ACMI 2.2 text, Tacview's format: written to a file while it is flown (the
 //! automatic recordings, `recordings::record`) and sent to Tacview with the real-time telemetry
 //! (tacview_real_time.rs). The theater is laid on the globe at game scale around one real
-//! airbase ([`crate::world::geo_origin`]).
+//! airbase ([`crate::world::geo_origin`]), and all heights are on the aircraft's scale
+//! ([`tacview_height`]); the ground under them is Tacview's to know (tacview_terrain.rs).
 //!
 //! Besides the player it shows the AI aircraft (drones at their exact position, with their call
 //! sign, locked target and route as waypoints), the other pilots, the ground units as they move
@@ -58,23 +59,40 @@ fn true_altitude(z: f64) -> f64 {
     }
 }
 
+/// The altitude (m) of a height in the world as drawn (m), where a foot of the simulation's
+/// is a world unit: what stands on the ground, or flies in metres, beside the aircraft.
+pub(crate) fn tacview_height(drawn: f64) -> f64 {
+    true_altitude(drawn / WU) * FT
+}
+
 /// The theater on the globe: offsets (degrees) from its south-west corner.
-struct Geo {
+pub(crate) struct Geo {
     lat0: f64,
 }
 
 impl Geo {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) fn at(lat0: f64) -> Self {
+        Self { lat0 }
+    }
+
+    /// [`Self::offset`] back.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) fn metres(&self, lon: f64, lat: f64) -> (f64, f64) {
+        (lon * 111_320.0 * (self.lat0 + lat).to_radians().cos(), lat * 111_200.0)
+    }
+
     /// Longitude and latitude offsets of a point (metres east and north of the corner).
-    fn offset(&self, east: f64, north: f64) -> (f64, f64) {
+    pub(crate) fn offset(&self, east: f64, north: f64) -> (f64, f64) {
         let lat = north / 111_200.0;
         let lon = east / (111_320.0 * (self.lat0 + lat).to_radians().cos());
         (lon, lat)
     }
 
-    /// `T=` value of a point in metres east, north and up.
+    /// `T=` value of a point in metres east, north and up (as drawn).
     fn metres_t(&self, [e, n, up]: [f64; 3]) -> String {
         let (lon, lat) = self.offset(e, n);
-        format!("{lon:.6}|{lat:.6}|{up:.1}")
+        format!("{lon:.6}|{lat:.6}|{:.2}", tacview_height(up))
     }
 
     /// The same with a heading (rad, clockwise from north).
@@ -157,6 +175,9 @@ pub(crate) fn acmi(rec: &FlightRecord, m: &Mission, data: &SimData, aircraft: &s
 pub struct AcmiWriter {
     geo: Geo,
     lon0: f64,
+    /// The theater's name in Tacview, and its ground.
+    theater: String,
+    ground_m: stealth_sim::relief::Terrain,
     started: bool,
     /// The record's frame at which the text's time starts.
     base: u32,
@@ -222,6 +243,8 @@ impl AcmiWriter {
         Self {
             geo: Geo { lat0 },
             lon0,
+            theater: crate::tacview_terrain::id(&m.theater_code),
+            ground_m: crate::tacview_terrain::ground(&m.theater_code),
             started: false,
             base: 0,
             introduced: false,
@@ -263,6 +286,12 @@ impl AcmiWriter {
         }
     }
 
+    /// `T=` value of what stands on the ground at a map point (x east, y south).
+    fn standing_t(&self, x: f64, y: f64) -> String {
+        let (e, n) = (x * 32.0 * WU, (0x8000 as f64 - y) * 32.0 * WU);
+        self.geo.metres_t([e, n, self.ground_m.ground_m(e, n)])
+    }
+
     fn fresh_id(&mut self) -> u32 {
         self.next_id += 1;
         self.next_id
@@ -275,10 +304,12 @@ impl AcmiWriter {
             return;
         }
         self.started = true;
-        let (lon0, lat0, geo) = (self.lon0, self.geo.lat0, &self.geo);
+        let (lon0, lat0) = (self.lon0, self.geo.lat0);
         let _ = writeln!(w, "FileType=text/acmi/tacview\nFileVersion=2.2");
         let _ = writeln!(w, "0,ReferenceTime={}", reference_time(m, lon0));
         let _ = writeln!(w, "0,ReferenceLongitude={lon0}\n0,ReferenceLatitude={lat0}");
+        // (Twice: the add-on may not be shown Tacview's own property.)
+        let _ = writeln!(w, "0,Theater={0},StealthMission89Theater={0}", self.theater);
         let _ = writeln!(w, "0,DataSource=Stealth Mission 89");
         let _ = writeln!(
             w,
@@ -289,13 +320,16 @@ impl AcmiWriter {
             )))
         );
         let _ = writeln!(w, "#0");
+        if self.own {
+            let _ = writeln!(w, "{OWN}heights feet");
+        }
         // The radar sites (with their missiles' reach) and the airfields, for the whole flight.
         for (i, s) in rec.sites.iter().enumerate().filter(|(_, s)| !s.kind.is_empty()) {
             let _ = writeln!(
                 w,
                 "{:x},T={},Type=Ground+Static+AntiAircraft,Name={},CallSign={},Coalition=Enemies,Color=Red,EngagementRange={:.0}",
                 SITES + i as u32,
-                geo.map_t(s.x as f64, s.y as f64, 0.0),
+                self.standing_t(s.x as f64, s.y as f64),
                 escape(&s.kind),
                 escape(&crate::mission::clean_text(&s.place)),
                 s.lock as f64 * 32.0 * WU,
@@ -310,7 +344,7 @@ impl AcmiWriter {
                 w,
                 "{:x},T={},Type=Ground+Static+Aerodrome,Name={},Coalition={coalition},Color={colour}",
                 AIRFIELDS + i as u32,
-                geo.map_t(o.x as f64, o.y as f64, 0.0),
+                self.standing_t(o.x as f64, o.y as f64),
                 escape(&crate::mission::clean_text(name)),
             );
         }
@@ -327,7 +361,7 @@ impl AcmiWriter {
                 w,
                 "{:x},T={},Type=Ground+Static+Building,Name={},CallSign={what},Coalition=Enemies,Color=Red",
                 BUILDINGS + i as u32,
-                self.geo.map_t(t.position.x as f64, t.position.y as f64, 0.0),
+                self.standing_t(t.position.x as f64, t.position.y as f64),
                 escape(&crate::mission::clean_text(&t.shape_name)),
             );
         }
@@ -468,7 +502,7 @@ impl AcmiWriter {
                         let _ = writeln!(
                             w,
                             "{id:x},T={},Type=Ground+Static+Building,Name={},Coalition=Enemies,Color=Red",
-                            self.geo.map_t(x as f64, y as f64, 0.0),
+                            self.standing_t(x as f64, y as f64),
                             escape(&name),
                         );
                     }
@@ -543,8 +577,8 @@ impl AcmiWriter {
                 Some(d) => {
                     let (lon, lat) = self.geo.offset(d.pos[0], d.pos[1]);
                     format!(
-                        "T={lon:.6}|{lat:.6}|{:.1}|{:.1}|{:.1}|{:.1},Throttle={:.2},FuelVolume={:.2}",
-                        d.pos[2],
+                        "T={lon:.6}|{lat:.6}|{:.2}|{:.1}|{:.1}|{:.1},Throttle={:.2},FuelVolume={:.2}",
+                        tacview_height(d.pos[2]),
                         d.bank.to_degrees(),
                         d.pitch.to_degrees(),
                         d.heading.to_degrees().rem_euclid(360.0),
@@ -994,6 +1028,18 @@ mod tests {
         assert_eq!(true_altitude(13192.0), 20000.0);
     }
 
+    /// A tank and a jet at the same height in the world are at the same one in Tacview.
+    #[test]
+    fn one_scale_of_heights() {
+        // 1000 ft are drawn 1000 world units up; 20000 ft 13192.
+        assert!((tacview_height(1000.0 * WU) - 304.8).abs() < 1e-9);
+        assert!((tacview_height(13192.0 * WU) - 6096.0).abs() < 1e-9);
+        let g = Geo { lat0: 60.0 };
+        let (lon, lat) = g.offset(300_000.0, 200_000.0);
+        let (e, n) = g.metres(lon, lat);
+        assert!((e - 300_000.0).abs() < 1e-6 && (n - 200_000.0).abs() < 1e-6);
+    }
+
     #[test]
     fn acmi_objects_spawn_and_go() {
         use crate::recorder::Sample;
@@ -1127,6 +1173,13 @@ mod tests {
         assert_eq!(streamed, text);
         assert!(text.starts_with("FileType=text/acmi/tacview\nFileVersion=2.2\n"));
         assert!(text.contains("0,ReferenceTime="));
+        assert!(text.contains("\n0,Theater=StealthMission89.central_europe,"));
+        // What stands on a hill is up there.
+        let hill = |k: i32| ((k * 97 % 0x8000) as f64, (k * 61 % 0x8000) as f64);
+        let up = |(x, y)| -> f64 {
+            writer.standing_t(x, y).rsplit('|').next().unwrap().parse().unwrap()
+        };
+        assert!((0..2000).map(hill).map(up).any(|a| a > 50.0));
         assert!(text.contains(",Type=Air+FixedWing,Name=F-117A,"));
         // The player flies east at 1000 ft (304.8 m), heading 90.
         assert!(text.contains("|304.8|0.0|0.0|90.0"));
