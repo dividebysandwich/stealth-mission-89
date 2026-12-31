@@ -8,6 +8,9 @@
 //! above 1) with the distance at which the clouds turn opaque; it is upsampled over the view
 //! and that distance written into the view's depth, so transparent geometry behind the clouds
 //! is hidden.
+//!
+//! The hulls are marched near to far, each under those before it, and between them the pixels
+//! already opaque are marked (cloud_mask.wgsl) so that the clouds behind are not marched there.
 
 use std::collections::HashMap;
 
@@ -23,6 +26,7 @@ use bevy::{
     render::{
         Render, RenderApp, RenderStartup, RenderSystems,
         camera::ExtractedCamera,
+        diagnostic::RecordDiagnostics,
         extract_component::{ExtractComponent, ExtractComponentPlugin},
         extract_resource::{ExtractResource, ExtractResourcePlugin},
         render_resource::{
@@ -227,6 +231,7 @@ fn shaders_from_disk(app: &mut App) {
 pub(crate) fn build_render(app: &mut App) {
     embedded_asset!(app, "shaders/hull_cloud.wgsl");
     embedded_asset!(app, "shaders/cloud_composite.wgsl");
+    embedded_asset!(app, "shaders/cloud_mask.wgsl");
     embedded_asset!(app, "shaders/pixels.wgsl");
     embedded_asset!(app, "shaders/blast.wgsl");
     embedded_asset!(app, "shaders/blast_composite.wgsl");
@@ -460,6 +465,8 @@ struct CloudPipelines {
     _pixels: Handle<Shader>,
     fullscreen: FullscreenShader,
     composites: HashMap<CompositeKey, [CachedRenderPipelineId; 2]>,
+    mask_layout: BindGroupLayoutDescriptor,
+    mask: CachedRenderPipelineId,
     /// Trilinear, repeating (the noise and the shapes).
     smooth: Sampler,
     /// Bilinear upsampling; nearest for the dithered look (chunky pixels).
@@ -471,9 +478,27 @@ struct CloudPipelines {
 #[derive(Component)]
 struct ViewCloudPipelines([CachedRenderPipelineId; 2], [CachedRenderPipelineId; 2]);
 
-/// The view's cloud textures: colour and distance.
+/// The view's cloud textures: colour and distance, and the depth marking the opaque pixels.
 #[derive(Component)]
-struct ViewCloudTarget(CachedTexture, CachedTexture);
+struct ViewCloudTarget(CachedTexture, CachedTexture, CachedTexture);
+
+/// The hulls seen from outside drawn before each marking of the opaque pixels: the nearest cover
+/// the most, later ones are worth a pass only in greater numbers.
+const MASK_AFTER: [u32; 3] = [6, 24, 96];
+
+/// Premultiplied colour and coverage under what is there.
+const PREMULTIPLIED_UNDER: BlendState = BlendState {
+    color: BlendComponent {
+        src_factor: BlendFactor::OneMinusDstAlpha,
+        dst_factor: BlendFactor::One,
+        operation: BlendOperation::Add,
+    },
+    alpha: BlendComponent {
+        src_factor: BlendFactor::OneMinusDstAlpha,
+        dst_factor: BlendFactor::One,
+        operation: BlendOperation::Add,
+    },
+};
 
 /// Premultiplied colour and coverage over what is there.
 pub(crate) const PREMULTIPLIED_OVER: BlendState = BlendState {
@@ -570,7 +595,7 @@ fn hull_pipeline(
             targets: [
                 Some(ColorTargetState {
                     format: CLOUD_FORMAT,
-                    blend: Some(PREMULTIPLIED_OVER),
+                    blend: Some(PREMULTIPLIED_UNDER),
                     write_mask: ColorWrites::ALL,
                 }),
                 Some(ColorTargetState {
@@ -581,6 +606,14 @@ fn hull_pipeline(
             ][..if pipelines.webgl2 { 1 } else { 2 }]
                 .to_vec(),
             ..default()
+        }),
+        // Tested against the marked pixels only (the scene's depth is read in the shader).
+        depth_stencil: Some(DepthStencilState {
+            format: CORE_3D_DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(CompareFunction::GreaterEqual),
+            stencil: default(),
+            bias: default(),
         }),
         ..default()
     })
@@ -630,7 +663,33 @@ fn init_cloud_pipeline(
     asset_server: Res<AssetServer>,
     fullscreen: Res<FullscreenShader>,
     render_device: Res<RenderDevice>,
+    pipeline_cache: Res<PipelineCache>,
 ) {
+    let mask_layout = BindGroupLayoutDescriptor::new(
+        "cloud_mask_bind_group_layout",
+        &BindGroupLayoutEntries::sequential(
+            ShaderStages::FRAGMENT,
+            (texture_2d(TextureSampleType::Float { filterable: false }),),
+        ),
+    );
+    let mask = pipeline_cache.queue_render_pipeline(RenderPipelineDescriptor {
+        label: Some("cloud_mask".into()),
+        layout: vec![mask_layout.clone()],
+        vertex: fullscreen.to_vertex_state(),
+        depth_stencil: Some(DepthStencilState {
+            format: CORE_3D_DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::Always),
+            stencil: default(),
+            bias: default(),
+        }),
+        fragment: Some(FragmentState {
+            shader: load_embedded_asset!(asset_server.as_ref(), "shaders/cloud_mask.wgsl"),
+            targets: vec![],
+            ..default()
+        }),
+        ..default()
+    });
     let storage = storage_buffers(&render_device);
     let layout = |label: &'static str, multisampled: bool| {
         let depth = if multisampled {
@@ -704,6 +763,8 @@ fn init_cloud_pipeline(
         _pixels: load_embedded_asset!(asset_server.as_ref(), "shaders/pixels.wgsl"),
         fullscreen: fullscreen.clone(),
         composites: HashMap::new(),
+        mask_layout,
+        mask,
         smooth: render_device.create_sampler(&SamplerDescriptor {
             label: Some("cloud_smooth"),
             address_mode_u: AddressMode::Repeat,
@@ -817,6 +878,7 @@ fn prepare_cloud_targets(
         let target = ViewCloudTarget(
             texture("cloud_colour", CLOUD_FORMAT),
             texture("cloud_distance", DISTANCE_FORMAT),
+            texture("cloud_mask", CORE_3D_DEPTH_FORMAT),
         );
         commands.entity(entity).insert(target);
     }
@@ -833,13 +895,16 @@ fn prepare_cloud_buffers(
     }
     buffers.globals.set(frame.globals);
     buffers.globals.write_buffer(&render_device, &render_queue);
+    // The frame's volumes are far to near (the OpenGL renderer draws them so); here near to far,
+    // those the camera is inside of first.
+    let near_to_far = frame.volumes.iter().rev();
     match &mut buffers.data {
         CloudData::Storage(volumes) => {
-            volumes.set(frame.volumes.clone());
+            volumes.set(near_to_far.copied().collect());
             volumes.write_buffer(&render_device, &render_queue);
         }
         CloudData::Texture(texture, _) => {
-            let mut texels: Vec<[u32; 4]> = frame.volumes.iter().flat_map(|v| v.words()).collect();
+            let mut texels: Vec<[u32; 4]> = near_to_far.flat_map(|v| v.words()).collect();
             // In whole rows.
             let rows = (texels.len() as u32).div_ceil(CLOUD_DATA_WIDTH);
             texels.resize((rows * CLOUD_DATA_WIDTH) as usize, [0; 4]);
@@ -997,9 +1062,10 @@ fn draw_cloud_hulls(
             return;
         }
     }
-    let (Some(composite), Some(depth_write)) = (
+    let (Some(composite), Some(depth_write), Some(mask)) = (
         pipeline_cache.get_render_pipeline(ids.1[0]),
         pipeline_cache.get_render_pipeline(ids.1[1]),
+        pipeline_cache.get_render_pipeline(pipelines.mask),
     ) else {
         return;
     };
@@ -1048,33 +1114,86 @@ fn draw_cloud_hulls(
             )),
         ),
     };
-    let cleared = |view, clear| RenderPassColorAttachment {
+    let attachment = |view, load| RenderPassColorAttachment {
         view,
         depth_slice: None,
         resolve_target: None,
-        ops: Operations { load: LoadOp::Clear(clear), store: StoreOp::Store },
+        ops: Operations { load, store: StoreOp::Store },
     };
     let no_cloud = LinearRgba::gray(NO_CLOUD).into();
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("cloud_hull_pass"),
-        color_attachments: &[
-            Some(cleared(&clouds.0.default_view, LinearRgba::NONE.into())),
-            Some(cleared(&clouds.1.default_view, no_cloud)),
-        ][..if pipelines.webgl2 { 1 } else { 2 }],
-        depth_stencil_attachment: None,
-        timestamp_writes: None,
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
-    for (batch, range) in frame.batches.iter().enumerate() {
-        if range.y == 0 {
-            continue;
+    let mask_group = ctx.render_device().create_bind_group(
+        "cloud_mask_bind_group",
+        &pipeline_cache.get_bind_group_layout(&pipelines.mask_layout),
+        &BindGroupEntries::sequential((&clouds.0.default_view,)),
+    );
+    // The passes' GPU time (the application's profile).
+    let diagnostics = ctx.diagnostic_recorder();
+    let diagnostics = diagnostics.as_deref();
+
+    // The instances (near to far): the hulls the camera is inside of, then the others in growing
+    // groups, the opaque pixels marked before each.
+    let inside = frame.batches[1].y;
+    let all = frame.volumes.len() as u32;
+    let mut groups = vec![0];
+    groups.extend(MASK_AFTER.iter().map(|&n| inside + n).take_while(|&n| n < all));
+    groups.push(all);
+    for (i, group) in groups.windows(2).enumerate() {
+        let first = i == 0;
+        if !first {
+            let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+                label: Some("cloud_mask_pass"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &clouds.2.default_view,
+                    depth_ops: Some(Operations { load: LoadOp::Load, store: StoreOp::Store }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            let span = diagnostics.pass_span(&mut pass, "cloud_mask_pass");
+            pass.set_render_pipeline(mask);
+            pass.set_bind_group(0, &mask_group, &[]);
+            pass.draw(0..3, 0..1);
+            span.end(&mut pass);
         }
-        pass.set_render_pipeline(hulls[batch].unwrap());
-        pass.draw(0..36, range.x..(range.x + range.y));
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("cloud_hull_pass"),
+            color_attachments: &[
+                Some(attachment(
+                    &clouds.0.default_view,
+                    if first { LoadOp::Clear(LinearRgba::NONE.into()) } else { LoadOp::Load },
+                )),
+                Some(attachment(
+                    &clouds.1.default_view,
+                    if first { LoadOp::Clear(no_cloud) } else { LoadOp::Load },
+                )),
+            ][..if pipelines.webgl2 { 1 } else { 2 }],
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: &clouds.2.default_view,
+                depth_ops: Some(Operations {
+                    load: if first { LoadOp::Clear(0.0) } else { LoadOp::Load },
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let span = diagnostics.pass_span(&mut pass, "cloud_hull_pass");
+        pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
+        // (Seen from inside: the second pipeline.)
+        let split = inside.clamp(group[0], group[1]);
+        for (hull, range) in [(1, group[0]..split), (0, split..group[1])] {
+            if !range.is_empty() {
+                pass.set_render_pipeline(hulls[hull].unwrap());
+                pass.draw(0..36, range);
+            }
+        }
+        span.end(&mut pass);
     }
-    drop(pass);
 
     // Over the view, then into its depth buffer: transparent geometry behind the clouds (light
     // dots, smoke) is hidden by them.
@@ -1097,6 +1216,7 @@ fn draw_cloud_hulls(
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    let span = diagnostics.pass_span(&mut pass, "cloud_composite_pass");
     if let Some(viewport) = camera.viewport.as_ref() {
         pass.set_camera_viewport(viewport);
     }
@@ -1108,4 +1228,5 @@ fn draw_cloud_hulls(
         pass.set_render_pipeline(depth_write);
         pass.draw(0..3, 0..1);
     }
+    span.end(&mut pass);
 }
