@@ -153,7 +153,13 @@ impl Plugin for Cockpit3dPlugin {
             PreUpdate,
             (
                 // (A right click on a knob turns it back, not the head: `interact` first.)
-                (controls::interact, levers::click_levers, mouse_look, levers::grab_levers)
+                (
+                    covered_pointer,
+                    controls::interact,
+                    levers::click_levers,
+                    mouse_look,
+                    levers::grab_levers,
+                )
                     .chain()
                     .after(crate::input::InputSystemsSet)
                     .after(HandsUpdate)
@@ -1220,6 +1226,25 @@ pub(crate) const ZOOM_KEY_NOTCHES: f32 = 4.0;
 /// How fast the view pan keys (a look axis fully over) turn the head or orbit the camera
 /// (radians a second; in the cockpit slower when zoomed in).
 pub(crate) const LOOK_RATE: f32 = 1.8;
+
+/// On the desktop the campaign's Ops screen and the livery editor cover the view: the mouse is
+/// theirs, it neither turns the head behind them (which takes the cursor away from them) nor
+/// clicks in the cockpit. (The in-flight menu over the Ops screen is drawn in the view.)
+fn covered_pointer(
+    settings: Res<Settings>,
+    menu: Res<crate::flight_menu::FlightMenu>,
+    campaign: Option<Res<crate::campaign::ActiveCampaign>>,
+    editor: Res<crate::livery::LiveryEditor>,
+    mut controls: ResMut<crate::input::FlightControls>,
+) {
+    let ops = campaign.is_some_and(|c| c.screen_open()) && !menu.open;
+    if !settings.vr && (ops || editor.open()) {
+        controls.mouse_look = false;
+        controls.mouse_look_pressed = false;
+        controls.click = false;
+        controls.click_pressed = false;
+    }
+}
 
 /// Desktop mouse look: hold the right button (`Action::MouseLook`) and move the mouse. The look-view keys turn the
 /// head to that side (and reset the free look). In the external views the mouse orbits the
