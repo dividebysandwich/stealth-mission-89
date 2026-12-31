@@ -5,7 +5,7 @@
 //! The simulation steps them (sent to the other pilots with the moving world); between its
 //! frames they are drawn on along their velocity.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
@@ -14,12 +14,19 @@ use stealth_sim::SimEvent;
 use crate::combat::Combat;
 use crate::explosions::{Blast, Calibre, Explosions};
 use crate::models::ModelAssets;
-use crate::palette_material::{FLAG_LINE, PaletteMaterial, PaletteParams};
-use crate::sim_render::{SimObject, aaa_point, spawn_canopy, spawn_dot};
+use crate::palette_material::{
+    FLAG_LINE, LEVEL_AIRCRAFT, PaletteMaterial, PaletteParams, mesh_tag,
+};
+use crate::sim_render::{SimObject, aaa_point, spawn_dot};
 use crate::world::WorldPos;
 
-/// The chute's canopy against the pilot's (`spawn_canopy`): a metre or so across.
-const CANOPY_SCALE: f32 = 0.15;
+/// The chute's canopy (m): its radius, its skirt and crown over the submunition, its gores.
+/// Hundreds are in the air at once, so it is one plain mesh they share.
+const CANOPY_RADIUS: f32 = 0.5;
+const CANOPY_SKIRT: f32 = 1.2;
+const CANOPY_CROWN: f32 = 1.65;
+const CANOPY_GORES: usize = 8;
+const CANOPY_COLOUR: u8 = 0xCC;
 /// Seconds at most a submunition is drawn on ahead of the last simulation frame.
 const AHEAD_SECS: f64 = 0.25;
 /// The dark olive of the submunitions and mines.
@@ -40,6 +47,31 @@ pub struct Jp233Visuals {
     bomblets: HashMap<u16, Body>,
     mines: HashMap<u16, Entity>,
     material: Option<Handle<PaletteMaterial>>,
+    canopy: Option<Handle<Mesh>>,
+}
+
+/// The canopy's mesh: a shallow cone cut off by a flatter one, seen from both sides.
+fn canopy_mesh() -> Mesh {
+    let ring = |r: f32, y: f32, k: usize| {
+        let a = k as f32 / CANOPY_GORES as f32 * std::f32::consts::TAU;
+        Vec3::new(r * a.cos(), y, r * a.sin())
+    };
+    let shoulder = (CANOPY_RADIUS * 0.7, CANOPY_SKIRT + (CANOPY_CROWN - CANOPY_SKIRT) * 0.7);
+    let mut tris = Vec::new();
+    for k in 0..CANOPY_GORES {
+        let (a, b) =
+            (ring(CANOPY_RADIUS, CANOPY_SKIRT, k), ring(CANOPY_RADIUS, CANOPY_SKIRT, k + 1));
+        let (c, d) = (ring(shoulder.0, shoulder.1, k), ring(shoulder.0, shoulder.1, k + 1));
+        let top = Vec3::Y * CANOPY_CROWN;
+        for [p, q, r] in [[a, c, b], [b, c, d], [c, top, d]] {
+            tris.extend([p, q, r, p, r, q]);
+        }
+    }
+    Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, tris)
 }
 
 /// Bevy world point of a fine position (`SimEvent`s': wu east, south, ft up).
@@ -107,7 +139,7 @@ pub fn sync_jp233(
     let now = time.elapsed_secs_f64();
     let jp = combat.sim.jp233();
     // The submunitions on their way down: a dot, the canopy once the chute is out.
-    let live: Vec<u16> = jp.bomblets.iter().map(|b| b.id).collect();
+    let live: HashSet<u16> = jp.bomblets.iter().map(|b| b.id).collect();
     vis.bomblets.retain(|id, b| {
         let keep = live.contains(id);
         if !keep {
@@ -116,10 +148,32 @@ pub fn sync_jp233(
         }
         keep
     });
+    let canopy_mesh = vis
+        .canopy
+        .get_or_insert_with(|| {
+            // (`ModelAssets` reads the meshes: the new one goes in after this system.)
+            let h = assets.mesh_data.reserve_handle();
+            let id = h.id();
+            commands.queue(move |world: &mut World| {
+                let _ = world.resource_mut::<Assets<Mesh>>().insert(id, canopy_mesh());
+            });
+            h
+        })
+        .clone();
     for s in &jp.bomblets {
         let b = vis.bomblets.entry(s.id).or_insert_with(|| {
-            let canopy = spawn_canopy(&mut commands, &assets);
-            commands.entity(canopy).insert(Transform::from_scale(Vec3::splat(CANOPY_SCALE)));
+            let canopy = commands
+                .spawn((
+                    SimObject,
+                    WorldPos::default(),
+                    Transform::default(),
+                    Visibility::Hidden,
+                    Mesh3d(canopy_mesh.clone()),
+                    MeshMaterial3d(assets.palette.material(CANOPY_COLOUR)),
+                    bevy::mesh::MeshTag(mesh_tag(LEVEL_AIRCRAFT, 0, false)),
+                    bevy::light::NotShadowCaster,
+                ))
+                .id();
             Body {
                 dot: spawn_dot(&mut commands, &assets, body.clone(), &[Vec3::ZERO]),
                 canopy,
@@ -140,7 +194,7 @@ pub fn sync_jp233(
         }
     }
     // The mines lying in wait.
-    let live: Vec<u16> = jp.mines.iter().map(|m| m.id).collect();
+    let live: HashSet<u16> = jp.mines.iter().map(|m| m.id).collect();
     vis.mines.retain(|id, &mut e| {
         let keep = live.contains(id);
         if !keep {

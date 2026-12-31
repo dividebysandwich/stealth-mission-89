@@ -5444,34 +5444,20 @@ fn jp233_refuses_from_too_high() {
     assert!(sim.bays().0.iter().all(|b| b.1 == 1));
 }
 
-/// Along a runway: its craters put it out of action.
-#[test]
-fn jp233_craters_close_a_runway() {
+/// A pass over a runway 200 ft up with both JP233s, from 600 m short of its middle, `off`
+/// degrees off its line: the runway object, the simulation, the events.
+fn jp233_over_runway(off: f64) -> (usize, Sim, Vec<SimEvent>) {
     let d = data();
     let (m, mut sim) = aaa_mission(d);
     sandbox(&mut sim, &m);
     sim.set_training(true);
-    sim.set_loadout(&[(jp233::JP233_WEAPON, 1)]);
+    sim.set_loadout(&[(jp233::JP233_WEAPON, 1), (jp233::JP233_WEAPON, 1)]);
     sim.units_mut().clear();
-    let metres = |o: &GroundObject| {
-        [(o.x as f64 + 0.5) * aaa::M_PER_MAP, ((0x8000 - o.y) as f64 - 0.5) * aaa::M_PER_MAP]
-    };
-    // A runway with its runway object.
-    let (r, k) = sim
-        .runways()
-        .iter()
-        .find_map(|r| {
-            let k = (1..sim.objects().len()).find(|&k| {
-                let at = metres(&sim.objects()[k]);
-                sim.object_category(k) == 1 && (at[0] - r.c.0).hypot(at[1] - r.c.1) < r.half_len
-            })?;
-            Some((*r, k))
-        })
-        .expect("a runway with its object");
-    // In along it from 600 m short of its middle, 200 ft up.
-    let start = [r.c.0 - r.axis.0 * 600.0, r.c.1 - r.axis.1 * 600.0];
+    let (r, k) = runway_with_object(&sim);
     let wu = |m: f64| (m / (aaa::M_PER_MAP / 32.0)).round() as i32;
-    let h = r.axis.0.atan2(r.axis.1);
+    let h = r.axis.0.atan2(r.axis.1) + off.to_radians();
+    // The strip begins a little ahead of where the fire button is pressed.
+    let start = [r.c.0 - h.sin() * 400.0, r.c.1 - h.cos() * 400.0];
     let mut p = player_at(0, 0, 200, (h / std::f64::consts::TAU * 65536.0) as i32 as u16, 450);
     (p.x, p.y) = (wu(start[0]), wu(start[1]));
     p.hud_mode = HudMode::Gnd;
@@ -5482,17 +5468,147 @@ fn jp233_craters_close_a_runway() {
         p.y += (h.cos() * d).round() as i32;
         ev
     };
-    step(&mut sim, &mut p);
-    p.cmd.fire = true;
-    step(&mut sim, &mut p);
-    p.cmd = Commands::default();
-    let mut destroyed = false;
-    for _ in 0..15 * 20 {
-        for e in step(&mut sim, &mut p) {
-            destroyed |= matches!(e, SimEvent::GroundDestroyed { object, .. } if object == k);
+    let mut events = step(&mut sim, &mut p);
+    for _ in 0..2 {
+        p.cmd.fire = true;
+        events.extend(step(&mut sim, &mut p));
+        p.cmd = Commands::default();
+        for _ in 0..5 {
+            events.extend(step(&mut sim, &mut p));
         }
     }
-    assert!(destroyed, "runway {k} not cratered");
+    for _ in 0..15 * 12 {
+        events.extend(step(&mut sim, &mut p));
+    }
+    (k, sim, events)
+}
+
+/// A runway of the theater and its runway object.
+fn runway_with_object(sim: &Sim) -> (Runway, usize) {
+    sim.runways()
+        .iter()
+        .find_map(|r| {
+            let k = (1..sim.objects().len()).find(|&k| {
+                let at = asw::object_metres(&sim.objects()[k]);
+                sim.object_category(k) == 1 && (at[0] - r.c.0).hypot(at[1] - r.c.1) < r.half_len
+            })?;
+            Some((*r, k))
+        })
+        .expect("a runway with its object")
+}
+
+/// The craters and mines reported on closed runway `k`.
+fn laid_on(k: usize, ev: &[SimEvent]) -> (u16, u16) {
+    let all: Vec<_> = ev
+        .iter()
+        .filter_map(|e| match *e {
+            SimEvent::RunwayHit { object, weapon, closing, craters, mines, by } => {
+                assert_eq!((object, weapon, closing, by), (k, 30, false, Some(0)));
+                Some((craters, mines))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(all.len() <= 1, "reported once: {all:?}");
+    all.first().copied().unwrap_or_default()
+}
+
+/// Along a runway: its craters put it out of action, and all else they laid on it is
+/// reported, once; across it only a little of the load lands on it.
+#[test]
+fn jp233_craters_close_a_runway() {
+    let (k, sim, ev) = jp233_over_runway(0.0);
+    assert!(
+        ev.iter().any(|e| matches!(e, SimEvent::GroundDestroyed { object, .. } if *object == k)),
+        "runway {k} not cratered"
+    );
+    assert!(sim.jp233().bomblets.is_empty() && sim.jp233().laid.is_empty());
+    let (craters, mines) = laid_on(k, &ev);
+    println!("along: {craters} craters, {mines} mines");
+    assert!((45..=57).contains(&craters), "{craters} craters");
+    assert!((300..=430).contains(&mines), "{mines} mines");
+    let (k, _, ev) = jp233_over_runway(90.0);
+    let across = laid_on(k, &ev);
+    println!("across: {across:?}");
+    assert!(across.0 < craters / 2 && across.1 < mines / 2, "{across:?}");
+}
+
+/// The submunitions come down scattered: no rows a frame's flight (25 m) apart, the mines wider
+/// than the bomblets.
+#[test]
+fn jp233_scatters_its_load() {
+    let (mut sim, mut p, _, _) = jp233_run(200, &[], 1);
+    let mut craters: Vec<(f64, f64)> = Vec::new();
+    for _ in 0..15 * 10 {
+        for e in jp233_step(&mut sim, &mut p) {
+            if let SimEvent::Jp233Burst { at, crater: true, .. } = e {
+                let m = |c: i32| c as f64 / ROUND_FINE as f64 * aaa::M_PER_MAP / 32.0;
+                craters.push((m(at.0), m(at.1)));
+            }
+        }
+    }
+    let mines: Vec<(f64, f64)> =
+        sim.jp233().mines.iter().map(|m| (m.p[0] as f64, m.p[1] as f64)).collect();
+    assert!(mines.len() > 190, "{} mines", mines.len());
+    let wide = |v: &[(f64, f64)]| {
+        let middle = v.iter().map(|c| c.0).sum::<f64>() / v.len() as f64;
+        (v.iter().map(|c| (c.0 - middle).powi(2)).sum::<f64>() / v.len() as f64).sqrt()
+    };
+    let (c, m) = (wide(&craters), wide(&mines));
+    println!("across, rms: craters {c:.1} m, mines {m:.1} m");
+    assert!((3.0..15.0).contains(&c) && (12.0..40.0).contains(&m) && m > 2.0 * c, "{c} {m}");
+    // Along the strip: no gap as long as what it flies in a frame between the mines.
+    let mut along: Vec<f64> = mines.iter().map(|m| m.1).collect();
+    along.sort_by(f64::total_cmp);
+    let n = along.len();
+    println!("strip {:.0} m", along[n - 1] - along[0]);
+    let gaps = along[n / 5..n * 4 / 5].windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max);
+    assert!(gaps < 20.0, "a gap of {gaps} m");
+}
+
+/// Bombs on a runway: the one that closes it is reported so, those after it as more hits, one
+/// beside it not at all.
+#[test]
+fn bombs_on_a_closed_runway_are_reported() {
+    let d = data();
+    let (m, mut sim) = aaa_mission(d);
+    sandbox(&mut sim, &m);
+    sim.set_training(true);
+    sim.set_bay(0, 8, 4);
+    sim.select_bay(0);
+    sim.units_mut().clear();
+    let (r, k) = runway_with_object(&sim);
+    let wu = |m: f64| (m / (aaa::M_PER_MAP / 32.0)).round() as i32;
+    let h = r.axis.0.atan2(r.axis.1);
+    // Durandals from 500 ft at a standstill, straight down, `aside` m off the runway's line.
+    let mut open = false;
+    let mut drop = |aside: f64| {
+        let mut p = player_at(0, 0, 500, 0, 0);
+        p.x = wu(r.c.0 + h.cos() * aside);
+        p.y = wu(r.c.1 - h.sin() * aside);
+        p.cmd.toggle_bay = !std::mem::replace(&mut open, true);
+        for _ in 0..4 {
+            sim.step(&p, 15);
+            p.cmd = Commands::default();
+        }
+        p.cmd.fire = true;
+        let mut ev = sim.step(&p, 15);
+        p.cmd = Commands::default();
+        for _ in 0..15 * 10 {
+            ev.extend(sim.step(&p, 15));
+        }
+        ev.into_iter()
+            .filter_map(|e| match e {
+                SimEvent::RunwayHit { object, weapon, closing, .. } => {
+                    Some((object, weapon, closing))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drop(0.0), [(k, 8, true)]);
+    assert_eq!(drop(0.0), [(k, 8, false)]);
+    assert_eq!(drop(600.0), []);
 }
 
 /// A rocket test: hovering `alt` ft up heading north over a sandbox with two pods of weapon

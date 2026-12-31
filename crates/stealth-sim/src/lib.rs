@@ -50,6 +50,7 @@ mod radar;
 mod sam_launchers;
 pub mod relief;
 pub mod rockets;
+mod runway_damage;
 pub mod score;
 pub mod sead;
 pub mod sfw;

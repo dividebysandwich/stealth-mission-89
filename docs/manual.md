@@ -3211,13 +3211,14 @@ release free-fall bombs low and slow.
 pylon (it covers the aft one on its side too: loading one empties the other). It is not
 dropped: press fire over the target and for two seconds it throws its load down out of its
 tubes as you fly on; the empty container stays on its pylon. Each press starts one dispenser,
-so a second press at once lays both together. Its 30 SG-357 cratering bomblets and 60 HB-876
-mines come down on small chutes in a strip some 500 m long behind you, the bomblets along the
-middle and the mines spread wider. Fly straight and level, low, along the runway or over the
+so a second press at once lays both together. Its 30 SG-357 cratering bomblets and 215 HB-876
+mines come down on small chutes, scattered over a strip some 500 m long behind you, the bomblets
+along the middle and the mines spread wider. Fly straight and level, low, along the runway or over the
 column: it refuses above 1,000 ft over the ground.
 
 - **Runways**: three cratering bomblets on a runway put it out of action. Run along the runway's
   line, not across it, and start the dispenser just short of the threshold or the point you want.
+  In a campaign every crater more, and every mine on the runway, makes the repair longer (9.8).
 - **Vehicles and parked aircraft**: a bomblet landing by a vehicle (18 m) or a parked aircraft,
   launcher or radar is likely to destroy it.
 - **Mines**: those that come down by a vehicle fire at once; the rest lie for a minute or two and
@@ -4180,6 +4181,22 @@ the front.
 Everything destroyed is repaired by its owner, as long as it has the materiel, but each side has only a
 few **repair crews**: one, plus one for every eight intact cities, four at most. They work on the
 destroyed sites nearest the front first: a SAM site, city or ship takes 45 minutes, an airfield an hour.
+An enemy runway takes longer the worse you bomb it, and hits on one that is closed already count:
+
+| On the runway | Out of action for |
+|---|---|
+| One Paveway, Mk 82 or other bomb | 60 min |
+| Each more of them | 10 min more |
+| A Durandal that closes it | 75 min |
+| Each more Durandal | 25 min more |
+| One JP233 laid along it | About 100 min, and 15 min to clear its mines |
+| Both JP233s laid along it | About 145 min, and 30 min to clear their mines |
+| At most | 180 min |
+
+A JP233 counts by the craters and mines that land on the runway: a pass across it is worth little.
+The worse the damage, the more materiel the repair costs (up to three times), and the longer the
+enemy's next raid is held back. Your own airfields always take the hour.
+
 A site destroyed again within four hours of its repair takes 1.5 times longer each time (three times at
 most), so hitting the same target again and again keeps it down. Guns and MANPADS teams are replaced one
 per place every 20 minutes, garrison armour one vehicle every 30.
@@ -4188,7 +4205,7 @@ per place every 20 minutes, garrison armour one vehicle every 30.
 
 | You | The enemy |
 |---|---|
-| Destroy one of its airfields | Its next raid comes 15 minutes later at the earliest. |
+| Destroy one of its airfields | Its next raid comes 15 minutes later at the earliest, up to 45 with a badly damaged runway. |
 | Destroy one of its cities | Its next armour column and insertion come 10 minutes later at the earliest, and it loses materiel and income (9.10). |
 | Fly CAP over your point | It sends no new raid or insertion against your places within 30 km while you are there. |
 | Escort an insertion | Its airfields scramble no fighters at the helicopters while you are with them. |
@@ -4500,7 +4517,8 @@ or outnumbered three times over, has no headquarters to lose.
 - Clear a front place's SAM sites and guns and Command sends the helicopters in for free; or
   order the insertion yourself and fly its escort.
 - STRIKE the enemy's airfields near the front: for an hour or more they send no patrols, and its next
-  raid is held back. Strike them again soon after their repair and they stay down longer.
+  raid is held back. Durandals or a JP233 down the runway keep them shut two or three times as long.
+  Strike them again soon after their repair and they stay down longer.
 - Work through an operation: SEAD, RECON and STRIKE on one front place send the helicopters in at once.
 - Fly CAP over the airfield the enemy keeps raiding: while you hold it, its raids go elsewhere.
 - Take the AWACS's diverts (Alt A) on your way to a target: a raid caught on its way in saves an

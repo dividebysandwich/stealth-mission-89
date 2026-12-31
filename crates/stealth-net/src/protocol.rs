@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 121;
+pub const PROTOCOL: u16 = 122;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -696,8 +696,8 @@ mod tests {
                 owner: 1,
             }],
             mines: vec![Mine { id: 7, p: [1.0, 2.0, 3.0], owner: 1, left: 42.0 }],
-            cratered: Vec::new(),
             next_id: 7,
+            ..Default::default()
         };
         let w = WorldFast { jp233: jp.clone(), ..Default::default() };
         assert_eq!(decode::<WorldFast>(&encode(&w)).unwrap().jp233, jp);
@@ -705,6 +705,35 @@ mod tests {
             encode(&WorldFast::default()),
             encode(&WorldFast { jp233: Jp233::default(), ..Default::default() })
         );
+    }
+
+    /// Two full JP233 loads, far apart: small in a message, each where it was to a decimetre.
+    #[test]
+    fn hundreds_of_jp233_submunitions_stay_small() {
+        use stealth_sim::jp233::{Bomblet, Jp233, Mine};
+        let at = |k: u16| {
+            let far = if k < 245 { 0.0 } else { 90_000.0 };
+            [far + 300_000.0 + k as f32 * 1.37, 200_000.0 - k as f32 * 2.71, 61.3 + k as f32 * 0.1]
+        };
+        let v = [80.12, -200.7, -18.3];
+        let jp = Jp233 {
+            bomblets: (0..490)
+                .map(|id| Bomblet { id, p: at(id), v, t: 1.3, owner: 3, ..Default::default() })
+                .collect(),
+            mines: (0..430).map(|id| Mine { id, p: at(id), owner: 3, left: 119.0 }).collect(),
+            ..Default::default()
+        };
+        let bytes = encode(&WorldFast { jp233: jp.clone(), ..Default::default() });
+        println!("{} bytes", bytes.len());
+        assert!(bytes.len() < 14_000, "{} bytes", bytes.len());
+        let got = decode::<WorldFast>(&bytes).unwrap().jp233;
+        assert_eq!((got.bomblets.len(), got.mines.len()), (490, 430));
+        let near = |a: [f32; 3], b: [f32; 3], d: f32| (0..3).all(|k| (a[k] - b[k]).abs() <= d);
+        for (a, b) in jp.bomblets.iter().zip(&got.bomblets) {
+            assert!(a.id == b.id && a.owner == b.owner && a.kind == b.kind);
+            assert!(near(a.p, b.p, 0.1) && near(a.v, b.v, 0.03) && (a.t - b.t).abs() < 0.06);
+        }
+        assert!(jp.mines.iter().zip(&got.mines).all(|(a, b)| a.id == b.id && near(a.p, b.p, 0.1)));
     }
 
     #[test]

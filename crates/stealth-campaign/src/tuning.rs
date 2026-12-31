@@ -46,6 +46,16 @@ pub const INTEL_SPOTTING: f32 = 2.0;
 /// The enemy repairs destroyed sites and airfields after this long.
 pub const REPAIR_SITE: f64 = 45.0 * 60.0;
 pub const REPAIR_AIRFIELD: f64 = 60.0 * 60.0;
+/// What the hits on an enemy runway add to its repair: a Durandal that closes it, and each
+/// more once it is closed (the bombs' concrete piercing kind); any other bomb on it once closed;
+/// each of a JP233's craters after those that closed it, and each mine to be cleared off it.
+/// At most RUNWAY_DAMAGE_MAX, three hours with REPAIR_AIRFIELD.
+pub const RUNWAY_DURANDAL_CLOSES: f64 = 15.0 * 60.0;
+pub const RUNWAY_DURANDAL: f64 = 25.0 * 60.0;
+pub const RUNWAY_BOMB: f64 = 10.0 * 60.0;
+pub const RUNWAY_JP233_CRATER: f64 = 90.0;
+pub const RUNWAY_JP233_MINE: f64 = 4.2;
+pub const RUNWAY_DAMAGE_MAX: f64 = 120.0 * 60.0;
 /// A side repairs this many sites at once, one more for every REPAIR_CITIES_PER_CREW intact
 /// cities, REPAIR_CREWS_MAX at most (the neutrals' all at once). A site destroyed again within
 /// REPAIR_MEMORY of its last repair takes REPAIR_SLOWDOWN times longer each time, at most

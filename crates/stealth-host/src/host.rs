@@ -972,6 +972,16 @@ impl Host {
                         reports.push(Report::Kill { by: PlayerId(by), line });
                     }
                 }
+                SimEvent::RunwayHit { object, weapon, closing, craters, mines, by } => {
+                    reports.push(Report::RunwayHit {
+                        object: object as u16,
+                        weapon,
+                        closing,
+                        craters,
+                        mines,
+                        by: by.map(PlayerId),
+                    });
+                }
                 SimEvent::CampaignFlightDestroyed { unit, tag, by, radar, weapon, .. } => {
                     let u = sim.flights().get(unit).copied().unwrap_or_default();
                     let blue = sim.campaign_flight(unit).is_some_and(|f| f.blue);

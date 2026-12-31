@@ -696,7 +696,11 @@ impl Sim {
                 self.flash = Flash { x: o.x, y: o.y, alt: 0, timer: 0x10 };
                 self.emit(SimEvent::Explosion { x: o.x, y: o.y, alt: 0, kind: 0x10 });
                 self.proj[s].ttl = 0;
-                self.msg(text!("sim-impact", weapon = mt.name.clone()));
+                let text = match self.runway_bombed(m.weapon, (o.x, o.y), None) {
+                    Some(k) => self.runway_hit_text(m.weapon, k),
+                    None => text!("sim-impact", weapon = mt.name.clone()),
+                };
+                self.msg(text);
             } else if hit >= 0 {
                 let o = self.obj(hit);
                 self.flash = Flash { x: o.x, y: o.y, alt: 0, timer: 0x10 };
@@ -704,7 +708,9 @@ impl Sim {
                 self.proj[s].ttl = 0;
                 let r = self.rng.random(4);
                 let target = if self.compat(m.weapon, hit) > r {
+                    let standing = self.obj(hit).flags & oflags::DESTROYED == 0;
                     self.destroy_ground(hit);
+                    self.runway_bombed(m.weapon, (o.x, o.y), standing.then_some(hit as usize));
                     Text::raw(self.place_name(hit as usize))
                 } else {
                     text!("sim-ineffective")
@@ -981,6 +987,7 @@ impl Sim {
         } else if matches!(m.spec, 28..=30 | CBU105_SPEC) {
             self.sound_at(5, 2, (ex << 5, ey << 5, ealt));
             let mut text = text!("sim-misses", weapon = long.to_string());
+            let mut killed = None;
             let o = self.find_object_at(ex, ey);
             if o != -1 && self.obj(o).flags & oflags::DESTROYED == 0 {
                 let (tx, ty) =
@@ -993,7 +1000,15 @@ impl Sim {
                     text = text!("sim-destroyed-by", target = place, weapon = long.to_string());
                     kind = 0x10;
                     ealt = 0;
+                    killed = Some(o as usize);
                 }
+            }
+            // On a runway closed already: more to repair.
+            if s >= ENEMY_SLOTS
+                && let Some(k) = self.runway_bombed(m.weapon, (ex, ey), killed)
+                && killed.is_none()
+            {
+                text = self.runway_hit_text(m.weapon, k);
             }
             self.msg(text);
             // The heavy bombs' blast takes the vehicles farther off too.
@@ -1008,7 +1023,11 @@ impl Sim {
                 self.player_hit(false);
             }
         } else if s >= 8 {
-            self.msg(text!("sim-ground-impact", weapon = long.to_string()));
+            let text = match self.runway_bombed(m.weapon, (ex, ey), None) {
+                Some(k) => self.runway_hit_text(m.weapon, k),
+                None => text!("sim-ground-impact", weapon = long.to_string()),
+            };
+            self.msg(text);
         }
         self.emit(SimEvent::Explosion { x: ex, y: ey, alt: ealt, kind });
     }

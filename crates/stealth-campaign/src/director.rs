@@ -69,6 +69,7 @@ impl CampaignState {
                 if let Some(s) = self.site_mut(object).filter(|s| s.alive()) {
                     s.destroyed_at = Some(now);
                     s.repair_from = None;
+                    s.damage = 0.0;
                     // Destroyed again soon after its repair: slower to repair each time.
                     if s.repaired_at.is_some_and(|t| now - t > REPAIR_MEMORY) {
                         s.hits = 0;
@@ -87,6 +88,9 @@ impl CampaignState {
                     // Its offers go from the board at once.
                     self.board_at = f64::MIN;
                 }
+            }
+            Report::RunwayHit { object, weapon, closing, craters, mines, by } => {
+                self.runway_hit(object, weapon, closing, (craters, mines), by)
             }
             Report::PilotDown { player, x, y } => self.pilot_down(player, x, y, ev),
             Report::SiteSpotted { object } => {
@@ -252,6 +256,7 @@ impl CampaignState {
             if let Some(s) = self.site_mut(o) {
                 s.destroyed_at = None;
                 s.repair_from = None;
+                s.damage = 0.0;
             }
         }
         for &o in &removed {
@@ -726,7 +731,7 @@ impl CampaignState {
         let mut done = Vec::new();
         for (k, kind) in due {
             let cost = match kind {
-                SiteKind::Airfield => REPAIR_COST_AIRFIELD,
+                SiteKind::Airfield => REPAIR_COST_AIRFIELD * self.sites[k].runway_damage(),
                 SiteKind::Sam => REPAIR_COST_SAM,
                 SiteKind::City | SiteKind::Farp => REPAIR_COST_CITY,
                 SiteKind::Ship | SiteKind::Carrier => REPAIR_COST_SHIP,
@@ -738,6 +743,7 @@ impl CampaignState {
             let s = &mut self.sites[k];
             s.destroyed_at = None;
             s.repair_from = None;
+            s.damage = 0.0;
             s.repaired_at = Some(now);
             done.push((s.object, s.kind, s.name.clone()));
         }

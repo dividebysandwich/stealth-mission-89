@@ -3066,6 +3066,84 @@ fn a_struck_airfield_holds_back_the_enemys_raids_and_the_debrief_says_so() {
     );
 }
 
+/// Closes enemy airfield `object` with `weapon`, then hits its runway as `more` says (weapon,
+/// craters, mines).
+fn bomb_runway(c: &mut CampaignState, object: ObjectId, weapon: u8, more: &[(u8, u16, u16)]) {
+    let by = Some(P0);
+    let hit = |weapon, closing, craters, mines| Report::RunwayHit {
+        object,
+        weapon,
+        closing,
+        craters,
+        mines,
+        by,
+    };
+    let mut r = vec![Report::ObjectDestroyed { object, by }];
+    if weapon != 30 {
+        r.push(hit(weapon, true, 0, 0));
+    }
+    r.extend(more.iter().map(|&(w, craters, mines)| hit(w, false, craters, mines)));
+    c.tick(1.0, &WorldView::default(), &r);
+}
+
+#[test]
+fn a_runway_takes_longer_to_repair_the_worse_it_was_bombed() {
+    let mins = |weapon: u8, more: &[(u8, u16, u16)]| {
+        let mut c = campaign("central_europe", 3);
+        c.tick(1.0, &WorldView::default(), &[]);
+        let (_, obj) = take(&mut c, P0, MissionKind::Strike);
+        let Objective::Strike { airfield, .. } = obj else { unreachable!() };
+        bomb_runway(&mut c, airfield, weapon, more);
+        let t = c.site(airfield).unwrap().repair_time();
+        // Back in action then, not before, and as good as new.
+        c.tick(t - 60.0, &WorldView::default(), &[]);
+        assert!(!c.site(airfield).unwrap().alive());
+        c.tick(120.0, &WorldView::default(), &[]);
+        let s = c.site(airfield).unwrap();
+        assert!(s.alive() && s.damage == 0.0);
+        // The debrief says how long, once.
+        let record = finished(&c.apply(P0, Command::EndSortie { end: SortieEnd::Landed }).unwrap());
+        let said: Vec<_> =
+            record.effects.iter().filter(|e| e.contains("airfield out of action")).collect();
+        let m = (t / 60.0).round() as i32;
+        assert!(said.len() == 1 && said[0].contains(&format!("{m} min or more")), "{said:?}");
+        m
+    };
+    assert_eq!(mins(6, &[]), 60, "one Paveway");
+    assert_eq!(mins(6, &[(6, 0, 0)]), 70);
+    assert_eq!(mins(8, &[]), 75, "one Durandal");
+    assert_eq!(mins(8, &[(8, 0, 0), (8, 0, 0)]), 125);
+    assert_eq!(mins(30, &[(30, 27, 0)]), 101, "a JP233's craters");
+    assert_eq!(mins(30, &[(30, 57, 425)]), 175, "both JP233s with their mines");
+    assert_eq!(mins(8, &[(8, 0, 0); 9]), 180, "at most");
+}
+
+#[test]
+fn a_badly_bombed_runway_costs_more_and_holds_the_raids_back_longer() {
+    let run = |more: &[(u8, u16, u16)]| {
+        let mut c = campaign("central_europe", 3);
+        c.tick(1.0, &WorldView::default(), &[]);
+        let (_, obj) = take(&mut c, P0, MissionKind::Strike);
+        let Objective::Strike { airfield, .. } = obj else { unreachable!() };
+        c.raid_at = f64::MIN / 2.0;
+        bomb_runway(&mut c, airfield, 6, more);
+        (c.raid_at - c.clock, c.site(airfield).unwrap().runway_damage())
+    };
+    let (light, heavy) = (run(&[]), run(&[(8, 0, 0); 9]));
+    assert_eq!((light.1, heavy.1), (1.0, 3.0));
+    assert!((heavy.0 - light.0 - 2.0 * tuning::STRUCK_AIRFIELD_DELAY).abs() < 1.0);
+}
+
+#[test]
+fn more_hits_on_a_friendly_runway_change_nothing() {
+    let mut c = campaign("central_europe", 3);
+    c.tick(1.0, &WorldView::default(), &[]);
+    let object = c.bases(Side::Blue)[0];
+    bomb_runway(&mut c, object, 8, &[(8, 0, 0), (30, 57, 260)]);
+    let s = c.site(object).unwrap();
+    assert!(!s.alive() && s.damage == 0.0);
+}
+
 #[test]
 fn a_struck_city_holds_back_the_enemys_convoys_and_insertions() {
     let mut c = campaign("central_europe", 3);

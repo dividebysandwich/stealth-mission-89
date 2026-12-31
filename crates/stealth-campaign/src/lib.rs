@@ -142,6 +142,17 @@ pub enum Report {
         object: ObjectId,
         by: Option<PlayerId>,
     },
+    /// Airfield `object`'s runway was hit by weapon type `weapon`: by the hit that closed it
+    /// (`closing`, after its `ObjectDestroyed`), or closed already; a JP233's `craters` and
+    /// `mines` on it.
+    RunwayHit {
+        object: ObjectId,
+        weapon: u8,
+        closing: bool,
+        craters: u16,
+        mines: u16,
+        by: Option<PlayerId>,
+    },
     /// A gun or MANPADS team (AAA unit index) was destroyed.
     AaaDestroyed {
         index: u32,

@@ -248,6 +248,10 @@ pub struct Site {
     pub hits: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repaired_at: Option<f64>,
+    /// An airfield destroyed: how much longer (s) its repair takes for what else hit its
+    /// runway (`RUNWAY_BOMB` and the others).
+    #[serde(default, skip_serializing_if = "no_damage")]
+    pub damage: f64,
     /// A friendly aircraft has detected it (its radar on an RWR, recon photos): the briefings
     /// show it while it lives.
     #[serde(default)]
@@ -259,12 +263,23 @@ impl Site {
         self.destroyed_at.is_none() && !self.removed
     }
 
-    /// How long its repair takes: longer the more often it was destroyed lately.
+    /// How long its repair takes: longer the more often it was destroyed lately, and the worse
+    /// its runway was bombed.
     pub fn repair_time(&self) -> f64 {
         let base = if self.kind == SiteKind::Airfield { REPAIR_AIRFIELD } else { REPAIR_SITE };
         let slow = REPAIR_SLOWDOWN.powi(self.hits.saturating_sub(1) as i32);
-        base * slow.min(REPAIR_SLOWDOWN_MAX)
+        base * slow.min(REPAIR_SLOWDOWN_MAX) + self.damage
     }
+
+    /// How badly its runway was bombed: 1 closed by a single bomb, up to 3. What its repair
+    /// costs and how long the raids are held back go by it.
+    pub fn runway_damage(&self) -> f64 {
+        1.0 + self.damage / REPAIR_AIRFIELD
+    }
+}
+
+fn no_damage(v: &f64) -> bool {
+    *v == 0.0
 }
 
 pub(crate) fn is_zero(v: &u8) -> bool {
@@ -1967,6 +1982,7 @@ impl CampaignState {
                 repair_from: None,
                 hits: 0,
                 repaired_at: None,
+                damage: 0.0,
                 spotted: false,
             });
         }

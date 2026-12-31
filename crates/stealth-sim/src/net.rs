@@ -362,7 +362,11 @@ pub struct WorldFast {
     #[serde(default, skip_serializing_if = "crate::paradrop::Paradrop::is_empty")]
     pub paradrop: crate::paradrop::Paradrop,
     /// The JP233s at work, their submunitions in the air and mines on the ground.
-    #[serde(default, skip_serializing_if = "crate::jp233::Jp233::is_empty")]
+    #[serde(
+        default,
+        with = "crate::jp233::wire",
+        skip_serializing_if = "crate::jp233::Jp233::is_empty"
+    )]
     pub jp233: crate::jp233::Jp233,
     /// The 70 mm rockets in flight.
     #[serde(default, skip_serializing_if = "crate::rockets::Rockets::is_empty")]

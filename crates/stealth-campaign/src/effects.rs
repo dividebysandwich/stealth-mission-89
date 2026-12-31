@@ -7,6 +7,10 @@ use stealth_i18n::{Text, text};
 use crate::state::*;
 use crate::tuning::*;
 
+/// The simulation's weapon types that are made for runways (`assets/sim/units.ron`).
+const DURANDAL: u8 = 8;
+const JP233: u8 = 30;
+
 impl CampaignState {
     /// The player flying CAP over (x, y) this moment, if any.
     pub(crate) fn cap_over(&self, x: i32, y: i32) -> Option<PlayerId> {
@@ -72,16 +76,8 @@ impl CampaignState {
         let skill = (self.setup.opponents as usize).min(3);
         let mins = |t: f64| (t / 60.0).round() as i64;
         let fx = match kind {
-            SiteKind::Airfield => {
-                let every = self.offensive_paced(RAID_EVERY[skill]);
-                self.raid_at = self.raid_at.max(now + STRUCK_AIRFIELD_DELAY - every);
-                Some(text!(
-                    "cl-fx-airfield",
-                    place = name,
-                    mins = mins(repair),
-                    delay = mins(STRUCK_AIRFIELD_DELAY)
-                ))
-            }
+            // (How long, `runway_hit` tells once more with every hit on its runway.)
+            SiteKind::Airfield => Some(self.airfield_struck(name, repair, STRUCK_AIRFIELD_DELAY)),
             SiteKind::City => {
                 let insert = self.offensive_paced(ENEMY_INSERT_EVERY[skill]);
                 let convoy = self.offensive_paced(ENEMY_CONVOY_EVERY[skill]);
@@ -110,5 +106,63 @@ impl CampaignState {
         if let (Some(p), Some(t)) = (by, fx) {
             self.effect(p, t);
         }
+    }
+
+    /// Enemy airfield `name` out of action for `repair` s: the next raid is held back `delay`
+    /// s from now. What the debrief says of it.
+    fn airfield_struck(&mut self, name: String, repair: f64, delay: f64) -> Text {
+        let skill = (self.setup.opponents as usize).min(3);
+        let every = self.offensive_paced(RAID_EVERY[skill]);
+        self.raid_at = self.raid_at.max(self.clock + delay - every);
+        let mins = |t: f64| (t / 60.0).round() as i64;
+        text!("cl-fx-airfield", place = name, mins = mins(repair), delay = mins(delay))
+    }
+
+    /// The runway of airfield `object` hit by weapon type `weapon` (`Report::RunwayHit`): an
+    /// enemy's takes longer to repair, and its raids are held back longer, with every hit.
+    pub(crate) fn runway_hit(
+        &mut self,
+        object: ObjectId,
+        weapon: u8,
+        closing: bool,
+        (craters, mines): (u16, u16),
+        by: Option<PlayerId>,
+    ) {
+        if self.owner(object) != Some(Side::Red) {
+            return;
+        }
+        let more = match (weapon, closing) {
+            (JP233, _) => craters as f64 * RUNWAY_JP233_CRATER + mines as f64 * RUNWAY_JP233_MINE,
+            (DURANDAL, true) => RUNWAY_DURANDAL_CLOSES,
+            (DURANDAL, false) => RUNWAY_DURANDAL,
+            (_, true) => 0.0,
+            (_, false) => RUNWAY_BOMB,
+        };
+        let Some(s) = self
+            .site_mut(object)
+            .filter(|s| s.kind == SiteKind::Airfield && s.destroyed_at.is_some() && !s.removed)
+        else {
+            return;
+        };
+        s.damage = (s.damage + more).min(RUNWAY_DAMAGE_MAX);
+        let (name, repair) = (s.name.clone(), s.repair_time());
+        let delay = STRUCK_AIRFIELD_DELAY * s.runway_damage();
+        let t = self.airfield_struck(name, repair, delay);
+        let Some(p) = by else { return };
+        // In place of what the hits before had done.
+        if let Some(s) = self.slot_mut(p).sortie.as_mut() {
+            s.progress.effects.retain(|e| !same_effect(e, &t));
+        }
+        self.effect(p, t);
+    }
+}
+
+/// Two effects say the same of the same place (their first argument), with other figures.
+fn same_effect(a: &Text, b: &Text) -> bool {
+    match (a, b) {
+        (Text::Msg { id: a, args: x }, Text::Msg { id: b, args: y }) => {
+            a == b && x.first() == y.first()
+        }
+        _ => a == b,
     }
 }

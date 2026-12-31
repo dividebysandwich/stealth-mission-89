@@ -1462,6 +1462,17 @@ pub enum SimEvent {
         y: i32,
         alt: i32,
     },
+    /// A runway object was hit (`by` a pilot's `weapon`): by the hit that closed it
+    /// (`closing`), or once more when closed already. A JP233's submunitions are counted
+    /// together when all are down: the `craters` and `mines` on the closed runway.
+    RunwayHit {
+        object: usize,
+        weapon: u8,
+        closing: bool,
+        craters: u16,
+        mines: u16,
+        by: Option<u8>,
+    },
     /// A JP233 submunition went off (fine units like [`BombFall`]: x east, y south, ft up):
     /// a cratering bomblet (`crater`) or a mine; `kill`: it destroyed something.
     Jp233Burst {
