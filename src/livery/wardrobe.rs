@@ -213,6 +213,19 @@ impl Liveries {
         }
     }
 
+    /// The game's livery an aircraft or a ground unit shown for itself wears: of the side that
+    /// flies its type.
+    pub fn shown(&self, model: &str) -> Option<&stealth_livery::catalogue::Entry> {
+        let aircraft = self.catalogue.type_of(model)?;
+        let flown = crate::aircraft::AircraftKind::ALL.iter().any(|k| k.spec().model == model);
+        let blue = flown || aircraft == stealth_livery::ramps::BLUE_VEHICLE;
+        // (Some types only the friendly side's AI flies: the F-15C, the Hornets, the A-4.)
+        let sides = if blue { [Side::Blue, Side::Red] } else { [Side::Red, Side::Blue] };
+        let era = self.here.era.in_theater(&self.here.theater).code();
+        let of = |s| self.catalogue.automatic(aircraft, s, &self.here.theater, era);
+        sides.into_iter().find_map(of)
+    }
+
     fn worn(&self, w: &Wearer) -> Wears {
         let own = w.who == Who::Own;
         let paint = || {
@@ -225,13 +238,7 @@ impl Liveries {
                 Who::Own => self.paint_of(aircraft, &self.pick(aircraft)),
                 Who::Remote(p) => self.other(p, aircraft),
                 Who::Side(side) => self.automatic(aircraft, side, &self.here),
-                Who::Shown => {
-                    use crate::aircraft::AircraftKind;
-                    let flown = AircraftKind::ALL.iter().any(|k| k.spec().model == w.model);
-                    let blue = flown || aircraft == stealth_livery::ramps::BLUE_VEHICLE;
-                    let side = if blue { Side::Blue } else { Side::Red };
-                    self.automatic(aircraft, side, &self.here)
-                }
+                    Who::Shown => self.game(&self.shown(&w.model)?.id, aircraft),
             }
         };
         Wears { model: w.model.clone(), paint: paint(), live: None, own }
