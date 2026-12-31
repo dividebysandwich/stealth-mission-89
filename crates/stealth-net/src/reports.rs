@@ -54,11 +54,19 @@ impl Reports {
             }
         }
         let cmd = state.cmd.clone();
+        let mut state = state;
+        state.mark.frame = seq;
         self.queue.push_back((seq, Some(state), cmd));
         while self.queue.len() > QUEUE {
             self.queue.pop_front();
         }
         self.newest = Some(seq);
+    }
+
+    /// Frames the report played last is behind the newest one here.
+    pub fn behind(&self) -> i32 {
+        let (Some(n), Some(p)) = (self.newest, self.state.as_ref()) else { return 0 };
+        (n.wrapping_sub(p.mark.frame) as i32).max(0)
     }
 
     /// The report for this step with the commands of every report played: None if nothing

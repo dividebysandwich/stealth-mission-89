@@ -2435,15 +2435,10 @@ fn own_muzzle_flash(
     }
 }
 
-/// Another pilot's aircraft as drawn: its middle and attitude between the samples around the
-/// time shown (carried on a little past the last).
+/// Another pilot's aircraft as drawn: its middle and attitude (`net_interp::RemoteTrack`).
 pub fn remote_pose(combat: &Combat, p: &stealth_sim::net::RemotePilot) -> (DVec3, Quat) {
-    let (old, cur, t) = combat.remote_track.at(p.id, combat.remote_time, p.view);
-    let lerp = |a: i32, b: i32| a as f64 + (b - a) as f64 * t;
-    let pos = wu_to_bevy(lerp(old.wx, cur.wx), lerp(old.wy, cur.wy), lerp(old.alt, cur.alt));
-    let rot = attitude(old.heading, old.pitch, old.roll)
-        .slerp(attitude(cur.heading, cur.pitch, cur.roll), t.min(1.0) as f32);
-    (pos, rot)
+    let s = combat.remote_track.shown(p);
+    (wu_to_bevy(s.at.x, s.at.y, s.at.z), s.rot)
 }
 
 /// One of the other pilots' weapons in flight as drawn: between its last two frames.
@@ -2462,6 +2457,7 @@ pub fn remote_missile_pose(
         let (px, py, pz) = p.map_pos();
         at = map_point(px, py, pz).lerp(at, combat.alpha as f64);
     }
+    let at = at + crate::combat::launch_offset(combat, key);
     (at, attitude(m.heading, m.pitch, m.roll))
 }
 

@@ -583,7 +583,12 @@ impl Server {
         let mut out = Vec::new();
         for r in self.remotes.values_mut() {
             let Some(p) = r.player else { continue };
-            if let Some(ps) = r.reports.step() {
+            if let Some(mut ps) = r.reports.step() {
+                // How old it is (frames): its way here, its wait for a step (half a frame, some
+                // of it in the round trip time already) and in the queue.
+                let way = crate::one_way(self.net.rtt(r.conn)) * 15.0 + 0.3;
+                let age = (r.reports.behind() as f32 + way) * 16.0;
+                ps.mark.age = age.round().clamp(0.0, 255.0) as u8;
                 out.push((p.0, ps));
             }
         }

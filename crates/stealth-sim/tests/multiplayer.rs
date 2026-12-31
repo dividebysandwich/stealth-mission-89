@@ -588,6 +588,18 @@ fn a_crashed_pilot_leaves_a_burning_wreck_for_everyone() {
 /// an air-to-air missile (or holds the cannon's trigger, his `client` flying his rounds) under
 /// friendly fire `ff`; the bursts at pilot 0 and his hits.
 fn shot_at_pilot(ff: bool, guided: bool, gun: bool, client: bool, ahead: i32) -> (usize, usize) {
+    shot_at_drawn_pilot(ff, guided, gun, client, ahead, (0, 0, 0))
+}
+
+/// [`shot_at_pilot`] with pilot 0 drawn that far from where he is on the client.
+fn shot_at_drawn_pilot(
+    ff: bool,
+    guided: bool,
+    gun: bool,
+    client: bool,
+    ahead: i32,
+    drawn: (i32, i32, i32),
+) -> (usize, usize) {
     let (mut sim, base) = two_pilots();
     sim.opts.friendly_fire = ff;
     sim.opts.realistic_guidance = guided;
@@ -622,6 +634,7 @@ fn shot_at_pilot(ff: bool, guided: bool, gun: bool, client: bool, ahead: i32) ->
         let mut sm =
             Sim::with_options(&d.sim, &m, SimOptions { campaign: true, ..Default::default() });
         sm.make_mirror(1);
+        sm.set_drawn_shifts(vec![(0, drawn)]);
         mirror = Some(sm);
     }
     if gun {
@@ -718,6 +731,16 @@ fn a_client_reports_his_rounds_hitting_another_pilot() {
     let (bursts, hits) = shot_at_pilot(true, false, true, true, 6);
     assert!(bursts > 0 && hits > 0, "{bursts} {hits}");
     let (_, hits) = shot_at_pilot(false, false, true, true, 6);
+    assert_eq!(hits, 0);
+}
+
+#[test]
+fn a_client_hits_another_pilot_where_he_is_drawn() {
+    // Ahead of where the host's frame has him: hit there, and the host counts it.
+    let (bursts, hits) = shot_at_drawn_pilot(true, false, true, true, 6, (0, 250, 0));
+    assert!(bursts > 0 && hits > 0, "{bursts} {hits}");
+    // Drawn beside the line of fire: no hit.
+    let (_, hits) = shot_at_drawn_pilot(true, false, true, true, 6, (400, 0, 0));
     assert_eq!(hits, 0);
 }
 

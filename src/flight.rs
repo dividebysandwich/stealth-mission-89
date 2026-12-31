@@ -1037,9 +1037,14 @@ impl Aircraft {
 
     /// (heading, pitch, roll) in radians; heading clockwise from north, roll positive = right wing down.
     pub fn euler(&self) -> (f32, f32, f32) {
-        let f = self.orientation * Vec3::NEG_Z;
-        let r = self.orientation * Vec3::X;
-        let u = self.orientation * Vec3::Y;
+        Self::angles(self.orientation)
+    }
+
+    /// The heading, pitch and roll of an attitude.
+    pub fn angles(q: Quat) -> (f32, f32, f32) {
+        let f = q * Vec3::NEG_Z;
+        let r = q * Vec3::X;
+        let u = q * Vec3::Y;
         let heading = f.x.atan2(-f.z).rem_euclid(TAU);
         let pitch = f.y.clamp(-1.0, 1.0).asin();
         let roll = (-r.y).atan2(u.y);

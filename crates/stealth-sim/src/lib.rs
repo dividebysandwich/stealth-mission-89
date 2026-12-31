@@ -431,6 +431,10 @@ pub struct Sim {
     /// with their age in frames.
     #[serde(skip)]
     pub(crate) remote_rounds: Vec<(Bullet, u16)>,
+    /// A mirror's: how far the other pilots' aircraft are drawn from where the host's frame has
+    /// them (`set_drawn_shifts`).
+    #[serde(skip)]
+    pub(crate) drawn_shifts: Vec<(u8, (i32, i32, i32))>,
     /// Steps run (a host's frame count for the network; a mirror's: the host's frame shown).
     #[serde(skip)]
     pub(crate) steps: u32,
@@ -835,6 +839,7 @@ impl Sim {
             remote: Vec::new(),
             crew_view: None,
             remote_rounds: Vec::new(),
+            drawn_shifts: Vec::new(),
             steps: 0,
             flight_history: Default::default(),
             pending_claims: Vec::new(),

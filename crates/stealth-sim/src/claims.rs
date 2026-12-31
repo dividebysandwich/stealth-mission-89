@@ -246,6 +246,8 @@ impl Sim {
                 self.bullets[i].x = 0;
                 if !self.claimed_pilots.iter().any(|&(p, _)| p == k) {
                     self.claimed_pilots.push((k, step));
+                    // As the host has him at that frame.
+                    let b = b.moved(self.drawn_shift(k), -1);
                     out.push(GunHit::Pilot { id: k, step, at: (b.x / f, b.y / f, b.alt / f) });
                 }
             }

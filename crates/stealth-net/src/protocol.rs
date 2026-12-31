@@ -15,7 +15,7 @@ use stealth_sim::{Commands, PlayerState, SimEvent};
 pub use crate::voice::VoicePacket;
 
 /// Changes with every change of the messages: client and server must agree.
-pub const PROTOCOL: u16 = 120;
+pub const PROTOCOL: u16 = 121;
 pub const DEFAULT_PORT: u16 = 28989;
 /// Players a server takes at most.
 pub const MAX_PLAYERS: usize = stealth_sim::MAX_PILOTS;
@@ -740,6 +740,7 @@ mod tests {
         use stealth_sim::Projectile;
         use stealth_sim::net::RemotePilot;
         let p = RemotePilot {
+            mark: stealth_sim::ReportMark { frame: 70_000, rest: [-128, 5, 127], age: 40 },
             id: 2,
             view: Default::default(),
             gear_up: true,

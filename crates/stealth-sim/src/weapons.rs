@@ -1267,6 +1267,8 @@ impl Sim {
         self.other_pilots()
             .into_iter()
             .filter(|(k, p)| {
+                // (Where he is drawn, on a mirror.)
+                let b = &b.moved(self.drawn_shift(*k), -1);
                 if self.opts.realistic_damage {
                     let attitude = (p.heading, p.pitch, p.roll);
                     Self::round_in_box(b, Self::round_point(p), self.pilot_hitbox(*k), attitude)

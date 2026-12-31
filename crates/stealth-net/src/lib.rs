@@ -14,9 +14,10 @@ pub mod client;
 pub mod console;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dedicated;
+pub mod lag;
 pub mod master;
 pub mod protocol;
-mod reports;
+pub mod reports;
 pub mod server;
 pub mod transport;
 pub mod voice;
@@ -24,3 +25,11 @@ pub mod voice;
 mod websocket;
 
 pub use protocol::{DEFAULT_PORT, PROTOCOL};
+
+/// How long a packet takes one way (seconds) with round trip time `rtt` as the transport
+/// measures it: that has the wait for the peer's next packet, which carries the
+/// acknowledgement, in it.
+pub fn one_way(rtt: f32) -> f32 {
+    const ACK_WAIT: f32 = 0.04;
+    (rtt - ACK_WAIT).max(0.0) / 2.0
+}

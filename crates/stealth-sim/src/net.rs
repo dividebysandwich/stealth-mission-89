@@ -30,11 +30,13 @@ use crate::{ENEMY_SLOTS, PILOT_SLOTS, Pilot, PlayerView, Sim};
 
 /// Another pilot's aircraft as everyone sees it (on the wire as a compact [`RemoteWire`]:
 /// there may be 64 of them in every frame).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(into = "RemoteWire", from = "RemoteWire")]
 pub struct RemotePilot {
     pub id: u8,
     pub view: PlayerView,
+    /// When `view` is from on his clock, and its exact position.
+    pub mark: ReportMark,
     pub gear_up: bool,
     pub on_ground: bool,
     /// Bay doors 0 (closed) .. 2 (open).
@@ -131,7 +133,7 @@ pub struct RemotePilot {
 /// aircraft types (bit 0 the F-22A, bit 1 the C-5, bit 2 the AC-130, bit 3 the AH-64, bit 4
 /// the MH-60R, bit 5 the F/A-18E, bit 6 the EA-18G, bit 7 the A-6), the catapult launch, still
 /// more aircraft types (bit 0 the F-14B, bit 1 the F-111F, bit 2 the F-4E, bit 3 the F-15E,
-/// bit 4 the F-35C), a swing wing's sweep.
+/// bit 4 the F-35C), a swing wing's sweep, the report's mark (frame, rest of the position, age).
 
 #[derive(Serialize, Deserialize)]
 struct RemoteWire(
@@ -150,6 +152,7 @@ struct RemoteWire(
     #[serde(default)] u8,
     #[serde(default)] u8,
     #[serde(default)] u8,
+    #[serde(default)] (u32, [i16; 3], u8),
 );
 
 impl From<RemotePilot> for RemoteWire {
@@ -204,6 +207,7 @@ impl From<RemotePilot> for RemoteWire {
                 | (p.rafale as u8) << 5
                 | (p.typhoon as u8) << 6,
             p.sweep,
+            (p.mark.frame, p.mark.rest, p.mark.age),
         )
     }
 }
@@ -226,6 +230,7 @@ impl From<RemoteWire> for RemotePilot {
             catapult,
             kinds2,
             sweep,
+            (frame, rest, age),
         ) = w;
         let [wx, wy, mx, my, alt, view_z, heading, pitch, roll, velocity, knots, climb] = v;
         let bit = |k: u8| flags & (1 << k) != 0;
@@ -253,6 +258,7 @@ impl From<RemoteWire> for RemotePilot {
                 // Not sent: no low-level cover from the radars.
                 height: alt,
             },
+            mark: ReportMark { frame, rest, age },
             gear_up: bit(0),
             on_ground: bit(1),
             door_anim,
@@ -294,6 +300,24 @@ impl From<RemoteWire> for RemotePilot {
             missiles,
             cms,
         }
+    }
+}
+
+/// Pilot `id`'s of a mirror's `drawn_shifts`.
+fn shift_of(shifts: &[(u8, (i32, i32, i32))], id: u8) -> (i32, i32, i32) {
+    shifts.iter().find(|s| s.0 == id).map_or((0, 0, 0), |s| s.1)
+}
+
+impl Sim {
+    /// A mirror's: how far (world units: east, north, up) each other pilot's aircraft is drawn
+    /// from where the host's frame shown has it (he is drawn where he is by now). His rounds
+    /// leave him there, and the player's own hit him there.
+    pub fn set_drawn_shifts(&mut self, shifts: Vec<(u8, (i32, i32, i32))>) {
+        self.drawn_shifts = shifts;
+    }
+
+    pub(crate) fn drawn_shift(&self, id: u8) -> (i32, i32, i32) {
+        shift_of(&self.drawn_shifts, id)
     }
 }
 
@@ -494,6 +518,7 @@ impl Sim {
                 RemotePilot {
                     id: k as u8,
                     view: p.p,
+                    mark: p.last_input.mark,
                     gear_up: p.pflags & pflags::GEAR_UP != 0,
                     on_ground: p.on_ground,
                     door_anim: p.door_anim,
@@ -931,7 +956,8 @@ impl Sim {
             *age < nb && b.alt > 0
         });
         for p in self.remote.iter().filter(|p| p.gun_firing && !p.lockheed && p.chute.is_none()) {
-            self.remote_rounds.push((Self::gun_round(&p.view, p.gun_aim, fs), 0));
+            let b = Self::gun_round(&p.view, p.gun_aim, fs);
+            self.remote_rounds.push((b.moved(shift_of(&self.drawn_shifts, p.id), 1), 0));
         }
         let dt = 1.0 / fs as f64;
         let mut down = Vec::new();

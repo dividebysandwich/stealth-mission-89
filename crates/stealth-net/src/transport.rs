@@ -342,7 +342,7 @@ impl Endpoint {
         let bind = if target.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
         let socket = UdpSocket::bind(bind)?;
         socket.set_nonblocking(true)?;
-        Ok(Self::client_over(Box::new(socket), target))
+        Ok(Self::client_over(crate::lag::Lag::from_args(Box::new(socket)), target))
     }
 
     /// A client connecting through the master server's relay at `url`

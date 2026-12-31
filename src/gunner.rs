@@ -212,7 +212,7 @@ pub fn seat_gunner(
     let owner = m.unit as u8;
     let Some(p) = combat.sim.remote_pilots().into_iter().find(|p| p.id == owner) else { return };
     let (at, rot) = crate::sim_render::remote_pose(combat, &p);
-    let v = combat.remote_track.view_at(owner, combat.remote_time, p.view);
+    let v = combat.remote_track.view(&p);
     let crew = combat.sim.crew_view(combat.sim.active_pilot());
     let engine = crew.as_ref().map(|c| c.engine);
     let fuel = crew.as_ref().map(|c| c.fuel);

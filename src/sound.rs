@@ -1669,7 +1669,7 @@ fn distant_aircraft(
             if p.chute.is_some() {
                 continue;
             }
-            let v = combat.remote_track.view_at(p.id, combat.remote_time, p.view);
+            let v = combat.remote_track.view(p);
             if p.on_ground && v.knots == 0 {
                 continue;
             }

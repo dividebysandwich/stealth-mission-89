@@ -377,6 +377,12 @@ pub struct Bullet {
 }
 
 impl Bullet {
+    /// The round `k` times so far (world units: east, north, up) from where it is.
+    pub(crate) fn moved(self, (east, north, up): (i32, i32, i32), k: i32) -> Self {
+        let f = k * ROUND_FINE;
+        Self { x: self.x + east * f, y: self.y - north * f, alt: self.alt + up * f, ..self }
+    }
+
     /// Map position (x, y) and altitude.
     pub fn map_pos(&self) -> (f64, f64, f64) {
         let f = ROUND_FINE as f64;
@@ -700,7 +706,35 @@ pub struct PlayerState {
     /// A Phoenix fired now goes active off the rail (the F-14 RIO's PH ACT switch).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ph_active: bool,
+    /// When this report is from, and where exactly the aircraft was (coop: how the others draw
+    /// it).
+    #[serde(default, skip_serializing_if = "ReportMark::is_none")]
+    pub mark: ReportMark,
     pub cmd: Commands,
+}
+
+/// What a report says for the drawing of its aircraft by the other players, beyond the
+/// simulation's whole units and frames.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportMark {
+    /// The number of the frame of his game it is from (they come in order, one per
+    /// simulation frame of his clock); 0 without.
+    pub frame: u32,
+    /// The rest of x, y and the altitude (256ths of a world unit).
+    pub rest: [i16; 3],
+    /// How old it is when the server's simulation takes it in (sixteenths of a frame).
+    pub age: u8,
+}
+
+impl ReportMark {
+    pub fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The rest of an exact position (world units) that a report rounds to `whole`.
+    pub fn rest_of(exact: [f64; 3], whole: [i32; 3]) -> [i16; 3] {
+        std::array::from_fn(|k| ((exact[k] - whole[k] as f64) * 256.0).round() as i16)
+    }
 }
 
 fn is_zero_engine(v: &[u8; 3]) -> bool {

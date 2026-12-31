@@ -130,9 +130,13 @@ pub struct Combat {
     pub own_alpha: f32,
     /// A coop client's playout of the server's frames.
     playout: crate::net_interp::Playout,
-    /// The other pilots' aircraft as sampled, and the frame they are drawn at.
+    /// The other pilots' aircraft by their reports, as drawn.
     pub remote_track: crate::net_interp::RemoteTrack,
-    pub remote_time: f64,
+    /// The other pilots' weapons in flight: each one's kind, how far (world units: east, north,
+    /// up) from the simulation's frame its aircraft was drawn when it left, and seconds since.
+    launch_shift: std::collections::HashMap<(u8, u8), (i32, DVec3, f32)>,
+    /// The own aircraft at the last frame, for the reports (`mark_report`).
+    last_pose: Option<(DVec3, Quat)>,
     /// Frames stepped here (a listen server's samples of the other pilots).
     host_frame: u32,
     /// Explosions of the steps of this frame: (map x, map y, viewZ altitude, kind).
@@ -586,7 +590,8 @@ fn start_combat(
         own_alpha: 0.0,
         playout: default(),
         remote_track: default(),
-        remote_time: 0.0,
+        launch_shift: default(),
+        last_pose: None,
         host_frame: 0,
         explosions: Vec::new(),
         round_impacts: Vec::new(),
@@ -942,6 +947,7 @@ fn player_state(
         ph_active: false,
         jam: mfd.jam_input(to_bam(h).round() as i32 as u16),
         stalled: !a.on_ground && a.velocity < a.stall_speed,
+        mark: Default::default(),
         cmd: SimCommands { gun, trigger, ..cmd },
     }
 }
@@ -1085,6 +1091,30 @@ fn exact_pose(a: &Aircraft, pos: &WorldPos) -> crate::recorder::Pose {
     }
 }
 
+/// A report to the other players is of the simulation frame it stands for, not of the drawn
+/// frame that comes a little (`late` seconds of its `dt`) after it: at 500 kt every
+/// millisecond is a quarter of a metre, and they would see the aircraft shudder. To the
+/// fraction of a unit, too.
+fn mark_report(ps: &mut PlayerState, now: (DVec3, Quat), last: Option<(DVec3, Quat)>, k: f64) {
+    /// Farther between two drawn frames (m): put there, not flown.
+    const PUT: f64 = 200.0;
+    let (at, rot) = match last {
+        Some((at, rot)) if at.distance(now.0) < PUT => {
+            (now.0.lerp(at, k), now.1.slerp(rot, k as f32))
+        }
+        _ => now,
+    };
+    let (east, north, alt) = bevy_to_wu(at);
+    let (h, p, r) = Aircraft::angles(rot);
+    (ps.x, ps.y) = (east.round() as i32, north.round() as i32);
+    ps.altitude = alt.clamp(0.0, 65535.0) as u16;
+    ps.heading = to_bam(h).round() as i32 as u16;
+    ps.pitch = to_bam(p).round() as i32 as i16;
+    ps.roll = to_bam(r).round() as i32 as i16;
+    let whole = [ps.x, ps.y, ps.altitude as i32];
+    ps.mark.rest = stealth_sim::ReportMark::rest_of([east, north, alt.max(0.0)], whole);
+}
+
 /// The player's aircraft for the flight record (Tacview).
 fn telemetry(a: &Aircraft) -> crate::recorder::Telemetry {
     crate::recorder::Telemetry {
@@ -1152,6 +1182,14 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
     }
     let dt = 1.0 / FS as f32;
     combat.accum += time.delta_secs();
+    // The aircraft now and at the frame before, for the reports of the steps between.
+    let pose_now = (pos.0.with_y(a.altitude as f64 * WU), a.orientation);
+    let pose_last = combat.last_pose.replace(pose_now);
+    let late = |accum: f32| (accum as f64 / time.delta_secs_f64().max(1e-6)).clamp(0.0, 1.0);
+    // Where the player sits in another's aircraft (a gunner), it is drawn for that.
+    let me = combat.sim.active_pilot();
+    combat.remote_track.aboard =
+        combat.sim.crew_of(me).map(|(owner, _)| owner).filter(|&owner| owner != me);
     let mut fx = Fx {
         msgs: &mut msgs,
         accel: &mut accel,
@@ -1182,6 +1220,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             if let Some(r) = awg9.as_deref() {
                 crate::awg9::report(r, &combat.sim, &mut ps);
             }
+            mark_report(&mut ps, pose_now, pose_last, late(combat.accum));
             client.send_input(&ps);
             // His own rounds fly here; what they hit on his screen he reports.
             combat.sim.set_local_player(&ps);
@@ -1194,12 +1233,21 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         // The server's frames play out a little behind, at a steady pace; what came between
         // them (changes, events) goes in order with them.
         let fs = FS as f64;
+        combat.playout.advance(time.delta_secs() as f64, fs);
+        combat.remote_track.advance(time.delta_secs() as f64, fs);
+        follow_drawn(combat);
+        // The other pilots are drawn where they are now: their reports count as they come.
+        let way = stealth_net::one_way(client.rtt()) as f64 * fs;
         for m in &inbox.sim {
-            if let SimMsg::Fast(step, ..) = m {
-                combat.playout.received(*step, fs);
+            if let SimMsg::Fast(step, w, ..) = m
+                && combat.playout.received(*step, fs)
+            {
+                for p in w.pilots.iter().filter(|p| p.id != me) {
+                    combat.remote_track.sample(p, way, fs);
+                }
+                combat.remote_track.retain(&about(w));
             }
         }
-        combat.playout.advance(time.delta_secs() as f64, fs);
         let mut queue = std::mem::take(&mut inbox.sim).into_iter();
         while let Some(m) = queue.next() {
             match m {
@@ -1231,13 +1279,7 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
                         combat.sim.apply_pilot_snap(mine);
                     }
                     combat.sim.apply_pilot_tick(&tick);
-                    // Those sent this time and those left out (far away) keep their samples.
-                    let mut about = w.present.clone();
-                    for p in &w.pilots {
-                        combat.remote_track.sample(p.id, step, p.view);
-                        about.push(p.id);
-                    }
-                    combat.remote_track.retain(&about);
+                    follow_drawn(combat);
                     let gap = combat.playout.applied(step);
                     let late = combat.playout.past() / fs;
                     for _ in 0..gap.min(MAX_STEPS) {
@@ -1295,6 +1337,11 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         if let Some(NetLink::Host(server)) = link.as_deref_mut() {
             inputs = server.inputs();
         }
+        combat.host_frame = combat.host_frame.wrapping_add(1);
+        if link.as_deref().is_some() {
+            mark_report(&mut ps, pose_now, pose_last, late(combat.accum));
+            ps.mark.frame = combat.host_frame;
+        }
         inputs.push((0, ps));
         let events = combat.sim.step_pilots(&inputs, FS);
         shell_strikes(combat);
@@ -1317,13 +1364,12 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         combat.record.sample(&combat.sim);
         wreck_fire(combat);
         // The other pilots as of this step (a listen server's).
-        combat.host_frame = combat.host_frame.wrapping_add(1);
         if link.as_deref().is_some() {
             let me = combat.sim.active_pilot();
             let others = combat.sim.remote_pilots();
             let ids: Vec<u8> = others.iter().map(|p| p.id).collect();
             for p in others.iter().filter(|p| p.id != me) {
-                combat.remote_track.sample(p.id, combat.host_frame, p.view);
+                combat.remote_track.sample(p, 0.0, FS as f64);
             }
             combat.remote_track.retain(&ids);
         }
@@ -1332,13 +1378,13 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
         combat.own_alpha = (combat.accum / dt).clamp(0.0, 1.0);
         combat.alpha = combat.playout.alpha();
         combat.frame_gap = combat.playout.span() as f32;
-        combat.remote_time = combat.playout.now().unwrap_or(0.0);
     } else {
         combat.alpha = (combat.accum / dt).clamp(0.0, 1.0);
         combat.own_alpha = combat.alpha;
         combat.frame_gap = 1.0;
-        combat.remote_time = combat.host_frame as f64 - 1.0 + combat.alpha as f64;
+        combat.remote_track.advance(time.delta_secs() as f64, FS as f64);
     }
+    launch_shifts(combat, time.delta_secs());
     ai_missile_launches(combat);
     crate::sim_render::smooth_projectiles(combat, time.delta_secs());
     // The flight model can end the flight on its own (its ground and runway model differs in
@@ -1356,6 +1402,50 @@ fn step_combat(mut combat: ResMut<Combat>, p: StepParams) {
             combat.end = Some(end_info(&combat.sim, Some(end)));
         }
     }
+}
+
+/// A coop client's simulation learns where the other pilots' aircraft are drawn.
+fn follow_drawn(combat: &mut Combat) {
+    let track = &combat.remote_track;
+    let shifts = (combat.sim.remote_pilots().iter())
+        .map(|p| (p.id, track.shift(p).round().as_ivec3().into()))
+        .collect();
+    combat.sim.set_drawn_shifts(shifts);
+}
+
+/// The pilots a server's frame knows: those sent this time and those left out (far away).
+fn about(w: &stealth_sim::net::WorldFast) -> Vec<u8> {
+    w.present.iter().copied().chain(w.pilots.iter().map(|p| p.id)).collect()
+}
+
+/// The other pilots' weapons leave their aircraft where it is drawn, ahead of the frame the
+/// weapons are shown at (`Combat::launch_shift`).
+fn launch_shifts(combat: &mut Combat, dt: f32) {
+    let me = combat.sim.active_pilot();
+    let mut live = Vec::new();
+    for p in combat.sim.remote_pilots().iter().filter(|p| p.id != me) {
+        for &(slot, m) in &p.missiles {
+            let key = (p.id, slot);
+            live.push(key);
+            let shift = combat.remote_track.shift(p);
+            let e = combat.launch_shift.entry(key).or_insert((m.spec, shift, 0.0));
+            if e.0 != m.spec {
+                *e = (m.spec, shift, 0.0);
+            }
+            e.2 += dt;
+        }
+    }
+    combat.launch_shift.retain(|k, _| live.contains(k));
+}
+
+/// How far (Bevy metres) another pilot's weapon in flight is drawn from where it is: from its
+/// aircraft as drawn to its own path over its first seconds.
+pub fn launch_offset(combat: &Combat, key: (u8, u8)) -> DVec3 {
+    const SECS: f32 = 2.0;
+    combat.launch_shift.get(&key).map_or(DVec3::ZERO, |&(_, s, age)| {
+        let k = 1.0 - (age / SECS).clamp(0.0, 1.0);
+        crate::world::wu_to_bevy(s.x, s.y, s.z) * (k * k * (3.0 - 2.0 * k)) as f64
+    })
 }
 
 /// The AI's missiles drawn as missiles (a Chaparral's, a ship's: `sim_render::ai_missile_model`)
@@ -1531,7 +1621,7 @@ pub fn unit_position(prev: Option<&FlightUnit>, u: &FlightUnit, alpha: f32) -> (
 /// velocity (Bevy metres per second along the nose) and type name.
 pub fn remote_motion(combat: &Combat, id: u8) -> Option<((f64, f64, f64), DVec3, &'static str)> {
     let p = combat.sim.remote_pilots().into_iter().find(|p| p.id == id && !p.on_ground)?;
-    let v = combat.remote_track.view_at(id, combat.remote_time, p.view);
+    let v = combat.remote_track.view(&p);
     let r = std::f64::consts::TAU / 65536.0;
     let (h, pitch) = ((v.heading as u16) as f64 * r, (v.pitch as i16) as f64 * r);
     let dir = DVec3::new(h.sin() * pitch.cos(), pitch.sin(), -h.cos() * pitch.cos());
@@ -2099,7 +2189,7 @@ fn publish(
     let me = sim.active_pilot();
     for p in sim.remote_pilots().iter().filter(|p| p.id != me && p.chute.is_none()) {
         if !p.on_ground {
-            let v = combat.remote_track.view_at(p.id, combat.remote_time, p.view);
+            let v = combat.remote_track.view(p);
             contacts.list.push(Contact {
                 kind: ContactKind::Aircraft,
                 east: v.wx as f64,
