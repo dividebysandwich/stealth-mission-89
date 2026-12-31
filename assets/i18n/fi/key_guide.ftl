@@ -121,6 +121,7 @@ kg-view-fly-by = Ohilentokamera: katsoo koneen ohitusta ja odottaa sitten taas e
 kg-zoom = Lähennä / loitonna
 kg-wide-angle = Laajakulma
 kg-hide-controls = Piilota / näytä sauva ja kaasuvipu
+kg-controls-indicator = Näytä / piilota ohjainten näyttö
 kg-menu = Asetusvalikko, tauko
 kg-kneeboard = Kneeboard
 kg-chat = Chat (moninpeli)

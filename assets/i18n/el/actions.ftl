@@ -89,6 +89,7 @@ action-swap-soi = Αλλαγή SOI
 action-pod-to-helmet = Pod στο κράνος
 action-kneeboard = Kneeboard
 action-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
+action-controls-indicator = Εμφάνιση / απόκρυψη ένδειξης χειριστηρίων
 action-chat = Chat
 action-voice-command = Φωνητική εντολή
 action-camera-zoom-in = Ζουμ κάμερας μέσα

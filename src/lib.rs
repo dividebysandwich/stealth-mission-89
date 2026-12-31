@@ -40,6 +40,7 @@ mod cockpit3d;
 mod cold;
 mod combat;
 mod control_profiles;
+mod controls_indicator;
 mod crash_log;
 mod crew_chatter;
 mod crew_combat;
@@ -537,7 +538,7 @@ pub fn run() {
             campaign::CampaignPlugin,
             net::NetPlugin,
             (signs::SignsPlugin, player_labels::PlayerLabelsPlugin, unit_icons::UnitIconsPlugin),
-            player_notices::PlayerNoticesPlugin,
+            (player_notices::PlayerNoticesPlugin, controls_indicator::ControlsIndicatorPlugin),
             chat::ChatPlugin,
             multiplayer_menu::MultiplayerMenuPlugin,
             savegame::SaveGamePlugin,

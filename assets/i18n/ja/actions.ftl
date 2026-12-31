@@ -90,6 +90,7 @@ action-swap-soi = SOI切替
 action-pod-to-helmet = ポッドをヘルメットへ
 action-kneeboard = ニーボード
 action-hide-controls = スティックとスロットルを表示／非表示
+action-controls-indicator = 操縦装置インジケーターを表示／非表示
 action-chat = チャット
 action-voice-command = 音声コマンド
 action-camera-zoom-in = カメラ拡大

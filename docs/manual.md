@@ -2122,6 +2122,12 @@ fly on as before. A right click where it stood brings it back. **Alt K** (*Hide 
 throttle*, which you can also bind to a button) hides both, or shows again what is hidden. Holding
 the right button down still looks around.
 
+**Right Ctrl Enter** (*Show / hide the controls indicator*) puts a small panel in the lower left corner
+of the screen, in the headset left of the HUD: the red diamond is where the stick stands (up is pushed forward) and
+the white cross what it is trimmed to, so the diamond rests on the cross with the stick released. The bar at the left is
+the throttle, with a mark where the afterburner starts, the bar at the bottom the rudder, and the white
+bars at its ends rise as the left and right wheel brakes are pressed.
+
 With head or eye tracking (chapter 1.4) the view follows your head; **Home** recentres it. In VR
 you simply look around, and press the cockpit's buttons with a fingertip. The right controller's
 menu button opens the in-flight menu (and backs out of it like Esc); the left one recentres the

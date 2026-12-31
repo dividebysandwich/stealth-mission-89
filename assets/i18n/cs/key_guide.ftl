@@ -121,6 +121,7 @@ kg-view-fly-by = Kamera průletu: sleduje letoun při průletu, pak čeká znovu
 kg-zoom = Přiblížit / oddálit
 kg-wide-angle = Širokoúhlý pohled
 kg-hide-controls = Skrýt / zobrazit páku a plyn
+kg-controls-indicator = Zobrazit / skrýt ukazatel řízení
 kg-menu = Nabídka nastavení, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

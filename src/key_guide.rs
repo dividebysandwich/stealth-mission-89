@@ -160,6 +160,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[ClickControl]), "kg-click-control"),
                 (Actions(&[WideAngle]), "kg-wide-angle"),
                 (Actions(&[HideControls]), "kg-hide-controls"),
+                (Actions(&[ControlsIndicator]), "kg-controls-indicator"),
             ],
         ),
         (
@@ -359,6 +360,7 @@ fn key_text(mods: Mods, key: KeyCode) -> String {
         Mods::None => name,
         Mods::Shift => format!("SHIFT_{name}"),
         Mods::Alt => format!("ALT_{name}"),
+        Mods::RightCtrl => format!("RCTRL_{name}"),
     }
 }
 

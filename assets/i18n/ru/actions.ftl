@@ -90,6 +90,7 @@ action-swap-soi = Сменить SOI
 action-pod-to-helmet = Контейнер на шлем
 action-kneeboard = Наколенный планшет
 action-hide-controls = Скрыть / показать ручку управления и РУД
+action-controls-indicator = Показать / скрыть индикатор органов управления
 action-chat = Чат
 action-voice-command = Голосовая команда
 action-camera-zoom-in = Приблизить камеру

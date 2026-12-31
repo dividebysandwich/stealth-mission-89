@@ -119,6 +119,7 @@ kg-view-fly-by = Vorbeiflugkamera: sieht das Flugzeug vorbeifliegen und wartet d
 kg-zoom = Zoom ein / aus
 kg-wide-angle = Weitwinkel
 kg-hide-controls = Knüppel und Schubhebel aus- / einblenden
+kg-controls-indicator = Steuerungsanzeige ein- / ausblenden
 kg-menu = Einstellungsmenü, Pause
 kg-kneeboard = Kniebrett
 kg-chat = Chat (Mehrspieler)

@@ -119,6 +119,7 @@ kg-view-fly-by = Förbiflygningskamera: ser flygplanet passera och väntar sedan
 kg-zoom = Zooma in / ut
 kg-wide-angle = Vidvinkel
 kg-hide-controls = Dölj / visa spak och gasreglage
+kg-controls-indicator = Visa / dölj styrindikatorn
 kg-menu = Inställningsmeny, paus
 kg-kneeboard = Kneeboard
 kg-chat = Chatt (flerspelare)

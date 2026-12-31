@@ -224,6 +224,9 @@ pub enum Action {
     /// Hides the cockpit's stick (or yoke) and throttle, or shows them again
     /// (`cockpit3d::levers::HiddenLevers`).
     HideControls,
+    /// Shows where the stick, its trim, the throttle, the rudder and the toe brakes stand, or no
+    /// longer (`controls_indicator`).
+    ControlsIndicator,
     /// Kneeboard: desktop, shows it over the view and turns its pages; VR, shows or hides the
     /// board on the thigh.
     Kneeboard,
@@ -367,6 +370,7 @@ fn with_mods(mods: Mods, name: String) -> String {
         Mods::None => name,
         Mods::Shift => format!("Shift+{name}"),
         Mods::Alt => format!("Alt+{name}"),
+        Mods::RightCtrl => format!("RCtrl+{name}"),
     }
 }
 
@@ -504,12 +508,14 @@ impl FlightControls {
     }
 }
 
-/// Modifier held with a key (Alt wins over Shift).
+/// Modifier held with a key (Alt wins over Shift, Shift over the right Ctrl). The right Ctrl is
+/// one only with the keys bound with it (`InputConfig::mods_held`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Mods {
     None,
     Shift,
     Alt,
+    RightCtrl,
 }
 
 /// Default bindings, from the manual's key summary (IBM version); the input mapping can change
@@ -655,6 +661,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (Alt, K::KeyN, DayNight),
         (None, K::KeyK, Kneeboard),
         (Alt, K::KeyK, HideControls),
+        (RightCtrl, K::Enter, ControlsIndicator),
         (None, K::KeyY, Chat),
         (None, K::CapsLock, Ptt),
         (None, K::KeyU, VoiceCommand),
@@ -688,12 +695,14 @@ const ANALOG_TAKEOVER: f32 = 0.15;
 /// Double-tap window: 5 BIOS ticks.
 const DOUBLE_TAP_S: f64 = 5.0 / 18.2;
 
-/// The modifier held on the keyboard (Alt wins over Shift).
+/// The modifier held on the keyboard (as `Mods`).
 pub fn held_mods(keys: &ButtonInput<KeyCode>) -> Mods {
     if keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]) {
         Mods::Alt
     } else if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
         Mods::Shift
+    } else if keys.pressed(KeyCode::ControlRight) {
+        Mods::RightCtrl
     } else {
         Mods::None
     }
@@ -709,7 +718,7 @@ pub fn key_slew(
 ) -> Vec2 {
     let mods = held_mods(keys);
     let direction = |m: &crate::hotas::KeyMapping| match m.target {
-        crate::hotas::ButtonTarget::Action(a) if m.mods == mods => a.slew_direction(),
+        crate::hotas::ButtonTarget::Action(a) if config.mods_held(m, mods) => a.slew_direction(),
         _ => None,
     };
     let mut slew = Vec2::ZERO;
@@ -765,14 +774,14 @@ fn read_keyboard(
     for m in &config.keys {
         // A key bound to a bezel button of an MFD panel.
         if let crate::hotas::ButtonTarget::Osb(panel, n) = m.target {
-            if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
+            if !block.0 && !console.0 && config.mods_held(m, mods) && keys.just_pressed(m.key) {
                 controls.osb.push((panel, n));
             }
             continue;
         }
         // A key bound to an F-16 ICP control.
         if let crate::hotas::ButtonTarget::Viper(k) = m.target {
-            if !block.0 && !console.0 && m.mods == mods && keys.just_pressed(m.key) {
+            if !block.0 && !console.0 && config.mods_held(m, mods) && keys.just_pressed(m.key) {
                 controls.icp.push(k);
             }
             continue;
@@ -789,7 +798,7 @@ fn read_keyboard(
         {
             continue;
         }
-        if m.mods == mods && keys.just_pressed(m.key) {
+        if config.mods_held(m, mods) && keys.just_pressed(m.key) {
             actions.write(ActionEvent(action));
         }
     }
@@ -798,7 +807,7 @@ fn read_keyboard(
         config.keys.iter().any(|m| {
             m.target == crate::hotas::ButtonTarget::Action(a)
                 && keys.pressed(m.key)
-                && (m.mods == Mods::None || m.mods == mods)
+                && (m.mods == Mods::None && mods != Mods::RightCtrl || config.mods_held(m, mods))
         })
     };
     // Talking works over the Ops screen and the menus too (a text field being typed in takes
@@ -838,7 +847,7 @@ fn read_keyboard(
     for m in &config.keys {
         let crate::hotas::ButtonTarget::Action(action) = m.target else { continue };
         let Some((r, p, y)) = action.stick_direction() else { continue };
-        if m.mods != mods || camera_key(m.key) {
+        if !config.mods_held(m, mods) || camera_key(m.key) {
             continue;
         }
         if keys.just_pressed(m.key) {
@@ -869,7 +878,7 @@ fn read_keyboard(
         m.target == crate::hotas::ButtonTarget::Gun
             && keys.pressed(m.key)
             && !camera_key(m.key)
-            && (m.mods == Mods::None || m.mods == mods)
+            && (m.mods == Mods::None && mods != Mods::RightCtrl || config.mods_held(m, mods))
     });
     controls.fire = key_held(Action::FireWeapon) && !crate::fullscreen::alt_enter(&keys);
     controls.voice_command = key_held(Action::VoiceCommand);
@@ -890,7 +899,7 @@ fn read_keyboard(
         config.keys.iter().any(|m| {
             m.target == crate::hotas::ButtonTarget::Action(a)
                 && keys.pressed(m.key)
-                && m.mods == mods
+                && config.mods_held(m, mods)
         })
     };
     let nozzle =
@@ -904,7 +913,7 @@ fn read_keyboard(
         .filter_map(|m| {
             let crate::hotas::ButtonTarget::Action(a) = m.target else { return None };
             let d = a.trim_direction()?;
-            (m.mods == mods && keys.pressed(m.key)).then_some(d)
+            (config.mods_held(m, mods) && keys.pressed(m.key)).then_some(d)
         })
         .sum();
     controls.look = config
@@ -913,7 +922,7 @@ fn read_keyboard(
         .filter_map(|m| {
             let crate::hotas::ButtonTarget::Action(a) = m.target else { return None };
             let d = a.look_direction()?;
-            (m.mods == mods && keys.pressed(m.key)).then_some(d)
+            (config.mods_held(m, mods) && keys.pressed(m.key)).then_some(d)
         })
         .sum::<Vec2>()
         .clamp(Vec2::splat(-1.0), Vec2::ONE);
@@ -928,7 +937,7 @@ fn read_keyboard(
         .filter_map(|m| {
             let crate::hotas::ButtonTarget::Action(a) = m.target else { return None };
             let d = a.antenna_direction()?;
-            (m.mods == mods && keys.pressed(m.key)).then_some(d)
+            (config.mods_held(m, mods) && keys.pressed(m.key)).then_some(d)
         })
         .sum::<f32>()
         .clamp(-1.0, 1.0);
@@ -1114,6 +1123,40 @@ mod tests {
         assert_eq!(stronger(-0.71, 0.06), -0.71);
         assert_eq!(stronger(-0.71, 0.9), 0.9);
         assert_eq!(stronger(0.0, 0.06), 0.06);
+    }
+
+    /// Right Ctrl + Enter shows the controls indicator and fires nothing; bound to something
+    /// itself, the right Ctrl held leaves the other keys as they are.
+    #[test]
+    fn right_ctrl_is_a_modifier_where_bound() {
+        let mut app = App::new();
+        app.init_resource::<FlightControls>()
+            .init_resource::<VirtualStick>()
+            .init_resource::<InputBlock>()
+            .init_resource::<RadioCapture>()
+            .init_resource::<ConsoleStick>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Real>>()
+            .insert_resource(crate::hotas::InputConfig::default())
+            .add_message::<ActionEvent>()
+            .add_systems(Update, read_keyboard);
+        let mut press = |held: Option<KeyCode>, key: KeyCode| {
+            let world = app.world_mut();
+            world.resource_mut::<Messages<ActionEvent>>().clear();
+            let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+            keys.reset_all();
+            held.into_iter().for_each(|k| keys.press(k));
+            keys.press(key);
+            app.update();
+            let mut events = app.world_mut().resource_mut::<Messages<ActionEvent>>();
+            let actions: Vec<Action> = events.drain().map(|a| a.0).collect();
+            (actions, app.world().resource::<FlightControls>().fire)
+        };
+        let ctrl = Some(KeyCode::ControlRight);
+        assert_eq!(press(ctrl, KeyCode::Enter), (vec![Action::ControlsIndicator], false));
+        assert_eq!(press(None, KeyCode::Enter), (vec![Action::FireWeapon], true));
+        assert_eq!(press(ctrl, KeyCode::Digit1), (vec![Action::Flare], false));
+        assert_eq!(press(Some(KeyCode::ControlLeft), KeyCode::Digit1).0, [Action::Flare]);
     }
 
     /// The keys fly the stick until an analog stick moves it, and again from the next stick key.

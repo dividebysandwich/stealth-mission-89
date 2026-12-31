@@ -119,6 +119,7 @@ kg-view-fly-by = Garāmlidojuma kamera: vēro, kā lidaparāts paskrien garām, 
 kg-zoom = Tuvināt / tālināt
 kg-wide-angle = Plaša leņķa skats
 kg-hide-controls = Paslēpt / rādīt vadības sviru un droseli
+kg-controls-indicator = Rādīt / paslēpt vadības indikatoru
 kg-menu = Iestatījumu izvēlne, pauze
 kg-kneeboard = Kneeboard
 kg-chat = Čats (daudzspēlētāju režīms)

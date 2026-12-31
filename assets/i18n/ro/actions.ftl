@@ -90,6 +90,7 @@ action-swap-soi = Schimbare SOI
 action-pod-to-helmet = Pod spre cască
 action-kneeboard = Planșetă
 action-hide-controls = Ascunde / arată manșa și maneta de gaze
+action-controls-indicator = Arată / ascunde indicatorul comenzilor
 action-chat = Chat
 action-voice-command = Comandă vocală
 action-camera-zoom-in = Cameră mărire

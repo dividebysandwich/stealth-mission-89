@@ -814,14 +814,7 @@ fn pressed_key(keys: &ButtonInput<KeyCode>) -> Option<(Mods, KeyCode)> {
         .get_just_pressed()
         .copied()
         .find(|k| !MODIFIERS.contains(k) && *k != KeyCode::Escape)?;
-    let mods = if keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]) {
-        Mods::Alt
-    } else if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
-        Mods::Shift
-    } else {
-        Mods::None
-    };
-    Some((mods, key))
+    Some((crate::input::held_mods(keys), key))
 }
 
 /// The mouse button pressed this frame, as egui sees it.

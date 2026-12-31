@@ -119,6 +119,7 @@ kg-view-fly-by = Camera di passaggio: guarda l'aereo passare, poi lo aspetta di 
 kg-zoom = Zoom avanti / indietro
 kg-wide-angle = Grandangolo
 kg-hide-controls = Nascondi / mostra la barra e la manetta
+kg-controls-indicator = Mostra / nascondi l'indicatore dei comandi
 kg-menu = Menu delle impostazioni, pausa
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multigiocatore)

@@ -90,6 +90,7 @@ action-swap-soi = Skift SOI
 action-pod-to-helmet = Pod til hjelm
 action-kneeboard = Kneeboard
 action-hide-controls = Skjul / vis pind og gashåndtag
+action-controls-indicator = Vis / skjul styreindikatoren
 action-chat = Chat
 action-voice-command = Stemmeordre
 action-camera-zoom-in = Kamerazoom ind

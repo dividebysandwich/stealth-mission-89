@@ -121,6 +121,7 @@ kg-view-fly-by = 플라이바이 카메라: 기체가 지나가는 것을 보고
 kg-zoom = 확대 / 축소
 kg-wide-angle = 광각
 kg-hide-controls = 조종간과 스로틀 숨기기 / 표시
+kg-controls-indicator = 조종 표시기 표시 / 숨기기
 kg-menu = 설정 메뉴, 일시 정지
 kg-kneeboard = 니보드
 kg-chat = 채팅 (멀티플레이어)

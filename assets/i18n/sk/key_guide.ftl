@@ -121,6 +121,7 @@ kg-view-fly-by = Kamera preletu: sleduje lietadlo pri prelete, potom znova čak�
 kg-zoom = Priblížiť / oddialiť
 kg-wide-angle = Široký uhol
 kg-hide-controls = Skryť / zobraziť páku a plyn
+kg-controls-indicator = Zobraziť / skryť ukazovateľ riadenia
 kg-menu = Ponuka nastavení, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

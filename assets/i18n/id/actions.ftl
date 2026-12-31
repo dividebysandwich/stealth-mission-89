@@ -89,6 +89,7 @@ action-swap-soi = Tukar SOI
 action-pod-to-helmet = Pod ke helm
 action-kneeboard = Papan lutut
 action-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
+action-controls-indicator = Tampilkan / sembunyikan indikator kendali
 action-chat = Obrolan
 action-voice-command = Perintah suara
 action-camera-zoom-in = Zoom in kamera

@@ -119,6 +119,7 @@ kg-view-fly-by = Kamera przelotu: patrzy, jak samolot przelatuje, potem znów cz
 kg-zoom = Zoom więcej / mniej
 kg-wide-angle = Szeroki kąt
 kg-hide-controls = Ukryj / pokaż drążek i przepustnicę
+kg-controls-indicator = Pokaż / ukryj wskaźnik sterów
 kg-menu = Menu ustawień, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Czat (gra wieloosobowa)

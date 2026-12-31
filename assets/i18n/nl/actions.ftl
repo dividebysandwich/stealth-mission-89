@@ -89,6 +89,7 @@ action-swap-soi = SOI wisselen
 action-pod-to-helmet = Pod naar helm
 action-kneeboard = Kneeboard
 action-hide-controls = Stick en gashendel verbergen / tonen
+action-controls-indicator = Besturingsindicator tonen / verbergen
 action-chat = Chat
 action-voice-command = Spraakbevel
 action-camera-zoom-in = Camera inzoomen

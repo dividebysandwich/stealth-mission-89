@@ -90,6 +90,7 @@ action-swap-soi = SOI váltása
 action-pod-to-helmet = Pod a sisakhoz
 action-kneeboard = Kneeboard
 action-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
+action-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
 action-chat = Csevegés
 action-voice-command = Hangparancs
 action-camera-zoom-in = Kamera nagyítása

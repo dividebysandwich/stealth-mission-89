@@ -636,7 +636,8 @@ pub struct InputConfig {
 /// antenna elevation keys (Alt + PageUp / PageDown). 20: the wing sweep keys (Alt + G / F / H).
 /// 21: the jettison keys (Alt + J, Shift + J). 22: the IFF key (I). 23: the countermeasures
 /// program key (Shift + 1). 24: the hide controls key (Alt + K). 25: the voice order key (U).
-const VERSION: u32 = 25;
+/// 26: the controls indicator key (Right Ctrl + Enter).
+const VERSION: u32 = 26;
 
 impl Default for InputConfig {
     fn default() -> Self {
@@ -659,6 +660,15 @@ impl Default for InputConfig {
 }
 
 impl InputConfig {
+    /// Whether a key's binding is the one meant with the modifier held (`input::held_mods`). The
+    /// right Ctrl with a key that has no binding with it is no modifier (it may be bound to
+    /// something itself, held as another key is pressed).
+    pub fn mods_held(&self, m: &KeyMapping, held: crate::input::Mods) -> bool {
+        use crate::input::Mods;
+        let bound = || self.keys.iter().any(|o| o.key == m.key && o.mods == Mods::RightCtrl);
+        m.mods == held || held == Mods::RightCtrl && m.mods == Mods::None && !bound()
+    }
+
     pub fn load() -> Self {
         let Some(mut c) = crate::prefs::load_json::<Self>(FILE) else { return Self::default() };
         if c.migrate()

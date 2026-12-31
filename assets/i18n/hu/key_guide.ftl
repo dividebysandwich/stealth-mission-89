@@ -122,6 +122,7 @@ kg-view-fly-by = Elrepülő kamera: nézi, ahogy a gép elhalad, majd újra elő
 kg-zoom = Nagyítás / kicsinyítés
 kg-wide-angle = Nagy látószög
 kg-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
+kg-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
 kg-menu = Beállítások menü, szünet
 kg-kneeboard = Kneeboard
 kg-chat = Csevegés (többjátékos)

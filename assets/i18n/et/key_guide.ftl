@@ -121,6 +121,7 @@ kg-view-fly-by = Möödalennukaamera: vaatab lennuki möödumist ja ootab siis j
 kg-zoom = Suum sisse / välja
 kg-wide-angle = Lainurk
 kg-hide-controls = Peida / näita juhtkangi ja gaasihooba
+kg-controls-indicator = Näita / peida juhtseadmete näidikut
 kg-menu = Seadete menüü, paus
 kg-kneeboard = Kneeboard
 kg-chat = Vestlus (mitmikmäng)

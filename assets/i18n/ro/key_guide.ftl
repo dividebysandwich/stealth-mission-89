@@ -121,6 +121,7 @@ kg-view-fly-by = Cameră de trecere: privește avionul trecând, apoi așteaptă
 kg-zoom = Mărire / micșorare
 kg-wide-angle = Unghi larg
 kg-hide-controls = Ascunde / arată manșa și maneta de gaze
+kg-controls-indicator = Arată / ascunde indicatorul comenzilor
 kg-menu = Meniul de setări, pauză
 kg-kneeboard = Planșetă (kneeboard)
 kg-chat = Chat (multiplayer)

@@ -89,6 +89,7 @@ action-swap-soi = Keisti SOI
 action-pod-to-helmet = Pod į šalmą
 action-kneeboard = Kneeboard
 action-hide-controls = Slėpti / rodyti vairalazdę ir droselį
+action-controls-indicator = Rodyti / slėpti valdymo indikatorių
 action-chat = Pokalbis
 action-voice-command = Balso komanda
 action-camera-zoom-in = Kameros priartinimas

@@ -119,6 +119,7 @@ kg-view-fly-by = Langsvluchtcamera: ziet het toestel voorbijkomen en wacht dan w
 kg-zoom = In- / uitzoomen
 kg-wide-angle = Groothoek
 kg-hide-controls = Stick en gashendel verbergen / tonen
+kg-controls-indicator = Besturingsindicator tonen / verbergen
 kg-menu = Instellingenmenu, pauze
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

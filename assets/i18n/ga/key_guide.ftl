@@ -121,6 +121,7 @@ kg-view-fly-by = Ceamara eitilte thart: féachann sí ar an aerárthach ag dul t
 kg-zoom = Súmáil isteach / amach
 kg-wide-angle = Uillinn leathan
 kg-hide-controls = Folaigh / taispeáin an maide agus an scóig
+kg-controls-indicator = Taispeáin / folaigh táscaire na rialtán
 kg-menu = Roghchlár socruithe, sos
 kg-kneeboard = Kneeboard
 kg-chat = Comhrá (illúinteoir)

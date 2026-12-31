@@ -121,6 +121,7 @@ kg-view-fly-by = Praskridimo kamera: stebi praskrendantį orlaivį, tada vėl la
 kg-zoom = Priartinti / nutolinti
 kg-wide-angle = Platus kampas
 kg-hide-controls = Slėpti / rodyti vairalazdę ir droselį
+kg-controls-indicator = Rodyti / slėpti valdymo indikatorių
 kg-menu = Nustatymų meniu, pauzė
 kg-kneeboard = Kneeboard
 kg-chat = Pokalbis (daugiavietis žaidimas)

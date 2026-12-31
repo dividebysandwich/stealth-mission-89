@@ -90,6 +90,7 @@ action-swap-soi = Přepnout SOI
 action-pod-to-helmet = Pod na helmu
 action-kneeboard = Kneeboard
 action-hide-controls = Skrýt / zobrazit páku a plyn
+action-controls-indicator = Zobrazit / skrýt ukazatel řízení
 action-chat = Chat
 action-voice-command = Hlasový rozkaz
 action-camera-zoom-in = Přiblížit kameru

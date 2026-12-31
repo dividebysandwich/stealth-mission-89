@@ -90,6 +90,7 @@ action-swap-soi = Vaihda SOI
 action-pod-to-helmet = Pod kypärään
 action-kneeboard = Kneeboard
 action-hide-controls = Piilota / näytä sauva ja kaasuvipu
+action-controls-indicator = Näytä / piilota ohjainten näyttö
 action-chat = Chat
 action-voice-command = Äänikäsky
 action-camera-zoom-in = Kameran lähennys

@@ -119,6 +119,7 @@ kg-view-fly-by = Κάμερα διέλευσης: βλέπει το αεροσκ
 kg-zoom = Ζουμ μέσα / έξω
 kg-wide-angle = Ευρεία γωνία
 kg-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
+kg-controls-indicator = Εμφάνιση / απόκρυψη ένδειξης χειριστηρίων
 kg-menu = Μενού ρυθμίσεων, παύση
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

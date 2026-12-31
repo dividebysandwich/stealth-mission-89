@@ -122,6 +122,7 @@ kg-view-fly-by = Камера за прелитане: гледа как сам�
 kg-zoom = Приближаване / отдалечаване
 kg-wide-angle = Широк ъгъл
 kg-hide-controls = Скриване / показване на ръчката и газта
+kg-controls-indicator = Показване / скриване на индикатора на управлението
 kg-menu = Меню с настройки, пауза
 kg-kneeboard = Kneeboard
 kg-chat = Чат (много играчи)

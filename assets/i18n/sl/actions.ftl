@@ -90,6 +90,7 @@ action-swap-soi = Zamenjaj SOI
 action-pod-to-helmet = Pod na čelado
 action-kneeboard = Kneeboard
 action-hide-controls = Skrij / pokaži palico in ročico plina
+action-controls-indicator = Pokaži / skrij prikaz krmil
 action-chat = Chat
 action-voice-command = Glasovni ukaz
 action-camera-zoom-in = Povečava kamere

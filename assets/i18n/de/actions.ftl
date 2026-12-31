@@ -90,6 +90,7 @@ action-swap-soi = SOI wechseln
 action-pod-to-helmet = Pod auf Helm
 action-kneeboard = Kniebrett
 action-hide-controls = Knüppel und Schubhebel aus- / einblenden
+action-controls-indicator = Steuerungsanzeige ein- / ausblenden
 action-chat = Chat
 action-voice-command = Sprachbefehl
 action-camera-zoom-in = Kamera heranzoomen

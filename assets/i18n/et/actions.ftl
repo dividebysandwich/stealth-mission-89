@@ -90,6 +90,7 @@ action-swap-soi = Vaheta SOI
 action-pod-to-helmet = Pod kiivrile
 action-kneeboard = Kneeboard
 action-hide-controls = Peida / näita juhtkangi ja gaasihooba
+action-controls-indicator = Näita / peida juhtseadmete näidikut
 action-chat = Vestlus
 action-voice-command = Häälkäsklus
 action-camera-zoom-in = Kaamera suum sisse

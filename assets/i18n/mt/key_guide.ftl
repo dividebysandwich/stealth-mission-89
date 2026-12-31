@@ -122,6 +122,7 @@ kg-view-fly-by = Kamera tal-passaġġ: tara l-ajruplan jgħaddi, imbagħad terġ
 kg-zoom = Zoom 'il ġewwa / 'il barra
 kg-wide-angle = Angolu wiesa'
 kg-hide-controls = Aħbi / uri l-lieva u t-throttle
+kg-controls-indicator = Uri / aħbi l-indikatur tal-kontrolli
 kg-menu = Menu tal-issettjar, pawża
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

@@ -90,6 +90,7 @@ action-swap-soi = Biddel is-SOI
 action-pod-to-helmet = Pod lejn l-elmu
 action-kneeboard = Kneeboard
 action-hide-controls = Aħbi / uri l-lieva u t-throttle
+action-controls-indicator = Uri / aħbi l-indikatur tal-kontrolli
 action-chat = Chat
 action-voice-command = Ordni bil-vuċi
 action-camera-zoom-in = Zoom in tal-kamera
