@@ -1476,6 +1476,22 @@ pub fn briefed_loadout(
     Some(crate::loadout::PlannedLoadout::of(&m, kind))
 }
 
+/// What base `base` does not have enough of for these stores: each with what it has of what they
+/// take ("AIM-120 1/4"); None: it can load them.
+pub fn short_of(
+    state: &stealth_campaign::CampaignState,
+    base: u16,
+    loadout: &crate::loadout::PlannedLoadout,
+) -> Option<String> {
+    let short: Vec<String> = stealth_host::munitions::store_needs(&loadout.stations())
+        .into_iter()
+        .map(|(m, need)| (m, need, state.available(base, m)))
+        .filter(|&(_, need, has)| has < need)
+        .map(|(m, need, has)| format!("{} {has}/{need}", m.name().tr()))
+        .collect();
+    (!short.is_empty()).then(|| short.join(", "))
+}
+
 /// The stores the briefing gives the mission of the AI aircraft `tag` (as on its pylons).
 pub fn control_loadout(c: &ActiveCampaign, tag: u32) -> Option<crate::loadout::PlannedLoadout> {
     let m = c.state().ai_missions.iter().find(|m| m.open() && m.tags.contains(&tag))?;

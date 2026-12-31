@@ -927,6 +927,10 @@ fn action_bar(
                 if let Some(why) = deck.iter().find_map(|d| d.why.as_ref()) {
                     ui.label(egui::RichText::new(why).small().color(AMBER));
                 }
+                if let Some(items) = deck.iter().find_map(|d| d.short.as_ref()) {
+                    let text = t!("ce-out-of-stock", weapon = items.as_str());
+                    ui.label(egui::RichText::new(text).color(MISSILE_RED));
+                }
             });
         });
     pressed
@@ -1502,14 +1506,18 @@ fn offer_detail(
                 .unwrap_or(o.base)
         }
     };
+    let kind = super::flown_kind(aircraft, c.retro);
+    let sortie = super::preview_flown(&o, chosen, kind);
+    let m = sortie_mission(&c.mission, c.state(), &sortie);
+    let loadout = crate::loadout::PlannedLoadout::of(&m, kind);
     ui.add_space(4.0);
     ui.label(egui::RichText::new(t!("ops-from")).small().color(AMBER));
     ui.add_enabled_ui(!taken, |ui| {
         ui.horizontal_wrapped(|ui| {
             for (b, name, d) in bases.iter().take(6) {
                 let text = format!("{name} {:.0} km", km(*d));
-                let glyph = (*b == chosen).then_some(icon::DONE);
-                if shell::button(ui, glyph, &text, *b == chosen, 44.0, None).clicked() {
+                let short = super::short_of(c.state(), *b, &loadout);
+                if base_button(ui, &text, short.as_deref(), *b == chosen, 44.0) {
                     c.ui.base = Some(*b);
                     c.ui.focus = Some(egui::vec2(o.x as f32, o.y as f32));
                 }
@@ -1519,12 +1527,9 @@ fn offer_detail(
     if taken {
         ui.label(egui::RichText::new(t!("ops-planned-by-group")).small().color(DIM));
     }
-    let kind = super::flown_kind(aircraft, c.retro);
-    let sortie = super::preview_flown(&o, chosen, kind);
-    let m = sortie_mission(&c.mission, c.state(), &sortie);
-    let loadout = crate::loadout::PlannedLoadout::of(&m, kind);
     let text = t!("ops-stores", aircraft = kind.name(), stores = loadout.summary());
     ui.label(egui::RichText::new(&text).small().color(DIM));
+    short_label(ui, c, chosen, &loadout);
     let from = bases
         .iter()
         .find(|b| b.0 == chosen)
@@ -1564,8 +1569,36 @@ fn offer_detail(
     } else {
         (t!("ops-accept"), icon::ACCEPT)
     };
+    let short = super::short_of(c.state(), chosen, &loadout);
     let todo = Todo::Accept { offer: o.id, base: chosen, aircraft, loadout };
-    deck.push(Deed::new(todo, accept, mark, "").primary());
+    let mut deed = Deed::new(todo, accept, mark, "").primary();
+    deed.short = short;
+    deck.push(deed);
+}
+
+/// A base to fly from; under its name what it is out of for the stores (`short_of`). Whether
+/// it was clicked.
+fn base_button(ui: &mut egui::Ui, text: &str, short: Option<&str>, on: bool, h: f32) -> bool {
+    let glyph = if short.is_some() { Some(icon::MATERIEL) } else { on.then_some(icon::DONE) };
+    let sub = short.map(|s| (s, Some(MISSILE_RED)));
+    let r = shell::tile_inked(ui, glyph, text, sub, on, h, None);
+    match short {
+        Some(items) => r.on_hover_text(t!("ce-out-of-stock", weapon = items)).clicked(),
+        None => r.clicked(),
+    }
+}
+
+/// Says when base `base` cannot load the stores: TAKE OFF is refused with them.
+fn short_label(
+    ui: &mut egui::Ui,
+    c: &ActiveCampaign,
+    base: u16,
+    loadout: &crate::loadout::PlannedLoadout,
+) {
+    if let Some(items) = super::short_of(c.state(), base, loadout) {
+        let text = t!("ce-out-of-stock", weapon = items);
+        ui.label(egui::RichText::new(text).color(MISSILE_RED));
+    }
 }
 
 /// What a footer button does when pressed.
@@ -1634,6 +1667,8 @@ struct Deed {
     facts: String,
     /// Why it can't be pressed now (None: it can).
     why: Option<String>,
+    /// What the base chosen is out of for the stores (`short_of`).
+    short: Option<String>,
 }
 
 impl Deed {
@@ -1645,6 +1680,7 @@ impl Deed {
             primary: false,
             facts: facts.as_ref().to_string(),
             why: None,
+            short: None,
         }
     }
 

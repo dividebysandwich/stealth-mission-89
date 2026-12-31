@@ -218,6 +218,21 @@ pub(crate) fn tile(
     height: f32,
     width: Option<f32>,
 ) -> egui::Response {
+    tile_inked(ui, icon, title, sub.map(|s| (s, None)), on, height, width)
+}
+
+/// A `tile` whose second line may have a colour of its own (a warning, its icon in it too).
+pub(crate) fn tile_inked(
+    ui: &mut egui::Ui,
+    icon: Option<char>,
+    title: &str,
+    sub: Option<(&str, Option<egui::Color32>)>,
+    on: bool,
+    height: f32,
+    width: Option<f32>,
+) -> egui::Response {
+    let warning = sub.and_then(|s| s.1);
+    let sub = sub.map(|s| s.0);
     let enabled = ui.is_enabled();
     let size = if sub.is_some() { 15.0 } else { 17.0 };
     let title_g =
@@ -243,7 +258,7 @@ pub(crate) fn tile(
     p.rect_stroke(rect, 0.0, egui::Stroke::new(stroke, edge), egui::StrokeKind::Inside);
     let ink = |c: egui::Color32| if enabled { c } else { c.gamma_multiply(0.45) };
     let title_ink = ink(if on || hovered { BRIGHT } else { GREEN });
-    let sub_ink = ink(if on { GREEN } else { DIM });
+    let sub_ink = ink(warning.unwrap_or(if on { GREEN } else { DIM }));
     // The texts, shrunk to the button if they are wider (a translation).
     let room = rect.width() - lead - 20.0;
     let title_g = fitted(ui, title, size, room, title_ink);
@@ -261,7 +276,7 @@ pub(crate) fn tile(
             egui::pos2(rect.left() + 12.0 + 12.0, rect.center().y),
             icon,
             20.0,
-            title_ink,
+            warning.map_or(title_ink, ink),
         );
     }
     let top = rect.center().y - block / 2.0;

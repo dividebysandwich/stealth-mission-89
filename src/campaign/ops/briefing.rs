@@ -534,6 +534,7 @@ fn summary(
         );
         item(ui, icon::FLIGHTS, from, BRIGHT);
         item(ui, icon::LOADOUT, b.loadout.summary(), GREEN);
+        super::short_label(ui, c, b.base, &b.loadout);
         if let Some(line) = weather {
             item(ui, icon::WEATHER, line.to_string(), DIM);
         }
@@ -645,8 +646,8 @@ fn aircraft_step(
             for (id, name, d) in &bases {
                 let on = *id == b.base;
                 let text = format!("{name}  {:.0} km", km(*d));
-                let glyph = on.then_some(icon::DONE);
-                if shell::button(ui, glyph, &text, on, 48.0, None).clicked() && !on {
+                let short = super::super::short_of(c.state(), *id, &b.loadout);
+                if super::base_button(ui, &text, short.as_deref(), on, 48.0) && !on {
                     b.base = *id;
                     c.ui.base = Some(*id);
                     b.base_hold_until = now + HOLD;
