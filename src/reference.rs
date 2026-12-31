@@ -32,6 +32,7 @@ use crate::aircraft_preview::{DayLit, Twins, day_globals, twin};
 use crate::camera::{OffscreenCamera, PREVIEW_LAYER};
 use crate::cockpit3d::scene::{SceneCockpits, SceneScreens, Screen, Seat};
 use crate::layout::{Split, screen_window};
+use crate::livery::{Liveries, Pick, Wearer, Who};
 use crate::menu::{AMBER, BRIGHT, DIM, GREEN, Panel, big_button, facts, footer_rule, icon};
 use crate::mfd::MfdSide;
 use crate::models::{LodBias, LodMesh, ModelAssets, ModelLibrary, ModelState};
@@ -617,6 +618,8 @@ pub struct ReferenceWindow {
     /// The era filter ([`Era::Native`]: every era).
     era: Era,
     selected: usize,
+    /// The livery it is shown in.
+    livery: Pick,
     view: View,
     cockpit_look: Vec2,
     cockpit_zoom: f32,
@@ -685,6 +688,7 @@ impl ReferenceWindow {
             side: None,
             era: Era::Native,
             selected,
+            livery: Pick::Automatic,
             view: seat.unwrap_or(View::External),
             cockpit_look: look.map_or(Vec2::ZERO, |l| l.0),
             cockpit_zoom: look.map_or(1.0, |l| l.1),
@@ -723,6 +727,7 @@ impl ReferenceWindow {
     fn select(&mut self, i: usize) {
         if self.selected != i {
             self.selected = i;
+            self.livery = Pick::Automatic;
             self.select_view(View::External);
             self.zoom = 1.0;
             self.pitch = START.1;
@@ -770,7 +775,7 @@ fn filter<T: PartialEq + Copy>(ui: &mut egui::Ui, set: &mut T, value: T, text: &
 }
 
 /// The window (while open).
-pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow) {
+pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow, liveries: &Liveries) {
     if !w.open {
         return;
     }
@@ -816,14 +821,14 @@ pub fn reference_ui(ctx: &egui::Context, w: &mut ReferenceWindow) {
             if ui.available_width() < NARROW {
                 // A narrow window: the preview above the list.
                 let top = ui.cursor().top();
-                preview(ui, w, height * 0.5);
+                preview(ui, w, liveries, height * 0.5);
                 let used = ui.cursor().top() - top;
                 list(ui, w, ui.available_width(), (height - used).max(80.0));
             } else {
                 ui.horizontal_top(|ui| {
                     list(ui, w, LIST_WIDTH, height);
                     ui.separator();
-                    ui.vertical(|ui| preview(ui, w, height));
+                    ui.vertical(|ui| preview(ui, w, liveries, height));
                 });
             }
         });
@@ -887,7 +892,7 @@ fn list(ui: &mut egui::Ui, w: &mut ReferenceWindow, width: f32, height: f32) {
 /// The chosen unit's name and side over its picture, with the zoom buttons under it, the whole
 /// at most `height` high: the picture takes what the name row and the buttons leave. Dragged it
 /// turns, scrolled over it zooms.
-fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
+fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, liveries: &Liveries, height: f32) {
     let Some(e) = w.entries.get(w.selected) else { return };
     let aircraft = e.aircraft();
     let top = ui.cursor().top();
@@ -897,6 +902,23 @@ fn preview(ui: &mut egui::Ui, w: &mut ReferenceWindow, height: f32) {
         ui.label(egui::RichText::new(t!(e.side.title_id())).small().color(colour));
         ui.label(egui::RichText::new(t!(e.category.title_id())).small().color(DIM));
     });
+    // What it can be painted with.
+    if let Some(of) = liveries.catalogue.type_of(&e.node) {
+        let standard = liveries.shown(&e.node).map_or("-", |e| e.name.as_str());
+        let automatic = t!("livery-automatic", name = standard);
+        let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y.max(30.0));
+        ui.allocate_ui_with_layout(line, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.label(egui::RichText::new(t!("livery")).color(DIM));
+            let width = ui.available_width().min(420.0);
+            let pick = &w.livery;
+            let (_, chosen) =
+                crate::livery::livery_dropdown(ui, liveries, of, pick, &automatic, width);
+            if let Some(p) = chosen {
+                w.livery = p;
+                w.select_view(View::External);
+            }
+        });
+    }
     // What the name row took (the spacing after it included), and what the picture's spacing
     // and the zoom row will take.
     let above = ui.cursor().top() - top;
@@ -1046,6 +1068,7 @@ fn update(
     roots: Query<&GlobalTransform, With<ReferenceModel>>,
     mut cams: Query<(&mut Transform, &mut Projection), With<ReferenceCamera>>,
     mut patches: Query<&mut Transform, (With<Patch>, Without<ReferenceCamera>)>,
+    mut wearers: Query<&mut Wearer>,
     (mut buffers, mut materials, mut rotor_materials, lit, rotors): (
         ResMut<Assets<ShaderBuffer>>,
         ResMut<Assets<PaletteMaterial>>,
@@ -1148,7 +1171,7 @@ fn update(
             Transform::from_scale(Vec3::splat(entry.scale())),
             LodBias(1e9),
             state,
-            crate::livery::Wearer::new(&*entry.node, crate::livery::Who::Shown),
+            Wearer { pick: w.livery.clone(), ..Wearer::new(&*entry.node, Who::Shown) },
         ));
         let root = commands
             .spawn((ReferenceModel, Transform::from_translation(AT), Visibility::default()))
@@ -1158,6 +1181,13 @@ fn update(
         return;
     }
     let Some((_, root)) = w.model else { return };
+    for e in children.iter_descendants(root) {
+        if let Ok(mut worn) = wearers.get_mut(e)
+            && worn.pick != w.livery
+        {
+            worn.pick = w.livery.clone();
+        }
+    }
     let Ok(global) = roots.get(root) else { return };
     // Its meshes on the preview's layer, kept there (`apply_model_state` moves a detail level's
     // meshes between the main and the tracking camera's layers), lit by day.

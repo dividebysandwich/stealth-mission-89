@@ -2728,7 +2728,7 @@ pub(crate) fn menu_ui(
         &mut dialog,
         &input_config,
     );
-    crate::reference::reference_ui(ctx, &mut reference);
+    crate::reference::reference_ui(ctx, &mut reference, &liveries);
     if recordings.open {
         state.tools = true;
         if let Some((rec, mission)) =

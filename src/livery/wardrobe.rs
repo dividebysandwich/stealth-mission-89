@@ -35,6 +35,8 @@ pub struct Wearer {
     /// The model's root node (`aircraft_024`).
     pub model: String,
     pub who: Who,
+    /// For one shown for itself: what it wears (the REFERENCE window's choice).
+    pub pick: Pick,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +54,7 @@ pub enum Who {
 
 impl Wearer {
     pub fn new(model: impl Into<String>, who: Who) -> Self {
-        Self { model: model.into(), who }
+        Self { model: model.into(), who, pick: Pick::Automatic }
     }
 
     /// A ground unit or SAM site, None for a model that takes no paint.
@@ -238,7 +240,8 @@ impl Liveries {
                 Who::Own => self.paint_of(aircraft, &self.pick(aircraft)),
                 Who::Remote(p) => self.other(p, aircraft),
                 Who::Side(side) => self.automatic(aircraft, side, &self.here),
-                    Who::Shown => self.game(&self.shown(&w.model)?.id, aircraft),
+                Who::Shown if w.pick != Pick::Automatic => self.paint_of(aircraft, &w.pick),
+                Who::Shown => self.game(&self.shown(&w.model)?.id, aircraft),
             }
         };
         Wears { model: w.model.clone(), paint: paint(), live: None, own }

@@ -16,9 +16,9 @@ mod wardrobe;
 use bevy::prelude::*;
 
 pub use editor::{EditorCamera, LiveryEditor};
-pub use row::livery_row;
+pub use row::{livery_dropdown, livery_row};
 pub use shop::CutFrom;
-pub use wardrobe::{Liveries, Wearer, Who, choose_place};
+pub use wardrobe::{Liveries, Pick, Wearer, Who, choose_place};
 
 pub struct LiveryPlugin;
 
