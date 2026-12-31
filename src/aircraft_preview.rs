@@ -63,6 +63,9 @@ pub struct AircraftPreview {
     /// slices, in its own frame): turning rotors sweep their discs into it, so the framing
     /// settles instead of breathing with the blades.
     profile: std::collections::BTreeMap<i32, f32>,
+    /// Where each mesh stood on the model when its vertices were last measured into `profile`:
+    /// only those that moved since (turning blades) are measured again.
+    measured: std::collections::HashMap<Entity, (AssetId<Mesh>, bevy::math::Affine3A)>,
     /// The daylight shader globals, and the scene's materials' twins reading them.
     globals: Option<Handle<ShaderBuffer>>,
     day: Twins<PaletteMaterial>,
@@ -252,6 +255,7 @@ fn update(
             .id();
         preview.model = Some((kind, root));
         preview.profile.clear();
+        preview.measured.clear();
         return;
     }
     let Some((_, root)) = preview.model else { return };
@@ -309,12 +313,21 @@ fn update(
         if !vis.get() {
             continue;
         }
+        // (To a centimetre: so far from the origin the transforms are only good to millimetres.)
+        let to_root = to_root * transform.affine();
+        if preview
+            .measured
+            .get(&e)
+            .is_some_and(|(id, at)| *id == mesh.0.id() && at.abs_diff_eq(to_root, 0.01))
+        {
+            continue;
+        }
         let Some(Ok(VertexAttributeValues::Float32x3(points))) =
             assets.mesh_data.get(&mesh.0).map(|m| m.try_attribute(Mesh::ATTRIBUTE_POSITION))
         else {
             continue;
         };
-        let to_root = to_root * transform.affine();
+        preview.measured.insert(e, (mesh.0.id(), to_root));
         for &p in points {
             let p = to_root.transform_point3(p.into());
             let r = preview.profile.entry((p.y / SLICE).floor() as i32).or_default();
