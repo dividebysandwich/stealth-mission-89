@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 use super::{DDD_RANGES, DddRange, LtsMode, Power, TID_RANGES, TidRange, TomcatPanel, WcsMode};
 use crate::aircraft::AircraftKind;
+use crate::crew_wso::{Picked, Spot};
 use crate::flight::{Aircraft, Player};
 use crate::intruder::crew::{Shared, crew_panel, share_step};
 use crate::mfd::{ContactKind, ContactRef, Contacts, MfdState};
@@ -227,9 +228,13 @@ struct Rio {
     pod: bool,
     /// Seconds until he may push the IFF again.
     iff: f32,
-    /// The laser as he set it, the waypoint he lases.
+    /// The laser as he set it, the waypoint he lases and whether it was the route's current
+    /// point (`CURRENT`) when he picked it.
     laser: Option<bool>,
-    lased: Option<usize>,
+    lased: Option<Lased>,
+    /// The target of the mission the player moved him on to (0 primary, 1 secondary).
+    want: Option<usize>,
+    picked: Picked,
     wait: f32,
 }
 
@@ -330,47 +335,116 @@ fn automatic(
     let heading = a.euler().0 as f64;
     let anchor = |i: usize| waypoints.anchors.get(i).copied().unwrap_or(i);
     let done = combat.sim.objectives();
-    let order = match ordered {
-        Some(k) => [Some(k + 1), None, None],
-        None => lase_order(done.primary_done, done.secondary_done, !air_weapon),
+    // The spot stays where it is, whatever the route goes on to and wherever the aircraft turns,
+    // until the target is destroyed, out of reach or the player moves on: another target
+    // ordered or its waypoint picked by hand, the lock cleared. (A mere point of the route only
+    // while it is ahead or a laser-guided bomb falls.)
+    let done = [done.primary_done, done.secondary_done];
+    let want = ordered.or(rio.picked.look(&waypoints, done));
+    if want != rio.want {
+        rio.want = want;
+        rio.lased = None;
+    }
+    let falling = combat
+        .sim
+        .active_projectiles()
+        .iter()
+        .any(|(s, m, _, _)| *s >= stealth_sim::ENEMY_SLOTS && m.spec == LGB_SPEC);
+    let spot = Spot::of(&contacts, &combat.sim, &waypoints);
+    let dead = spot.is_some_and(|s| s.dead);
+    let held = spot.filter(|s| {
+        let of_route = rio
+            .lased
+            .is_some_and(|l| l.route && waypoints.points.get(l.index).is_some_and(|wp| s.on(wp)));
+        let range = (DVec2::new(s.at.0, s.at.1) * WU - here).length();
+        !s.dead && (falling || (!of_route && range < DESIGNATE_RANGE))
+    });
+    let ahead = |wp: &crate::hud::Waypoint| {
+        let d = DVec2::new(wp.east * WU, wp.north * WU) - here;
+        let off = (d.x.atan2(d.y) - heading + std::f64::consts::PI)
+            .rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
+        d.length() < DESIGNATE_RANGE && off.abs() < DESIGNATE_CONE
     };
-    let target = order
-        .into_iter()
+    let on_route = rio.lased.filter(|_| spot.is_some() && !dead && !rio.picked.by_hand);
+    let current = current_point(on_route, waypoints.current, |i| {
+        waypoints.passed.get(i).copied().unwrap_or(false)
+            && waypoints.points.get(i).is_some_and(ahead)
+    });
+    let order = match ordered {
+        Some(_) => [None; 3],
+        None => lase_order(done[0], done[1], !air_weapon),
+    };
+    let target = std::iter::once(want.map(|k| k + 1))
+        .chain(order)
         .flatten()
         .filter(|_| pod)
-        .map(|k| if k == CURRENT { waypoints.current } else { anchor(k) })
-        .filter_map(|i| waypoints.points.get(i).copied().map(|wp| (i, wp)))
-        .find(|(_, wp)| {
-            let d = DVec2::new(wp.east * WU, wp.north * WU) - here;
-            let off = (d.x.atan2(d.y) - heading + std::f64::consts::PI)
-                .rem_euclid(std::f64::consts::TAU)
-                - std::f64::consts::PI;
-            d.length() < DESIGNATE_RANGE && off.abs() < DESIGNATE_CONE
-        });
+        .map(|k| Lased {
+            index: if k == CURRENT { current } else { anchor(k) },
+            route: k == CURRENT,
+        })
+        .filter_map(|l| waypoints.points.get(l.index).copied().map(|wp| (l, wp)))
+        .find(|(_, wp)| ahead(wp) && !spot.is_some_and(|s| s.dead && s.on(wp)));
+    let wanted = target.is_some_and(|(l, _)| want.is_some_and(|k| l.index == anchor(k + 1)));
+    let moves_on = wanted && target.is_some_and(|(_, wp)| spot.is_some_and(|s| !s.on(&wp)));
+    let keeps = held.is_some() && !moves_on;
     // The laser: armed and firing while he has a target, safe again without one.
-    let lasing = target.is_some();
+    let lasing = if keeps { pod || falling } else { target.is_some() };
     if rio.laser != Some(lasing) {
         rio.laser = Some(lasing);
         panel.laser_armed = lasing;
         panel.lts_oper = lasing;
     }
-    let Some((index, wp)) = target else {
+    if keeps {
+        return;
+    }
+    let Some((lased, wp)) = target else {
         rio.lased = None;
         return;
     };
     // He designates his target once: a point the pilot designates meanwhile stays, until the
     // RIO's target changes.
-    if rio.lased != Some(index) && (contacts.ground_lock.is_none() || rio.lased.is_some()) {
+    let same = rio.lased.is_some_and(|l| l.index == lased.index);
+    if !same && (spot.is_none() || dead || wanted || rio.lased.is_some()) {
         let (x, y) = (wp.east / 32.0, 0x8000 as f64 - wp.north / 32.0);
         combat.designate_at(x.round() as i32, y.round() as i32);
-        rio.lased = Some(index);
+        rio.lased = Some(lased);
+        if std::env::var_os("SM89_F14_LOG").is_some() {
+            eprintln!(
+                "f14 rio designates point {} (current {}, bomb falling {falling})",
+                lased.index + 1,
+                waypoints.current + 1
+            );
+        }
     }
 }
 
 /// The GBU-12's weapon type (the laser-guided bomb).
 const LGB_WEAPON: i32 = 6;
+/// ... and its missile table index, as it falls.
+const LGB_SPEC: i32 = 28;
 /// `lase_order`'s mark for the route's current point (the others are the mission's anchors).
 const CURRENT: usize = usize::MAX;
+
+/// The point the automatic RIO lases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Lased {
+    /// The waypoint's index.
+    index: usize,
+    /// Picked as the route's current point, not as a target of the mission.
+    route: bool,
+}
+
+/// The route's point he lases with a bomb selected: the `current` one, but the one he is on
+/// stays his when the route has just gone on past it, while it is still `passed_ahead` (reached,
+/// some 5 km short of it, and still in front). Another point picked by hand is taken at once.
+fn current_point(
+    lased: Option<Lased>,
+    current: usize,
+    passed_ahead: impl Fn(usize) -> bool,
+) -> usize {
+    lased.filter(|l| l.route && passed_ahead(l.index)).map_or(current, |l| l.index)
+}
 
 /// The points the automatic RIO lases, the first in reach wins: the mission's primary target
 /// (anchor 1) until it is done, then the secondary (anchor 2), and with a bomb selected
@@ -406,5 +480,17 @@ mod tests {
         assert_eq!(lase_order(true, false, false), [None, Some(2), None]);
         assert_eq!(lase_order(true, true, false), [None, None, None]);
         assert_eq!(lase_order(true, true, true)[2], Some(CURRENT));
+    }
+
+    #[test]
+    fn the_rio_stays_on_a_route_point_just_passed() {
+        let on = |index, route| Some(Lased { index, route });
+        // The route goes on from point 2 to 3 short of it: he stays on 2 while it is ahead.
+        assert_eq!(current_point(on(2, true), 3, |i| i == 2), 2);
+        // Behind (or not reached, 3 picked by hand): on to 3.
+        assert_eq!(current_point(on(2, true), 3, |_| false), 3);
+        // Nothing lased yet, or a target of the mission that is done: the current point.
+        assert_eq!(current_point(None, 3, |_| true), 3);
+        assert_eq!(current_point(on(1, false), 3, |_| true), 3);
     }
 }

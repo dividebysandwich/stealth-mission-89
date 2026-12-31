@@ -123,6 +123,81 @@ impl CrewWso {
     }
 }
 
+/// A point this close (m) to the designated one is the same target.
+const SAME_SPOT: f64 = 150.0;
+
+/// The designated ground point the F-14's and the A-6's automatic back-seaters keep, whatever
+/// the route goes on to, until it is destroyed or the player moves on (`Picked`, an order, the
+/// lock cleared).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spot {
+    /// Where it is (wu east, north).
+    pub at: (f64, f64),
+    /// What stood there is destroyed, or the mission's target there is done.
+    pub dead: bool,
+}
+
+impl Spot {
+    pub fn of(
+        contacts: &Contacts,
+        sim: &stealth_sim::Sim,
+        waypoints: &crate::hud::Waypoints,
+    ) -> Option<Self> {
+        let mut spot = Self { at: contacts.ground_lock?, dead: false };
+        let aim = sim.targeting();
+        let object = aim.ground.filter(|&g| g > 0).and_then(|g| sim.objects().get(g));
+        let o = sim.objectives();
+        spot.dead = aim.target_killed
+            || object.is_some_and(|o| o.flags & oflags::DESTROYED != 0)
+            || [o.primary_done, o.secondary_done].into_iter().enumerate().any(|(k, done)| {
+                done && target_point(waypoints, k)
+                    .and_then(|i| waypoints.points.get(i))
+                    .is_some_and(|wp| spot.on(wp))
+            });
+        Some(spot)
+    }
+
+    /// It is at this waypoint.
+    pub fn on(&self, wp: &crate::hud::Waypoint) -> bool {
+        (wp.east - self.at.0).hypot(wp.north - self.at.1) * WU < SAME_SPOT
+    }
+}
+
+/// The waypoint of the mission's target `k` (0 primary, 1 secondary), if it has one.
+pub fn target_point(waypoints: &crate::hud::Waypoints, k: usize) -> Option<usize> {
+    let i = waypoints.anchors.get(k + 1).copied().unwrap_or(k + 1);
+    (i < waypoints.points.len()).then_some(i)
+}
+
+/// The waypoint the player steps to by hand: a target of the mission there is the one he moved
+/// on to. The route going on by itself as a point is reached is no such choice.
+#[derive(Debug, Default)]
+pub struct Picked {
+    /// The current waypoint and the route's own (`Waypoints::mission_current`) last seen: only
+    /// the route going on changes both.
+    seen: Option<(usize, usize)>,
+    target: Option<usize>,
+    /// Another point was picked by hand since the last look.
+    pub by_hand: bool,
+}
+
+impl Picked {
+    /// The mission's target picked (0 primary, 1 secondary), until it is `done` or the current
+    /// waypoint changes.
+    pub fn look(&mut self, waypoints: &crate::hud::Waypoints, done: [bool; 2]) -> Option<usize> {
+        let now = (waypoints.current, waypoints.mission_current);
+        let was = self.seen.replace(now).unwrap_or(now);
+        self.by_hand = was.0 != now.0 && was.1 == now.1;
+        if was.0 != now.0 {
+            self.target = (0..2)
+                .filter(|_| self.by_hand)
+                .find(|&k| target_point(waypoints, k) == Some(now.0));
+        }
+        self.target = self.target.filter(|&k| !done[k]);
+        self.target
+    }
+}
+
 /// The clock position (1..=12) of a bearing `rel` rad off the nose (clockwise).
 pub fn clock(rel: f32) -> u32 {
     let h = (rel.to_degrees().rem_euclid(360.0) / 30.0).round() as u32 % 12;
@@ -617,6 +692,37 @@ fn callouts(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_waypoint_picked_by_hand_moves_him_on() {
+        let p = |k: f64| crate::hud::Waypoint { east: k * 10_000.0, north: 0.0 };
+        let mut w = crate::hud::Waypoints::planned((0..4).map(|k| p(k as f64)).collect(), vec![]);
+        let mut picked = Picked::default();
+        let open = [false; 2];
+        assert_eq!(picked.look(&w, open), None);
+        // The route goes on to the primary and the secondary by itself.
+        for i in [1, 2] {
+            (w.current, w.mission_current) = (i, i);
+            assert_eq!((picked.look(&w, open), picked.by_hand), (None, false));
+        }
+        // Back to the primary by hand, and on to the secondary: until it is done.
+        w.current = 1;
+        assert_eq!((picked.look(&w, open), picked.by_hand), (Some(0), true));
+        assert_eq!((picked.look(&w, open), picked.by_hand), (Some(0), false));
+        w.current = 2;
+        assert_eq!(picked.look(&w, open), Some(1));
+        assert_eq!(picked.look(&w, [false, true]), None);
+        // Home by hand: no target.
+        w.current = 3;
+        assert_eq!((picked.look(&w, open), picked.by_hand), (None, true));
+    }
+
+    #[test]
+    fn a_spot_is_on_the_waypoint_it_was_designated_at() {
+        let at = |east: f64| crate::hud::Waypoint { east, north: 0.0 };
+        let spot = Spot { at: (0.0, 0.0), dead: false };
+        assert!(spot.on(&at(100.0 / WU)) && !spot.on(&at(200.0 / WU)));
+    }
 
     #[test]
     fn clock_positions() {

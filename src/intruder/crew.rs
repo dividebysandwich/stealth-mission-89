@@ -11,6 +11,7 @@ use super::{
     RELEASES, SCALES, SEARCH_RANGES, SELECTS, SearchRange, TRACKS, VDI_DISPLAYS, VDI_RANGES,
 };
 use crate::aircraft::AircraftKind;
+use crate::crew_wso::{Picked, Spot, target_point};
 use crate::hud::{Waypoint, Waypoints};
 use crate::world::WU;
 
@@ -244,8 +245,13 @@ pub(super) fn automatic(
     computer: Res<Computer>,
     mut panel: ResMut<IntruderPanel>,
     mut combat: Option<ResMut<crate::combat::Combat>>,
-    aircraft: Query<&crate::world::WorldPos, With<crate::flight::Player>>,
+    aircraft: Query<
+        (&crate::flight::Aircraft, &crate::world::WorldPos),
+        With<crate::flight::Player>,
+    >,
     orders: Res<crate::crew_orders::CrewOrders>,
+    contacts: Res<crate::mfd::Contacts>,
+    mut picked: Local<Picked>,
     mut wait: Local<f32>,
 ) {
     *wait -= time.delta_secs();
@@ -253,36 +259,58 @@ pub(super) fn automatic(
         return;
     }
     *wait = LOOK;
-    let (Some(combat), Ok(pos)) = (combat.as_deref_mut(), aircraft.single()) else { return };
+    let (Some(combat), Ok((a, pos))) = (combat.as_deref_mut(), aircraft.single()) else { return };
     let me = combat.sim.active_pilot();
     let aboard = combat.sim.crew_view(me).is_some_and(|v| v.gunner.is_some());
     // (Told to attack the primary or the secondary, `crew_orders`: that one, an attack on or
     // not.)
     let ordered = crate::crew_wso::CrewWso::ordered_target(&orders);
-    if aboard || (panel.attack.is_none() && ordered.is_none()) || computer.designated {
+    let done = combat.sim.objectives();
+    let done = [done.primary_done, done.secondary_done];
+    let picked = picked.look(&waypoints, done);
+    if aboard || (panel.attack.is_none() && ordered.is_none()) {
         return;
     }
-    // The coordinates keyed, else the mission's targets (the route's primary and secondary
-    // points) and the point steered to: the nearest of them ahead.
-    let anchor = |i: usize| waypoints.anchors.get(i).copied().unwrap_or(i);
+    // What is designated stays, whatever the route goes on to, until it is destroyed or the
+    // player moves on: another target ordered or its waypoint picked by hand.
+    let keyed = panel.keyed_waypoint();
+    let want = ordered.or(picked.filter(|_| keyed.is_none()));
+    let wanted = want.and_then(|k| target_point(&waypoints, k)).map(|i| waypoints.points[i]);
+    let spot = Spot::of(&contacts, &combat.sim, &waypoints);
+    let dead = spot.filter(|s| s.dead);
+    if computer.designated
+        && dead.is_none()
+        && wanted.is_none_or(|wp| spot.is_some_and(|s| s.on(&wp)))
+    {
+        return;
+    }
+    // The target moved on to, else the coordinates keyed, else the mission's targets still to
+    // do (the route's primary and secondary points) and the point steered to: the nearest of
+    // them ahead.
     let own = bevy::math::DVec2::new(pos.0.x, -pos.0.z);
-    let steered = panel.keyed_waypoint().or_else(|| waypoints.target());
-    let nose = aircraft_heading(&computer, own, steered);
-    let candidates: Vec<Waypoint> = match (ordered, panel.keyed_waypoint()) {
-        (Some(k), _) => waypoints.points.get(anchor(k + 1)).copied().into_iter().collect(),
+    let nose = a.euler().0;
+    let candidates: Vec<Waypoint> = match (want, keyed) {
+        (Some(_), _) => wanted.into_iter().collect(),
         (None, Some(k)) => vec![k],
-        (None, None) => [anchor(1), anchor(2), waypoints.current]
-            .into_iter()
-            .filter_map(|i| waypoints.points.get(i).copied())
-            .collect(),
+        (None, None) => {
+            let targets = [0, 1].map(|k| target_point(&waypoints, k));
+            let over = |i: usize| (0..2).any(|k| done[k] && targets[k] == Some(i));
+            [targets[0], targets[1], Some(waypoints.current)]
+                .into_iter()
+                .flatten()
+                .filter(|&i| !over(i))
+                .filter_map(|i| waypoints.points.get(i).copied())
+                .collect()
+        }
     };
     let best = candidates
         .iter()
+        .filter(|wp| !dead.is_some_and(|s| s.on(wp)))
         .map(|wp| {
             let d = bevy::math::DVec2::new(wp.east * WU, wp.north * WU) - own;
             (wp, d.length() as f32, (d.x as f32).atan2(d.y as f32))
         })
-        .filter(|(_, _, brg)| nose.is_none_or(|h| super::computer::wrap(brg - h).abs() < 1.0))
+        .filter(|(_, _, brg)| super::computer::wrap(brg - nose).abs() < 1.0)
         .min_by(|a, b| a.1.total_cmp(&b.1));
     let Some((wp, range, _)) = best else { return };
     if panel.search_power != Power::On {
@@ -295,19 +323,10 @@ pub(super) fn automatic(
     if range < wanted.miles() as f32 * 1852.0 {
         let (x, y) = (wp.east / 32.0, 0x8000 as f64 - wp.north / 32.0);
         combat.designate_at(x.round() as i32, y.round() as i32);
+        if std::env::var_os("SM89_A6_LOG").is_some() {
+            eprintln!("a6 b/n designates {x:.0},{y:.0} (point {} current)", waypoints.current + 1);
+        }
     }
-}
-
-/// The nose's heading (rad), from the computer's bearing to the point it steers to.
-fn aircraft_heading(
-    computer: &Computer,
-    own: bevy::math::DVec2,
-    steered: Option<Waypoint>,
-) -> Option<f32> {
-    let wp = steered?;
-    computer.target.filter(|_| !computer.designated)?;
-    let d = bevy::math::DVec2::new(wp.east * WU, wp.north * WU) - own;
-    Some(super::computer::wrap((d.x as f32).atan2(d.y as f32) - computer.bearing))
 }
 
 #[cfg(test)]
