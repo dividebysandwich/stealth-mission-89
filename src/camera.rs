@@ -57,6 +57,7 @@ impl Plugin for CameraPlugin {
                 OnExit(crate::settings::AppState::Flight),
                 |mut sites: ResMut<crate::world::StreamSites>| sites.view = None,
             )
+            .add_systems(OnExit(crate::settings::AppState::Flight), end_of_flight)
             .add_systems(
                 Update,
                 (switch_view, aim_padlock, update_rig)
@@ -220,6 +221,9 @@ pub struct ViewState {
     /// external views' extra zoom steps (each halves the distance like `zoom`).
     pub magnify: f32,
     pub wheel_zoom: f32,
+    /// The cockpit view (and its padlock) left for an outside one because the aircraft is
+    /// lost: back with the next aircraft.
+    before_loss: Option<(View, bool)>,
 }
 
 impl Default for ViewState {
@@ -231,11 +235,25 @@ impl Default for ViewState {
             wide: false,
             magnify: 1.0,
             wheel_zoom: 0.0,
+            before_loss: None,
         }
     }
 }
 
 impl ViewState {
+    /// Out of the cockpit while the aircraft is lost, and back in when there is one again
+    /// (the next flight doesn't start in the view the crash was watched in).
+    fn follow_loss(&mut self, lost: bool) {
+        if lost && self.first_person() {
+            self.before_loss.get_or_insert((self.view, self.padlock));
+            self.view = View::Chase;
+            self.padlock = false;
+        } else if !lost && let Some((view, padlock)) = self.before_loss.take() {
+            self.view = view;
+            self.padlock = padlock;
+        }
+    }
+
     /// Zoom steps of the external views (keys and mouse wheel).
     pub fn external_zoom(&self) -> f32 {
         self.zoom as f32 + self.wheel_zoom
@@ -590,10 +608,12 @@ fn switch_view(
     }
     // Crashed, or watching on after the aircraft is lost: no cockpit to sit in any more.
     let lost = crash.wrecked() || combat.is_some_and(|c| c.observing);
-    if lost && state.first_person() {
-        state.view = View::Chase;
-        state.padlock = false;
-    }
+    state.follow_loss(lost);
+}
+
+/// The flight is over: the next one starts in the view this one was flown in.
+fn end_of_flight(mut state: ResMut<ViewState>) {
+    state.follow_loss(false);
 }
 
 /// The weapon view key: follows the newest of the player's weapons in flight, or, already
@@ -1507,4 +1527,26 @@ fn kill_cam(
     kill.left = Some((KILL_CAM_SECONDS, back));
     state.view = View::Observe;
     state.padlock = false;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_view_of_a_crash_is_not_kept() {
+        let mut v = ViewState { padlock: true, ..default() };
+        v.follow_loss(true);
+        assert_eq!((v.view, v.padlock), (View::Chase, false));
+        // Another outside view while watching: the next flight is in the cockpit all the same.
+        v.view = View::Side;
+        v.follow_loss(true);
+        v.follow_loss(false);
+        assert_eq!((v.view, v.padlock), (View::Cockpit, true));
+        // Flown from outside: it stays so.
+        v = ViewState { view: View::Chase, ..default() };
+        v.follow_loss(true);
+        v.follow_loss(false);
+        assert_eq!(v.view, View::Chase);
+    }
 }
