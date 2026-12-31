@@ -3,6 +3,8 @@
 axis-roll = Ruliu
 axis-pitch = Tangaj
 axis-rudder = Pedale
+axis-left-brake = Frâna stângă (pedală)
+axis-right-brake = Frâna dreaptă (pedală)
 axis-throttle = Manetă de gaze
 axis-slew-x = Deplasare senzor/cursor X
 axis-slew-y = Deplasare senzor/cursor Y

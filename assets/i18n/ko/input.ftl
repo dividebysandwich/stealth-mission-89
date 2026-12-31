@@ -3,6 +3,8 @@
 axis-roll = 롤
 axis-pitch = 피치
 axis-rudder = 러더
+axis-left-brake = 왼쪽 브레이크
+axis-right-brake = 오른쪽 브레이크
 axis-throttle = 스로틀
 axis-slew-x = 센서/커서 이동 X
 axis-slew-y = 센서/커서 이동 Y

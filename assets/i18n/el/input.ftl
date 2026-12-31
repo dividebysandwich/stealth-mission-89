@@ -3,6 +3,8 @@
 axis-roll = Κύλιση
 axis-pitch = Πρόνευση
 axis-rudder = Πηδάλιο διεύθυνσης
+axis-left-brake = Αριστερό φρένο (πεντάλ)
+axis-right-brake = Δεξί φρένο (πεντάλ)
 axis-throttle = Μανέτα
 axis-slew-x = Μετατόπιση αισθητήρα/δρομέα X
 axis-slew-y = Μετατόπιση αισθητήρα/δρομέα Y

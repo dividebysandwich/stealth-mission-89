@@ -360,6 +360,7 @@ fn console(
         controls.roll = 0.0;
         controls.pitch = 0.0;
         controls.yaw = 0.0;
+        controls.toe_brakes = [0.0; 2];
         controls.gun = false;
         controls.fire = false;
         for ConsoleButton(k) in keys.read() {
@@ -414,6 +415,7 @@ fn console(
     controls.roll = 0.0;
     controls.pitch = 0.0;
     controls.yaw = 0.0;
+    controls.toe_brakes = [0.0; 2];
     // A gunner's cockpit: the weapons fire as from the pilot's seat (the chin gun along the
     // TADS); another's trigger and release go to the server (`send_aim`).
     if cockpit {

@@ -425,6 +425,9 @@ pub struct FlightControls {
     pub pitch: f32,
     /// Rudder, -1 (nose left) .. 1 (nose right); 0 = yaw from the bank only.
     pub yaw: f32,
+    /// The toe brakes, left and right, 0 (released) .. 1 (pressed); `Action::Brakes` sets both
+    /// wheels' brakes besides (`Aircraft::brakes`).
+    pub toe_brakes: [f32; 2],
     /// Absolute throttle 0..1 while an analog throttle is held (VR throttle lever); None = the
     /// throttle keys set the thrust. A helicopter's collective.
     pub throttle: Option<f32>,
@@ -487,6 +490,18 @@ pub struct FlightControls {
     /// The F-16's ICP and power panel controls pressed this frame on a device or by a key
     /// (`hotas::ButtonTarget::Viper`, pressed as their cockpit caps in `cockpit3d::controls`).
     pub icp: Vec<crate::viper::Key>,
+}
+
+/// Toe brakes this close to each other are pressed alike: the aircraft brakes straight on.
+const BRAKE_EVEN: f32 = 0.06;
+
+impl FlightControls {
+    /// How the toe brakes turn the aircraft on the ground, as the rudder: -1 (the left alone
+    /// pressed) .. 1 (the right alone).
+    pub fn brake_steer(&self) -> f32 {
+        let d = self.toe_brakes[1] - self.toe_brakes[0];
+        if d.abs() < BRAKE_EVEN { 0.0 } else { d }
+    }
 }
 
 /// Modifier held with a key (Alt wins over Shift).
@@ -734,6 +749,7 @@ fn read_keyboard(
 ) {
     let mods = held_mods(&keys);
     controls.osb.clear();
+    controls.toe_brakes = [0.0; 2];
     controls.icp.clear();
     // Last frame's stick is what every source made of it: one off the keys' own is an analog
     // stick's (a stick key pressed below gives the stick back to the keys).

@@ -3,6 +3,8 @@
 axis-roll = Roll (guling)
 axis-pitch = Pitch (angguk)
 axis-rudder = Kemudi arah
+axis-left-brake = Rem kiri (pedal)
+axis-right-brake = Rem kanan (pedal)
 axis-throttle = Throttle (gas)
 axis-slew-x = Slew sensor/kursor X
 axis-slew-y = Slew sensor/kursor Y

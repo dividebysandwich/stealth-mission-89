@@ -3,6 +3,8 @@
 axis-roll = Prečni nagib
 axis-pitch = Vzdolžni nagib
 axis-rudder = Smerno krmilo
+axis-left-brake = Leva zavora (pedal)
+axis-right-brake = Desna zavora (pedal)
 axis-throttle = Plin
 axis-slew-x = Premik senzorja/kazalca X
 axis-slew-y = Premik senzorja/kazalca Y

@@ -3,6 +3,8 @@
 axis-roll = Příčné řízení
 axis-pitch = Podélné řízení
 axis-rudder = Směrovka
+axis-left-brake = Levá brzda (pedál)
+axis-right-brake = Pravá brzda (pedál)
 axis-throttle = Plyn
 axis-slew-x = Posun senzoru/kurzoru X
 axis-slew-y = Posun senzoru/kurzoru Y

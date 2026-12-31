@@ -3,6 +3,8 @@
 axis-roll = Przechylenie
 axis-pitch = Pochylenie
 axis-rudder = Ster kierunku
+axis-left-brake = Lewy hamulec (pedał)
+axis-right-brake = Prawy hamulec (pedał)
 axis-throttle = Przepustnica
 axis-slew-x = Przesuw sensora/kursora X
 axis-slew-y = Przesuw sensora/kursora Y

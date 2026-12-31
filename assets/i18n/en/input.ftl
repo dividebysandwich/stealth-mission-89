@@ -3,6 +3,8 @@
 axis-roll = Roll
 axis-pitch = Pitch
 axis-rudder = Rudder
+axis-left-brake = Left toe brake
+axis-right-brake = Right toe brake
 axis-throttle = Throttle
 axis-slew-x = Sensor/cursor slew X
 axis-slew-y = Sensor/cursor slew Y

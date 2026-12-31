@@ -295,7 +295,7 @@ change is saved at once.
 
 - **Search** (under the title) keeps only the actions whose name holds what you type. It also
   narrows the VR controller lists below to the actions it matches (see *VR controllers*).
-- **Axes**: roll, pitch, rudder, throttle, the sensor/cursor slew pair, the Harrier's nozzles and the
+- **Axes**: roll, pitch, rudder, the left and right toe brakes, throttle, the sensor/cursor slew pair, the Harrier's nozzles and the
   TGP zoom (a slider or rotary: each zoom step from 1X to 20X, also at a console's camera), the
   look pair and the view zoom (a hat, mini-stick or sprung rocker: how far it is pushed is how
   fast the view turns or zooms, as the view pan and view zoom keys). Click
@@ -305,6 +305,10 @@ change is saved at once.
   *Saturation* (the travel that gives full deflection), drawn with the axis's place on the curve;
   *STRAIGHT* puts both back. A shaped axis shows *Curve \**. The F-117
   outline in the corner moves with the mapped axes: if it goes the wrong way, invert.
+- **Toe brakes**: *Left toe brake* and *Right toe brake* each brake the wheels on their side, as hard
+  as the pedal is pressed. One alone also turns the aircraft to that side as it rolls, both stop it
+  straight ahead. *Brakes* (**0**) still switches both sides on and off, and is the speed brake in the
+  air. If the brakes hold while your feet are off the pedals, tick *Invert*.
 - **Buttons**: every action in the game, with its key. Click **BIND** and press a button; a hat or an
   axis pushed past halfway works too.
 - **Mouse buttons** sit in the keyboard column. Click **+** and press the mouse button on the
@@ -2250,7 +2254,7 @@ the left MFD.
 |---|---|---|
 | Gear handle | 6 | Landing gear. |
 | FLAPS | 9 | Flaps: extend over about 3 s; more lift and a higher angle of attack limit, about 20 % lower stall speed. |
-| BRAKE | 0 | Wheel brakes on the ground, speed brake in the air. |
+| BRAKE | 0 | Wheel brakes on the ground (both sides; pedals can brake each side by itself, chapter 1.4), speed brake in the air. |
 | AUTO | 7 | Autopilot: flies to the current waypoint. |
 | BAY | 8 | Weapon bay doors open/close. Weapons can only be released with open bays. |
 | NEAR | T | Lock the nearest target ahead. With the classic avionics it looks in the HUD mode as it is, and leaves it: AIR picks aircraft, GND ground and sea targets, NAV either (a mission objective first, then the nearer). With the modern avionics AIR or GND mode depends on the selected weapon. |

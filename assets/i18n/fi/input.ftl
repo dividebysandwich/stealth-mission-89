@@ -3,6 +3,8 @@
 axis-roll = Kierto
 axis-pitch = Nousu
 axis-rudder = Sivuperäsin
+axis-left-brake = Vasen pyöräjarru (poljin)
+axis-right-brake = Oikea pyöräjarru (poljin)
 axis-throttle = Kaasu
 axis-slew-x = Anturin/kursorin siirto X
 axis-slew-y = Anturin/kursorin siirto Y

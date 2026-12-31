@@ -88,18 +88,30 @@ pub enum AxisControl {
     ViewZoom,
     /// The A-A radar's antenna elevation knob: -1 the lowest .. 1 the highest.
     AntennaElevation,
+    /// The toe brakes, each for the wheels on its side: 0 released .. 1 pressed
+    /// (`Action::Brakes` works both).
+    LeftBrake,
+    RightBrake,
 }
 
 impl AxisControl {
     /// A lever (0..1, no centre and no dead zone), not a stick axis.
     pub fn lever(self) -> bool {
         matches!(self, AxisControl::Throttle | AxisControl::Nozzle | AxisControl::TgpZoom)
+            || self.brake()
     }
 
-    pub const ALL: [AxisControl; 12] = [
+    /// A toe brake: a pedal, whose released end is dead (`AxisMapping::deadzone`).
+    pub fn brake(self) -> bool {
+        matches!(self, AxisControl::LeftBrake | AxisControl::RightBrake)
+    }
+
+    pub const ALL: [AxisControl; 14] = [
         AxisControl::Roll,
         AxisControl::Pitch,
         AxisControl::Yaw,
+        AxisControl::LeftBrake,
+        AxisControl::RightBrake,
         AxisControl::Throttle,
         AxisControl::Nozzle,
         AxisControl::SlewX,
@@ -112,10 +124,12 @@ impl AxisControl {
     ];
 
     /// The two actions buttons work the control with instead of an axis, in the order the
-    /// axis's row binds them (a hat: the direction pressed the first, the other the second).
-    pub fn buttons(self) -> (Action, Action) {
+    /// axis's row binds them (a hat: the direction pressed the first, the other the second);
+    /// None: only an axis works it.
+    pub fn buttons(self) -> Option<(Action, Action)> {
         use Action as A;
-        match self {
+        Some(match self {
+            AxisControl::LeftBrake | AxisControl::RightBrake => return None,
             AxisControl::Roll => (A::RollLeft, A::RollRight),
             AxisControl::Pitch => (A::PitchDown, A::PitchUp),
             AxisControl::Yaw => (A::YawLeft, A::YawRight),
@@ -128,7 +142,7 @@ impl AxisControl {
             AxisControl::LookY => (A::PanUp, A::PanDown),
             AxisControl::ViewZoom => (A::ViewZoomIn, A::ViewZoomOut),
             AxisControl::AntennaElevation => (A::AntennaUp, A::AntennaDown),
-        }
+        })
     }
 
     /// The axis's name in the player's language.
@@ -146,6 +160,8 @@ impl AxisControl {
             AxisControl::LookY => "axis-look-y",
             AxisControl::ViewZoom => "axis-view-zoom",
             AxisControl::AntennaElevation => "axis-antenna-elevation",
+            AxisControl::LeftBrake => "axis-left-brake",
+            AxisControl::RightBrake => "axis-right-brake",
         })
     }
 }
@@ -219,7 +235,8 @@ pub struct AxisMapping {
     /// Platform event code of the axis.
     pub code: u32,
     pub invert: bool,
-    /// Centre dead zone, 0..1 (not used for the throttle).
+    /// Centre dead zone, 0..1 (a toe brake's: of its travel from released; not used for the
+    /// throttle).
     pub deadzone: f32,
     /// The response curve: 0 straight, up to 1 gentle about the centre and quick at the ends
     /// (`EXPO_RANGE`; not for the levers).
@@ -260,11 +277,14 @@ impl AxisMapping {
     }
 
     /// The control's value from the raw axis value (-1..1): -1..1 for the stick and rudder,
-    /// 0..1 for the throttle, the nozzles and the zoom.
+    /// 0..1 for the throttle, the nozzles, the zoom and the toe brakes.
     pub fn output(&self, raw: f32) -> f32 {
         let v = if self.invert { -raw } else { raw };
         if self.control.lever() {
-            return ((v + 1.0) / 2.0).clamp(0.0, 1.0);
+            let v = ((v + 1.0) / 2.0).clamp(0.0, 1.0);
+            // A pedal at rest, or a foot resting on it, does not brake.
+            let dz = if self.control.brake() { self.deadzone.clamp(0.0, 0.9) } else { 0.0 };
+            return ((v - dz) / (1.0 - dz)).max(0.0);
         }
         // Past the dead zone to the saturation's travel, then the curve.
         let dz = self.deadzone.clamp(0.0, 0.9);
@@ -1681,6 +1701,8 @@ pub fn read_hotas(
             AxisControl::SlewY if console => {
                 controls.console_slew.y = crate::input::stronger(controls.console_slew.y, v)
             }
+            AxisControl::LeftBrake => controls.toe_brakes[0] = controls.toe_brakes[0].max(v),
+            AxisControl::RightBrake => controls.toe_brakes[1] = controls.toe_brakes[1].max(v),
             AxisControl::SlewX => controls.slew.x = crate::input::stronger(controls.slew.x, v),
             AxisControl::SlewY => controls.slew.y = crate::input::stronger(controls.slew.y, v),
             AxisControl::LookX => controls.look.x = crate::input::stronger(controls.look.x, v),
@@ -2220,6 +2242,10 @@ mod tests {
         // The curve: gentler about the centre, the ends unchanged; a lever has none.
         let curved = AxisMapping { expo: 0.6, ..m.clone() };
         assert!(curved.output(0.55).abs() < m.output(0.55).abs() * 0.7);
+        // A toe brake: released -1, its first bit of travel dead, 1 pressed right down.
+        let b = AxisMapping::new(AxisControl::LeftBrake, String::new(), 0);
+        assert_eq!((b.output(-1.0), b.output(-0.92), b.output(1.0)), (0.0, 0.0, 1.0));
+        assert!((b.output(0.05) - 0.5).abs() < 0.01);
         assert_eq!(curved.output(1.0), 1.0);
         assert_eq!(curved.output(-1.0), -1.0);
         let lever = AxisMapping { expo: 0.6, ..t.clone() };

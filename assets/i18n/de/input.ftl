@@ -3,6 +3,8 @@
 axis-roll = Rollen
 axis-pitch = Nicken
 axis-rudder = Seitenruder
+axis-left-brake = Linke Radbremse (Pedal)
+axis-right-brake = Rechte Radbremse (Pedal)
 axis-throttle = Schub
 axis-slew-x = Sensor/Cursor bewegen X
 axis-slew-y = Sensor/Cursor bewegen Y

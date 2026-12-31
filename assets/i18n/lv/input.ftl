@@ -3,6 +3,8 @@
 axis-roll = Rullis
 axis-pitch = Tangāža
 axis-rudder = Stūre
+axis-left-brake = Kreisā bremze (pedālis)
+axis-right-brake = Labā bremze (pedālis)
 axis-throttle = Gāzes svira
 axis-slew-x = Sensora/kursora nobīde X
 axis-slew-y = Sensora/kursora nobīde Y

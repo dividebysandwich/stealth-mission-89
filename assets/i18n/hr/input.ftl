@@ -3,6 +3,8 @@
 axis-roll = Valjanje
 axis-pitch = Poniranje
 axis-rudder = Kormilo smjera
+axis-left-brake = Lijeva kočnica (pedala)
+axis-right-brake = Desna kočnica (pedala)
 axis-throttle = Gas
 axis-slew-x = Pomak senzora/kursora X
 axis-slew-y = Pomak senzora/kursora Y

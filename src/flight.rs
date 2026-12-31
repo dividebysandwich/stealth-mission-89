@@ -1561,12 +1561,13 @@ fn step_one(
         a.fpm = roll.cos() * (hud_lift - 512.0);
 
         // --- brakes (ground brakes depend on the landing skill; airborne speed brake)
-        if a.brakes {
-            if !air {
-                a.velocity -= (4.0 - l) * 216.0 * dt;
-            } else {
-                a.velocity -= a.velocity / 16.0 * dt;
-            }
+        if !air {
+            // (Each toe brake has half the wheels.)
+            let toes = (controls.toe_brakes[0] + controls.toe_brakes[1]) / 2.0;
+            let brake = if a.brakes { 1.0 } else { toes };
+            a.velocity -= brake * (4.0 - l) * 216.0 * dt;
+        } else if a.brakes {
+            a.velocity -= a.velocity / 16.0 * dt;
         }
         a.velocity = a.velocity.max(0.0);
         // On a carrier's catapult: held, then thrown off.
@@ -1586,7 +1587,9 @@ fn step_one(
         let rudder = controls.yaw.clamp(-1.0, 1.0);
         yaw += rudder * 1820.0;
         if !air {
-            // Nosewheel steering: by the stick (classic), or by the rudder; only as it rolls.
+            // Nosewheel steering: by the stick (classic), or by the rudder or one toe brake;
+            // only as it rolls.
+            let rudder = (rudder + controls.brake_steer()).clamp(-1.0, 1.0);
             yaw = if rudder != 0.0 { rudder * 8064.0 } else { roll_input * 64.0 };
             let most = to_bam(taxi_yaw_limit(a.velocity / 16.0));
             yaw = yaw.clamp(-most, most);

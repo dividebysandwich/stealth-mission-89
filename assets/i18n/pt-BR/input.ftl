@@ -3,6 +3,8 @@
 axis-roll = Rolamento
 axis-pitch = Arfagem
 axis-rudder = Pedal
+axis-left-brake = Freio esquerdo (pedal)
+axis-right-brake = Freio direito (pedal)
 axis-throttle = Manete
 axis-slew-x = Movimento sensor/cursor X
 axis-slew-y = Movimento sensor/cursor Y

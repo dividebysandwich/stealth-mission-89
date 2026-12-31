@@ -3,6 +3,8 @@
 axis-roll = Posūkis (roll)
 axis-pitch = Polėkis (pitch)
 axis-rudder = Vairas (rudder)
+axis-left-brake = Kairysis stabdys (pedalas)
+axis-right-brake = Dešinysis stabdys (pedalas)
 axis-throttle = Greičio svirtis (throttle)
 axis-slew-x = Jutiklio / žymeklio postūmis X
 axis-slew-y = Jutiklio / žymeklio postūmis Y

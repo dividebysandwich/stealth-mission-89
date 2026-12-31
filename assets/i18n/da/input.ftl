@@ -3,6 +3,8 @@
 axis-roll = Krængning
 axis-pitch = Højderor
 axis-rudder = Sideror
+axis-left-brake = Venstre hjulbremse (pedal)
+axis-right-brake = Højre hjulbremse (pedal)
 axis-throttle = Gashåndtag
 axis-slew-x = Sensor-/markørbevægelse X
 axis-slew-y = Sensor-/markørbevægelse Y

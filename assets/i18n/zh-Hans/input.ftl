@@ -3,6 +3,8 @@
 axis-roll = 横滚
 axis-pitch = 俯仰
 axis-rudder = 方向舵
+axis-left-brake = 左刹车
+axis-right-brake = 右刹车
 axis-throttle = 油门
 axis-slew-x = 传感器/光标偏移 X
 axis-slew-y = 传感器/光标偏移 Y

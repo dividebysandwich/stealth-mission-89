@@ -3,6 +3,8 @@
 axis-roll = Крен
 axis-pitch = Тангаж
 axis-rudder = Педали
+axis-left-brake = Лява спирачка (педал)
+axis-right-brake = Дясна спирачка (педал)
 axis-throttle = Газ
 axis-slew-x = Преместване на сензор/курсор X
 axis-slew-y = Преместване на сензор/курсор Y

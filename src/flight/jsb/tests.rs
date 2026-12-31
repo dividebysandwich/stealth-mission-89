@@ -288,6 +288,36 @@ fn lands() {
     }
 }
 
+/// Rolling at taxi speed, one toe brake slows it and turns it to its side, both together stop
+/// it straight on.
+#[test]
+fn toe_brakes_turn_it() {
+    for (name, k) in kinds() {
+        let run = |toes: [f32; 2]| {
+            let mut f = Flight::new(k.clone(), Aircraft::new_on_runway(k.fuel));
+            f.c.throttle = Some(1.0);
+            while f.a.knots() < 30.0 && f.t < 40.0 {
+                f.step(1.0 / 120.0);
+            }
+            assert!(f.a.knots() >= 30.0, "{name}: {}", f.report());
+            f.c.throttle = Some(0.0);
+            f.run(3.0);
+            f.c.toe_brakes = toes;
+            f.run(3.0);
+            println!("{name} {toes:?}: {}", f.report());
+            let (h, _, r) = f.a.euler();
+            assert!(f.a.on_ground && r.abs() < 0.1, "{name} leans {r}");
+            (f.a.knots(), (h + PI).rem_euclid(TAU) - PI)
+        };
+        let (free, straight) = run([0.0; 2]);
+        let (left, right, both) = (run([1.0, 0.0]), run([0.0, 1.0]), run([1.0; 2]));
+        assert!(straight.abs() < 0.02, "{name} strays {straight}");
+        assert!(left.1 < -0.15 && right.1 > 0.15, "{name} turns {} {}", left.1, right.1);
+        assert!(left.0 < free && right.0 < free, "{name} rolls on");
+        assert!(both.0 < left.0 && both.1.abs() < 0.02, "{name} {both:?}");
+    }
+}
+
 /// Dropped on the runway far too hard, or on its back: with no crashes it ends on its wheels.
 #[test]
 fn hard_landings_are_softened() {

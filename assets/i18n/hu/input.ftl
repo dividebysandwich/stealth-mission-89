@@ -3,6 +3,8 @@
 axis-roll = Orsózás
 axis-pitch = Bólintás
 axis-rudder = Oldalkormány
+axis-left-brake = Bal kerékfék (pedál)
+axis-right-brake = Jobb kerékfék (pedál)
 axis-throttle = Gázkar
 axis-slew-x = Érzékelő/kurzor mozgatása X
 axis-slew-y = Érzékelő/kurzor mozgatása Y

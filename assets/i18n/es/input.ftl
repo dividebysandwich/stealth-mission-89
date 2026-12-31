@@ -3,6 +3,8 @@
 axis-roll = Alabeo
 axis-pitch = Cabeceo
 axis-rudder = Pedales
+axis-left-brake = Freno izquierdo (pedal)
+axis-right-brake = Freno derecho (pedal)
 axis-throttle = Gases
 axis-slew-x = Desplazamiento sensor/cursor X
 axis-slew-y = Desplazamiento sensor/cursor Y

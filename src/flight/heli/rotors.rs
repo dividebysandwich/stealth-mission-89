@@ -459,6 +459,9 @@ pub(in crate::flight) fn step(
     let idle = hands.collective < 0.1 && a.heli.vel.length() < jsb::PARKED;
     if a.brakes || (was_on_ground && idle) {
         c.brakes = [1.0; 3];
+    } else if was_on_ground {
+        let [left, right] = controls.toe_brakes.map(f64::from);
+        c.brakes = [left, right, 0.0];
     }
 
     // --- the model

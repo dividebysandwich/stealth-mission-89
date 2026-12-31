@@ -3,6 +3,8 @@
 axis-roll = Rolladh
 axis-pitch = Claonadh
 axis-rudder = Rudar
+axis-left-brake = Coscán clé (troitheán)
+axis-right-brake = Coscán deas (troitheán)
 axis-throttle = Sliotán
 axis-slew-x = Slew braiteora/cúrsóra X
 axis-slew-y = Slew braiteora/cúrsóra Y

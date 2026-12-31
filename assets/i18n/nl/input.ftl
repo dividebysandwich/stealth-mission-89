@@ -3,6 +3,8 @@
 axis-roll = Rollen
 axis-pitch = Stampen
 axis-rudder = Richtingsroer
+axis-left-brake = Linkerwielrem (pedaal)
+axis-right-brake = Rechterwielrem (pedaal)
 axis-throttle = Gas
 axis-slew-x = Sensor-/cursorbeweging X
 axis-slew-y = Sensor-/cursorbeweging Y

@@ -711,7 +711,9 @@ pub(super) fn step(
         (st.rates, st.q_dot, st.released, st.hold) = (Vec3::ZERO, 0.0, 0.0, None);
         // The nose wheel by the rudder, else the stick: the angle that turns it as fast as asked.
         if launch.is_none() && wire.is_none() {
+            // (One toe brake turns it as well, hands off or not.)
             let steer = if sticks.z != 0.0 { sticks.z } else { sticks.x };
+            let steer = (steer + controls.brake_steer()).clamp(-1.0, 1.0);
             let v = along.max(1.0);
             // Hands off it rolls straight on, whatever the propellers' torque or the wind do.
             // (Not while it slides sideways off a crooked landing: held so it would tip over.)
@@ -747,6 +749,9 @@ pub(super) fn step(
         let idle = a.set_thrust <= 0.0 && a.catapult.is_none();
         if a.brakes || (idle && vel.length() < PARKED) {
             c.brakes = [1.0; 3];
+        } else {
+            let [left, right] = controls.toe_brakes.map(f64::from);
+            c.brakes = [left, right, 0.0];
         }
         a.roll_input = 0.0;
         a.pitch_input = 0.0;
