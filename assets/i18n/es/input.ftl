@@ -6,6 +6,7 @@ axis-rudder = Pedales
 axis-left-brake = Freno izquierdo (pedal)
 axis-right-brake = Freno derecho (pedal)
 axis-throttle = Gases
+axis-throttle-rate = Gases (relativo)
 axis-slew-x = Desplazamiento sensor/cursor X
 axis-slew-y = Desplazamiento sensor/cursor Y
 axis-nozzle = Toberas (Harrier)

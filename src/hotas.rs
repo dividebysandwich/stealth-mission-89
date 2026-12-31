@@ -72,6 +72,9 @@ pub enum AxisControl {
     Pitch,
     Yaw,
     Throttle,
+    /// The throttle moved by a sprung axis, a gamepad's stick (as the throttle keys held): how far
+    /// it is pushed is how fast the throttle opens or closes, let go it stays; open.
+    ThrottleRate,
     /// Sensor/cursor slew (modern avionics): right and up.
     SlewX,
     SlewY,
@@ -106,13 +109,14 @@ impl AxisControl {
         matches!(self, AxisControl::LeftBrake | AxisControl::RightBrake)
     }
 
-    pub const ALL: [AxisControl; 14] = [
+    pub const ALL: [AxisControl; 15] = [
         AxisControl::Roll,
         AxisControl::Pitch,
         AxisControl::Yaw,
         AxisControl::LeftBrake,
         AxisControl::RightBrake,
         AxisControl::Throttle,
+        AxisControl::ThrottleRate,
         AxisControl::Nozzle,
         AxisControl::SlewX,
         AxisControl::SlewY,
@@ -130,6 +134,8 @@ impl AxisControl {
         use Action as A;
         Some(match self {
             AxisControl::LeftBrake | AxisControl::RightBrake => return None,
+            // (The throttle's row has the buttons.)
+            AxisControl::ThrottleRate => return None,
             AxisControl::Roll => (A::RollLeft, A::RollRight),
             AxisControl::Pitch => (A::PitchDown, A::PitchUp),
             AxisControl::Yaw => (A::YawLeft, A::YawRight),
@@ -152,6 +158,7 @@ impl AxisControl {
             AxisControl::Pitch => "axis-pitch",
             AxisControl::Yaw => "axis-rudder",
             AxisControl::Throttle => "axis-throttle",
+            AxisControl::ThrottleRate => "axis-throttle-rate",
             AxisControl::SlewX => "axis-slew-x",
             AxisControl::SlewY => "axis-slew-y",
             AxisControl::Nozzle => "axis-nozzle",
@@ -260,11 +267,17 @@ impl AxisMapping {
     /// A mapping with the control's usual direction and dead zone: a stick or hat pushed
     /// forward reads negative, so the throttle, looking up and zooming in are inverted.
     pub fn new(control: AxisControl, device: String, code: u32) -> Self {
-        let invert =
-            matches!(control, AxisControl::Throttle | AxisControl::LookY | AxisControl::ViewZoom);
+        let invert = matches!(
+            control,
+            AxisControl::Throttle
+                | AxisControl::ThrottleRate
+                | AxisControl::LookY
+                | AxisControl::ViewZoom
+        );
         let deadzone = match control {
             AxisControl::Throttle | AxisControl::Nozzle | AxisControl::TgpZoom => 0.0,
-            AxisControl::SlewX
+            AxisControl::ThrottleRate
+            | AxisControl::SlewX
             | AxisControl::SlewY
             | AxisControl::LookX
             | AxisControl::LookY
@@ -1495,6 +1508,19 @@ impl Hotas {
         self.mapped(device).find_map(|d| d.axes.get(&code).copied())
     }
 
+    /// Whether a device axis is an analog trigger (at rest at -1).
+    pub fn trigger(&self, device: &str, code: u32) -> bool {
+        self.mapped(device).any(|d| d.button_axes.contains(&code))
+    }
+
+    /// Raw value of a mapping's axis, as `AxisMapping::output` takes it (None until it has
+    /// moved). A trigger moves the throttle one way only: released it leaves it alone.
+    pub fn raw(&self, m: &AxisMapping) -> Option<f32> {
+        let v = self.axis(&m.device, m.code)?;
+        let from_rest = m.control == AxisControl::ThrottleRate && self.trigger(&m.device, m.code);
+        Some(if from_rest { (v + 1.0) / 2.0 } else { v })
+    }
+
     pub fn active(&self, device: &str, source: Source, prev: bool) -> bool {
         self.mapped(device).any(|d| d.active(source, prev))
     }
@@ -1689,6 +1715,7 @@ pub fn read_hotas(
                     | AxisControl::Pitch
                     | AxisControl::Yaw
                     | AxisControl::Throttle
+                    | AxisControl::ThrottleRate
                     | AxisControl::TgpZoom
                     | AxisControl::SlewX
                     | AxisControl::SlewY
@@ -1696,8 +1723,14 @@ pub fn read_hotas(
         {
             continue;
         }
-        let Some(raw) = hotas.axis(&m.device, m.code) else { continue };
-        if matches!(m.control, AxisControl::Roll | AxisControl::Pitch | AxisControl::Throttle) {
+        let Some(raw) = hotas.raw(m) else { continue };
+        if matches!(
+            m.control,
+            AxisControl::Roll
+                | AxisControl::Pitch
+                | AxisControl::Throttle
+                | AxisControl::ThrottleRate
+        ) {
             hotas.note_flown(&m.device, m.code, raw);
         }
         let v = m.output(raw);
@@ -1705,6 +1738,10 @@ pub fn read_hotas(
             AxisControl::Roll => controls.roll = crate::input::stronger(controls.roll, v),
             AxisControl::Pitch => controls.pitch = crate::input::stronger(controls.pitch, v),
             AxisControl::Yaw => controls.yaw = crate::input::stronger(controls.yaw, v),
+            AxisControl::ThrottleRate if console => {
+                controls.console_throttle = crate::input::stronger(controls.console_throttle, v)
+            }
+            AxisControl::ThrottleRate => controls.move_throttle(v),
             AxisControl::SlewX if console => {
                 controls.console_slew.x = crate::input::stronger(controls.console_slew.x, v)
             }
@@ -1950,6 +1987,53 @@ mod tests {
         assert!(!d.active(Source::Button(0x10130), false));
         assert!(!d.axes.contains_key(&0x10130));
         assert!(!d.button_axes.contains(&0x10130));
+    }
+
+    /// A sprung axis on the relative throttle opens it pushed forward, closes it pulled back and
+    /// leaves it alone let go, at a console the console's; a trigger only opens it.
+    #[test]
+    fn relative_throttle_axis() {
+        use crate::input::{ConsoleStick, InputBlock};
+        let mut hotas = Hotas::empty();
+        let mut pad = Device { name: "Pad".into(), key: "Pad".into(), ..default() };
+        pad.axes.insert(4, 0.0);
+        pad.button_changed(5, 0.0, true);
+        hotas.devices.insert(DeviceId::Evdev(0), pad);
+        let mut config = InputConfig::default();
+        config.bind_axis(AxisControl::ThrottleRate, "Pad".into(), 4);
+        let mut app = App::new();
+        app.insert_resource(hotas)
+            .insert_resource(config)
+            .init_resource::<FlightControls>()
+            .init_resource::<InputBlock>()
+            .init_resource::<ConsoleStick>()
+            .add_message::<ActionEvent>()
+            .add_message::<TgpZoomAxis>()
+            .add_systems(Update, read_hotas);
+        let read = |app: &mut App, change: &dyn Fn(&mut Device)| {
+            let mut hotas = app.world_mut().resource_mut::<Hotas>();
+            change(hotas.devices.get_mut(&DeviceId::Evdev(0)).unwrap());
+            app.insert_resource(FlightControls::default());
+            app.update();
+            app.world().resource::<FlightControls>().clone()
+        };
+        let stick = |v: f32| move |d: &mut Device| _ = d.axes.insert(4, v);
+        let c = read(&mut app, &stick(-1.0));
+        assert_eq!((c.throttle_rate, c.collective_rate, c.throttle), (1.0, 1.0, None));
+        let half = read(&mut app, &stick(0.5)).throttle_rate;
+        assert!((-0.6..-0.3).contains(&half), "{half}");
+        assert_eq!(read(&mut app, &stick(0.05)).throttle_rate, 0.0);
+        app.insert_resource(InputBlock(true));
+        assert_eq!(read(&mut app, &stick(-1.0)).throttle_rate, 0.0, "a menu");
+        app.insert_resource(ConsoleStick(true));
+        let c = read(&mut app, &stick(-1.0));
+        assert_eq!((c.throttle_rate, c.console_throttle), (0.0, 1.0));
+        app.insert_resource(InputBlock(false)).insert_resource(ConsoleStick(false));
+        let mut config = app.world_mut().resource_mut::<InputConfig>();
+        config.bind_axis(AxisControl::ThrottleRate, "Pad".into(), 5);
+        config.axes[0].invert = false;
+        assert_eq!(read(&mut app, &|_| ()).throttle_rate, 0.0, "a trigger released");
+        assert_eq!(read(&mut app, &|d| d.button_changed(5, 1.0, true)).throttle_rate, 1.0);
     }
 
     #[test]

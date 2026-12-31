@@ -6,6 +6,7 @@ axis-rudder = ラダー
 axis-left-brake = 左ブレーキ
 axis-right-brake = 右ブレーキ
 axis-throttle = スロットル
+axis-throttle-rate = スロットル (相対)
 axis-slew-x = センサー/カーソル スルー X
 axis-slew-y = センサー/カーソル スルー Y
 axis-nozzle = ノズル（ハリアー）

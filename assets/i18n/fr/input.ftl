@@ -6,6 +6,7 @@ axis-rudder = Palonnier
 axis-left-brake = Frein gauche (pédale)
 axis-right-brake = Frein droit (pédale)
 axis-throttle = Gaz
+axis-throttle-rate = Gaz (relatif)
 axis-slew-x = Déplacement capteur/curseur X
 axis-slew-y = Déplacement capteur/curseur Y
 axis-nozzle = Tuyères (Harrier)

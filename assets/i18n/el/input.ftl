@@ -6,6 +6,7 @@ axis-rudder = Πηδάλιο διεύθυνσης
 axis-left-brake = Αριστερό φρένο (πεντάλ)
 axis-right-brake = Δεξί φρένο (πεντάλ)
 axis-throttle = Μανέτα
+axis-throttle-rate = Μανέτα (σχετική)
 axis-slew-x = Μετατόπιση αισθητήρα/δρομέα X
 axis-slew-y = Μετατόπιση αισθητήρα/δρομέα Y
 axis-nozzle = Ακροφύσια (Harrier)

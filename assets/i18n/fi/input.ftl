@@ -6,6 +6,7 @@ axis-rudder = Sivuperäsin
 axis-left-brake = Vasen pyöräjarru (poljin)
 axis-right-brake = Oikea pyöräjarru (poljin)
 axis-throttle = Kaasu
+axis-throttle-rate = Kaasu (suhteellinen)
 axis-slew-x = Anturin/kursorin siirto X
 axis-slew-y = Anturin/kursorin siirto Y
 axis-nozzle = Suuttimet (Harrier)

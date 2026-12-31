@@ -6,6 +6,7 @@ axis-rudder = Sideror
 axis-left-brake = Venstre hjulbremse (pedal)
 axis-right-brake = Højre hjulbremse (pedal)
 axis-throttle = Gashåndtag
+axis-throttle-rate = Gashåndtag (relativt)
 axis-slew-x = Sensor-/markørbevægelse X
 axis-slew-y = Sensor-/markørbevægelse Y
 axis-nozzle = Dyser (Harrier)

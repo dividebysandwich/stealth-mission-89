@@ -6,6 +6,7 @@ axis-rudder = 러더
 axis-left-brake = 왼쪽 브레이크
 axis-right-brake = 오른쪽 브레이크
 axis-throttle = 스로틀
+axis-throttle-rate = 스로틀 (상대)
 axis-slew-x = 센서/커서 이동 X
 axis-slew-y = 센서/커서 이동 Y
 axis-nozzle = 노즐(해리어)

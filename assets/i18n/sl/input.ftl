@@ -6,6 +6,7 @@ axis-rudder = Smerno krmilo
 axis-left-brake = Leva zavora (pedal)
 axis-right-brake = Desna zavora (pedal)
 axis-throttle = Plin
+axis-throttle-rate = Plin (relativno)
 axis-slew-x = Premik senzorja/kazalca X
 axis-slew-y = Premik senzorja/kazalca Y
 axis-nozzle = Šobe (Harrier)

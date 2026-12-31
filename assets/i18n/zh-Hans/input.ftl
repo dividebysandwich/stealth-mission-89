@@ -6,6 +6,7 @@ axis-rudder = 方向舵
 axis-left-brake = 左刹车
 axis-right-brake = 右刹车
 axis-throttle = 油门
+axis-throttle-rate = 油门（相对）
 axis-slew-x = 传感器/光标偏移 X
 axis-slew-y = 传感器/光标偏移 Y
 axis-nozzle = 喷口（鹞式）

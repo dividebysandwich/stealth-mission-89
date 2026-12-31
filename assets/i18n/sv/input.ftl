@@ -6,6 +6,7 @@ axis-rudder = Roder
 axis-left-brake = Vänster hjulbroms (pedal)
 axis-right-brake = Höger hjulbroms (pedal)
 axis-throttle = Gasreglage
+axis-throttle-rate = Gasreglage (relativt)
 axis-slew-x = Sensor-/markörstyrning X
 axis-slew-y = Sensor-/markörstyrning Y
 axis-nozzle = Munstycken (Harrier)

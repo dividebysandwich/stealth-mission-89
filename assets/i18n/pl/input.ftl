@@ -6,6 +6,7 @@ axis-rudder = Ster kierunku
 axis-left-brake = Lewy hamulec (pedał)
 axis-right-brake = Prawy hamulec (pedał)
 axis-throttle = Przepustnica
+axis-throttle-rate = Przepustnica (względna)
 axis-slew-x = Przesuw sensora/kursora X
 axis-slew-y = Przesuw sensora/kursora Y
 axis-nozzle = Dysze (Harrier)

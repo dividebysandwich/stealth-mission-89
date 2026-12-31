@@ -6,6 +6,7 @@ axis-rudder = Pedale
 axis-left-brake = Frâna stângă (pedală)
 axis-right-brake = Frâna dreaptă (pedală)
 axis-throttle = Manetă de gaze
+axis-throttle-rate = Manetă de gaze (relativă)
 axis-slew-x = Deplasare senzor/cursor X
 axis-slew-y = Deplasare senzor/cursor Y
 axis-nozzle = Ajutaje (Harrier)

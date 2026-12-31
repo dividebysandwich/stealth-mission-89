@@ -6,6 +6,7 @@ axis-rudder = Suunatüür
 axis-left-brake = Vasak rattapidur (pedaal)
 axis-right-brake = Parem rattapidur (pedaal)
 axis-throttle = Gaas
+axis-throttle-rate = Gaas (suhteline)
 axis-slew-x = Anduri/kursori nihutus X
 axis-slew-y = Anduri/kursori nihutus Y
 axis-nozzle = Düüsid (Harrier)

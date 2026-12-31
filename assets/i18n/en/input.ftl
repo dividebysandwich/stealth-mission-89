@@ -6,6 +6,7 @@ axis-rudder = Rudder
 axis-left-brake = Left toe brake
 axis-right-brake = Right toe brake
 axis-throttle = Throttle
+axis-throttle-rate = Throttle (relative)
 axis-slew-x = Sensor/cursor slew X
 axis-slew-y = Sensor/cursor slew Y
 axis-nozzle = Nozzles (Harrier)

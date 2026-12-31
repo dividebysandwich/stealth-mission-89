@@ -642,6 +642,13 @@ fn bind_found(
             {
                 m.invert = true;
             }
+            // A trigger opens the throttle, a stick pushed forward (inverted) does.
+            if control == AxisControl::ThrottleRate
+                && hotas.trigger(device, code)
+                && let Some(m) = config.axes.iter_mut().find(|m| m.control == control)
+            {
+                m.invert = false;
+            }
             (what, t!("input-axis", n = code & 0xffff).to_string(), lost)
         }
         // A button on an axis's row: the first of its pair, instead of the axis; a hat's
@@ -729,7 +736,7 @@ fn axis_cells(ui: &mut egui::Ui, m: &mut AxisMapping, hotas: &Hotas, builtin: bo
             }
         });
     }
-    let v = hotas.axis(&m.device, m.code).map(|raw| m.output(raw));
+    let v = hotas.raw(m).map(|raw| m.output(raw));
     let fill = match (m.control, v) {
         (_, None) => 0.0,
         (c, Some(v)) if c.lever() => v,
@@ -784,7 +791,7 @@ fn curve_menu(ui: &mut egui::Ui, m: &mut AxisMapping, hotas: &Hotas) {
         let points: Vec<egui::Pos2> =
             (0..=48).map(|i| i as f32 / 48.0).map(|x| at(x, straight.output(x))).collect();
         p.add(egui::Shape::line(points, egui::Stroke::new(2.0, GREEN)));
-        if let Some(raw) = hotas.axis(&m.device, m.code) {
+        if let Some(raw) = hotas.raw(m) {
             let x = if m.invert { -raw } else { raw };
             p.circle_filled(at(x.abs().min(1.0), m.output(raw).abs()), 4.0, AMBER);
         }
@@ -927,7 +934,7 @@ pub fn show(
         hotas
             .axes(config)
             .find(|m| m.control == control)
-            .and_then(|m| hotas.axis(&m.device, m.code).map(|raw| m.output(raw)))
+            .and_then(|m| hotas.raw(m).map(|raw| m.output(raw)))
     };
     let stick = Stick {
         roll: value(AxisControl::Roll).unwrap_or(0.0),

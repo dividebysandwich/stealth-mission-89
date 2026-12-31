@@ -6,6 +6,7 @@ axis-rudder = Kemudi arah
 axis-left-brake = Rem kiri (pedal)
 axis-right-brake = Rem kanan (pedal)
 axis-throttle = Throttle (gas)
+axis-throttle-rate = Throttle (relatif)
 axis-slew-x = Slew sensor/kursor X
 axis-slew-y = Slew sensor/kursor Y
 axis-nozzle = Nozzle (Harrier)

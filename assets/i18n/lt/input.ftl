@@ -6,6 +6,7 @@ axis-rudder = Vairas (rudder)
 axis-left-brake = Kairysis stabdys (pedalas)
 axis-right-brake = Dešinysis stabdys (pedalas)
 axis-throttle = Greičio svirtis (throttle)
+axis-throttle-rate = Greičio svirtis (santykinė)
 axis-slew-x = Jutiklio / žymeklio postūmis X
 axis-slew-y = Jutiklio / žymeklio postūmis Y
 axis-nozzle = Antgaliai (Harrier)

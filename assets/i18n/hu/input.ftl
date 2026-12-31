@@ -6,6 +6,7 @@ axis-rudder = Oldalkormány
 axis-left-brake = Bal kerékfék (pedál)
 axis-right-brake = Jobb kerékfék (pedál)
 axis-throttle = Gázkar
+axis-throttle-rate = Gázkar (relatív)
 axis-slew-x = Érzékelő/kurzor mozgatása X
 axis-slew-y = Érzékelő/kurzor mozgatása Y
 axis-nozzle = Fúvócsövek (Harrier)

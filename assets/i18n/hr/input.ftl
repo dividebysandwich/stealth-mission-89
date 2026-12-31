@@ -6,6 +6,7 @@ axis-rudder = Kormilo smjera
 axis-left-brake = Lijeva kočnica (pedala)
 axis-right-brake = Desna kočnica (pedala)
 axis-throttle = Gas
+axis-throttle-rate = Gas (relativno)
 axis-slew-x = Pomak senzora/kursora X
 axis-slew-y = Pomak senzora/kursora Y
 axis-nozzle = Mlaznice (Harrier)

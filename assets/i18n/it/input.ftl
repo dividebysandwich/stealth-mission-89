@@ -6,6 +6,7 @@ axis-rudder = Pedaliera
 axis-left-brake = Freno sinistro (pedale)
 axis-right-brake = Freno destro (pedale)
 axis-throttle = Manetta
+axis-throttle-rate = Manetta (relativa)
 axis-slew-x = Spostamento sensore/cursore X
 axis-slew-y = Spostamento sensore/cursore Y
 axis-nozzle = Ugelli (Harrier)

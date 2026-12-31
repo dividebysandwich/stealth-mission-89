@@ -6,6 +6,7 @@ axis-rudder = Stūre
 axis-left-brake = Kreisā bremze (pedālis)
 axis-right-brake = Labā bremze (pedālis)
 axis-throttle = Gāzes svira
+axis-throttle-rate = Gāzes svira (relatīvi)
 axis-slew-x = Sensora/kursora nobīde X
 axis-slew-y = Sensora/kursora nobīde Y
 axis-nozzle = Sprauslas (Harrier)

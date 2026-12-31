@@ -295,7 +295,7 @@ change is saved at once.
 
 - **Search** (under the title) keeps only the actions whose name holds what you type. It also
   narrows the VR controller lists below to the actions it matches (see *VR controllers*).
-- **Axes**: roll, pitch, rudder, the left and right toe brakes, throttle, the sensor/cursor slew pair, the Harrier's nozzles and the
+- **Axes**: roll, pitch, rudder, the left and right toe brakes, throttle (a lever's or a sprung stick's), the sensor/cursor slew pair, the Harrier's nozzles and the
   TGP zoom (a slider or rotary: each zoom step from 1X to 20X, also at a console's camera), the
   look pair and the view zoom (a hat, mini-stick or sprung rocker: how far it is pushed is how
   fast the view turns or zooms, as the view pan and view zoom keys). Click
@@ -305,6 +305,11 @@ change is saved at once.
   *Saturation* (the travel that gives full deflection), drawn with the axis's place on the curve;
   *STRAIGHT* puts both back. A shaped axis shows *Curve \**. The F-117
   outline in the corner moves with the mapped axes: if it goes the wrong way, invert.
+- **Throttle on a gamepad**: *Throttle (relative)* is for a stick that springs back to its centre, such as a
+  gamepad's right stick up and down. Push it forward to open the throttle and pull it back to close it, the
+  further the faster; let it go and the throttle stays where it is. Held forward at full dry thrust it goes on into
+  the afterburner after a moment. A trigger bound to it only opens the throttle (with *Invert*, only closes it). *Throttle* is for a real
+  lever, whose place sets the throttle.
 - **Toe brakes**: *Left toe brake* and *Right toe brake* each brake the wheels on their side, as hard
   as the pedal is pressed. One alone also turns the aircraft to that side as it rolls, both stop it
   straight ahead. *Brakes* (**0**) still switches both sides on and off, and is the speed brake in the
@@ -317,7 +322,8 @@ change is saved at once.
   move them to other buttons, keys or joystick buttons and give the mouse buttons other actions.
   *DEFAULT KEYS* restores the mouse buttons as well.
 - A standard **gamepad** (Xbox, PlayStation, Switch Pro, 8BitDo and the others SDL knows) works
-  without mapping: left stick to fly, right stick for the rudder, triggers for the throttle, face
+  without mapping: left stick to fly, right stick for the rudder, triggers for the throttle (right opens, left closes, the
+  further pulled the faster; the shoulder buttons step it), face
   buttons for fire, gun, weapon select and bay doors, Back / Select for the gear, the stick clicks
   for flare (left) and chaff (right), the D-pad for targets (up: nearest, down: drop the locks,
   right: next, left: designate), Start for the menu. Binding one of these buttons to an action takes it over (some joysticks report a button,

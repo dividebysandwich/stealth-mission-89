@@ -6,6 +6,7 @@ axis-rudder = Smerovka
 axis-left-brake = Ľavá brzda (pedál)
 axis-right-brake = Pravá brzda (pedál)
 axis-throttle = Plyn
+axis-throttle-rate = Plyn (relatívny)
 axis-slew-x = Posun senzora/kurzora X
 axis-slew-y = Posun senzora/kurzora Y
 axis-nozzle = Dýzy (Harrier)

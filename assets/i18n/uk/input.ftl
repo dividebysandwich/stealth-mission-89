@@ -6,6 +6,7 @@ axis-rudder = Педалі
 axis-left-brake = Ліве гальмо (педаль)
 axis-right-brake = Праве гальмо (педаль)
 axis-throttle = РУД
+axis-throttle-rate = РУД (відносний)
 axis-slew-x = Зсув датчика/курсора X
 axis-slew-y = Зсув датчика/курсора Y
 axis-nozzle = Сопла (Harrier)

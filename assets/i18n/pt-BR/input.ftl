@@ -6,6 +6,7 @@ axis-rudder = Pedal
 axis-left-brake = Freio esquerdo (pedal)
 axis-right-brake = Freio direito (pedal)
 axis-throttle = Manete
+axis-throttle-rate = Manete (relativa)
 axis-slew-x = Movimento sensor/cursor X
 axis-slew-y = Movimento sensor/cursor Y
 axis-nozzle = Bocais (Harrier)

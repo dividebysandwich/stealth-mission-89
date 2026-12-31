@@ -460,8 +460,9 @@ pub struct FlightControls {
     /// At a console: the slew keys (the numeric keypad) and axes, -1..1 (x right, y up): a
     /// drone's TGP (`slew` stays still there, for the parked aircraft's avionics).
     pub console_slew: Vec2,
-    /// Fixed wing: the throttle moving while a throttle key is held past `THROTTLE_HOLD_S`, -1
-    /// (down) .. 1 (up); a press alone steps it (`Action::ThrottleUp`/`Down`).
+    /// Fixed wing: the throttle moving while a throttle key is held past `THROTTLE_HOLD_S`, a
+    /// gamepad trigger pulled or the relative throttle axis pushed, -1 (down) .. 1 (up); a key's
+    /// press alone steps it (`Action::ThrottleUp`/`Down`).
     pub throttle_rate: f32,
     /// V/STOL: the nozzle lever moving while a nozzle key is held past `THROTTLE_HOLD_S`, -1
     /// (forward: nozzles aft) .. 1 (back: nozzles down); a press alone steps it a notch.
@@ -511,6 +512,13 @@ pub struct FlightControls {
 const BRAKE_EVEN: f32 = 0.06;
 
 impl FlightControls {
+    /// An analog control moves the throttle (a helicopter's collective) as its keys held do, -1
+    /// (down) .. 1 (up).
+    pub fn move_throttle(&mut self, rate: f32) {
+        self.throttle_rate = stronger(self.throttle_rate, rate);
+        self.collective_rate = stronger(self.collective_rate, rate);
+    }
+
     /// How the toe brakes turn the aircraft on the ground, as the rudder: -1 (the left alone
     /// pressed) .. 1 (the right alone).
     pub fn brake_steer(&self) -> f32 {
@@ -716,6 +724,9 @@ impl VirtualStick {
 
 /// How far another source's stick differs from the keys' that it flies the stick instead.
 const ANALOG_TAKEOVER: f32 = 0.15;
+
+/// A gamepad's triggers pulled less than this leave the throttle alone.
+const TRIGGER_DEAD: f32 = 0.08;
 
 /// Double-tap window: 5 BIOS ticks.
 const DOUBLE_TAP_S: f64 = 5.0 / 18.2;
@@ -1025,8 +1036,8 @@ pub fn stronger(current: f32, v: f32) -> f32 {
 }
 
 /// Gamepad (every controller SDL's database maps: Xbox, PlayStation, Switch Pro, 8BitDo...):
-/// left stick = stick, right stick X = rudder, triggers = throttle (a helicopter's collective,
-/// moving as far as they are pulled), A = fire, B = gun, Y = next weapon, X = bay doors, Back /
+/// left stick = stick, right stick X = rudder, triggers = throttle (a helicopter's collective),
+/// moving as fast as they are pulled far (the shoulder buttons step it), A = fire, B = gun, Y = next weapon, X = bay doors, Back /
 /// Select = gear, the stick clicks = flare (left) and chaff (right), the D-pad targets as the
 /// right VR thumbstick (up: nearest, down: drop the locks, right: next, left: designate), Start =
 /// the menu (unless turned off in the input mapping). An input the mapping binds does only what it is bound to:
@@ -1074,21 +1085,27 @@ fn read_gamepad(
         if rx.abs() > 0.15 {
             controls.yaw = rx;
         }
-        if block.0 {
-            // At a console: only the stick, the rudder and the triggers.
-            controls.gun |= pressed(GamepadButton::East);
-            controls.fire |= pressed(GamepadButton::South);
-            continue;
-        }
         let pull = |b: GamepadButton| {
             if !free(GamepadInput::Button(b)) {
                 return 0.0;
             }
             pad.get(b).unwrap_or(0.0).max(if pad.pressed(b) { 1.0 } else { 0.0 })
         };
-        let lt = pull(GamepadButton::LeftTrigger2).max(pull(GamepadButton::LeftTrigger));
-        let rt = pull(GamepadButton::RightTrigger2).max(pull(GamepadButton::RightTrigger));
-        controls.collective_rate = stronger(controls.collective_rate, rt - lt);
+        let (lt, rt) = (pull(GamepadButton::LeftTrigger2), pull(GamepadButton::RightTrigger2));
+        // (A trigger does not always come back to nothing.)
+        let d = rt - lt;
+        let rate = d.signum() * ((d.abs() - TRIGGER_DEAD) / (1.0 - TRIGGER_DEAD)).max(0.0);
+        if block.0 {
+            // At a console: only the stick, the rudder, its throttle and the fire buttons.
+            controls.console_throttle = stronger(controls.console_throttle, rate);
+            controls.gun |= pressed(GamepadButton::East);
+            controls.fire |= pressed(GamepadButton::South);
+            continue;
+        }
+        controls.move_throttle(rate);
+        // The shoulder buttons step a jet's throttle (below) and move the collective.
+        let step = pull(GamepadButton::RightTrigger) - pull(GamepadButton::LeftTrigger);
+        controls.collective_rate = stronger(controls.collective_rate, step);
         controls.gun |= pressed(GamepadButton::East);
         controls.fire |= pressed(GamepadButton::South);
         for (b, a) in [
@@ -1282,6 +1299,35 @@ mod tests {
         app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(KeyCode::Equal);
         app.update();
         assert_eq!(app.world().resource::<FlightControls>().throttle_rate, 0.0);
+    }
+
+    /// A gamepad's triggers move a jet's throttle and a helicopter's collective, as fast as they
+    /// are pulled; released a little off nothing they leave it.
+    #[test]
+    fn gamepad_triggers_move_the_throttle() {
+        let mut app = App::new();
+        app.init_resource::<FlightControls>()
+            .init_resource::<InputBlock>()
+            .init_resource::<ConsoleStick>()
+            .insert_resource(crate::hotas::InputConfig::default())
+            .insert_resource(crate::hotas::Hotas::empty())
+            .add_message::<ActionEvent>()
+            .add_systems(Update, read_gamepad);
+        let pad = app.world_mut().spawn(Gamepad::default()).id();
+        let mut pull = |lt: f32, rt: f32| {
+            let mut p = app.world_mut().get_mut::<Gamepad>(pad).unwrap();
+            p.analog_mut().set(GamepadButton::LeftTrigger2, lt);
+            p.analog_mut().set(GamepadButton::RightTrigger2, rt);
+            app.insert_resource(FlightControls::default());
+            app.update();
+            let c = app.world().resource::<FlightControls>();
+            assert_eq!(c.throttle_rate, c.collective_rate);
+            c.throttle_rate
+        };
+        assert_eq!(pull(0.0, 1.0), 1.0);
+        assert_eq!(pull(1.0, 0.0), -1.0);
+        assert!((0.3..0.5).contains(&pull(0.0, 0.5)));
+        assert_eq!(pull(0.05, 0.0), 0.0);
     }
 
     /// The radio's push-to-talk key works while the Ops screen or a menu blocks the flight's

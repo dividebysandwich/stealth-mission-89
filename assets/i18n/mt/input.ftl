@@ -6,6 +6,7 @@ axis-rudder = Rudder
 axis-left-brake = Brejk tax-xellug (pedala)
 axis-right-brake = Brejk tal-lemin (pedala)
 axis-throttle = Throttle
+axis-throttle-rate = Throttle (relattiv)
 axis-slew-x = Slew tas-sensor/cursor X
 axis-slew-y = Slew tas-sensor/cursor Y
 axis-nozzle = Nozzles (Harrier)
