@@ -123,6 +123,7 @@ kg-zoom = Nagyítás / kicsinyítés
 kg-wide-angle = Nagy látószög
 kg-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
 kg-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
+kg-mouse-flight = Repülés egérrel be / ki
 kg-menu = Beállítások menü, szünet
 kg-kneeboard = Kneeboard
 kg-chat = Csevegés (többjátékos)

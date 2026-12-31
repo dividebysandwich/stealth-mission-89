@@ -123,6 +123,7 @@ kg-zoom = Приближаване / отдалечаване
 kg-wide-angle = Широк ъгъл
 kg-hide-controls = Скриване / показване на ръчката и газта
 kg-controls-indicator = Показване / скриване на индикатора на управлението
+kg-mouse-flight = Полет с мишката вкл. / изкл.
 kg-menu = Меню с настройки, пауза
 kg-kneeboard = Kneeboard
 kg-chat = Чат (много играчи)

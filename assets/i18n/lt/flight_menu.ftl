@@ -55,6 +55,7 @@ fm-volume-warnings = ĮSPĖJIMAI
 fm-volume-rwr = RWR GARSUMAS
 fm-rwr-tones = RWR TONAI
 fm-low-pass = VARIKLIO ŽEMŲ DAŽNIŲ FILTRAS
+fm-mouse-flight = SKRYDIS PELE
 fm-head-tracking = GALVOS SEKIMAS
 fm-bindings = KLAVIŠAI IR JOYSTICK
 fm-game-note = SKRYDŽIO MODELIS, TACVIEW: PAGRINDINIO MENIU NUSTATYMUOSE

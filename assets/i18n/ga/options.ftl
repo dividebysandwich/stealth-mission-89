@@ -200,6 +200,11 @@ options-keys-joystick = EOCHRACHA AGUS JOYSTICK
 options-mfd-panels = PAINÉIL MFD
     .facts =
         Do MFDanna féin: monatóirí a thaispeánann taispeáintí an chábáin, agus a gcnaipí
+options-section-mouse-flight = Eitilt leis an luch
+mouse-flight-relative = Coibhneasta
+    .facts = Bogann an luch pointe stiúrtha ar an scáileán: sa lár eitlíonn tú díreach, níos faide amach casann tú níos tapúla
+mouse-flight-absolute = Absalóideach
+    .facts = Rollann agus claonann an t-eitleán fad is atá an luch ag bogadh, agus stopann sé léi
 options-section-head-tracking = Rianú cinn agus súl
 options-head-tracking = Rianú cinn agus súl
     .facts =

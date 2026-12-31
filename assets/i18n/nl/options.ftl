@@ -200,6 +200,11 @@ options-keys-joystick = TOETSEN EN JOYSTICK
 options-mfd-panels = MFD-PANELEN
     .facts =
         Uw eigen MFD's: monitors die de cockpitschermen tonen, en hun knoppen
+options-section-mouse-flight = Muisbesturing
+mouse-flight-relative = Relatief
+    .facts = De muis beweegt een stuurpunt op het scherm: in het midden vliegt u rechtuit, verder naar buiten draait u sneller
+mouse-flight-absolute = Absoluut
+    .facts = Het vliegtuig rolt en stampt zolang de muis beweegt, en stopt ermee
 options-section-head-tracking = Hoofd-/oogtracking
 options-head-tracking = Hoofd-/oogtracking
     .facts =

@@ -123,6 +123,7 @@ kg-zoom = Zoom más / menos
 kg-wide-angle = Gran angular
 kg-hide-controls = Ocultar / mostrar la palanca y el mando de gases
 kg-controls-indicator = Mostrar / ocultar el indicador de mandos
+kg-mouse-flight = Volar con el ratón sí / no
 kg-menu = Menú de ajustes, pausa
 kg-kneeboard = Tablilla de rodilla
 kg-chat = Chat (multijugador)

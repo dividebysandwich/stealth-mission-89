@@ -64,6 +64,7 @@ fm-volume-music = MUSIC
 fm-radio-ducking = RADIO DUCKING
 fm-rwr-tones = RWR TONES
 fm-low-pass = ENGINE LOW-PASS
+fm-mouse-flight = MOUSE FLIGHT
 fm-head-tracking = HEAD TRACKING
 fm-tracking-mouse = TRACKER MOUSE LOOK
 fm-tracking-level = TRACKER LEVEL VIEW

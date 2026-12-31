@@ -200,6 +200,11 @@ options-keys-joystick = NÄPPÄIMET JA OHJAUSSAUVA
 options-mfd-panels = MFD-PANEELIT
     .facts =
         Omat MFD:t: ohjaamon näyttöjä näyttävät monitorit ja niiden painikkeet
+options-section-mouse-flight = Hiiriohjaus
+mouse-flight-relative = Suhteellinen
+    .facts = Hiiri liikuttaa ohjauspistettä näytöllä: keskellä lennät suoraan, kauempana käännyt nopeammin
+mouse-flight-absolute = Absoluuttinen
+    .facts = Kone kallistuu ja nousee tai laskee hiiren liikkuessa ja pysähtyy sen mukana
 options-section-head-tracking = Pään/silmien seuranta
 options-head-tracking = Pään/silmien seuranta
     .facts =

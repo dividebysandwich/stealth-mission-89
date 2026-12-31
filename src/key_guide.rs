@@ -161,6 +161,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
                 (Actions(&[WideAngle]), "kg-wide-angle"),
                 (Actions(&[HideControls]), "kg-hide-controls"),
                 (Actions(&[ControlsIndicator]), "kg-controls-indicator"),
+                (Actions(&[MouseFlight]), "kg-mouse-flight"),
             ],
         ),
         (

@@ -200,6 +200,11 @@ options-keys-joystick = 按键和摇杆
 options-mfd-panels = MFD 面板
     .facts =
         你自己的 MFD：显示座舱屏幕的显示器及其按钮
+options-section-mouse-flight = 鼠标飞行
+mouse-flight-relative = 相对
+    .facts = 鼠标移动屏幕上的操纵点：在中央时直飞，离得越远转得越快
+mouse-flight-absolute = 绝对
+    .facts = 鼠标移动时飞机滚转和俯仰，鼠标停下时随之停止
 options-section-head-tracking = 头部/眼部追踪
 options-head-tracking = 头部/眼部追踪
     .facts =

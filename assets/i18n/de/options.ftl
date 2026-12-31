@@ -200,6 +200,11 @@ options-keys-joystick = TASTEN UND JOYSTICK
 options-mfd-panels = MFD-PANELS
     .facts =
         Eigene MFDs: Monitore, die die Displays des Cockpits zeigen, und ihre Randtasten
+options-section-mouse-flight = Maussteuerung
+mouse-flight-relative = Relativ
+    .facts = Die Maus bewegt einen Steuerpunkt auf dem Bildschirm: in der Mitte geht es geradeaus, weiter außen dreht das Flugzeug schneller
+mouse-flight-absolute = Absolut
+    .facts = Das Flugzeug rollt und nickt, solange sich die Maus bewegt, und hört mit ihr auf
 options-section-head-tracking = Kopf-/Augen-Tracking
 options-head-tracking = Kopf-/Augen-Tracking
     .facts =

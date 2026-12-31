@@ -200,6 +200,11 @@ options-keys-joystick = TIPKE I JOYSTICK
 options-mfd-panels = MFD PLOČE
     .facts =
         Vaši vlastiti MFD-ovi: monitori koji prikazuju zaslone kokpita i njihove tipke
+options-section-mouse-flight = Let mišem
+mouse-flight-relative = Relativno
+    .facts = Miš pomiče točku upravljanja na zaslonu: u sredini letite ravno, dalje skrećete brže
+mouse-flight-absolute = Apsolutno
+    .facts = Zrakoplov se naginje i propinje dok se miš miče i staje s njim
 options-section-head-tracking = Praćenje glave i očiju
 options-head-tracking = Praćenje glave i očiju
     .facts =

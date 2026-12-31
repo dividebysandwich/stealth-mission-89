@@ -55,6 +55,7 @@ fm-volume-warnings = VARNINGAR
 fm-volume-rwr = RWR-VOLYM
 fm-rwr-tones = RWR-TONER
 fm-low-pass = LÅGPASS MOTOR
+fm-mouse-flight = MUSFLYGNING
 fm-head-tracking = HUVUDSPÅRNING
 fm-bindings = TANGENTER OCH JOYSTICK
 fm-game-note = FLYGMODELL, TACVIEW: ALTERNATIV I HUVUDMENYN

@@ -200,6 +200,11 @@ options-keys-joystick = TOMBOL DAN JOYSTICK
 options-mfd-panels = PANEL MFD
     .facts =
         MFD Anda sendiri: monitor yang menampilkan layar kokpit, dan tombolnya
+options-section-mouse-flight = Terbang dengan mouse
+mouse-flight-relative = Relatif
+    .facts = Mouse menggerakkan titik kemudi di layar: di tengah Anda terbang lurus, makin jauh makin cepat berbelok
+mouse-flight-absolute = Absolut
+    .facts = Pesawat berguling dan mengangguk selama mouse bergerak, dan berhenti bersamanya
 options-section-head-tracking = Pelacakan kepala/mata
 options-head-tracking = Pelacakan Kepala/Mata
     .facts =

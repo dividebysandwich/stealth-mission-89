@@ -134,6 +134,7 @@ kg-click-control = Press the cockpit switch or button, or the kneeboard tab, und
 kg-wide-angle = Wide angle
 kg-hide-controls = Hide / show the stick and throttle
 kg-controls-indicator = Show / hide the controls indicator
+kg-mouse-flight = Fly with the mouse on / off
 kg-menu = Settings menu, pause
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

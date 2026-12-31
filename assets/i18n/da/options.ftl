@@ -200,6 +200,11 @@ options-keys-joystick = TASTER OG JOYSTICK
 options-mfd-panels = MFD-PANELER
     .facts =
         Dine egne MFD'er: skærme der viser cockpittets displays, og deres knapper
+options-section-mouse-flight = Museflyvning
+mouse-flight-relative = Relativ
+    .facts = Musen flytter et styrepunkt på skærmen: i midten flyver du ligeud, længere ude drejer du hurtigere
+mouse-flight-absolute = Absolut
+    .facts = Flyet ruller og stamper, mens musen bevæger sig, og stopper med den
 options-section-head-tracking = Hoved- og øjensporing
 options-head-tracking = Hoved- og øjensporing
     .facts =

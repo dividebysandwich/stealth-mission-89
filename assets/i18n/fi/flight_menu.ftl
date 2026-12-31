@@ -55,6 +55,7 @@ fm-volume-warnings = VAROITUKSET
 fm-volume-rwr = RWR-ÄÄNENVOIMAKKUUS
 fm-rwr-tones = RWR-ÄÄNET
 fm-low-pass = MOOTTORIN ALIPÄÄSTÖ
+fm-mouse-flight = HIIRIOHJAUS
 fm-head-tracking = PÄÄNSEURANTA
 fm-bindings = NÄPPÄIMET JA OHJAUSSAUVA
 fm-game-note = LENTOMALLI, TACVIEW: PÄÄVALIKON ASETUKSET

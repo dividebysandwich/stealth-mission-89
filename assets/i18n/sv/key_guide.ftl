@@ -120,6 +120,7 @@ kg-zoom = Zooma in / ut
 kg-wide-angle = Vidvinkel
 kg-hide-controls = Dölj / visa spak och gasreglage
 kg-controls-indicator = Visa / dölj styrindikatorn
+kg-mouse-flight = Flyg med musen på / av
 kg-menu = Inställningsmeny, paus
 kg-kneeboard = Kneeboard
 kg-chat = Chatt (flerspelare)

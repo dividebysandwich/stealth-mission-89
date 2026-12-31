@@ -91,6 +91,7 @@ action-pod-to-helmet = Шушулка към шлема
 action-kneeboard = Kneeboard
 action-hide-controls = Скриване / показване на ръчката и газта
 action-controls-indicator = Показване / скриване на индикатора на управлението
+action-mouse-flight = Полет с мишката вкл. / изкл.
 action-chat = Чат
 action-voice-command = Гласова команда
 action-camera-zoom-in = Приближаване на камерата

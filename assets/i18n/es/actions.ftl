@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod al casco
 action-kneeboard = Tablilla de rodilla
 action-hide-controls = Ocultar / mostrar la palanca y el mando de gases
 action-controls-indicator = Mostrar / ocultar el indicador de mandos
+action-mouse-flight = Volar con el ratón sí / no
 action-chat = Chat
 action-voice-command = Orden de voz
 action-camera-zoom-in = Acercar zoom de la cámara

@@ -15,11 +15,18 @@ impl Plugin for InputPlugin {
             .init_resource::<RadioCapture>()
             .init_resource::<ConsoleStick>()
             .init_resource::<ConsoleThrottle>()
+            .init_resource::<crate::mouse_flight::MouseFlight>()
             .add_message::<ActionEvent>()
             .add_plugins(crate::hotas::build)
             .add_systems(
                 PreUpdate,
-                (read_keyboard, read_gamepad, crate::hotas::read_hotas, read_mouse)
+                (
+                    read_keyboard,
+                    read_gamepad,
+                    crate::hotas::read_hotas,
+                    read_mouse,
+                    crate::mouse_flight::steer,
+                )
                     .chain()
                     .in_set(InputSystemsSet)
                     .after(bevy::input::InputSystems),
@@ -227,6 +234,8 @@ pub enum Action {
     /// Shows where the stick, its trim, the throttle, the rudder and the toe brakes stand, or no
     /// longer (`controls_indicator`).
     ControlsIndicator,
+    /// The mouse flies the aircraft, or no longer (`mouse_flight`).
+    MouseFlight,
     /// Kneeboard: desktop, shows it over the view and turns its pages; VR, shows or hides the
     /// board on the thigh.
     Kneeboard,
@@ -488,6 +497,8 @@ pub struct FlightControls {
     /// just pressed this frame.
     pub click: bool,
     pub click_pressed: bool,
+    /// The mouse flies the aircraft (`mouse_flight`): the cursor is locked, out of sight.
+    pub mouse_flies: bool,
     /// The bezel buttons of the player's own MFD panels pressed this frame: (panel 0..4, button
     /// 1..=20) (`hotas::ButtonTarget::Osb`, `cockpit3d::physical`).
     pub osb: Vec<(u8, u8)>,
@@ -662,6 +673,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
         (None, K::KeyK, Kneeboard),
         (Alt, K::KeyK, HideControls),
         (RightCtrl, K::Enter, ControlsIndicator),
+        (Alt, K::KeyM, MouseFlight),
         (None, K::KeyY, Chat),
         (None, K::CapsLock, Ptt),
         (None, K::KeyU, VoiceCommand),
@@ -673,7 +685,7 @@ const BINDINGS: &[(Mods, KeyCode, Action)] = {
 /// tapping the same key again quickly gives full deflection; releasing re-centres.
 /// Ins cycles the sensitivity (tiny, small, medium).
 #[derive(Resource)]
-struct VirtualStick {
+pub struct VirtualStick {
     sensitivity: u8,
     last_key: Option<(KeyCode, f64)>,
     full: bool,
@@ -686,6 +698,19 @@ struct VirtualStick {
 impl Default for VirtualStick {
     fn default() -> Self {
         Self { sensitivity: 2, last_key: None, full: false, flying: true, out: Vec2::ZERO }
+    }
+}
+
+impl VirtualStick {
+    /// How far the stick goes over at the chosen sensitivity: (sens+1)/3.
+    pub fn sensitivity(&self) -> f32 {
+        (self.sensitivity as f32 + 1.0) / 3.0
+    }
+
+    /// Another source flies the stick from now on, however little it is moved.
+    pub fn let_go(&mut self, controls: &mut FlightControls) {
+        self.flying = false;
+        controls.keys_fly = false;
     }
 }
 
@@ -864,8 +889,7 @@ fn read_keyboard(
         }
     }
     let deflection = if stick.full { 1.0 } else { KEY_DEFLECTION };
-    // Sensitivity scales the deflection: (sens+1)/3.
-    let scale = deflection * (stick.sensitivity as f32 + 1.0) / 3.0;
+    let scale = deflection * stick.sensitivity();
     controls.roll = roll.clamp(-1.0, 1.0) * scale;
     controls.pitch = pitch.clamp(-1.0, 1.0) * scale;
     stick.out = Vec2::new(controls.roll, controls.pitch);

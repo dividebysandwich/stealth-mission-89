@@ -200,6 +200,11 @@ options-keys-joystick = TASTI U JOYSTICK
 options-mfd-panels = PANNELLI MFD
     .facts =
         L-MFDs tiegħek stess: monitors li juru l-iskrins tal-cockpit, u l-buttuni tagħhom
+options-section-mouse-flight = Titjira bil-maws
+mouse-flight-relative = Relattiv
+    .facts = Il-maws iċaqlaq punt tal-istering fuq l-iskrin: fin-nofs ittir dritt, aktar 'il barra ddur aktar malajr
+mouse-flight-absolute = Assolut
+    .facts = L-ajruplan idur u jogħla jew jinżel sakemm il-maws jiċċaqlaq, u jieqaf miegħu
 options-section-head-tracking = Traċċar tar-ras u tal-għajnejn
 options-head-tracking = Traċċar tar-Ras u tal-Għajnejn
     .facts =

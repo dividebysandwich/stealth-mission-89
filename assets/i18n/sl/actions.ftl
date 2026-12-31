@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod na čelado
 action-kneeboard = Kneeboard
 action-hide-controls = Skrij / pokaži palico in ročico plina
 action-controls-indicator = Pokaži / skrij prikaz krmil
+action-mouse-flight = Letenje z miško vklop / izklop
 action-chat = Chat
 action-voice-command = Glasovni ukaz
 action-camera-zoom-in = Povečava kamere

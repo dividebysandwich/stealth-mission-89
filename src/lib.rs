@@ -125,6 +125,7 @@ mod mfd_windows;
 mod mission;
 mod model_files;
 mod models;
+mod mouse_flight;
 mod mpd;
 mod multiplayer_menu;
 mod naval;
@@ -542,7 +543,11 @@ pub fn run() {
             campaign::CampaignPlugin,
             net::NetPlugin,
             (signs::SignsPlugin, player_labels::PlayerLabelsPlugin, unit_icons::UnitIconsPlugin),
-            (player_notices::PlayerNoticesPlugin, controls_indicator::ControlsIndicatorPlugin),
+            (
+                player_notices::PlayerNoticesPlugin,
+                controls_indicator::ControlsIndicatorPlugin,
+                mouse_flight::MouseFlightPlugin,
+            ),
             chat::ChatPlugin,
             multiplayer_menu::MultiplayerMenuPlugin,
             savegame::SaveGamePlugin,

@@ -55,6 +55,7 @@ fm-volume-warnings = PERINGATAN
 fm-volume-rwr = VOLUME RWR
 fm-rwr-tones = NADA RWR
 fm-low-pass = LOW-PASS MESIN
+fm-mouse-flight = TERBANG DENGAN MOUSE
 fm-head-tracking = PELACAKAN KEPALA
 fm-bindings = TOMBOL DAN JOYSTICK
 fm-game-note = MODEL PENERBANGAN, TACVIEW: OPSI MENU UTAMA

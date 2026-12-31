@@ -123,6 +123,7 @@ kg-zoom = Perbesar / perkecil
 kg-wide-angle = Sudut lebar
 kg-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 kg-controls-indicator = Tampilkan / sembunyikan indikator kendali
+kg-mouse-flight = Terbang dengan mouse nyala / mati
 kg-menu = Menu pengaturan, jeda
 kg-kneeboard = Papan lutut
 kg-chat = Obrolan (multipemain)

@@ -122,6 +122,7 @@ kg-zoom = ズームイン / アウト
 kg-wide-angle = 広角
 kg-hide-controls = スティックとスロットルを表示／非表示
 kg-controls-indicator = 操縦装置インジケーターを表示／非表示
+kg-mouse-flight = マウス操縦のオン／オフ
 kg-menu = 設定メニュー、一時停止
 kg-kneeboard = ニーボード
 kg-chat = チャット（マルチプレイヤー）

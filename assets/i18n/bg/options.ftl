@@ -200,6 +200,11 @@ options-keys-joystick = КЛАВИШИ И ДЖОЙСТИК
 options-mfd-panels = ПАНЕЛИ MFD
     .facts =
         Вашите собствени MFD: монитори с дисплеите на кабината и техните бутони
+options-section-mouse-flight = Полет с мишката
+mouse-flight-relative = Относителен
+    .facts = Мишката движи точка за управление на екрана: в средата летите направо, по-далеч завивате по-бързо
+mouse-flight-absolute = Абсолютен
+    .facts = Самолетът се накланя по крен и тангаж, докато мишката се движи, и спира с нея
 options-section-head-tracking = Проследяване на главата/очите
 options-head-tracking = Проследяване на главата/очите
     .facts =

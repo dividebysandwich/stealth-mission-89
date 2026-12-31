@@ -1239,6 +1239,7 @@ fn covered_pointer(
 ) {
     let ops = campaign.is_some_and(|c| c.screen_open()) && !menu.open;
     if !settings.vr && (ops || editor.open()) {
+        controls.mouse_flies = false;
         controls.mouse_look = false;
         controls.mouse_look_pressed = false;
         controls.click = false;
@@ -1251,7 +1252,8 @@ fn covered_pointer(
 /// camera around the aircraft (reset when an external view is selected). The wheel with the
 /// button held zooms, as the view zoom keys and axis do. The view pan keys and look axes turn the head
 /// or orbit the camera as the mouse does. With mouse look while tracking off, the button
-/// does nothing in the cockpit while a head tracker sends.
+/// does nothing in the cockpit while a head tracker sends. In mouse flight the cursor is locked
+/// without the button.
 #[allow(clippy::too_many_arguments)]
 fn mouse_look(
     settings: Res<Settings>,
@@ -1301,8 +1303,11 @@ fn mouse_look(
         && tracker.is_some_and(|t| t.source.is_some());
     let held = controls.mouse_look && !(cockpit && tracked);
     if let Ok(mut c) = cursor.single_mut() {
-        let (grab, visible) =
-            if held { (CursorGrabMode::Locked, false) } else { (CursorGrabMode::None, true) };
+        let (grab, visible) = if held || controls.mouse_flies {
+            (CursorGrabMode::Locked, false)
+        } else {
+            (CursorGrabMode::None, true)
+        };
         if c.grab_mode != grab {
             c.grab_mode = grab;
             c.visible = visible;

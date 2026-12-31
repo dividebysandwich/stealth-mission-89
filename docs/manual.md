@@ -378,6 +378,21 @@ matching actions.
 | Thumbstick | Up nearest target ahead, down clear target, right next target, left designate | Slews the displays' cursor |
 | Stick click | Push-to-talk (PTT, held) | Lock cursor target |
 
+**Mouse flight.** On the desktop **Alt M** (*Fly with the mouse on / off*, which you can also bind to a
+button) lets the mouse fly the aircraft. Pull the mouse towards you to raise the nose, push it to lower it. OPTIONS >
+CONTROLS and the in-flight menu choose how:
+
+- *Relative*: the mouse moves an orange steering point on the screen, which is where the stick stands. In
+  the middle, marked by a small dot, you fly straight; the further out, the faster you roll or pitch, also
+  with the mouse still. Switching on the autopilot puts it back in the middle.
+- *Absolute*: the aircraft rolls and pitches while the mouse moves and stops when it stops. There is no
+  steering point.
+
+Hold the right mouse button to look around meanwhile. The cursor is hidden, so to click in the cockpit
+switch mouse flight off first; the menus and consoles get the mouse back by themselves. To fire with the
+left button, bind it to the gun or *Fire weapon* in place of the cockpit click. **Ins** (stick sensitivity) also sets
+how fast the mouse steers. The keys and a joystick still work along with it.
+
 **Head and eye tracking.** With *Head/Eye tracking* on, the cockpit view follows your head, picked up by an
 infrared tracker, an eye tracker, a webcam or a phone, through OpenTrack (FreeTrack output, or UDP on port 4242). **Home** recentres the view. With *Mouse look while tracking*
 off (in-flight menu: *Tracker mouse look*), the right mouse button no longer turns or zooms the cockpit view while the tracker sends.
@@ -2330,7 +2345,7 @@ back a page; on the first page they close the menu.
 | Effects | The effect switches of OPTIONS > GRAPHICS: shake, flashes, barrage, night lighting, NVG, snow, mist, cloud shadows, sunbeams, vapour, polygonal explosions, night sky; VGA colours, scanlines and pixelize. |
 | Display | *Fullscreen*, *Vertical sync* and *Frame rate limit* (desktop, not in VR). |
 | Sound | The *Master*, *Engine*, *Effects*, *Warnings*, *RWR*, *Radio* and *ATC voice* volumes and *Radio ducking* in steps of 10 % (left / right or the < > halves), *Engine low-pass*. |
-| Controls | *Head tracking* (desktop) and *Tracker mouse look*, *Keys and joystick*: the input mapping (chapter 1.4) over the view, in VR on a panel in front of you (point a controller, the trigger clicks); DONE returns to the menu. The key guide. |
+| Controls | *Mouse flight* (desktop): relative or absolute (chapter 1.4), *Head tracking* (desktop) and *Tracker mouse look*, *Keys and joystick*: the input mapping (chapter 1.4) over the view, in VR on a panel in front of you (point a controller, the trigger clicks); DONE returns to the menu. The key guide. |
 
 Changes apply at once and are saved as the defaults for the next flight.
 
@@ -7210,6 +7225,7 @@ keyboard. The complete table, with the classic game's keys, is in [keys.md](keys
 | | Fly-by camera: watches the aircraft go past, then waits ahead again | Shift F12 |
 | | Zoom / unzoom / wide angle | Z / X / C |
 | | Hide / show the stick and throttle (one alone: right click it) | Alt K |
+| | Mouse flight on / off (desktop, chapter 1.4) | Alt M |
 | | Look around (cockpit) / orbit (external views) | Right mouse button (bindable as *Mouse look*) |
 | | Zoom in and out (cockpit: up to 6x; external views: the camera distance) | Mouse wheel with the right mouse button held, or hold Numpad `*` / Numpad `/` (bindable to joystick buttons as *View zoom in / out*, or to an axis) |
 | | Recentre head tracking (chapter 1.4) | Home |

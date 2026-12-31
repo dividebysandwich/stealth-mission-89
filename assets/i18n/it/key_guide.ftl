@@ -120,6 +120,7 @@ kg-zoom = Zoom avanti / indietro
 kg-wide-angle = Grandangolo
 kg-hide-controls = Nascondi / mostra la barra e la manetta
 kg-controls-indicator = Mostra / nascondi l'indicatore dei comandi
+kg-mouse-flight = Volo col mouse sì / no
 kg-menu = Menu delle impostazioni, pausa
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multigiocatore)

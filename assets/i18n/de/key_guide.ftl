@@ -120,6 +120,7 @@ kg-zoom = Zoom ein / aus
 kg-wide-angle = Weitwinkel
 kg-hide-controls = Knüppel und Schubhebel aus- / einblenden
 kg-controls-indicator = Steuerungsanzeige ein- / ausblenden
+kg-mouse-flight = Mit der Maus fliegen ein / aus
 kg-menu = Einstellungsmenü, Pause
 kg-kneeboard = Kniebrett
 kg-chat = Chat (Mehrspieler)

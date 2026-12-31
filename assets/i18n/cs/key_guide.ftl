@@ -122,6 +122,7 @@ kg-zoom = Přiblížit / oddálit
 kg-wide-angle = Širokoúhlý pohled
 kg-hide-controls = Skrýt / zobrazit páku a plyn
 kg-controls-indicator = Zobrazit / skrýt ukazatel řízení
+kg-mouse-flight = Let myší zap. / vyp.
 kg-menu = Nabídka nastavení, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

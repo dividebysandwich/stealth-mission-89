@@ -90,6 +90,7 @@ action-pod-to-helmet = Zasobnik do hełmu
 action-kneeboard = Kneeboard
 action-hide-controls = Ukryj / pokaż drążek i przepustnicę
 action-controls-indicator = Pokaż / ukryj wskaźnik sterów
+action-mouse-flight = Lot myszą wł. / wył.
 action-chat = Czat
 action-voice-command = Rozkaz głosowy
 action-camera-zoom-in = Przybliżenie kamery

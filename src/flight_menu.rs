@@ -369,6 +369,7 @@ impl Page {
                 Back,
             ],
             Page::Controls => &[
+                MouseFlight,
                 HeadTracking,
                 TrackingMouse,
                 TrackingLevel,
@@ -521,6 +522,7 @@ enum Item {
     LowPass,
     HeadTracking,
     /// The right mouse button's look and zoom while a head tracker sends.
+    MouseFlight,
     TrackingMouse,
     /// The forward cockpit view level with the horizon while a head tracker sends.
     TrackingLevel,
@@ -598,6 +600,7 @@ impl Item {
             Item::Ducking => "fm-radio-ducking",
             Item::LowPass => "fm-low-pass",
             Item::HeadTracking => "fm-head-tracking",
+            Item::MouseFlight => "fm-mouse-flight",
             Item::TrackingMouse => "fm-tracking-mouse",
             Item::TrackingLevel => "fm-tracking-level",
             Item::TrackingZoom => "fm-tracking-zoom",
@@ -647,6 +650,9 @@ impl Item {
             Item::Ducking => format!("< {:.0}% >", s.radio_ducking * 100.0),
             Item::LowPass => on(s.engine_low_pass),
             Item::HeadTracking => on(s.head_tracking),
+            Item::MouseFlight => {
+                format!("< {} >", s.mouse_flight_mode.flight_name().to_uppercase())
+            }
             Item::TrackingMouse => on(s.tracking_mouse_look),
             Item::TrackingLevel => on(s.tracking_level_view),
             Item::TrackingZoom => on(s.tracking_zoom),
@@ -686,7 +692,7 @@ impl Item {
             Item::Rearm => menu.over.as_ref().is_some_and(|o| o.intact),
             Item::SwitchSeat => menu.seat != SeatChoice::None,
             Item::CockpitSize | Item::AutoDetail => s.vr,
-            Item::KillCam => !s.vr,
+            Item::KillCam | Item::MouseFlight => !s.vr,
             Item::Fullscreen | Item::FpsCap | Item::Open(Page::Display) => {
                 crate::fullscreen::DISPLAY_OPTIONS && !s.vr
             }
@@ -1713,6 +1719,7 @@ fn navigate(
             s.radio_ducking = ((s.radio_ducking * 10.0).round() + dir).clamp(0.0, 10.0) / 10.0;
         }
         Item::HeadTracking => s.head_tracking = !s.head_tracking,
+        Item::MouseFlight => s.mouse_flight_mode = s.mouse_flight_mode.other(),
         Item::TrackingMouse => s.tracking_mouse_look = !s.tracking_mouse_look,
         Item::TrackingLevel => s.tracking_level_view = !s.tracking_level_view,
         Item::TrackingZoom => s.tracking_zoom = !s.tracking_zoom,

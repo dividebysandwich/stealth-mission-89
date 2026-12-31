@@ -120,6 +120,7 @@ kg-zoom = Ζουμ μέσα / έξω
 kg-wide-angle = Ευρεία γωνία
 kg-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
 kg-controls-indicator = Εμφάνιση / απόκρυψη ένδειξης χειριστηρίων
+kg-mouse-flight = Πτήση με το ποντίκι ναι / όχι
 kg-menu = Μενού ρυθμίσεων, παύση
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

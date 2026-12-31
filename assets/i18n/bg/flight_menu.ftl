@@ -55,6 +55,7 @@ fm-volume-warnings = ПРЕДУПРЕЖДЕНИЯ
 fm-volume-rwr = СИЛА НА RWR
 fm-rwr-tones = ТОНОВЕ НА RWR
 fm-low-pass = НИСКОЧЕСТОТЕН ФИЛТЪР НА ДВИГАТЕЛЯ
+fm-mouse-flight = ПОЛЕТ С МИШКАТА
 fm-head-tracking = ПРОСЛЕДЯВАНЕ НА ГЛАВАТА
 fm-bindings = КЛАВИШИ И ДЖОЙСТИК
 fm-game-note = МОДЕЛ НА ПОЛЕТА, TACVIEW: ОПЦИИТЕ НА ГЛАВНОТО МЕНЮ

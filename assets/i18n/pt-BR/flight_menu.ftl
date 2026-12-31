@@ -55,6 +55,7 @@ fm-volume-warnings = ALARMES
 fm-volume-rwr = VOLUME DO RWR
 fm-rwr-tones = TONS DO RWR
 fm-low-pass = PASSA-BAIXA DO MOTOR
+fm-mouse-flight = VOO COM O MOUSE
 fm-head-tracking = RASTREAMENTO DE CABEÇA
 fm-bindings = TECLAS E JOYSTICK
 fm-game-note = MODELO DE VOO, TACVIEW: OPÇÕES DO MENU PRINCIPAL

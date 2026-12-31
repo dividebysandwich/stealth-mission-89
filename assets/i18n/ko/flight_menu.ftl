@@ -55,6 +55,7 @@ fm-volume-warnings = 경고음
 fm-volume-rwr = RWR 음량
 fm-rwr-tones = RWR 경보음
 fm-low-pass = 엔진 로패스
+fm-mouse-flight = 마우스 조종
 fm-head-tracking = 헤드 트래킹
 fm-bindings = 키와 조이스틱
 fm-game-note = 비행 모델, TACVIEW: 메인 메뉴의 옵션

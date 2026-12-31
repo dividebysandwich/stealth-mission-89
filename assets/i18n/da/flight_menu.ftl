@@ -55,6 +55,7 @@ fm-volume-warnings = ADVARSLER
 fm-volume-rwr = RWR-LYDSTYRKE
 fm-rwr-tones = RWR-TONER
 fm-low-pass = LAVPAS MOTOR
+fm-mouse-flight = MUSEFLYVNING
 fm-head-tracking = HOVEDSPORING
 fm-bindings = TASTER OG JOYSTICK
 fm-game-note = FLYMODEL, TACVIEW: INDSTILLINGER I HOVEDMENUEN

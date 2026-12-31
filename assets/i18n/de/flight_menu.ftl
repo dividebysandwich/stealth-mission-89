@@ -54,6 +54,7 @@ fm-volume-warnings = WARNUNGEN
 fm-volume-rwr = RWR-LAUTSTÄRKE
 fm-rwr-tones = RWR-TÖNE
 fm-low-pass = TRIEBWERKS-TIEFPASS
+fm-mouse-flight = MAUSSTEUERUNG
 fm-head-tracking = KOPF-TRACKING
 fm-bindings = TASTEN UND JOYSTICK
 fm-game-note = FLUGMODELL, TACVIEW: OPTIONEN IM HAUPTMENÜ

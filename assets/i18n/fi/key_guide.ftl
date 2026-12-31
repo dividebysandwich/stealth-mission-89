@@ -122,6 +122,7 @@ kg-zoom = Lähennä / loitonna
 kg-wide-angle = Laajakulma
 kg-hide-controls = Piilota / näytä sauva ja kaasuvipu
 kg-controls-indicator = Näytä / piilota ohjainten näyttö
+kg-mouse-flight = Lennä hiirellä päälle / pois
 kg-menu = Asetusvalikko, tauko
 kg-kneeboard = Kneeboard
 kg-chat = Chat (moninpeli)

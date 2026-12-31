@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod kiivrile
 action-kneeboard = Kneeboard
 action-hide-controls = Peida / näita juhtkangi ja gaasihooba
 action-controls-indicator = Näita / peida juhtseadmete näidikut
+action-mouse-flight = Hiirega lendamine sees / väljas
 action-chat = Vestlus
 action-voice-command = Häälkäsklus
 action-camera-zoom-in = Kaamera suum sisse

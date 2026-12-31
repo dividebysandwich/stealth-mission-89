@@ -55,6 +55,7 @@ fm-volume-warnings = ΠΡΟΕΙΔΟΠΟΙΗΣΕΙΣ
 fm-volume-rwr = ΕΝΤΑΣΗ RWR
 fm-rwr-tones = ΤΟΝΟΙ RWR
 fm-low-pass = ΦΙΛΤΡΟ ΧΑΜΗΛΩΝ ΚΙΝΗΤΗΡΑ
+fm-mouse-flight = ΠΤΉΣΗ ΜΕ ΠΟΝΤΊΚΙ
 fm-head-tracking = ΠΑΡΑΚΟΛΟΥΘΗΣΗ ΚΕΦΑΛΙΟΥ
 fm-bindings = ΠΛΗΚΤΡΑ ΚΑΙ JOYSTICK
 fm-game-note = ΜΟΝΤΕΛΟ ΠΤΗΣΗΣ, TACVIEW: ΕΠΙΛΟΓΕΣ ΤΟΥ ΚΥΡΙΟΥ ΜΕΝΟΥ

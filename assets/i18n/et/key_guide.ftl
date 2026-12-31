@@ -122,6 +122,7 @@ kg-zoom = Suum sisse / välja
 kg-wide-angle = Lainurk
 kg-hide-controls = Peida / näita juhtkangi ja gaasihooba
 kg-controls-indicator = Näita / peida juhtseadmete näidikut
+kg-mouse-flight = Hiirega lendamine sees / väljas
 kg-menu = Seadete menüü, paus
 kg-kneeboard = Kneeboard
 kg-chat = Vestlus (mitmikmäng)

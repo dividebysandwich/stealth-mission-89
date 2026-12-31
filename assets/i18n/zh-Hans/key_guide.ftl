@@ -121,6 +121,7 @@ kg-zoom = 放大 / 缩小
 kg-wide-angle = 广角
 kg-hide-controls = 隐藏 / 显示操纵杆和油门
 kg-controls-indicator = 显示 / 隐藏操纵指示器
+kg-mouse-flight = 鼠标飞行 开 / 关
 kg-menu = 设置菜单、暂停
 kg-kneeboard = 膝板
 kg-chat = 聊天（多人游戏）

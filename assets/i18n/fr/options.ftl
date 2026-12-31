@@ -200,6 +200,11 @@ options-keys-joystick = TOUCHES ET JOYSTICK
 options-mfd-panels = PANNEAUX MFD
     .facts =
         Vos propres MFD : les moniteurs qui affichent les écrans du cockpit, et leurs boutons
+options-section-mouse-flight = Pilotage à la souris
+mouse-flight-relative = Relatif
+    .facts = La souris déplace un point de pilotage à l'écran : au centre vous volez droit, plus loin vous tournez plus vite
+mouse-flight-absolute = Absolu
+    .facts = L'avion roule et tangue tant que la souris bouge, et s'arrête avec elle
 options-section-head-tracking = Suivi de la tête et des yeux
 options-head-tracking = Suivi de la tête et des yeux
     .facts =

@@ -200,6 +200,11 @@ options-keys-joystick = 키와 조이스틱
 options-mfd-panels = MFD 패널
     .facts =
         자신의 MFD: 조종석 화면을 보여 주는 모니터와 그 버튼
+options-section-mouse-flight = 마우스 조종
+mouse-flight-relative = 상대
+    .facts = 마우스로 화면의 조종점을 움직임: 가운데면 직진, 멀수록 빠르게 선회
+mouse-flight-absolute = 절대
+    .facts = 마우스가 움직이는 동안 기체가 롤, 피치하고 멈추면 함께 멈춤
 options-section-head-tracking = 헤드/아이 트래킹
 options-head-tracking = 헤드/아이 트래킹
     .facts =

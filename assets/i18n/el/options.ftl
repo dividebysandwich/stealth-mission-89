@@ -200,6 +200,11 @@ options-keys-joystick = ΠΛΗΚΤΡΑ ΚΑΙ JOYSTICK
 options-mfd-panels = ΠΑΝΕΛ MFD
     .facts =
         Τα δικά σας MFD: οθόνες με τις οθόνες του πιλοτηρίου και τα κουμπιά τους
+options-section-mouse-flight = Πτήση με ποντίκι
+mouse-flight-relative = Σχετική
+    .facts = Το ποντίκι κινεί ένα σημείο ελέγχου στην οθόνη: στο κέντρο πετάτε ευθεία, πιο έξω στρίβετε πιο γρήγορα
+mouse-flight-absolute = Απόλυτη
+    .facts = Το αεροσκάφος αλλάζει κλίση και πρόνευση όσο κινείται το ποντίκι και σταματά μαζί του
 options-section-head-tracking = Παρακολούθηση κεφαλιού/ματιών
 options-head-tracking = Παρακολούθηση κεφαλιού/ματιών
     .facts =

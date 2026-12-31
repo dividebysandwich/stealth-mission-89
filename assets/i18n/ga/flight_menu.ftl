@@ -55,6 +55,7 @@ fm-volume-warnings = RABHAIDH
 fm-volume-rwr = AIRDE RWR
 fm-rwr-tones = TOIN RWR
 fm-low-pass = ÍSEALPHÁS INNILL
+fm-mouse-flight = EITILT LEIS AN LUCH
 fm-head-tracking = RIANÚ CINN
 fm-bindings = EOCHRACHA AGUS JOYSTICK
 fm-game-note = SAMHAIL EITILTE, TACVIEW: ROGHANNA AN PHRÍOMHROGHCHLÁIR

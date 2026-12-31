@@ -55,6 +55,7 @@ fm-volume-warnings = ALLARMI
 fm-volume-rwr = VOLUM RWR
 fm-rwr-tones = TONI RWR
 fm-low-pass = FILTRU LOW-PASS TAL-MUTUR
+fm-mouse-flight = TITJIRA BIL-MAWS
 fm-head-tracking = TRACKING TAR-RAS
 fm-bindings = TASTI U JOYSTICK
 fm-game-note = MODELL TAT-TITJIRA, TACVIEW: OPZJONIJIET TAL-MENU PRINĊIPALI

@@ -200,6 +200,11 @@ options-keys-joystick = KLAVIŠAI IR JOYSTICK
 options-mfd-panels = MFD PANELĖS
     .facts =
         Jūsų pačių MFD: monitoriai su kabinos ekranais ir jų mygtukai
+options-section-mouse-flight = Skrydis pele
+mouse-flight-relative = Santykinis
+    .facts = Pelė judina valdymo tašką ekrane: viduryje skrendate tiesiai, toliau sukate greičiau
+mouse-flight-absolute = Absoliutus
+    .facts = Lėktuvas krypsta ir kelia ar leidžia nosį, kol pelė juda, ir sustoja kartu su ja
 options-section-head-tracking = Galvos / akių sekimas
 options-head-tracking = Galvos / akių sekimas
     .facts =

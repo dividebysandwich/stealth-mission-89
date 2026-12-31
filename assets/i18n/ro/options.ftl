@@ -200,6 +200,11 @@ options-keys-joystick = TASTE ȘI JOYSTICK
 options-mfd-panels = PANOURI MFD
     .facts =
         MFD-urile proprii: monitoare care arată afișajele cockpitului și butoanele lor
+options-section-mouse-flight = Zbor cu mouse-ul
+mouse-flight-relative = Relativ
+    .facts = Mouse-ul mută un punct de comandă pe ecran: în mijloc zburați drept, mai departe virați mai repede
+mouse-flight-absolute = Absolut
+    .facts = Avionul se înclină și tanghează cât timp mouse-ul se mișcă și se oprește odată cu el
 options-section-head-tracking = Urmărirea capului/ochilor
 options-head-tracking = Urmărirea capului/ochilor
     .facts =

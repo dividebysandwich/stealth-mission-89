@@ -54,6 +54,7 @@ fm-volume-warnings = 警报
 fm-volume-rwr = RWR 音量
 fm-rwr-tones = RWR 告警音
 fm-low-pass = 发动机低通
+fm-mouse-flight = 鼠标飞行
 fm-head-tracking = 头部追踪
 fm-bindings = 按键和摇杆
 fm-game-note = 飞行模型、TACVIEW：见主菜单选项

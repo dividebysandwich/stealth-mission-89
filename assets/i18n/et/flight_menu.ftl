@@ -55,6 +55,7 @@ fm-volume-warnings = HOIATUSED
 fm-volume-rwr = RWR HELITUGEVUS
 fm-rwr-tones = RWR TOONID
 fm-low-pass = MOOTORI MADALPÄÄS
+fm-mouse-flight = HIIREGA LENDAMINE
 fm-head-tracking = PEA JÄLGIMINE
 fm-bindings = KLAHVID JA JOYSTICK
 fm-game-note = LENNUMUDEL, TACVIEW: PEAMENÜÜ SEADED

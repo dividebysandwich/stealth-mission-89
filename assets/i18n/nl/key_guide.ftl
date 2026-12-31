@@ -120,6 +120,7 @@ kg-zoom = In- / uitzoomen
 kg-wide-angle = Groothoek
 kg-hide-controls = Stick en gashendel verbergen / tonen
 kg-controls-indicator = Besturingsindicator tonen / verbergen
+kg-mouse-flight = Vliegen met de muis aan / uit
 kg-menu = Instellingenmenu, pauze
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)

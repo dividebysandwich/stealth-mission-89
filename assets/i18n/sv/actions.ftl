@@ -90,6 +90,7 @@ action-pod-to-helmet = Pod till hjälm
 action-kneeboard = Kneeboard
 action-hide-controls = Dölj / visa spak och gasreglage
 action-controls-indicator = Visa / dölj styrindikatorn
+action-mouse-flight = Flyg med musen på / av
 action-chat = Chatt
 action-voice-command = Röstorder
 action-camera-zoom-in = Kamerazoom in

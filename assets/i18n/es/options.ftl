@@ -200,6 +200,11 @@ options-keys-joystick = TECLAS Y JOYSTICK
 options-mfd-panels = PANELES MFD
     .facts =
         Sus propios MFD: monitores que muestran las pantallas de la cabina, y sus botones
+options-section-mouse-flight = Vuelo con ratón
+mouse-flight-relative = Relativo
+    .facts = El ratón mueve un punto de mando en la pantalla: en el centro vuela recto, más lejos gira más rápido
+mouse-flight-absolute = Absoluto
+    .facts = El avión alabea y cabecea mientras se mueve el ratón, y se detiene con él
 options-section-head-tracking = Seguimiento de cabeza y ojos
 options-head-tracking = Seguimiento de cabeza y ojos
     .facts =

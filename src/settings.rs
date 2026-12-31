@@ -144,6 +144,8 @@ pub struct Settings {
     pub air_defence: bool,
     /// `--head-tracking`: TrackIR-style head tracking through OpenTrack (desktop, `headtrack`).
     pub head_tracking: bool,
+    /// How the mouse flies the aircraft in mouse flight.
+    pub mouse_flight_mode: crate::mouse_flight::MouseFlightMode,
     /// The right mouse button still looks around and zooms in the cockpit while a head tracker
     /// sends (on by default).
     pub tracking_mouse_look: bool,
@@ -632,6 +634,7 @@ impl Settings {
             tacview_password: get(&a, "--tacview-password").filter(|p| !p.is_empty()),
             air_defence: has("--air-defence"),
             head_tracking: has("--head-tracking"),
+            mouse_flight_mode: default(),
             tracking_mouse_look: true,
             tracking_level_view: !has("--tracking-tilt"),
             tracking_zoom: has("--tracking-zoom"),

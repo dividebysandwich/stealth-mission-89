@@ -122,6 +122,7 @@ kg-zoom = Súmáil isteach / amach
 kg-wide-angle = Uillinn leathan
 kg-hide-controls = Folaigh / taispeáin an maide agus an scóig
 kg-controls-indicator = Taispeáin / folaigh táscaire na rialtán
+kg-mouse-flight = Eitilt leis an luch ann / as
 kg-menu = Roghchlár socruithe, sos
 kg-kneeboard = Kneeboard
 kg-chat = Comhrá (illúinteoir)

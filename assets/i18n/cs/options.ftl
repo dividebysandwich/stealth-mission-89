@@ -200,6 +200,11 @@ options-keys-joystick = KLÁVESY A JOYSTICK
 options-mfd-panels = PANELY MFD
     .facts =
         Vaše vlastní MFD: monitory zobrazující displeje kokpitu a jejich tlačítka
+options-section-mouse-flight = Let myší
+mouse-flight-relative = Relativní
+    .facts = Myš posouvá řídicí bod na obrazovce: uprostřed letíte rovně, dál od středu zatáčíte rychleji
+mouse-flight-absolute = Absolutní
+    .facts = Letoun klopí a klání, dokud se myš pohybuje, a zastaví se s ní
 options-section-head-tracking = Sledování hlavy / očí
 options-head-tracking = Sledování hlavy / očí
     .facts =

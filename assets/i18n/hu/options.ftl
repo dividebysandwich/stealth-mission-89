@@ -200,6 +200,11 @@ options-keys-joystick = BILLENTYŰK ÉS JOYSTICK
 options-mfd-panels = MFD PANELEK
     .facts =
         Saját MFD-k: a pilótafülke kijelzőit mutató monitorok és a gombjaik
+options-section-mouse-flight = Repülés egérrel
+mouse-flight-relative = Relatív
+    .facts = Az egér egy kormánypontot mozgat a képernyőn: középen egyenesen repül, kijjebb gyorsabban fordul
+mouse-flight-absolute = Abszolút
+    .facts = A gép addig dől és bólint, amíg az egér mozog, és vele együtt megáll
 options-section-head-tracking = Fej- és szemkövetés
 options-head-tracking = Fej-/szemkövetés
     .facts =

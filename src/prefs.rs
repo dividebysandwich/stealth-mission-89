@@ -85,6 +85,7 @@ pub struct Prefs {
     pub tacview_real_time: bool,
     pub air_defence: bool,
     pub head_tracking: bool,
+    pub mouse_flight_mode: crate::mouse_flight::MouseFlightMode,
     pub tracking_mouse_look: bool,
     pub tracking_level_view: bool,
     pub tracking_zoom: bool,
@@ -217,6 +218,7 @@ impl Default for Prefs {
             tacview_real_time: false,
             air_defence: true,
             head_tracking: false,
+            mouse_flight_mode: Default::default(),
             tracking_mouse_look: true,
             tracking_level_view: true,
             tracking_zoom: false,
@@ -383,6 +385,7 @@ impl Prefs {
             tacview_real_time: s.tacview_real_time,
             air_defence: s.air_defence,
             head_tracking: s.head_tracking,
+            mouse_flight_mode: s.mouse_flight_mode,
             tracking_mouse_look: s.tracking_mouse_look,
             tracking_level_view: s.tracking_level_view,
             tracking_zoom: s.tracking_zoom,
@@ -503,6 +506,7 @@ impl Prefs {
         s.tacview_real_time |= self.tacview_real_time;
         s.air_defence |= self.air_defence;
         s.head_tracking |= self.head_tracking;
+        s.mouse_flight_mode = self.mouse_flight_mode;
         s.tracking_mouse_look = self.tracking_mouse_look;
         s.tracking_level_view &= self.tracking_level_view;
         s.tracking_zoom |= self.tracking_zoom;
@@ -647,6 +651,7 @@ impl Prefs {
         self.cold_start = s.cold_start;
         self.tacview_real_time = s.tacview_real_time;
         self.head_tracking = s.head_tracking;
+        self.mouse_flight_mode = s.mouse_flight_mode;
         self.tracking_mouse_look = s.tracking_mouse_look;
         self.tracking_level_view = s.tracking_level_view;
         self.tracking_zoom = s.tracking_zoom;

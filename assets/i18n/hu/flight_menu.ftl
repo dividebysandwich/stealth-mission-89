@@ -55,6 +55,7 @@ fm-volume-warnings = FIGYELMEZTETÉSEK
 fm-volume-rwr = RWR HANGERŐ
 fm-rwr-tones = RWR HANGOK
 fm-low-pass = HAJTÓMŰ ALULÁTERESZTŐ
+fm-mouse-flight = REPÜLÉS EGÉRREL
 fm-head-tracking = FEJKÖVETÉS
 fm-bindings = BILLENTYŰK ÉS JOYSTICK
 fm-game-note = REPÜLÉSI MODELL, TACVIEW: A FŐMENÜ BEÁLLÍTÁSAI

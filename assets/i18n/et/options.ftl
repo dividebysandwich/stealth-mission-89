@@ -200,6 +200,11 @@ options-keys-joystick = KLAHVID JA JOYSTICK
 options-mfd-panels = MFD PANEELID
     .facts =
         Sinu oma MFD-d: kokpiti ekraane näitavad monitorid ja nende nupud
+options-section-mouse-flight = Hiirega lendamine
+mouse-flight-relative = Suhteline
+    .facts = Hiir liigutab ekraanil juhtpunkti: keskel lendate otse, kaugemal pöörate kiiremini
+mouse-flight-absolute = Absoluutne
+    .facts = Lennuk kaldub ja muudab ninaasendit, kuni hiir liigub, ja peatub koos sellega
 options-section-head-tracking = Pea/silmade jälgimine
 options-head-tracking = Pea/silmade jälgimine
     .facts =

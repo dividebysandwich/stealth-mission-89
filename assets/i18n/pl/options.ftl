@@ -200,6 +200,11 @@ options-keys-joystick = KLAWISZE I JOYSTICK
 options-mfd-panels = PANELE MFD
     .facts =
         Twoje własne MFD: monitory pokazujące wyświetlacze kokpitu oraz ich przyciski
+options-section-mouse-flight = Lot myszą
+mouse-flight-relative = Względny
+    .facts = Mysz przesuwa punkt sterowania na ekranie: na środku lecisz prosto, dalej skręcasz szybciej
+mouse-flight-absolute = Bezwzględny
+    .facts = Samolot przechyla się i pochyla, dopóki mysz się porusza, i zatrzymuje się razem z nią
 options-section-head-tracking = Śledzenie głowy i oczu
 options-head-tracking = Śledzenie głowy i oczu
     .facts =

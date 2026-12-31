@@ -55,6 +55,7 @@ fm-volume-warnings = OSTRZEŻENIA
 fm-volume-rwr = GŁOŚNOŚĆ RWR
 fm-rwr-tones = TONY RWR
 fm-low-pass = FILTR DOLNOPRZEPUSTOWY SILNIKA
+fm-mouse-flight = LOT MYSZĄ
 fm-head-tracking = ŚLEDZENIE GŁOWY
 fm-bindings = KLAWISZE I JOYSTICK
 fm-game-note = MODEL LOTU, TACVIEW: OPCJE MENU GŁÓWNEGO

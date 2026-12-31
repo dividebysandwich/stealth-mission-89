@@ -91,6 +91,7 @@ action-pod-to-helmet = Pod a sisakhoz
 action-kneeboard = Kneeboard
 action-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
 action-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
+action-mouse-flight = Repülés egérrel be / ki
 action-chat = Csevegés
 action-voice-command = Hangparancs
 action-camera-zoom-in = Kamera nagyítása

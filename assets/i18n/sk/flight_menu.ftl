@@ -55,6 +55,7 @@ fm-volume-warnings = VÝSTRAHY
 fm-volume-rwr = HLASITOSŤ RWR
 fm-rwr-tones = TÓNY RWR
 fm-low-pass = DOLNÁ PROPUSŤ MOTORA
+fm-mouse-flight = LET MYŠOU
 fm-head-tracking = SLEDOVANIE HLAVY
 fm-bindings = KLÁVESY A JOYSTICK
 fm-game-note = MODEL LETU, TACVIEW: MOŽNOSTI V HLAVNEJ PONUKE

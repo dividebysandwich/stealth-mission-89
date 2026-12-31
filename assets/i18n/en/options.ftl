@@ -229,6 +229,11 @@ options-keys-joystick = KEYS AND JOYSTICK
 options-mfd-panels = MFD PANELS
     .facts =
         Your own MFDs: monitors that show the cockpit's displays, and their bezel buttons
+options-section-mouse-flight = Mouse flight
+mouse-flight-relative = Relative
+    .facts = The mouse moves a steering point on the screen: in the middle you fly straight, further out you turn faster
+mouse-flight-absolute = Absolute
+    .facts = The aircraft rolls and pitches while the mouse moves, and stops when it stops
 options-section-head-tracking = Head/eye tracking
 options-tracking-mouse = Mouse look while tracking
     .facts =

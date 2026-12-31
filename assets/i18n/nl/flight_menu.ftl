@@ -55,6 +55,7 @@ fm-volume-warnings = WAARSCHUWINGEN
 fm-volume-rwr = RWR-VOLUME
 fm-rwr-tones = RWR-TONEN
 fm-low-pass = LAAGDOORLAAT MOTOR
+fm-mouse-flight = MUISBESTURING
 fm-head-tracking = HOOFDTRACKING
 fm-bindings = TOETSEN EN JOYSTICK
 fm-game-note = VLIEGMODEL, TACVIEW: OPTIES IN HET HOOFDMENU

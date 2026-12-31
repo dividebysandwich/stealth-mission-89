@@ -55,6 +55,7 @@ fm-volume-warnings = ALARME
 fm-volume-rwr = VOLUM RWR
 fm-rwr-tones = TONURI RWR
 fm-low-pass = FILTRU TRECE-JOS MOTOR
+fm-mouse-flight = ZBOR CU MOUSE-UL
 fm-head-tracking = URMĂRIREA CAPULUI
 fm-bindings = TASTE ȘI JOYSTICK
 fm-game-note = MODEL DE ZBOR, TACVIEW: OPȚIUNILE MENIULUI PRINCIPAL

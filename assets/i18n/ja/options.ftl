@@ -200,6 +200,11 @@ options-keys-joystick = キーとジョイスティック
 options-mfd-panels = MFDパネル
     .facts =
         自分のMFD：コクピットの画面を表示するモニターとそのボタン
+options-section-mouse-flight = マウス操縦
+mouse-flight-relative = 相対
+    .facts = マウスで画面上の操縦点を動かす: 中央で直進、離れるほど速く旋回
+mouse-flight-absolute = 絶対
+    .facts = マウスが動く間だけ機体がロール・ピッチし、止めると止まる
 options-section-head-tracking = ヘッド/アイトラッキング
 options-head-tracking = ヘッド/アイトラッキング
     .facts =

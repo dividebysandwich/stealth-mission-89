@@ -1199,7 +1199,10 @@ pub(super) fn hover(
     let pressing = if settings.vr {
         hands.hands.iter().any(|h| h.trigger > 0.7)
     } else {
-        kneeboard.is_some_and(|k| k.overlay_shown()) || pointer.mouse_look || pointer.click
+        kneeboard.is_some_and(|k| k.overlay_shown())
+            || pointer.mouse_look
+            || pointer.click
+            || pointer.mouse_flies
     };
     let active =
         settings.tooltips && cockpit_view && !menu.open && !hide.is_some_and(|h| h.0) && !pressing;

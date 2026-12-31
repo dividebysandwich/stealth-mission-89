@@ -200,6 +200,11 @@ options-keys-joystick = TAUSTIŅI UN JOYSTICK
 options-mfd-panels = MFD PANEĻI
     .facts =
         Jūsu pašu MFD: monitori ar kabīnes displejiem un to pogas
+options-section-mouse-flight = Lidošana ar peli
+mouse-flight-relative = Relatīvi
+    .facts = Pele pārvieto vadības punktu ekrānā: vidū lidojat taisni, tālāk pagriežaties ātrāk
+mouse-flight-absolute = Absolūti
+    .facts = Lidmašīna sasveras un maina tangāžu, kamēr pele kustas, un apstājas līdz ar to
 options-section-head-tracking = Galvas un acu izsekošana
 options-head-tracking = Galvas un acu izsekošana
     .facts =

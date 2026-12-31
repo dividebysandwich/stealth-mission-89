@@ -122,6 +122,7 @@ kg-zoom = Zum više / manje
 kg-wide-angle = Široki kut
 kg-hide-controls = Sakrij / prikaži palicu i ručicu gasa
 kg-controls-indicator = Prikaži / sakrij pokazivač komandi
+kg-mouse-flight = Let mišem uklj. / isklj.
 kg-menu = Izbornik postavki, pauza
 kg-kneeboard = Kneeboard
 kg-chat = Chat (više igrača)

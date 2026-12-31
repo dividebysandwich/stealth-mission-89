@@ -55,6 +55,7 @@ fm-volume-warnings = BRĪDINĀJUMI
 fm-volume-rwr = RWR SKAĻUMS
 fm-rwr-tones = RWR TOŅI
 fm-low-pass = DZINĒJA ZEMFREKVENČU FILTRS
+fm-mouse-flight = LIDOŠANA AR PELI
 fm-head-tracking = GALVAS IZSEKOŠANA
 fm-bindings = TAUSTIŅI UN JOYSTICK
 fm-game-note = LIDOJUMA MODELIS, TACVIEW: GALVENĀS IZVĒLNES OPCIJAS

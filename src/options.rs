@@ -256,6 +256,7 @@ fn reset_tab(tab: Tab, s: &mut Settings, d: &Settings) {
         }
         Tab::Controls => {
             s.head_tracking = d.head_tracking;
+            s.mouse_flight_mode = d.mouse_flight_mode;
             s.tracking_mouse_look = d.tracking_mouse_look;
             s.tracking_level_view = d.tracking_level_view;
             s.tracking_zoom = d.tracking_zoom;
@@ -1148,6 +1149,18 @@ fn control_options(
     {
         dialog.open = true;
         dialog.panels = true;
+    }
+    if !settings.vr {
+        section(ui, t!("options-section-mouse-flight"));
+        let s = settings.bypass_change_detection();
+        ui.horizontal(|ui| {
+            for mode in crate::mouse_flight::MouseFlightMode::ALL {
+                facts(
+                    ui.selectable_value(&mut s.mouse_flight_mode, mode, mode.name()),
+                    mode.facts(),
+                );
+            }
+        });
     }
     // The browser build hears no tracking program.
     if cfg!(target_arch = "wasm32") {
