@@ -5,9 +5,9 @@
 //! scene's that read shader globals of their own (the theater's day palette, a high sun).
 
 use bevy::camera::RenderTarget;
-use bevy::camera::primitives::Aabb;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
 use bevy::render::storage::ShaderBuffer;
 use bevy_egui::egui;
@@ -22,8 +22,9 @@ use crate::rotor_blur::RotorMaterial;
 pub(crate) type Twins<M> = std::collections::HashMap<AssetId<M>, Handle<M>>;
 use crate::settings::{AppState, Settings};
 
-/// Picture size (pixels).
-const W: u32 = 520;
+/// Picture size (pixels): the shape of its box in the full VEHICLE column (`menu::VEHICLE_SPAN`),
+/// 322 x 121 points.
+const W: u32 = 692;
 const H: u32 = 260;
 /// Where the model turns: far below the menu's scene, out of its camera's sight.
 const AT: Vec3 = Vec3::new(0.0, -30_000.0, 0.0);
@@ -33,7 +34,7 @@ const FOV: f32 = 30.0;
 const TURN: f32 = 0.5;
 const PITCH: f32 = 0.3;
 /// The share of the picture the turning model fills at most (in width or height).
-const FILL: f32 = 1.0;
+const FILL: f32 = 0.95;
 /// Turns sampled for the framing, and the height of its slices (metres).
 const SAMPLES: usize = 24;
 const SLICE: f32 = 0.25;
@@ -62,6 +63,9 @@ pub struct AircraftPreview {
     /// slices, in its own frame): turning rotors sweep their discs into it, so the framing
     /// settles instead of breathing with the blades.
     profile: std::collections::BTreeMap<i32, f32>,
+    /// Where each mesh stood on the model when its vertices were last measured into `profile`:
+    /// only those that moved since (turning blades) are measured again.
+    measured: std::collections::HashMap<Entity, (AssetId<Mesh>, bevy::math::Affine3A)>,
     /// The daylight shader globals, and the scene's materials' twins reading them.
     globals: Option<Handle<ShaderBuffer>>,
     day: Twins<PaletteMaterial>,
@@ -165,7 +169,7 @@ fn update(
     time: Res<Time<Real>>,
     children: Query<&Children>,
     meshes: Query<Option<&RenderLayers>, With<Mesh3d>>,
-    bounds: Query<(&Aabb, &GlobalTransform, &InheritedVisibility)>,
+    shown: Query<(&Mesh3d, &GlobalTransform, &InheritedVisibility)>,
     mut roots: Query<(&mut Transform, &GlobalTransform), With<PreviewModel>>,
     mut cams: Query<&mut Transform, (With<Camera>, Without<PreviewModel>)>,
     (mut buffers, mut materials, mut rotor_materials, lit, rotors): (
@@ -251,6 +255,7 @@ fn update(
             .id();
         preview.model = Some((kind, root));
         preview.profile.clear();
+        preview.measured.clear();
         return;
     }
     let Some((_, root)) = preview.model else { return };
@@ -300,18 +305,31 @@ fn update(
     }
     preview.yaw = (preview.yaw + TURN * time.delta_secs()) % std::f32::consts::TAU;
     tf.rotation = Quat::from_rotation_y(preview.yaw);
-    // Framed by its shown meshes' boxes, in the root's own frame (the same however it turns).
+    // Framed by its shown meshes' vertices (their boxes' corners would reach well past them,
+    // and off centre), in the root's own frame (the same however it turns).
     let to_root = global.affine().inverse();
     for e in children.iter_descendants(root) {
-        let Ok((aabb, mesh, vis)) = bounds.get(e) else { continue };
+        let Ok((mesh, transform, vis)) = shown.get(e) else { continue };
         if !vis.get() {
             continue;
         }
-        let (c, h) = (Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
-        for i in 0..8 {
-            let corner =
-                Vec3::new([-1.0, 1.0][i & 1], [-1.0, 1.0][i >> 1 & 1], [-1.0, 1.0][i >> 2]);
-            let p = to_root.transform_point3(mesh.transform_point(c + h * corner));
+        // (To a centimetre: so far from the origin the transforms are only good to millimetres.)
+        let to_root = to_root * transform.affine();
+        if preview
+            .measured
+            .get(&e)
+            .is_some_and(|(id, at)| *id == mesh.0.id() && at.abs_diff_eq(to_root, 0.01))
+        {
+            continue;
+        }
+        let Some(Ok(VertexAttributeValues::Float32x3(points))) =
+            assets.mesh_data.get(&mesh.0).map(|m| m.try_attribute(Mesh::ATTRIBUTE_POSITION))
+        else {
+            continue;
+        };
+        preview.measured.insert(e, (mesh.0.id(), to_root));
+        for &p in points {
+            let p = to_root.transform_point3(p.into());
             let r = preview.profile.entry((p.y / SLICE).floor() as i32).or_default();
             *r = r.max(p.xz().length());
         }

@@ -264,6 +264,8 @@ pub(crate) fn fit_scroll(
 pub(crate) enum Span {
     /// This wide, or the whole row if the row is narrower.
     Fixed(f32),
+    /// The second width, down to the first where that keeps it on the row.
+    Shrink(f32, f32),
     /// What is left of the row, at least this much: else on a row of its own.
     Fill(f32),
 }
@@ -337,19 +339,17 @@ impl Flow {
 /// Where a card goes in a row of `width` that has `used` filled (0 for an empty one): whether in
 /// a new row, and how wide.
 fn place(width: f32, used: f32, span: Span) -> (bool, f32) {
-    let need = match span {
-        Span::Fixed(w) | Span::Fill(w) => w,
+    let (least, most) = match span {
+        Span::Fixed(w) => (w, w),
+        Span::Shrink(least, most) => (least, most),
+        Span::Fill(least) => (least, f32::INFINITY),
     };
     let mut left = if used > 0.0 { width - used - GAP } else { width };
-    let new_row = used > 0.0 && left < need;
+    let new_row = used > 0.0 && left < least;
     if new_row {
         left = width;
     }
-    let card = match span {
-        Span::Fixed(w) => w.min(left),
-        Span::Fill(_) => left,
-    };
-    (new_row, card.max(0.0))
+    (new_row, most.min(left).max(0.0))
 }
 
 #[cfg(test)]
@@ -371,7 +371,7 @@ mod tests {
     /// then at 1300 it joins them; at 400 each column is a row.
     #[test]
     fn cards_wrap_where_they_do_not_fit() {
-        let columns = [Span::Fixed(210.0), Span::Fixed(220.0), Span::Fixed(260.0)];
+        let columns = [Span::Fixed(210.0), Span::Fixed(220.0), crate::menu::VEHICLE_SPAN];
         let rows = |width: f32| {
             let (mut used, mut rows) = (0.0, 1);
             for span in columns.into_iter().chain([Span::Fill(300.0)]) {
@@ -395,6 +395,12 @@ mod tests {
         assert_eq!(place(180.0, 0.0, Span::Fixed(210.0)), (false, 180.0));
         assert_eq!(place(1000.0, 218.0, Span::Fill(300.0)), (false, 774.0));
         assert_eq!(place(500.0, 218.0, Span::Fill(300.0)), (true, 500.0));
+        // Narrower to stay on the row, down to its least width.
+        let shrink = Span::Shrink(260.0, 340.0);
+        assert_eq!(place(1000.0, 438.0, shrink), (false, 340.0));
+        assert_eq!(place(752.0, 438.0, shrink), (false, 306.0));
+        assert_eq!(place(700.0, 438.0, shrink), (true, 340.0));
+        assert_eq!(place(250.0, 0.0, shrink), (false, 250.0));
     }
 
     /// One frame of a window of height `screen` with a body holding a card: 100 high, plus a list

@@ -438,7 +438,7 @@ pub fn career_ui(
                 });
                 crate::menu::simulation_options(ui, settings, None, |_| {});
             });
-            let vehicle = flow.card(ui, Span::Fixed(crate::menu::VEHICLE_WIDTH), |ui| {
+            let vehicle = flow.card(ui, crate::menu::VEHICLE_SPAN, |ui| {
                 group(ui, t!("group-vehicle"), |ui| {
                     crate::aircraft_preview::show(ui, preview);
                     crate::menu::vehicle_options(

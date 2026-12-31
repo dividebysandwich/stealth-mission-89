@@ -501,8 +501,9 @@ pub(crate) const EDGE: egui::Color32 = egui::Color32::from_rgb(61, 231, 140);
 pub(crate) const LIT_TOP: egui::Color32 = egui::Color32::from_rgb(31, 156, 91);
 pub(crate) const LIT_BOTTOM: egui::Color32 = egui::Color32::from_rgb(23, 111, 70);
 
-/// Width of the VEHICLE column (the aircraft preview above the choices).
-pub(crate) const VEHICLE_WIDTH: f32 = 260.0;
+/// The VEHICLE column (the aircraft preview above the choices): narrower where that keeps it
+/// beside the other columns.
+pub(crate) const VEHICLE_SPAN: Span = Span::Shrink(260.0, 340.0);
 
 const KINDS: [MissionKind; 8] = [
     MissionKind::Strike,
@@ -2426,7 +2427,7 @@ pub(crate) fn menu_ui(
                         });
                         simulation_options(ui, &mut settings, None, |_| {});
                     });
-                    let vehicle = flow.card(ui, Span::Fixed(VEHICLE_WIDTH), |ui| {
+                    let vehicle = flow.card(ui, VEHICLE_SPAN, |ui| {
                         group(ui, t!("group-vehicle"), |ui| {
                             crate::aircraft_preview::show(ui, &mut preview);
                             let was = settings.aircraft;

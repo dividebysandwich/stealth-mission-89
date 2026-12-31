@@ -244,8 +244,9 @@ pub fn spawn_disc(
         let (j, k) = (2 * i as u32, 2 * ((i + 1) % SEGMENTS) as u32);
         idx.extend([j, j + 1, k + 1, j, k + 1, k]);
     }
+    // Its vertices stay readable: the menu's preview frames them (`aircraft_preview.rs`).
     let mut mesh =
-        Mesh::new(PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::RENDER_WORLD);
+        Mesh::new(PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::default());
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
     mesh.insert_indices(Indices::U32(idx));
