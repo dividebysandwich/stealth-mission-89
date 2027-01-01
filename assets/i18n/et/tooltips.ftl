@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Hädapiduri ja juhtimise käepide (pole simuleeritud)
 tip-f15wso-pedals = Pedaalide reguleerimine (pole simuleeritud)
 tip-f15wso-laser = Laseri valmislüliti (pole simuleeritud: konteineri laser on alati valmis)
 tip-f15wso-tews-fail = Taktikalise elektroonilise hoiatussüsteemi rike (pole simuleeritud)
+
+# HMMWV
+tip-vehicle-autopilot = Sõidab ise waypoint'ide juurde; uuesti juhtimiseks võta rool või pedaalid
+tip-vehicle-gunner = Üles laskuri kohale tornis
+tip-vehicle-driver = Alla juhi kohale
+tip-display-vehicle = Juhi ekraan
+tip-vehicle-dve = Juhi öövaatlusseade: laseb termoekraani teie ette alla või tõstab selle üles
+tip-vehicle-gps = GPS-vastuvõtja: teie asukoht, kurss ja kiirus

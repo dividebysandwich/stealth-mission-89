@@ -21,6 +21,7 @@ pub mod apu;
 pub mod arrest;
 pub mod catapult;
 pub mod checklist;
+pub mod ground;
 pub mod heli;
 pub mod jsb;
 pub mod modern;
@@ -162,6 +163,8 @@ pub struct FlightConstants {
     pub fdm: &'static str,
     /// Helicopters: the rotor, flown by the helicopter model (`heli`) instead.
     pub heli: Option<heli::Rotor>,
+    /// Ground vehicles: the wheels, driven by the ground model (`ground`) instead.
+    pub ground: Option<ground::Vehicle>,
     /// The autopilot follows the terrain (`terrain_follow`) instead of holding the altitude.
     pub terrain_following: bool,
     /// Always flies the modern model (the classic one's speed formula has no room for a heavy's
@@ -189,6 +192,7 @@ impl Default for FlightConstants {
             aero: modern::Aero::F117,
             fdm: "f117",
             heli: None,
+            ground: None,
             terrain_following: false,
             modern_only: false,
         }
@@ -198,7 +202,12 @@ impl Default for FlightConstants {
 impl FlightConstants {
     /// The engine has an afterburner.
     pub fn afterburner(&self) -> bool {
-        self.heli.is_none() && self.aero.ab_thrust_ratio > 0.0
+        self.heli.is_none() && self.ground.is_none() && self.aero.ab_thrust_ratio > 0.0
+    }
+
+    /// A ground vehicle (it drives, never flies).
+    pub fn vehicle(&self) -> bool {
+        self.ground.is_some()
     }
 
     /// F-117A: the classic game's figures.
@@ -573,6 +582,17 @@ impl FlightConstants {
         }
     }
 
+    /// HMMWV M1151: the ground model; 95 l of diesel (176 lb), bingo 30.
+    pub fn humvee() -> Self {
+        Self {
+            fuel: 176.0,
+            bingo: 30.0,
+            landing: 0,
+            ground: Some(ground::Vehicle::HUMVEE),
+            ..default()
+        }
+    }
+
     /// CH-47F: the helicopter model; 6800 lb of fuel, bingo 1200.
     pub fn ch47() -> Self {
         Self {
@@ -781,6 +801,9 @@ pub struct Aircraft {
     fdm: jsb::State,
     /// Helicopter model state.
     heli: heli::State,
+    /// The ground model's state (ground vehicles).
+    #[serde(default)]
+    ground: ground::State,
 }
 
 /// Fuel in a full external tank (lb; the classic game's transfer, 0x76C).
@@ -912,6 +935,7 @@ impl Aircraft {
             modern: modern::State::default(),
             fdm: jsb::State::default(),
             heli: heli::State::turning(),
+            ground: ground::State::default(),
         }
     }
 
@@ -928,6 +952,31 @@ impl Aircraft {
     /// Main rotor angle as drawn (rad; helicopters).
     pub fn rotor_angle(&self) -> f32 {
         self.heli.angle
+    }
+
+    /// The wheels' angle as they roll, as drawn (rad; ground vehicles).
+    pub fn wheel_angle(&self) -> f32 {
+        self.ground.wheel_angle
+    }
+
+    /// The front wheels' lock (rad, right positive; ground vehicles).
+    pub fn steer_angle(&self) -> f32 {
+        self.ground.steer
+    }
+
+    /// Speed along the heading (m/s; negative backing up; ground vehicles).
+    pub fn drive_speed(&self) -> f32 {
+        self.ground.speed
+    }
+
+    /// In reverse (ground vehicles).
+    pub fn in_reverse(&self) -> bool {
+        self.ground.reverse
+    }
+
+    /// The accelerator and the brake pedal as held (0..1; ground vehicles).
+    pub fn pedals(&self) -> (f32, f32) {
+        (self.ground.pedal, self.ground.brake)
     }
 
     /// Engine torque (1 = 100%; helicopters).
@@ -1165,11 +1214,23 @@ fn handle_actions(
     manning: Option<Res<crate::station::Manning>>,
     mut msg: ResMut<crate::hud::HudMessages>,
 ) {
-    // At a console the controls are the console's, not the parked aircraft's.
-    let (Ok(mut a), None) = (q.single_mut(), manning) else {
+    let Ok(mut a) = q.single_mut() else {
         actions.clear();
         return;
     };
+    // Only the local vehicle gunner can signal the driver to stop or resume.
+    if let Some(seat) = manning {
+        if k.vehicle() && seat.gunner() && !seat.remote_gunner() {
+            for ActionEvent(action) in actions.read() {
+                if *action == Action::Brakes {
+                    a.brakes = !a.brakes;
+                }
+            }
+        } else {
+            actions.clear();
+        }
+        return;
+    }
     let heli = k.heli.is_some();
     let ab = k.afterburner();
     for ActionEvent(action) in actions.read() {
@@ -1196,6 +1257,16 @@ fn handle_actions(
                     && let Some(r) = &k.heli =>
             {
                 heli::engage_autopilot(&mut a, r)
+            }
+            // A ground vehicle: the AI drives to the waypoint (`crew_takeoff`), the parking brake
+            // let off.
+            Action::Autopilot if k.vehicle() && !a.damage.autopilot_failed => {
+                if a.autopilot() {
+                    a.autopilot_alt = 0.0;
+                } else {
+                    a.autopilot_alt = 1.0;
+                    a.brakes = false;
+                }
             }
             Action::Gear if k.heli.is_some_and(|r| r.retract_gear.is_none()) => {}
             // The nozzle lever (V/STOL types only).
@@ -1290,6 +1361,7 @@ impl Aircraft {
         self.modern = modern::State::default();
         self.fdm = jsb::State::default();
         self.heli = self.heli.restarted();
+        self.ground = ground::State::default();
     }
 
     /// Flies on after the mission's end (carried on, rearmed): ended again by a new landing once
@@ -1352,6 +1424,8 @@ fn step_flight(
     manning: Option<Res<crate::station::Manning>>,
     gunner: Res<crate::gunner::GunnerState>,
     takeoff: Res<crate::crew_takeoff::CrewTakeoff>,
+    contact: ground::Contact,
+    mut suspension: ground::Suspension,
     mut q: Query<(&mut Aircraft, &mut WorldPos, &mut Transform), With<Player>>,
 ) {
     // At a console the parked aircraft gets no stick or throttle (they fly a drone or slew a gun);
@@ -1376,15 +1450,25 @@ fn step_flight(
     {
         parked = c.clone();
     }
-    let controls = if manning.is_some() { &parked } else { &*controls };
+    // A ground vehicle on its autopilot: the AI drives, the driver at the wheel.
+    let auto = manning.is_none() && k.vehicle();
+    let auto = takeoff.controls.as_ref().filter(|_| auto);
+    let controls = match auto {
+        Some(c) => c,
+        None if manning.is_some() => &parked,
+        None => &*controls,
+    };
     // Sub-steps (at most 1/60 s classic, 1/120 s modern) keep accelerated test runs accurate.
     let total = time.delta_secs().min(1.0);
     // A V/STOL type always flies the modern model (the classic one can't hover), and so does a
     // heavy.
-    let classic =
-        settings.classic_flight && k.heli.is_none() && k.aero.vtol.is_none() && !k.modern_only;
+    let classic = settings.classic_flight
+        && k.heli.is_none()
+        && !k.vehicle()
+        && k.aero.vtol.is_none()
+        && !k.modern_only;
     // (In the browser its file may still be on its way: the aircraft waits for it.)
-    let airframe = if classic { None } else { jsb::airframe(k.fdm) };
+    let airframe = if classic || k.vehicle() { None } else { jsb::airframe(k.fdm) };
     let max_dt = if classic { 1.0 / 60.0 } else { 1.0 / 120.0 };
     let pivot = settings.aircraft.spec().pivot_height();
     for (mut a, mut pos, mut tf) in &mut q {
@@ -1396,7 +1480,9 @@ fn step_flight(
             if a.ended.is_none() {
                 a.move_trim(controls.trim.clamp(Vec2::NEG_ONE, Vec2::ONE) * TRIM_RATE * dt);
             }
-            if classic {
+            if let Some(v) = &k.ground {
+                ground::step(&mut a, &mut pos, &mut tf, dt, controls, &k, v, theater.as_deref());
+            } else if classic {
                 let before = a.orientation;
                 step_one(&mut a, &mut pos, &mut tf, dt, controls, &k, &tables, theater.as_deref());
                 turn_about_pivot(&mut a, &mut pos, before, pivot);
@@ -1409,6 +1495,11 @@ fn step_flight(
                 }
             }
             a.sweep_wing(&k, dt);
+        }
+        if let Some(vehicle) = &k.ground {
+            let heights = contact.heights(&pos, &a, vehicle);
+            let surface = suspension.settle(heights, a.orientation);
+            pos.0.y = surface - settings.aircraft.spec().model_lift as f64;
         }
     }
 }

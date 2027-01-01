@@ -454,7 +454,10 @@ mod tests {
         for kind in AircraftKind::ALL {
             let spec = kind.spec();
             let Some(s) = Shape::of(kind, 1.0) else {
-                assert!(spec.helicopter || kind.spectre() || kind == AircraftKind::C5, "{kind:?}");
+                assert!(
+                    spec.helicopter || spec.vehicle() || kind.spectre() || kind == AircraftKind::C5,
+                    "{kind:?}"
+                );
                 continue;
             };
             assert!(s.apex.z > spec.eye.z && s.length >= 2.5, "{kind:?} {s:?}");

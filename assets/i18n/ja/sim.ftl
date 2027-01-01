@@ -19,6 +19,7 @@ sim-defend-left = 防衛：残り{ $count }分
 sim-primary-failed = 主目標失敗
 sim-secondary-failed = 副目標失敗
 sim-troops-inserted = 部隊を降下させた
+sim-squad-aboard = 分隊が乗車した
 sim-time-expired = 時間切れ
 sim-cargo-delivered = 貨物を届けた
 sim-safe-landing = 無事着陸

@@ -23,6 +23,7 @@ sim-defend-left = Defend: { $count } min to go
 sim-primary-failed = Primary objective failed
 sim-secondary-failed = Secondary objective failed
 sim-troops-inserted = Troops inserted
+sim-squad-aboard = Squad aboard
 sim-time-expired = Time expired
 sim-cargo-delivered = Cargo delivered
 sim-safe-landing = Safe Landing

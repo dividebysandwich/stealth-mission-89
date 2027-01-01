@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = 비상 브레이크 및 조향 핸들 (구현되지 않
 tip-f15wso-pedals = 러더 페달 조정 (구현되지 않음)
 tip-f15wso-laser = 레이저 무장 스위치 (구현되지 않음: 포드의 레이저는 항상 무장됨)
 tip-f15wso-tews-fail = 전술 전자 경보 시스템 고장 (구현되지 않음)
+
+# HMMWV
+tip-vehicle-autopilot = 웨이포인트까지 자동으로 주행합니다. 핸들이나 페달을 조작하면 다시 직접 운전합니다
+tip-vehicle-gunner = 포탑의 사수석으로 올라가기
+tip-vehicle-driver = 운전석으로 내려가기
+tip-display-vehicle = 운전수 디스플레이
+tip-vehicle-dve = 조종수 야간 시야 장치: 열영상 화면을 앞으로 내리거나 위로 접습니다
+tip-vehicle-gps = GPS 수신기: 현재 위치, 방위, 속도

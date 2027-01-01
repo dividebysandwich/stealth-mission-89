@@ -20,6 +20,7 @@ sim-defend-left = Kaitse: jäänud { $count } min
 sim-primary-failed = Põhieesmärk ebaõnnestus
 sim-secondary-failed = Teisene eesmärk ebaõnnestus
 sim-troops-inserted = Väed maandatud
+sim-squad-aboard = Jagu on pardal
 sim-time-expired = Aeg sai läbi
 sim-cargo-delivered = Last kohale toimetatud
 sim-safe-landing = Ohutu maandumine

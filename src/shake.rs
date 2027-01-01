@@ -1,6 +1,7 @@
 //! Camera shake and airframe buffet (`Effects::shake`), all on the CPU: the gun firing, blasts
 //! near the aircraft (flak, bombs, kills, hits), the buffet approaching the stall, touchdowns and
-//! the rumble of the wheels on the ground, a missile's wake (`trails::WakeTurbulence`). Short
+//! the rumble of the wheels on the ground, a missile's wake (`trails::WakeTurbulence`), a ground
+//! vehicle's ride over rough ground (its rumble and the stones it drives over). Short
 //! events add "trauma" that dies away; the gun, the buffet, the wake and the ground roll hold a
 //! level while they last.
 //!
@@ -53,6 +54,15 @@ const WAKE: f32 = 0.6;
 const BUFFET_FROM: f32 = 1.08;
 /// Knots at which the ground roll's rumble is full.
 const GROUND_KNOTS: f32 = 150.0;
+/// A ground vehicle's ride (the HMMWV's): the rumble at `ROAD_MS` m/s and over (it grows as
+/// the speed's square root below), and the stones under its wheels: one about every
+/// `STONE_EVERY` metres (from half to one and a half times that apart), each a jolt of trauma
+/// from `STONE.0` at a walking pace to `STONE.1` at `ROAD_MS`.
+const ROAD: f32 = 0.12;
+const ROAD_MS: f32 = 20.0;
+const STONE_EVERY: f32 = 14.0;
+const STONE: (f32, f32) = (0.10, 0.32);
+
 /// A touchdown's trauma: at least, at most and per ft/s of sink.
 const TOUCH: (f32, f32, f32) = (0.15, 0.8, 1.0 / 15.0);
 
@@ -64,6 +74,9 @@ struct Shake {
     /// Last frame: on the ground, the climb rate (wu/s).
     on_ground: bool,
     climb: f32,
+    /// A ground vehicle: metres driven, and where the next stone is.
+    driven: f32,
+    next_stone: f32,
 }
 
 fn reset(mut shake: ResMut<Shake>) {
@@ -160,7 +173,22 @@ fn shake(
             held = held.max(GUN);
         }
     }
-    if a.on_ground {
+    if settings.aircraft.spec().vehicle() {
+        // Driving: the rumble of rough ground, the stones' jolts (none standing still).
+        let v = a.drive_speed().abs();
+        held = held.max(ROAD * (v / ROAD_MS).min(1.0).sqrt());
+        s.driven += v * dt;
+        if s.next_stone <= 0.0 {
+            s.next_stone = STONE_EVERY;
+        }
+        if s.driven >= s.next_stone {
+            let k = (v / ROAD_MS).min(1.0);
+            // How hard and how far the next one: a hash of the distance driven.
+            let h = ((s.driven * 12.9898).sin() * 43758.547).fract().abs();
+            s.trauma += STONE.0 + (STONE.1 - STONE.0) * k * (0.5 + h);
+            s.next_stone = s.driven + STONE_EVERY * (0.5 + h);
+        }
+    } else if a.on_ground {
         if !s.on_ground && a.has_flown {
             let sink = (-s.climb).max(0.0);
             s.trauma += (sink * TOUCH.2).clamp(TOUCH.0, TOUCH.1);
@@ -241,6 +269,13 @@ mod tests {
         assert!((0.3..0.7).contains(&stall_buffet(&a)), "{}", stall_buffet(&a));
         a.velocity = a.stall_speed;
         assert!((stall_buffet(&a) - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn stones_jolt_more_at_speed() {
+        let jolt = |k: f32| STONE.0 + (STONE.1 - STONE.0) * k * 0.5;
+        assert!(jolt(1.0) > jolt(0.1));
+        assert!(jolt(1.0) < 0.5, "a stone is a jolt, not a crash");
     }
 
     #[test]

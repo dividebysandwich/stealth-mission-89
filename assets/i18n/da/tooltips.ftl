@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Håndtag til nødbremse og næsehjulsstyring (simuleres
 tip-f15wso-pedals = Justering af sideror-pedalerne (simuleres ikke)
 tip-f15wso-laser = Laser-armeringskontakt (simuleres ikke: podens laser er altid armeret)
 tip-f15wso-tews-fail = Fejl i det taktiske elektroniske varslingssystem (simuleres ikke)
+
+# HMMWV
+tip-vehicle-autopilot = Kører selv til waypoints; tag rattet eller pedalerne for at køre igen
+tip-vehicle-gunner = Op på skyttens plads i tårnet
+tip-vehicle-driver = Ned på førerens plads
+tip-display-vehicle = Førerens skærm
+tip-vehicle-dve = Førerens nattesyn: sænker den termiske skærm foran dig eller folder den op
+tip-vehicle-gps = GPS-modtager: din position, kurs og fart

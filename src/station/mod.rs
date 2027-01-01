@@ -621,6 +621,8 @@ fn buttons(
             ConsoleKey::RangeIn => step_range(&mut ui, -1),
             ConsoleKey::RangeOut => step_range(&mut ui, 1),
             ConsoleKey::Leave => send(StationCmd::Leave),
+            // (A ground vehicle's: `gunner`.)
+            ConsoleKey::Seat | ConsoleKey::Dve => {}
             ConsoleKey::Radar => send(StationCmd::Radar(radar_off)),
             // The drone command center's (`drone`).
             ConsoleKey::Auto

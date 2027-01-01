@@ -20,6 +20,7 @@ sim-defend-left = Aizsargāt: vēl { $count } min
 sim-primary-failed = Galvenais uzdevums neizdevās
 sim-secondary-failed = Papilduzdevums neizdevās
 sim-troops-inserted = Karaspēks izsēdināts
+sim-squad-aboard = Nodaļa ir iekāpusi
 sim-time-expired = Laiks beidzies
 sim-cargo-delivered = Krava piegādāta
 sim-safe-landing = Droša nosēšanās

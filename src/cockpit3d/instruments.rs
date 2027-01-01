@@ -32,8 +32,9 @@ const TEXTURE_MIPS: usize = 6;
 pub fn model_for(style: PanelStyle, dial: Dial) -> Option<&'static str> {
     use PanelStyle as P;
     match (dial, style) {
-        // The classic panel is a picture.
-        (_, P::Classic) => None,
+        // The classic panel is a picture; the HMMWV has its own gauges (`vehicle`), no flight
+        // instrument.
+        (_, P::Classic | P::Humvee) => None,
         // The Tornado's altimeter set in millibars.
         (Dial::Altimeter, P::Tornado | P::TornadoWso) => Some("alt_mb"),
         // The AAU-34/A counter-drum-pointer altimeter and its kin (the same face and drums).

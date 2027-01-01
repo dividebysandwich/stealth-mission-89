@@ -543,6 +543,7 @@ impl Sim {
         let external_stores = opts.external_stores;
         let helicopter = opts.helicopter;
         let gunship = opts.gunship;
+        let humvee = opts.humvee;
         let tornado = opts.tornado;
         let a10 = opts.a10;
         let comanche = opts.comanche;
@@ -607,6 +608,7 @@ impl Sim {
                 external_stores,
                 helicopter,
                 gunship,
+                humvee,
                 tornado,
                 a10,
                 comanche,

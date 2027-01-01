@@ -217,6 +217,9 @@ impl MissionColumn {
             .map(|&k| match k {
                 stealth_mission::gunship::T90 => GroundKind::T90,
                 stealth_mission::gunship::ZSU => GroundKind::Zsu,
+                stealth_mission::gunship::TECHNICAL => GroundKind::Technical,
+                stealth_mission::gunship::BTR60 => GroundKind::Btr60,
+                stealth_mission::gunship::ARMY_TRUCK => GroundKind::ArmyTruck,
                 _ => GroundKind::Bmp2,
             })
             .collect();

@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Ročica zavore v sili in krmiljenja (ni simulirano)
 tip-f15wso-pedals = Nastavitev pedalov smernega krmila (ni simulirano)
 tip-f15wso-laser = Stikalo za aktiviranje laserja (ni simulirano: laser zabojnika je vedno aktiviran)
 tip-f15wso-tews-fail = Okvara taktičnega sistema elektronskega opozarjanja (ni simulirano)
+
+# HMMWV
+tip-vehicle-autopilot = Sam vozi do waypointov; primite volan ali stopalke, da spet vozite sami
+tip-vehicle-gunner = Gor na strelčevo mesto v kupoli
+tip-vehicle-driver = Dol na voznikovo mesto
+tip-display-vehicle = Voznikov zaslon
+tip-vehicle-dve = Voznikova naprava za nočni vid: spusti termični zaslon pred vas ali ga dvigne
+tip-vehicle-gps = Sprejemnik GPS: vaš položaj, smer in hitrost

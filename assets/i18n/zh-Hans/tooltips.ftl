@@ -703,3 +703,11 @@ tip-f15wso-emerg-brake = 应急刹车和转向手柄（未模拟）
 tip-f15wso-pedals = 脚舵调节（未模拟）
 tip-f15wso-laser = 激光待发开关（未模拟：吊舱激光器始终待发）
 tip-f15wso-tews-fail = 战术电子告警系统失效（未模拟）
+
+# HMMWV
+tip-vehicle-autopilot = 自动驶向航路点；操作方向盘或踏板即可恢复手动驾驶
+tip-vehicle-gunner = 上到炮塔的射手位
+tip-vehicle-driver = 下到驾驶位
+tip-display-vehicle = 驾驶员显示屏
+tip-vehicle-dve = 驾驶员视觉增强器：将热成像屏幕放下到您面前，或向上收起
+tip-vehicle-gps = GPS 接收机：您的位置、航向和速度

@@ -21,6 +21,11 @@ pub const COLUMN: i16 = 11;
 pub const T90: u8 = 0;
 pub const BMP2: u8 = 1;
 pub const ZSU: u8 = 2;
+/// A ground vehicle mission's enemy patrols and raiders (`humvee`): a pickup with a heavy
+/// machine gun, a BTR-60, an army truck.
+pub const TECHNICAL: u8 = 3;
+pub const BTR60: u8 = 4;
+pub const ARMY_TRUCK: u8 = 5;
 /// Map units a kilometre.
 const KM: f64 = 64.0;
 /// A quiet mission's column is caught this far from every SAM site (map units), the enemy's

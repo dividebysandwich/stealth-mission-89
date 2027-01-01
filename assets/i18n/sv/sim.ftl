@@ -19,6 +19,7 @@ sim-defend-left = Försvara: { $count } min kvar
 sim-primary-failed = Primärt mål misslyckat
 sim-secondary-failed = Sekundärt mål misslyckat
 sim-troops-inserted = Trupp landsatt
+sim-squad-aboard = Gruppen ombord
 sim-time-expired = Tiden är slut
 sim-cargo-delivered = Last levererad
 sim-safe-landing = Säker landning

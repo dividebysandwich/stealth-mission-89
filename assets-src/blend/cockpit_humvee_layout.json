@@ -1,0 +1,307 @@
+{
+  "faces": [
+    {
+      "control": "Action(Autopilot)",
+      "key": "Button(Auto, Some(\"AUTO\"))",
+      "kind": "cap",
+      "rect": [
+        -400.0,
+        0.0,
+        60.0,
+        24.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Console(Seat)",
+      "key": "Item(Label(\"GUNNER\", 47, 33))",
+      "kind": "cap",
+      "rect": [
+        -330.0,
+        0.0,
+        60.0,
+        24.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Console(Dve)",
+      "key": "Item(Label(\"DVE\", 47, 33))",
+      "kind": "cap",
+      "rect": [
+        -260.0,
+        0.0,
+        60.0,
+        24.0
+      ],
+      "round": false
+    },
+    {
+      "control": null,
+      "key": "Item(Dagr)",
+      "kind": null,
+      "rect": [
+        -400.0,
+        40.0,
+        60.0,
+        46.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 0)",
+      "key": "Osb(Left, 0)",
+      "kind": "osb",
+      "rect": [
+        -120.0,
+        -115.0,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 1)",
+      "key": "Osb(Left, 1)",
+      "kind": "osb",
+      "rect": [
+        -70.0,
+        -115.0,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 2)",
+      "key": "Osb(Left, 2)",
+      "kind": "osb",
+      "rect": [
+        -20.0,
+        -115.0,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 3)",
+      "key": "Osb(Left, 3)",
+      "kind": "osb",
+      "rect": [
+        30.0,
+        -115.0,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 4)",
+      "key": "Osb(Left, 4)",
+      "kind": "osb",
+      "rect": [
+        80.0,
+        -115.0,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 5)",
+      "key": "Osb(Left, 5)",
+      "kind": "osb",
+      "rect": [
+        -120.0,
+        100.5,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 6)",
+      "key": "Osb(Left, 6)",
+      "kind": "osb",
+      "rect": [
+        -70.0,
+        100.5,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 7)",
+      "key": "Osb(Left, 7)",
+      "kind": "osb",
+      "rect": [
+        -20.0,
+        100.5,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 8)",
+      "key": "Osb(Left, 8)",
+      "kind": "osb",
+      "rect": [
+        30.0,
+        100.5,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 9)",
+      "key": "Osb(Left, 9)",
+      "kind": "osb",
+      "rect": [
+        80.0,
+        100.5,
+        40.0,
+        14.5
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 10)",
+      "key": "Osb(Left, 10)",
+      "kind": "osb",
+      "rect": [
+        -155.0,
+        -86.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 11)",
+      "key": "Osb(Left, 11)",
+      "kind": "osb",
+      "rect": [
+        -155.0,
+        -46.999996185302734,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 12)",
+      "key": "Osb(Left, 12)",
+      "kind": "osb",
+      "rect": [
+        -155.0,
+        -8.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 13)",
+      "key": "Osb(Left, 13)",
+      "kind": "osb",
+      "rect": [
+        -155.0,
+        31.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 14)",
+      "key": "Osb(Left, 14)",
+      "kind": "osb",
+      "rect": [
+        -155.0,
+        70.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 15)",
+      "key": "Osb(Left, 15)",
+      "kind": "osb",
+      "rect": [
+        128.0,
+        -86.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 16)",
+      "key": "Osb(Left, 16)",
+      "kind": "osb",
+      "rect": [
+        128.0,
+        -46.999996185302734,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 17)",
+      "key": "Osb(Left, 17)",
+      "kind": "osb",
+      "rect": [
+        128.0,
+        -8.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 18)",
+      "key": "Osb(Left, 18)",
+      "kind": "osb",
+      "rect": [
+        128.0,
+        31.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    },
+    {
+      "control": "Osb(Left, 19)",
+      "key": "Osb(Left, 19)",
+      "kind": "osb",
+      "rect": [
+        128.0,
+        70.0,
+        27.0,
+        16.0
+      ],
+      "round": false
+    }
+  ],
+  "screen_instruments": {},
+  "screens": {
+    "adi": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "left": [
+      -125.0,
+      -97.5,
+      250.0,
+      195.0
+    ]
+  }
+}

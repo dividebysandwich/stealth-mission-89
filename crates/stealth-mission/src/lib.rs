@@ -8,6 +8,7 @@ pub mod free_flight;
 mod generator;
 pub mod gunship;
 pub mod hills;
+pub mod humvee;
 pub mod insertion;
 pub mod rng;
 pub mod roads;

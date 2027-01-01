@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Poignée de frein de secours et d'orientation de la rou
 tip-f15wso-pedals = Réglage du palonnier (non simulé)
 tip-f15wso-laser = Interrupteur d'armement du laser (non simulé : le laser de la nacelle est toujours armé)
 tip-f15wso-tews-fail = Panne du système tactique d'alerte électronique (non simulé)
+
+# HMMWV
+tip-vehicle-autopilot = Conduit tout seul vers les waypoints ; reprenez le volant ou les pédales pour conduire
+tip-vehicle-gunner = Monter au poste de l'artilleur dans la tourelle
+tip-vehicle-driver = Redescendre à la place du conducteur
+tip-display-vehicle = Écran du conducteur
+tip-vehicle-dve = Aide à la vision du conducteur : abaisse l'écran thermique devant vous, ou le relève
+tip-vehicle-gps = Récepteur GPS : votre position, votre cap et votre vitesse

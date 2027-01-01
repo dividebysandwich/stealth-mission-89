@@ -151,14 +151,15 @@ pub fn generate(
     stealth_mission::generate(&data.0, settings, Seed::Srand(seed))
 }
 
-/// The generator's options for an aircraft: a helicopter's short missions, the cargo jet's and
-/// the gunship's land bases.
+/// The generator's options for an aircraft: a helicopter's short missions, the land bases of
+/// the cargo jet, the gunship and a ground vehicle.
 pub fn settings_for(s: &mut MissionSettings, aircraft: crate::aircraft::AircraftKind) {
     s.helicopter = aircraft.spec().helicopter;
-    s.land_bases = aircraft.airlifter() || aircraft.spectre();
+    s.land_bases = aircraft.airlifter() || aircraft.spectre() || aircraft.spec().vehicle();
 }
 
-/// A generated mission as an aircraft flies it: a troop helicopter's targets as insertions, the
+/// A generated mission as an aircraft flies it: a ground vehicle's as a short drive (a supply
+/// run, a pickup, raiders to stop), a troop helicopter's targets as insertions, the
 /// cargo jet's as an airdrop and a delivery, the gunship's as an enemy column to destroy, the
 /// Seahawk's as a submarine hunt from a carrier.
 pub fn for_aircraft(m: &mut Mission, data: &GameData, aircraft: crate::aircraft::AircraftKind) {
@@ -166,7 +167,14 @@ pub fn for_aircraft(m: &mut Mission, data: &GameData, aircraft: crate::aircraft:
     if m.settings.free_flight || m.custom.is_some() {
         return;
     }
-    if aircraft.spec().transport() {
+    if aircraft.spec().vehicle() {
+        // `--humvee-scenario supply|rescue|ambush` picks the mission (else the seed does).
+        let choice = std::env::args()
+            .skip_while(|a| a != "--humvee-scenario")
+            .nth(1)
+            .and_then(|s| stealth_mission::humvee::Scenario::parse(&s));
+        stealth_mission::humvee::for_vehicle(m, data, choice);
+    } else if aircraft.spec().transport() {
         stealth_mission::insertion::for_helicopter(m);
     } else if aircraft.airlifter() {
         stealth_mission::airlift::for_transport(m, data);

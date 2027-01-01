@@ -239,7 +239,7 @@ fn vr_available() -> bool {
 }
 
 /// Flyable aircraft.
-pub(crate) const AIRCRAFT: [AircraftKind; 26] = [
+pub(crate) const AIRCRAFT: [AircraftKind; 27] = [
     AircraftKind::F117,
     AircraftKind::F117Retro,
     AircraftKind::F16,
@@ -266,6 +266,8 @@ pub(crate) const AIRCRAFT: [AircraftKind; 26] = [
     AircraftKind::RAH66,
     AircraftKind::OH58,
     AircraftKind::CH47,
+    // The ground vehicles.
+    AircraftKind::Humvee,
 ];
 
 /// The flag a relaunch into VR takes: the headset drawn as this game draws it (`--gl-vr`, glvr's

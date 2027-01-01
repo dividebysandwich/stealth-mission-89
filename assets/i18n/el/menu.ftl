@@ -385,6 +385,11 @@ aircraft-ah1z =
         Ελικόπτερο επίθεσης
         Πυροβόλο σε πυργίσκο, Hellfire, AIM-9
         Το πυροβόλο και τα Hellfire ακολουθούν το pod
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Ελικόπτερο επίθεσης, διθέσιο

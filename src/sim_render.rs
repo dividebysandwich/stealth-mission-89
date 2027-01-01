@@ -2144,6 +2144,11 @@ fn world_model_state(
         let tads = cues.as_ref().and_then(|c| c.tads_azimuth).unwrap_or(0.0);
         (stores, gun, crate::aircraft::apache_gun_values(tads, 0.0).0)
     });
+    // The HMMWV's turret and M2 where the gunner points them, its wheels rolling.
+    let humvee = settings.aircraft.humvee().then(|| {
+        let (az, el) = cues.as_ref().and_then(|c| c.chin_gun).unwrap_or((0.0, 0.0));
+        crate::aircraft::humvee_turret_values(az, el)
+    });
     // The MH-60R's MAD body towed, its dipping sonar down (the crew's: his in another's).
     let seahawk_sensors = settings.aircraft.seahawk().then(|| {
         combat.as_ref().map_or((0, 0), |c| {
@@ -2238,6 +2243,11 @@ fn world_model_state(
             v.extend(crate::aircraft::APACHE_STORE_SLOTS.into_iter().zip(stores));
             let (az, el) = crate::aircraft::APACHE_GUN_SLOTS;
             v.extend([(az, gun_az), (el, gun_el), (crate::aircraft::APACHE_TADS_SLOT, tads)]);
+        }
+        if let Some((turret, gun)) = humvee {
+            let wheels = (a.wheel_angle() / std::f32::consts::TAU * 65536.0) as i32 as u16 as i16;
+            let (az, el) = crate::aircraft::HUMVEE_TURRET_SLOTS;
+            v.extend([(az, turret), (el, gun), (crate::aircraft::HUMVEE_WHEEL_SLOT, wheels)]);
         }
         if let Some(stores) = seahawk {
             v.retain(|&(k, _)| !crate::aircraft::SEAHAWK_STORE_SLOTS.contains(&k));
@@ -2404,6 +2414,7 @@ fn own_muzzle_flash(
     let spec = settings.aircraft.spec();
     let nose = match cues.chin_gun {
         Some((az, el)) if settings.aircraft.apache() => crate::aircraft::apache_muzzle(az, el),
+        Some((az, el)) if settings.aircraft.humvee() => crate::aircraft::humvee_muzzle(az, el),
         _ => spec.muzzle.unwrap_or(Vec3::new(0.0, spec.model_lift, -MUZZLE_AHEAD)),
     };
     let muzzle = pos.0 + (a.orientation * nose).as_dvec3();

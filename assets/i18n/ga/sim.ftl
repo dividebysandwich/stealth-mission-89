@@ -20,6 +20,7 @@ sim-defend-left = Cosain: { $count } nóim fágtha
 sim-primary-failed = Theip ar an bpríomhchuspóir
 sim-secondary-failed = Theip ar an gcuspóir tánaisteach
 sim-troops-inserted = Trúpaí curtha i dtír
+sim-squad-aboard = Scuad ar bord
 sim-time-expired = Am caite
 sim-cargo-delivered = Lasta seachadta
 sim-safe-landing = Tuirlingt shábháilte

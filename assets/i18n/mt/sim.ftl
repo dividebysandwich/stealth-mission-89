@@ -20,6 +20,7 @@ sim-defend-left = Iddefendi: fadal { $count } min
 sim-primary-failed = L-għan primarju falla
 sim-secondary-failed = L-għan sekondarju falla
 sim-troops-inserted = Truppi mwaqqfa
+sim-squad-aboard = L-iskwadra abbord
 sim-time-expired = Ħin skadut
 sim-cargo-delivered = Merkanzija kkunsinnata
 sim-safe-landing = Inżul sikur

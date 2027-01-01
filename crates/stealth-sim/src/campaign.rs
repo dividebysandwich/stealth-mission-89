@@ -684,6 +684,7 @@ impl Sim {
             external_stores: self.pl.external_stores,
             helicopter: self.pl.helicopter,
             gunship: self.pl.gunship,
+            humvee: self.pl.humvee,
             tornado: self.pl.tornado,
             a10: self.pl.a10,
             comanche: self.pl.comanche,
@@ -723,6 +724,7 @@ impl Sim {
             external_stores,
             helicopter,
             gunship,
+            humvee,
             tornado,
             a10,
             comanche,
@@ -760,6 +762,7 @@ impl Sim {
         self.pl.external_stores = external_stores;
         self.pl.helicopter = helicopter;
         self.pl.gunship = gunship;
+        self.pl.humvee = humvee;
         self.pl.tornado = tornado;
         self.pl.a10 = a10;
         self.pl.comanche = comanche;

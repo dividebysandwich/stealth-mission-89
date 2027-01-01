@@ -351,7 +351,20 @@ fn console(
     }
     state.stick = None;
     let Some(remote) = now else {
-        keys.clear();
+        for k in keys.read() {
+            match (k.0, campaign.as_deref_mut()) {
+                // The dashboard's buttons: up to the gunner's seat; the driver's vision
+                // enhancer let down or folded up.
+                (ConsoleKey::Seat, c) if menu.seat == SeatChoice::ToGunner => match c {
+                    Some(c) => {
+                        c.actions.push(crate::campaign::Action::Crew(CrewCmd::Seat(Seat::Gunner)))
+                    }
+                    None => menu.seat_request = true,
+                },
+                (ConsoleKey::Dve, _) if mfd.car => mfd.dve = !mfd.dve,
+                _ => {}
+            }
+        }
         return;
     };
     // The MH-60R's sensor operator: his console is `asw`'s; the AI flies (`orbit`), LEAVE
@@ -419,6 +432,10 @@ fn console(
     // A gunner's cockpit: the weapons fire as from the pilot's seat (the chin gun along the
     // TADS); another's trigger and release go to the server (`send_aim`).
     if cockpit {
+        // The lever in the turret: down to the driver's seat.
+        if keys.read().any(|k| k.0 == ConsoleKey::Seat) {
+            leave(remote, campaign.as_deref_mut(), &mut menu);
+        }
         keys.clear();
         if remote {
             state.trigger = controls.gun || (state.station.is_none() && controls.fire);

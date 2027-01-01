@@ -19,6 +19,7 @@ sim-defend-left = 방어: { $count }분 남음
 sim-primary-failed = 주 목표 실패
 sim-secondary-failed = 부 목표 실패
 sim-troops-inserted = 병력 투입 완료
+sim-squad-aboard = 분대 탑승 완료
 sim-time-expired = 시간 초과
 sim-cargo-delivered = 화물 인도 완료
 sim-safe-landing = 안전 착륙

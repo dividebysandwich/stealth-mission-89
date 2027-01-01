@@ -95,6 +95,8 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
         P::F14Rio => [None, Some(Screen::Ecmd), Some(Screen::Tid), Some(Screen::Ddd), None],
         // The panoramic display on MFD5, the large display's panel.
         P::F35c => [None, None, None, None, Some(Screen::Pcd)],
+        // The HMMWV: its one display on the middle panel.
+        P::Humvee => [None, None, m(Left), None, None],
         P::Classic
         | P::F16
         | P::Ah1z
@@ -292,7 +294,7 @@ mod tests {
         [
             Classic, Modern, F16, Ah1z, Tornado, A10, Rah66, Av8b, Oh58, Ch47, F22, C5, C130, Ah64,
             Ah64Cpg, Oh58Cpg, Rah66Cpg, Mh60r, Fa18e, Ea18gEwo, A6, A6Bn, F14, F14Rio, TornadoWso,
-            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c, Rafale, Typhoon,
+            F111, F111Wso, F4e, F4eWso, F15e, F15eWso, F35c, Rafale, Typhoon, Humvee,
         ]
     };
 

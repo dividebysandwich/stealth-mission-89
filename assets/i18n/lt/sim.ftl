@@ -20,6 +20,7 @@ sim-defend-left = Ginti: liko { $count } min
 sim-primary-failed = Pagrindinė užduotis neįvykdyta
 sim-secondary-failed = Antrinė užduotis neįvykdyta
 sim-troops-inserted = Kariai išlaipinti
+sim-squad-aboard = Skyrius įlipo
 sim-time-expired = Laikas baigėsi
 sim-cargo-delivered = Krovinys pristatytas
 sim-safe-landing = Saugus tūpimas

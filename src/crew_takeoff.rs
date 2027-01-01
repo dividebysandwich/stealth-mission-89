@@ -52,6 +52,9 @@ pub struct CrewTakeoff {
     /// The stick, pedals and throttle the AI holds: `flight::step_flight` flies with them in
     /// place of the gunner seat's parked controls.
     pub controls: Option<FlightControls>,
+    /// A ground vehicle's autopilot: the driver has let go of the controls since he engaged it
+    /// (taking them again ends it).
+    hands_off: bool,
     logged: f32,
 }
 
@@ -74,7 +77,15 @@ enum Phase {
     Lift,
     /// In the hover, climbing.
     Hover,
+    /// A ground vehicle's driver: on to the waypoint (`flight::ground::Autodrive`).
+    Drive,
 }
+
+/// The AI driver drives this fast (m/s, ~45 km/h) and stops this short of the waypoint (m).
+const DRIVE_SPEED: f32 = 12.5;
+const DRIVE_STOP: f32 = 25.0;
+/// The wheel or a pedal moved this far takes the driving back from the autopilot.
+const HANDS_ON: f32 = 0.25;
 
 /// The nose comes up at this much over the stall speed, to this pitch (rad), by the stick at
 /// this gain (per rad).
@@ -143,9 +154,26 @@ pub(crate) fn take_off(
     mut takeoff: ResMut<CrewTakeoff>,
     mut chatter: ResMut<crate::crew_chatter::Chatter>,
     scenery: Option<Res<crate::scenery::Scenery>>,
+    input: Res<FlightControls>,
     mut player: Query<(&mut Aircraft, &WorldPos), With<Player>>,
 ) {
     let Ok((mut a, pos)) = player.single_mut() else { return };
+    // The driver's own autopilot (a ground vehicle's): until he takes the wheel or the pedals
+    // again, or there is no waypoint to drive to.
+    if let Some(v) = k.ground.filter(|_| manning.is_none() && a.autopilot()) {
+        let held = hands_on(&input);
+        takeoff.hands_off |= !held;
+        if a.ended.is_none()
+            && !a.damage.autopilot_failed
+            && !(held && takeoff.hands_off)
+            && waypoints.target().is_some()
+        {
+            takeoff.phase = Some(Phase::Drive);
+            drive(&mut a, pos, &waypoints, &v, &mut takeoff);
+            return;
+        }
+        a.autopilot_alt = 0.0;
+    }
     let own = manning.as_deref().is_some_and(|m| m.gunner() && !m.remote_gunner());
     let able = own
         && settings.aircraft.crew_seat()
@@ -161,6 +189,15 @@ pub(crate) fn take_off(
                 a.autopilot_alt = 0.0;
             }
         }
+        return;
+    }
+    // A ground vehicle: the AI drives to the waypoint and stops there, wherever it is.
+    if let Some(v) = k.ground {
+        if !takeoff.active() {
+            info!("crew takeoff: driving");
+            *takeoff = CrewTakeoff { phase: Some(Phase::Drive), ..default() };
+        }
+        drive(&mut a, pos, &waypoints, &v, &mut takeoff);
         return;
     }
     if !takeoff.active() {
@@ -231,6 +268,41 @@ pub(crate) fn take_off(
             a.autopilot_alt,
             a.on_ground
         );
+    }
+}
+
+/// The driver steers or works the pedals himself.
+fn hands_on(c: &FlightControls) -> bool {
+    let [left, right] = c.toe_brakes;
+    c.throttle_rate != 0.0
+        || [c.roll, c.pitch, c.yaw, left, right].iter().any(|v| v.abs() > HANDS_ON)
+}
+
+/// A ground vehicle's AI driver, one frame: to the current waypoint, stopping there (no
+/// waypoint: it stays where it is).
+fn drive(
+    a: &mut Aircraft,
+    pos: &WorldPos,
+    waypoints: &crate::hud::Waypoints,
+    v: &crate::flight::ground::Vehicle,
+    takeoff: &mut CrewTakeoff,
+) {
+    // Keep the player's parking brake engaged when switching to the turret.
+    // With no waypoint park until released, never pull back into reverse.
+    let target = waypoints.target();
+    a.brakes |= target.is_none();
+    takeoff.controls = Some(match target {
+        Some(w) if !a.brakes => crate::flight::ground::Autodrive {
+            goal: crate::world::wu_to_bevy(w.east, w.north, 0.0),
+            speed: DRIVE_SPEED.min(v.top_speed() * 0.8),
+            stop: DRIVE_STOP,
+        }
+        .controls(a, pos),
+        _ => FlightControls::default(),
+    });
+    // The hand throttle in: the driver's was held down when he let go.
+    if let Some(c) = &mut takeoff.controls {
+        c.throttle = Some(0.0);
     }
 }
 
@@ -400,6 +472,36 @@ fn wrap(a: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn humvee_driver_waits_for_the_parking_brake() {
+        let mut a = Aircraft::new_on_runway(100.0);
+        let pos = WorldPos(crate::world::wu_to_bevy(0.0, 0.0, 0.0));
+        let mut driver = CrewTakeoff::default();
+        let route = crate::hud::Waypoints {
+            points: vec![crate::hud::Waypoint { east: 0.0, north: 500.0 }],
+            ..default()
+        };
+        let v = crate::flight::ground::Vehicle::HUMVEE;
+        a.brakes = true;
+        drive(&mut a, &pos, &route, &v, &mut driver);
+        assert!(a.brakes);
+        assert_eq!(driver.controls.as_ref().unwrap().pitch, 0.0);
+        a.brakes = false;
+        drive(&mut a, &pos, &route, &v, &mut driver);
+        assert!(driver.controls.as_ref().unwrap().pitch < 0.0);
+    }
+
+    /// The driver's autopilot lets go when he takes the wheel, a pedal or the hand throttle.
+    #[test]
+    fn the_driver_takes_the_wheel_back() {
+        assert!(!hands_on(&FlightControls::default()));
+        assert!(!hands_on(&FlightControls { roll: 0.1, ..default() }));
+        assert!(hands_on(&FlightControls { roll: -0.6, ..default() }));
+        assert!(hands_on(&FlightControls { pitch: 1.0, ..default() }));
+        assert!(hands_on(&FlightControls { toe_brakes: [0.0, 1.0], ..default() }));
+        assert!(hands_on(&FlightControls { throttle_rate: 1.0, ..default() }));
+    }
 
     #[test]
     fn it_climbs_steeply_until_clear_of_the_runway_end() {

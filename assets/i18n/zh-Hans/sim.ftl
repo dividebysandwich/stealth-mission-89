@@ -18,6 +18,7 @@ sim-defend-left = 防守：还剩 { $count } 分钟
 sim-primary-failed = 主要目标失败
 sim-secondary-failed = 次要目标失败
 sim-troops-inserted = 部队已投送
+sim-squad-aboard = 小队已登车
 sim-time-expired = 时间已到
 sim-cargo-delivered = 货物已送达
 sim-safe-landing = 安全着陆

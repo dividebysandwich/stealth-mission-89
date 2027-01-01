@@ -385,6 +385,11 @@ aircraft-ah1z =
         攻击直升机
         炮塔机炮、Hellfire、AIM-9
         机炮和 Hellfire 跟随吊舱的指向
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         双座攻击直升机

@@ -422,7 +422,19 @@ fn attach_own_model(
         0,
         true,
     ));
-    for (colour, from) in assets.node_parts(&file, &format!("{}_lod0", spec.model)) {
+    let lod = format!("{}_lod0", spec.model);
+    let mut hull = assets.node_parts(&file, &lod);
+    // The editable M1151 exports the fixed body in separate, model-space meshes.
+    // The moving turret and wheels have their own frames and must stay out.
+    if settings.aircraft.humvee()
+        && let Some(gltf) = assets.gltfs.get(&file)
+    {
+        let prefix = format!("{lod}_body_");
+        for name in gltf.named_nodes.keys().filter(|n| n.starts_with(&prefix)) {
+            hull.extend(assets.node_parts(&file, name));
+        }
+    }
+    for (colour, from) in hull {
         if view.canopy_colours.contains(&colour) {
             continue;
         }

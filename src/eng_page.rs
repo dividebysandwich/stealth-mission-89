@@ -274,6 +274,8 @@ pub fn draw(c: &mut Canvas, kind: AircraftKind, e: &Eng) {
         }
         AircraftKind::C5 => four_columns(c, w, top, bottom - 12.0, e, JET_LABELS),
         AircraftKind::AC130 => four_columns(c, w, top, bottom - 12.0, e, TURBOPROP_LABELS),
+        // (No MFD: its gauges are on the dashboard.)
+        AircraftKind::Humvee => horizontal_bars(c, w, top, e),
     }
     footer(c, e, 10.0, w - 10.0, bottom);
 }

@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Uchwyt hamulca awaryjnego i sterowania kołem przednim 
 tip-f15wso-pedals = Regulacja pedałów steru kierunku (niesymulowane)
 tip-f15wso-laser = Przełącznik uzbrojenia lasera (niesymulowane: laser zasobnika jest zawsze uzbrojony)
 tip-f15wso-tews-fail = Awaria taktycznego systemu ostrzegania elektronicznego (niesymulowane)
+
+# HMMWV
+tip-vehicle-autopilot = Sam jedzie do waypointów; chwyć kierownicę lub pedały, aby znów prowadzić
+tip-vehicle-gunner = W górę na miejsce strzelca w wieżyczce
+tip-vehicle-driver = W dół na miejsce kierowcy
+tip-display-vehicle = Wyświetlacz kierowcy
+tip-vehicle-dve = Noktowizor kierowcy: opuszcza ekran termowizyjny przed tobą lub go składa
+tip-vehicle-gps = Odbiornik GPS: twoja pozycja, kurs i prędkość

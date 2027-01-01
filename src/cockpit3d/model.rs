@@ -491,6 +491,11 @@ impl<'a> Spawner<'a> {
             ec.insert(YokeWheel);
             self.anchors.yoke_hub = Some(at.translation);
         }
+        // A ground vehicle's moving part (its steering wheel, pedals, levers, gauges' needles,
+        // wipers: `super::vehicle`).
+        if let Some(part) = extras["vehicle"].as_str().and_then(super::vehicle::Part::of) {
+            ec.insert(super::vehicle::VehiclePart { part, rest: node.transform });
+        }
         if extras["throttle"].as_bool() == Some(true) {
             ec.insert((ThrottleLever, tooltips::throttle_tip()));
             self.anchors.throttle_idle = at.translation;
@@ -551,6 +556,8 @@ impl<'a> Spawner<'a> {
                 "yoke_wheel",
                 "throttle",
                 "nozzle",
+                "vehicle",
+                "glass",
             ]
             .iter()
             .any(|k| extras.get(k).is_some_and(|v| !v.is_null()));
@@ -798,6 +805,12 @@ impl<'a> Spawner<'a> {
                 ec.insert((crate::f35::PcdTrackCam, Visibility::Hidden));
                 still = false;
                 displays::trackcam_material(self.materials, self.tc_image, false)
+            }
+            // The HMMWV driver's vision enhancer's, in grey.
+            "trackcam_dve" => {
+                ec.insert((super::vehicle::DvePicture, Visibility::Hidden));
+                still = false;
+                displays::trackcam_material(self.materials, self.tc_image, true)
             }
             "trackcam" | "trackcam_left" | "trackcam_third" | "trackcam_fourth" => {
                 let side = match name {
@@ -1085,6 +1098,10 @@ impl<'a> Spawner<'a> {
                 perceptual_roughness: g.perceptual_roughness,
                 metallic: g.metallic,
                 fog_enabled: false,
+                // A modelled glass (the HMMWV's windshield): blended, seen from both sides.
+                alpha_mode: g.alpha_mode,
+                double_sided: g.double_sided,
+                cull_mode: (!g.double_sided).then_some(bevy::render::render_resource::Face::Back),
                 ..default()
             });
         let m = self.materials.add(cockpit_part(m, ViewPart::Cockpit));
@@ -1443,6 +1460,7 @@ mod tests {
             (PanelStyle::F35c, "cockpit_f35c", "build_cockpit_f35c"),
             (PanelStyle::Rafale, "cockpit_rafale", "build_cockpit_rafale"),
             (PanelStyle::Typhoon, "cockpit_typhoon", "build_cockpit_typhoon"),
+            (PanelStyle::Humvee, "cockpit_humvee", "build_cockpit_humvee"),
         ] {
             let path =
                 format!("{}/assets-src/blend/{name}_layout.json", env!("CARGO_MANIFEST_DIR"));
@@ -1455,6 +1473,105 @@ mod tests {
                 have == want,
                 "{path} is stale: run UPDATE_LAYOUT=1 cargo test layout_files and tools/models/{script}.py"
             );
+        }
+    }
+
+    /// The HMMWV's cockpit models have the parts the game moves and their glass.
+    #[test]
+    fn humvee_cockpit_models() {
+        // The driver's seat: its steering wheel, pedals, levers, gauges' needles and wipers
+        // move (`super::super::vehicle`), its glass is see-through; the gunner's turret and M2.
+        let parts = |name: &str| -> Vec<String> {
+            let j = gltf_json(name);
+            j["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|n| n["extras"]["vehicle"].as_str().map(str::to_string))
+                .collect()
+        };
+        let driver = parts("cockpit_humvee");
+        for p in [
+            "steering",
+            "accelerator",
+            "brake",
+            "shift",
+            "park",
+            "speed",
+            "fuel",
+            "temp",
+            "oil",
+            "volt",
+            "wiper",
+            "dve",
+        ] {
+            assert!(driver.iter().any(|d| d == p), "cockpit_humvee: no {p}");
+        }
+        for p in &driver {
+            assert!(super::super::vehicle::Part::of(p).is_some(), "cockpit_humvee: {p}");
+        }
+        let mut gunner = parts("cockpit_humvee_gunner");
+        gunner.sort();
+        assert_eq!(gunner, ["gun", "ring", "turret"], "cockpit_humvee_gunner");
+        // The driver's display with its picture behind it, every key of its layout; the
+        // gunner's lever to the driver's seat.
+        let j = gltf_json("cockpit_humvee");
+        let materials: Vec<&str> =
+            j["materials"].as_array().unwrap().iter().filter_map(|m| m["name"].as_str()).collect();
+        for m in ["screen_left", "trackcam_left", "trackcam_dve", "atlas", "highlight"] {
+            assert!(materials.contains(&m), "cockpit_humvee: no material {m}");
+        }
+        let nodes = j["nodes"].as_array().unwrap();
+        for (face, _) in atlas_faces(&PanelLayout::for_style(PanelStyle::Humvee)) {
+            let key = format!("{face:?}");
+            assert!(nodes.iter().any(|n| n["extras"]["atlas_face"] == key.as_str()), "no {key}");
+        }
+        let effects = |name: &str| -> Vec<super::super::layout::Effect> {
+            gltf_json(name)["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|n| n["extras"]["control"].is_string())
+                .map(|n| {
+                    assert!(
+                        super::super::controls::Control::from_model(&n["extras"]).is_some(),
+                        "{name}: {}",
+                        n["extras"]
+                    );
+                    parse_effect(n["extras"]["control"].as_str().unwrap()).unwrap()
+                })
+                .collect()
+        };
+        use super::super::layout::{ConsoleKey, Effect};
+        let driver = effects("cockpit_humvee");
+        for slot in 0..crate::mfd::OSB_COUNT {
+            assert!(driver.contains(&Effect::Osb(crate::mfd::MfdSide::Left, slot)), "{slot}");
+        }
+        assert!(driver.contains(&Effect::Action(crate::input::Action::Autopilot)));
+        assert!(driver.contains(&Effect::Console(ConsoleKey::Seat)));
+        assert!(driver.contains(&Effect::Console(ConsoleKey::Dve)));
+        assert_eq!(effects("cockpit_humvee_gunner"), [Effect::Console(ConsoleKey::Seat)]);
+        for name in ["cockpit_humvee", "cockpit_humvee_gunner"] {
+            let j = gltf_json(name);
+            // The controls are the cockpit's own children: `Control::face_hit` takes their
+            // places in its frame.
+            let nodes = j["nodes"].as_array().unwrap();
+            for (i, n) in
+                nodes.iter().enumerate().filter(|(_, n)| n["extras"]["control"].is_string())
+            {
+                let root = nodes.iter().position(|p| {
+                    p["children"].as_array().is_some_and(|c| c.iter().any(|c| *c == i))
+                });
+                let top = j["scenes"][0]["nodes"].as_array().unwrap();
+                assert!(top.iter().any(|t| root.is_some_and(|r| *t == r)), "{name}: {}", n["name"]);
+            }
+            let glass = j["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|n| n["extras"]["glass"] == true)
+                .count();
+            assert!(glass >= 4, "{name}: {glass} panes of glass");
         }
     }
 
@@ -1701,7 +1818,9 @@ mod tests {
                 | PanelStyle::A6Bn
                 | PanelStyle::F14
                 | PanelStyle::F14Rio
-                | PanelStyle::F35c => Vec::new(),
+                | PanelStyle::F35c
+                // (The HMMWV's cockpits are a car's: `humvee_cockpit_models`.)
+                | PanelStyle::Humvee => Vec::new(),
             });
             // The attitude indicator and the HSI where they are library instruments: placed by
             // reference, no screen.

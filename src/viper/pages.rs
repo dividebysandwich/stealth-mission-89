@@ -58,9 +58,7 @@ pub struct DedData {
 impl DedData {
     /// Latitude and longitude (degrees) of a point (metres east and north of the corner).
     pub fn latlon(&self, (e, n): (f64, f64)) -> (f64, f64) {
-        let lat = self.geo.1 + n / 111_200.0;
-        let lon = self.geo.0 + e / (111_320.0 * lat.to_radians().cos());
-        (lat, lon)
+        latlon(self.geo, (e, n))
     }
 
     /// Metres east and north of a latitude and longitude.
@@ -93,6 +91,14 @@ impl DedData {
     pub fn fuel_after(&self, s: f32) -> f32 {
         (self.fuel - self.fuel_flow * s / 3600.0).max(0.0)
     }
+}
+
+/// Latitude and longitude (degrees) of a point (metres east and north of the corner, which is at
+/// `geo`: longitude, latitude).
+pub fn latlon(geo: (f64, f64), (e, n): (f64, f64)) -> (f64, f64) {
+    let lat = geo.1 + n / 111_200.0;
+    let lon = geo.0 + e / (111_320.0 * lat.to_radians().cos());
+    (lat, lon)
 }
 
 /// A latitude as `N 41@38.941'`.

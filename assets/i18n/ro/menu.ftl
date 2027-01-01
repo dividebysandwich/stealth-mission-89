@@ -385,6 +385,11 @@ aircraft-ah1z =
         Elicopter de atac
         Tun în turelă, Hellfire, AIM-9
         Tunul și Hellfire urmăresc nacela
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Elicopter de atac biloc

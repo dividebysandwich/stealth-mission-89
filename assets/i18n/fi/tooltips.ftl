@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Hätäjarrun ja nokkapyöräohjauksen kahva (ei simuloi
 tip-f15wso-pedals = Jalkapolkimien säätö (ei simuloitu)
 tip-f15wso-laser = Laserin virityskytkin (ei simuloitu: podin laser on aina viritetty)
 tip-f15wso-tews-fail = Taktisen elektronisen varoitusjärjestelmän vika (ei simuloitu)
+
+# HMMWV
+tip-vehicle-autopilot = Ajaa itse waypointeille; tartu rattiin tai polkimiin ajaaksesi taas itse
+tip-vehicle-gunner = Ylös ampujan paikalle torniin
+tip-vehicle-driver = Alas kuljettajan paikalle
+tip-display-vehicle = Kuljettajan näyttö
+tip-vehicle-dve = Kuljettajan pimeänäkölaite: laskee lämpökuvanäytön eteesi tai taittaa sen ylös
+tip-vehicle-gps = GPS-vastaanotin: sijaintisi, suuntasi ja nopeutesi

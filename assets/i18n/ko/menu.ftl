@@ -385,6 +385,11 @@ aircraft-ah1z =
         공격 헬리콥터
         터릿 기관포, 헬파이어, AIM-9
         기관포와 헬파이어가 포드를 따라감
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         공격 헬리콥터, 2인승

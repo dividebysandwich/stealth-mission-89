@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Avarinio stabdžio ir vairavimo rankena (nesimuliuojama
 tip-f15wso-pedals = Pedalų reguliavimas (nesimuliuojama)
 tip-f15wso-laser = Lazerio užtaisymo jungiklis (nesimuliuojama: konteinerio lazeris visada užtaisytas)
 tip-f15wso-tews-fail = Taktinės elektroninio perspėjimo sistemos gedimas (nesimuliuojama)
+
+# HMMWV
+tip-vehicle-autopilot = Pats važiuoja į waypoint'us; norėdami vėl vairuoti, imkite vairą arba pedalus
+tip-vehicle-gunner = Aukštyn į šaulio vietą bokštelyje
+tip-vehicle-driver = Žemyn į vairuotojo vietą
+tip-display-vehicle = Vairuotojo ekranas
+tip-vehicle-dve = Vairuotojo naktinio matymo prietaisas: nuleidžia terminį ekraną prieš jus arba jį užlenkia
+tip-vehicle-gps = GPS imtuvas: jūsų padėtis, kursas ir greitis

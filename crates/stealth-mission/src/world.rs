@@ -262,6 +262,35 @@ impl TheaterData {
         self.tiles.get(lv).and_then(|l| l.get(cell as usize)).map_or(&[], Vec::as_slice)
     }
 
+    /// The scenery's own objects (levels 1 and 2) between `near` and `far` map units of a map
+    /// point: position (map units) and shape.
+    pub fn scenery_near(&self, at: (i32, i32), near: f64, far: f64) -> Vec<(i32, i32, u8)> {
+        let (wx, wy) = (at.0 as f64 * 32.0, (0x8000 - at.1) as f64 * 32.0);
+        let mut out = Vec::new();
+        for (lv, unit) in [(1usize, 1.0f64), (2, 4.0)] {
+            let size = 4096.0 * unit;
+            let cells = |c: f64| {
+                let to = |d: f64| ((c + d * far * 32.0) / size).floor() as i32;
+                to(-1.0)..=to(1.0)
+            };
+            for (r, c) in cells(wy).flat_map(|r| cells(wx).map(move |c| (r, c))) {
+                let cell = self.lookup(lv, c, r);
+                if cell == -1 {
+                    continue;
+                }
+                for &(ox, oy, sh) in self.tile_objects(lv, cell) {
+                    let w = |i: i32, o: i16| (i as i64 * 4096 + 2048 + o as i64) * unit as i64;
+                    let p = ((w(c, ox) >> 5) as i32, 0x8000 - (w(r, oy) >> 5) as i32);
+                    let d = ((p.0 - at.0) as f64).hypot((p.1 - at.1) as f64);
+                    if (near..=far).contains(&d) {
+                        out.push((p.0, p.1, sh));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Water at a map point (x east, y south): the topmost flat triangle there is the sea or a
     /// lake, finer levels drawn over coarser ones and later tile objects over earlier ones (as
     /// `scenery::ground` sees the 3D view). Bare ground is land.

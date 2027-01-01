@@ -41,6 +41,7 @@ pub mod scene;
 mod shading;
 pub mod tooltips;
 mod typhoon_layout;
+pub mod vehicle;
 
 pub use instruments::SceneAircraft;
 
@@ -181,6 +182,8 @@ impl Plugin for Cockpit3dPlugin {
                 controls::animate,
                 instruments::animate,
                 levers::animate_levers,
+                vehicle::animate,
+                vehicle::gunner_head,
                 update_hand_proxies,
                 damage_flash,
                 cockpit_lamps,

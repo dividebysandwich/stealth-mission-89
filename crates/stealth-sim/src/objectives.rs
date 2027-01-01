@@ -14,6 +14,10 @@ const VTOL_LANDING_KNOTS: u16 = 50;
 /// this many seconds while the troops get out.
 pub const INSERT_RADIUS: i32 = 0x20;
 pub const INSERT_SECONDS: i32 = 10;
+/// A ground vehicle's mission types (`stealth_mission::humvee`): stopped near the place as for
+/// an insertion, the cargo unloaded or a squad aboard.
+pub const DELIVER_MISSION: i32 = 15;
+pub const PICKUP_MISSION: i32 = 16;
 
 impl Sim {
     /// Mark objective `k` (0 primary, 1 secondary) as done; false if it already was.
@@ -45,12 +49,14 @@ impl Sim {
     }
 
     /// Insertions (mission type 9): the helicopter stopped on the ground near a target for
-    /// `INSERT_SECONDS` lets the troops out there.
+    /// `INSERT_SECONDS` lets the troops out there. A ground vehicle's deliveries
+    /// ([`DELIVER_MISSION`]) and pickups ([`PICKUP_MISSION`]) are judged the same way.
     fn insertions(&mut self) {
         let landed = self.pl.helicopter && self.pl.on_ground && self.pl.p.knots <= 1;
         for k in 0..2 {
             let t = self.pl.targets[k];
-            let near = landed && t.mission_type == 9 && t.object >= 0 && {
+            let kind = matches!(t.mission_type, 9 | DELIVER_MISSION | PICKUP_MISSION);
+            let near = landed && kind && t.object >= 0 && {
                 let o = self.obj(t.object);
                 let (dx, dy) = (s16(self.pl.p.mx - o.x), s16(self.pl.p.my - o.y));
                 dx * dx + dy * dy <= INSERT_RADIUS * INSERT_RADIUS
@@ -61,7 +67,11 @@ impl Sim {
             }
             self.pl.unload[k] += 1;
             if self.pl.unload[k] == INSERT_SECONDS * self.fs && self.mark_target_reached(k) {
-                self.msg(text!("sim-troops-inserted"));
+                match t.mission_type {
+                    DELIVER_MISSION => self.msg(text!("sim-cargo-delivered")),
+                    PICKUP_MISSION => self.msg(text!("sim-squad-aboard")),
+                    _ => self.msg(text!("sim-troops-inserted")),
+                }
             }
         }
     }

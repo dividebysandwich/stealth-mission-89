@@ -385,6 +385,11 @@ aircraft-ah1z =
         Śmigłowiec szturmowy
         Działko w wieżyczce, Hellfire, AIM-9
         Działko i Hellfire podążają za zasobnikiem
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Dwumiejscowy śmigłowiec szturmowy

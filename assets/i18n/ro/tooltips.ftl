@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Mâner de frână de urgență și de direcție (nesimu
 tip-f15wso-pedals = Reglajul pedalelor de direcție (nesimulat)
 tip-f15wso-laser = Comutator de armare a laserului (nesimulat: laserul containerului e mereu armat)
 tip-f15wso-tews-fail = Defecțiune a sistemului tactic de avertizare electronică (nesimulat)
+
+# HMMWV
+tip-vehicle-autopilot = Conduce singur spre waypoint-uri; luați volanul sau pedalele pentru a conduce din nou
+tip-vehicle-gunner = Sus la locul trăgătorului din turelă
+tip-vehicle-driver = Jos la locul șoferului
+tip-display-vehicle = Ecranul șoferului
+tip-vehicle-dve = Aparatul de vedere al șoferului: coboară ecranul termic în fața dumneavoastră sau îl pliază
+tip-vehicle-gps = Receptor GPS: poziția, direcția și viteza dumneavoastră

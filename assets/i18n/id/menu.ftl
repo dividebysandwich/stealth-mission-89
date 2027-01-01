@@ -385,6 +385,11 @@ aircraft-ah1z =
         Helikopter serang
         Kanon turret, Hellfire, AIM-9
         Kanon dan Hellfire mengikuti pod
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Helikopter serang dua kursi
