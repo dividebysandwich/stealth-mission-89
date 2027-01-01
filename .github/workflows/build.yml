@@ -314,6 +314,15 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  # The texts: every language complete, no key written by hand (assets/i18n/README.md).
+  translations:
+    name: translations
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: cargo test -p stealth-i18n
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
