@@ -40,6 +40,10 @@ const DECK_RANGE: f32 = 40000.0;
 const FAR_FADE: f32 = 1500.0;
 // Scene depth beyond this (m) is the sky's background, not geometry.
 const SKY_DEPTH: f32 = 400000.0;
+// Nothing nearer than this (m) is veiled, the cockpit before all: with the eye in the deck the
+// march finds its first metre of cloud only on the pixels its jitter reaches, noise over the
+// instruments, and so little cloud would not show.
+const CLEAR_NEAR: f32 = 5.0;
 // Positions wrap at this (m): the noise's tile (`LayeredGlobals.deck_field` z) divides it, or
 // there would be a straight seam through the clouds.
 const NOISE_PERIOD: f32 = 24000.0;
@@ -532,6 +536,9 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
     // SKY_DEPTH the scene is open sky (else the deck stops short of the horizon).
     if (t_scene > SKY_DEPTH) {
         t_scene = 1e9;
+    }
+    if (t_scene < CLEAR_NEAR) {
+        t_scene = 0.0;
     }
 
     var m = March(vec3<f32>(0.0), 1.0, 0.0, 0.0, 1e20, 1e20, 0.0);

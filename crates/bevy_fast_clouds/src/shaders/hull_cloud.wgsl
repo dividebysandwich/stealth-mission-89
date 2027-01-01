@@ -614,7 +614,8 @@ fn fragment(in: VsOut) -> FragOut {
     var empty = 0.0;
     for (var s = 0; s < 3 * MARCH_STEPS; s++) {
         if (t >= t1 || transmittance < 0.03 || taken >= MARCH_STEPS) { break; }
-        let p = cam + rd * t;
+        let at = t;
+        let p = cam + rd * at;
         let uvw = atlas_uvw(vol, p);
         let shape = textureSampleLevel(shape_atlas, smooth_sampler, uvw, 0.0);
         if (shape.r <= 0.002) {
@@ -672,7 +673,9 @@ fn fragment(in: VsOut) -> FragOut {
         }
 #endif
         empty = 0.0;
-        let a = 1.0 - exp(-sigma * dens * ds);
+        // No cloud counts past the scene: with the eye in one, a whole step (tens of metres)
+        // would lie over the cockpit, less than a metre off.
+        let a = 1.0 - exp(-sigma * dens * min(ds, t_scene - at));
         let w = transmittance * a;
         // Cloud towards the sun: stored for the smooth body, plus the neighbours'.
         let stored = textureSampleLevel(light_atlas, smooth_sampler, light_uvw(vol, uvw), 0.0).r;
