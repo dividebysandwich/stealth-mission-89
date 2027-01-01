@@ -244,7 +244,7 @@ pub fn map(
                     Some(Hit::Unit(t)) if t != id => e
                         .mission
                         .unit(t)
-                        .filter(|u| !u.kind.is_player())
+                        .filter(|u| !u.kind.is_player() && !u.is_soldier())
                         .map(|_| TargetRef::Unit(t)),
                     Some(Hit::Object(i)) => Some(TargetRef::Object(i as i16)),
                     _ => None,
@@ -553,6 +553,14 @@ fn unit_symbol(p: &egui::Painter, at: egui::Pos2, u: &Unit, heading: u16, colour
                 p.line_segment([at - dx - dy, at - dx + dy], stroke);
                 p.line_segment([at + dx - dy, at + dx + dy], stroke);
                 p.line_segment([at - dx, at + dx], stroke);
+            } else if u.is_soldier() {
+                // A man: head, arms, legs.
+                let neck = at + egui::vec2(0.0, -1.0);
+                p.circle_stroke(at + egui::vec2(0.0, -3.0), 1.5, stroke);
+                p.line_segment([neck, at + egui::vec2(0.0, 1.5)], stroke);
+                p.line_segment([at + egui::vec2(-3.0, 0.0), at + egui::vec2(3.0, 0.0)], stroke);
+                p.line_segment([at + egui::vec2(0.0, 1.5), at + egui::vec2(-2.5, 4.0)], stroke);
+                p.line_segment([at + egui::vec2(0.0, 1.5), at + egui::vec2(2.5, 4.0)], stroke);
             } else if k.is_some_and(|k| k.structure()) {
                 p.line_segment([r.left_top(), r.right_bottom()], stroke);
                 p.line_segment([r.right_top(), r.left_bottom()], stroke);

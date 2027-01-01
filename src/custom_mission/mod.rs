@@ -13,8 +13,8 @@ pub mod store;
 
 use bevy::prelude::*;
 use bevy_egui::egui;
-use stealth_mission::custom::CustomMission;
-use stealth_mission::{Era, GameData};
+use stealth_mission::custom::{CustomMission, Issue, Unit};
+use stealth_mission::{Era, GameData, MissionWorld};
 
 use crate::mission::MissionData;
 use crate::settings::Settings;
@@ -119,6 +119,19 @@ impl CustomMissionWindow {
         }
         w
     }
+}
+
+/// What keeps `m` from being flown: [`CustomMission::validate`] and what takes knowing the
+/// player's aircraft.
+fn issues(m: &CustomMission, world: &MissionWorld) -> Vec<Issue> {
+    let mut issues = m.validate(world);
+    if m.units.iter().any(Unit::is_soldier)
+        && m.player().is_some()
+        && !launch::player_aircraft(m).0.spec().helicopter
+    {
+        issues.push(Issue::SoldierNoHelicopter);
+    }
+    issues
 }
 
 /// An AI aircraft type the editor offers.

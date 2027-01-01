@@ -1,8 +1,8 @@
 {
   "format": 3,
-  "name": "Lynx 89 - Soldat à genou",
+  "name": "Lynx 89 - Kneeling soldier",
   "waiting_soldier": "waiting-soldier-2",
-  "briefing": "Un soldat isolé attend à l'est de la base d'Ahlhorn. Repérez son brassard orange. Posez le Black Hawk à moins de 40 m de lui et restez immobile pendant 10 secondes. La mission se termine dès son embarquement.",
+  "briefing": "A lone soldier is waiting east of Ahlhorn air base. Look for his orange armband. Land the Black Hawk within 40 m of him and hold still for 10 seconds. The mission ends as soon as he is aboard.",
   "theater": "central_europe",
   "date": [1989, 6, 21],
   "time": [11, 0],

@@ -324,6 +324,10 @@ pub struct Unit {
 
 impl Unit {
     /// It is a forward arming and refuelling point.
+    pub fn is_soldier(&self) -> bool {
+        matches!(&self.kind, UnitKind::Ground { kind, .. } if kind == RESCUE)
+    }
+
     pub fn is_farp(&self) -> bool {
         matches!(&self.kind, UnitKind::Ground { kind, .. } if kind == FARP)
     }
@@ -406,6 +410,15 @@ pub enum Issue {
     EnemyBase(u32),
     /// The player's route loops.
     PlayerLoop,
+    /// More than one soldier waits for pickup.
+    TwoSoldiers,
+    /// The soldier is not the only objective.
+    SoldierNotOnlyTarget,
+    /// The soldier (unit id) is not one man of the player's side, waiting from the start.
+    SoldierSettings(u32),
+    /// The player's aircraft cannot pick the soldier up. Found by the game, which knows the
+    /// aircraft: [`CustomMission::validate`] does not.
+    SoldierNoHelicopter,
     /// Unknown theater code.
     Theater,
 }
@@ -642,6 +655,25 @@ impl CustomMission {
                         }
                     }
                     None => issues.push(Issue::NoBase(u.id)),
+                }
+            }
+        }
+        let soldiers: Vec<&Unit> = self.units.iter().filter(|u| u.is_soldier()).collect();
+        if let Some(&soldier) = soldiers.first() {
+            if soldiers.len() > 1 {
+                issues.push(Issue::TwoSoldiers);
+            }
+            if self.primary != [TargetRef::Unit(soldier.id)]
+                || !self.secondary.is_empty()
+                || !self.defend.is_empty()
+            {
+                issues.push(Issue::SoldierNotOnlyTarget);
+            }
+            let side = self.player().map_or(Side::Blue, |p| p.side);
+            for u in soldiers {
+                let alone = matches!(u.kind, UnitKind::Ground { count: 1, .. });
+                if u.side != side || !alone || u.delay_min != 0 || !u.route.is_empty() {
+                    issues.push(Issue::SoldierSettings(u.id));
                 }
             }
         }
@@ -962,25 +994,11 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let carried = add_carried(&mut m.world, cm, &data.tables);
     let cm = &cm.placed_bases_resolved(&carried);
     let player = cm.player().expect("validated");
-    let mut rescue = None;
-    for u in &cm.units {
-        if let UnitKind::Ground { kind, count } = &u.kind
-            && kind == RESCUE
-        {
-            if rescue.is_some()
-                || u.side != player.side
-                || *count != 1
-                || cm.primary != [TargetRef::Unit(u.id)]
-                || !cm.secondary.is_empty()
-                || !cm.defend.is_empty()
-                || u.delay_min != 0
-                || !u.route.is_empty()
-            {
-                bail!("a rescue requires one stationary friendly soldier as the only target");
-            }
-            rescue = Some(say("cb-rescue", "Rescue - {place}", &[("place", &cm.name)]));
-        }
-    }
+    let rescue = cm
+        .units
+        .iter()
+        .any(Unit::is_soldier)
+        .then(|| say("cb-rescue", "Rescue - {place}", &[("place", &cm.name)]));
 
     // The player's start: the base he starts at, else (in the air) the nearest of his side's.
     let w = &m.world;

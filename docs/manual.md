@@ -3740,7 +3740,7 @@ the theater's own SAM sites stand (each on the side of the airfield nearest it) 
 *Real* air defence (chapter 1.2), the enemy's places have their guns.
 
 **UNITS** page: choose BLUE or RED, a kind (your aircraft, aircraft, helicopters, air defence,
-armour, ships, buildings), then a type, and click on the map to place it. The other side's aircraft types
+armour, ships, buildings, rescue), then a type, and click on the map to place it. The other side's aircraft types
 are listed too, under their own side's. The blue air defence is the missile batteries (Patriot,
 NASAMS, I-Hawk: a radar with three launchers), the Gepard, M163, Chaparral and Stinger teams;
 the red one the mobile SAMs (SA-8, SA-9, SA-13 and SA-15, each a vehicle that drives a route like
@@ -3762,6 +3762,16 @@ SA-21, SA-22 and Hawk) that stand wherever you place them: the radar where you c
 launchers in a ring 125 m round it, the trees there cleared. The battery's missiles leave its
 launchers; without its radar it is done for, without its launchers it only looks. The theater's own
 SAM sites can be switched on too: click one on the map and choose its system on its card.
+
+**Rescue**: a pickup mission has one **waiting soldier**, a friendly man for you to fetch with a
+helicopter. Choose RESCUE on the UNITS page and click on the map where he waits. His pickup is then
+the only objective: placing him takes the targets there were off, and no other can be set while he
+is in the mission. His card sets the way he faces and his animation: *Scanning the horizon*,
+*Kneeling and waving* or *Standing and waving*. To pick him up, land within 40 m of him and hold
+still for 10 seconds; the mission ends as he comes aboard. Your aircraft must be a helicopter. A
+recording of the flight opens on the soldier, and Page Up / Page Down goes between him and the
+aircraft while he waits. Three missions to import, `lynx-89.json`, `lynx-89-2.json` and
+`lynx-89-3.json`, are in the game's `assets/mission` folder, one for each animation.
 
 **On the map**: click selects a unit, an airfield, a SAM site or a place; drag a unit or a
 waypoint to move it, drag elsewhere to pan, and the wheel or the + and - buttons zoom. An airfield's
