@@ -4,6 +4,7 @@
 use bevy::gltf::GltfMaterial;
 use bevy::mesh::VertexAttributeValues;
 use bevy::prelude::*;
+use stealth_mission::custom::WaitingSoldier;
 
 use crate::combat::Combat;
 use crate::mission::ActiveMission;
@@ -18,12 +19,18 @@ pub(crate) struct Search {
     fps: u16,
     // Waist, neck, head, then three axes each for shoulder, elbow and wrist.
     search_cycle: Vec<[i16; 12]>,
+    // Optional side bend and left arm. The lookout has a static left sleeve.
+    #[serde(default)]
+    balance_cycle: Vec<[i16; 10]>,
 }
 
 impl Search {
     fn pose(&self, seconds: f64, state: &mut ModelState) {
         let frame = (seconds * f64::from(self.fps)) as usize % self.search_cycle.len();
         state.0[20..32].copy_from_slice(&self.search_cycle[frame]);
+        if let Some(balance) = self.balance_cycle.get(frame) {
+            state.0[..10].copy_from_slice(balance);
+        }
     }
 }
 
@@ -40,9 +47,8 @@ pub(crate) fn draw(
     materials: Res<Assets<GltfMaterial>>,
     mut soldiers: Query<(Entity, &Search, &mut ModelState)>,
 ) {
-    let Some(soldier) = mission.as_ref().and_then(|m| m.0.custom.as_ref()?.rescue()) else {
-        return;
-    };
+    let Some(setup) = mission.as_ref().and_then(|m| m.0.custom.as_ref()) else { return };
+    let Some(soldier) = setup.rescue() else { return };
     let Some(theater) = theater else { return };
     let time = if let Some(p) = playback {
         p.waiting().then(|| p.span().1)
@@ -58,7 +64,11 @@ pub(crate) fn draw(
         return;
     }
     let Some(t) = time else { return };
-    let file = library.load(&server, "waiting-soldier-1");
+    let model = match setup.waiting_soldier {
+        WaitingSoldier::Lookout => "waiting-soldier-1",
+        WaitingSoldier::Kneeling => "waiting-soldier-2",
+    };
+    let file = library.load(&server, model);
     let Some(gltf) = assets.gltfs.get(&file) else { return };
     let name = "rescue_001";
     let Some(extras) = gltf
@@ -70,7 +80,10 @@ pub(crate) fn draw(
         return;
     };
     let Ok(search) = serde_json::from_str::<Search>(&extras.value) else { return };
-    if search.search_cycle.is_empty() {
+    if search.search_cycle.is_empty()
+        || (!search.balance_cycle.is_empty()
+            && search.balance_cycle.len() != search.search_cycle.len())
+    {
         return;
     }
     let Some(texture) = gltf
@@ -104,7 +117,7 @@ pub(crate) fn draw(
 pub(crate) struct Uniform(Handle<Image>);
 
 /// Use the aircraft paint shader for the soldier's single embedded atlas. The
-/// six meshes belong exclusively to waiting-soldier-1.glb. Convert their UVs once, even
+/// meshes belong exclusively to each soldier's GLB. Convert their UVs once, even
 /// when seeking back across the pickup creates another instance of the model.
 pub(crate) fn dress(
     mut commands: Commands,
@@ -141,5 +154,33 @@ pub(crate) fn dress(
             }
             commands.entity(part).insert(painted.clone());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_arms_follow_seeks_and_wrap_together() {
+        let mut clip: Search = serde_json::from_str(
+            r#"{"fps":24,"search_cycle":[[0,0,0,0,0,0,0,0,0,0,0,0]]}"#,
+        )
+        .unwrap();
+        let mut state = ModelState::default();
+        clip.pose(0.0, &mut state);
+        assert_eq!(state.0, [0; 32]);
+
+        clip.search_cycle.push([42; 12]);
+        clip.balance_cycle = vec![[1; 10], [-7; 10]];
+        for t in [1.125, 0.125] {
+            clip.pose(t, &mut state);
+            assert_eq!(state.0[..10], [-7; 10]);
+            assert_eq!(state.0[10..20], [0; 10]);
+            assert_eq!(state.0[20..], [42; 12]);
+        }
+        clip.pose(1.0, &mut state);
+        assert_eq!(state.0[..10], [1; 10]);
+        assert_eq!(state.0[20..], [0; 12]);
     }
 }

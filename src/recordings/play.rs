@@ -76,7 +76,7 @@ pub(crate) struct Playback {
     /// The object the camera goes with, and how it stands to it.
     pub(super) followed: Option<usize>,
     /// A pickup recording opens on the soldier. Page Up/Down cycles through him too.
-    rescue: Option<(DVec3, f32)>,
+    rescue: Option<(DVec3, f32, f32)>,
     watching_rescue: bool,
     pub(super) free: bool,
     /// Turned (rad) about the object, or in the free view where it looks.
@@ -235,9 +235,16 @@ pub(crate) fn start(
     // No aircraft of the player's.
     setup.freecam = true;
     let mut playback = Playback::new(rec);
-    if let Some(u) = mission.custom.as_ref().and_then(|c| c.rescue()) {
+    if let Some(setup) = mission.custom.as_ref()
+        && let Some(u) = setup.rescue()
+    {
         let at = draw::map_point(u.x as f64, u.y as f64, 0.0);
-        playback.rescue = Some((at, (u.heading as f32).to_radians()));
+        // Frame the kneeling figure at the same apparent size as the standing ones.
+        let scale = match setup.waiting_soldier {
+            stealth_mission::custom::WaitingSoldier::Kneeling => 0.76,
+            _ => 1.0,
+        };
+        playback.rescue = Some((at, (u.heading as f32).to_radians(), scale));
         playback.watching_rescue = true;
     }
     commands.insert_resource(crate::mission::ActiveMission(mission));
@@ -881,13 +888,19 @@ fn camera(
         *placed = false;
     }
     let dt = real.delta_secs().min(0.1);
-    if let Some((at, heading)) = p.rescue.filter(|_| p.watching_rescue && p.waiting() && !p.free) {
+    let mut clearance = FLOOR_M;
+    if let Some((at, heading, scale)) =
+        p.rescue.filter(|_| p.watching_rescue && p.waiting() && !p.free)
+    {
+        // Scale the camera floor too, otherwise it pushes a low view above its orbit.
+        clearance *= f64::from(scale);
         let foot = theater.as_ref().map_or(at, |t| draw::on_ground(&t.hills, at));
         let course = heading + std::f32::consts::PI + 0.22;
         p.course = Some(course);
         p.zoom = (p.zoom * 0.88f32.powf(notches)).clamp(0.3, 200.0);
         tf.rotation = Quat::from_euler(EulerRot::YXZ, p.yaw - course, p.pitch, 0.0);
-        pos.0 = foot + DVec3::Y * 0.88 - (tf.forward() * (2.9 * p.zoom)).as_dvec3();
+        pos.0 = foot + DVec3::Y * (0.88 * f64::from(scale))
+            - (tf.forward() * (2.9 * scale * p.zoom)).as_dvec3();
         *placed = true;
     } else if let Some(o) = p.followed.filter(|_| !p.free).and_then(|i| p.rec.objects.get(i)) {
         let (at, rot, vel) = o.pose(p.t.clamp(o.from(), o.gone));
@@ -940,7 +953,7 @@ fn camera(
         pos.0 += (tf.forward() * notches * 60.0).as_dvec3();
     }
     if let Some(t) = theater {
-        let floor = t.hills.ground_m(pos.0.x, -pos.0.z) as f64 + FLOOR_M;
+        let floor = t.hills.ground_m(pos.0.x, -pos.0.z) as f64 + clearance;
         pos.0.y = pos.0.y.max(floor);
     }
     viewpoint.altitude_wu = (pos.0.y / WU) as f32;
@@ -1001,7 +1014,7 @@ mod tests {
     #[test]
     fn rescue_view_follows_the_playhead() {
         let mut p = Playback::new(recording());
-        p.rescue = Some((DVec3::ZERO, 0.0));
+        p.rescue = Some((DVec3::ZERO, 0.0, 1.0));
         p.watching_rescue = true;
         p.rec.pickup = Some(12.0);
         assert!(p.object().is_none());

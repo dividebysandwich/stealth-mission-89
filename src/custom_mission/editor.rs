@@ -6,7 +6,7 @@ use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 use stealth_mission::custom::{
     Action, BaseAt, CustomMission, DEFEND_MAX, DEFEND_MIN, Issue, Owner, SamSite, Side, SnapTo,
-    Start, TargetRef, Unit, UnitKind, Waypoint, snap_to_base,
+    Start, TargetRef, Unit, UnitKind, WaitingSoldier, Waypoint, snap_to_base,
 };
 use stealth_mission::world::flags as F;
 use stealth_mission::{Era, GameData, MissionWorld};
@@ -106,6 +106,7 @@ impl Editor {
     pub fn blank() -> Self {
         let mut m = CustomMission {
             format: stealth_mission::custom::FORMAT,
+            waiting_soldier: WaitingSoldier::default(),
             name: String::new(),
             briefing: String::new(),
             theater: "central_europe".into(),
@@ -968,6 +969,15 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
     }
     // Kind and count.
     type_box(ui, e, world, tables, id);
+    if matches!(&u.kind, UnitKind::Ground { kind, .. } if kind == stealth_mission::custom::RESCUE) {
+        section(ui, t!("cust-waiting-soldier"));
+        for (pose, label) in [
+            (WaitingSoldier::Lookout, t!("cust-soldier-lookout")),
+            (WaitingSoldier::Kneeling, t!("cust-soldier-kneeling")),
+        ] {
+            ui.selectable_value(&mut e.mission.waiting_soldier, pose, label);
+        }
+    }
     if let Some(m) = e.mission.unit_mut(id) {
         match &mut m.kind {
             UnitKind::Aircraft { count, .. } => {

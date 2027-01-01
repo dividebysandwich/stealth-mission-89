@@ -193,34 +193,37 @@ def left_arm():
     return g
 
 
-def upper_arm():
+def upper_arm(n, armband):
+    bands = [CLOTH]*7
+    if armband:
+        bands[3] = ORANGE
     return profile([(-.358, 0, 0, .032, .036), (-.319, 0, 0, .064, .068),
                     (-.28, 0, 0, .071, .073), (-.196, 0, 0, .076, .078),
                     (-.072, 0, 0, .079, .083), (0, 0, 0, .07, .076),
                     (.044, 0, 0, .048, .057), (.061, 0, 0, .022, .025)],
-                   CLOTH, patch=(778, 7, 1018, 278))
+                   CLOTH, n=n, bands=bands, patch=(778, 7, 1018, 278))
 
 
-def forearm():
+def forearm(n):
     return profile([(-.294, 0, 0, .041, .04), (-.259, 0, 0, .054, .05),
                     (-.215, 0, 0, .057, .055), (-.199, 0, 0, .063, .062),
                     (-.148, 0, 0, .064, .066), (-.101, 0, 0, .073, .072),
                     (-.065, 0, 0, .071, .073), (0, 0, 0, .065, .065),
-                    (.047, 0, 0, .047, .041)], CLOTH, patch=(775, 237, 1016, 467),
+                    (.047, 0, 0, .047, .041)], CLOTH, n=n, patch=(775, 237, 1016, 467),
                    bands=[DARK, WEB, CANVAS, CLOTH, CLOTH, CLOTH, CLOTH, CLOTH])
 
 
-def glove():
+def glove(n):
     # Local -X points to the fingertips, -Z is the palm and -Y is the thumb.
-    g = frustum((.025, 0, 0), (-.034, 0, 0), .043, .037, DARK, n=6)
+    g = frustum((.025, 0, 0), (-.034, 0, 0), .043, .037, DARK, n=n)
     g.add(frustum((-.017, 0, 0), (-.104, 0, 0), .037, .051, GLOVE, n=8,
                   r0b=.026, r1b=.022))
     g.add(pad(-.069, 0, .023, .06, .074, .011, WEB))
     for i, length in enumerate((.072, .085, .078, .062)):
         y = -.035 + i*.023
         g.add(frustum((-.096, y, .002), (-.096-length, y+.005, -.006), .015, .011,
-                      DARK, n=6))
-    g.add(frustum((-.028, -.033, -.003), (-.095, -.056, -.02), .022, .015, DARK, n=6))
+                      DARK, n=n))
+    g.add(frustum((-.028, -.033, -.003), (-.095, -.056, -.02), .022, .015, DARK, n=n))
     return g
 
 
@@ -280,7 +283,7 @@ UPPER, LOWER = .319, .279
 DOWN = Vector((0, 0, -1))
 
 
-def solve_arm(wrist, pole, palm):
+def solve_arm(wrist, pole, palm, straighten=0):
     """Two rigid links. The pole steers the elbow and palm gives the glove attitude."""
     delta = wrist - SHOULDER
     d = delta.length
@@ -293,7 +296,41 @@ def solve_arm(wrist, pole, palm):
     # Use forward as the reference to avoid a twist as the forearm points up.
     forward = Vector((0, 1, 0))
     lower = forward.rotation_difference(wrist-elbow) @ DOWN.rotation_difference(forward)
+    if straighten:
+        # Keep the fingers closer to the forearm without changing the elbow path.
+        align = (palm @ Vector((-1, 0, 0))).rotation_difference(wrist-elbow)
+        palm = Quaternion().slerp(align, straighten) @ palm
     return upper, upper.inverted() @ lower, lower.inverted() @ palm
+
+
+def solve_left_arm(wrist, pole, palm, straighten=0):
+    """Specify targets in the same outward-facing coordinates as the right arm."""
+    return tuple(Quaternion((q.w, q.x, -q.y, -q.z))
+                 for q in solve_arm(wrist, pole, palm, straighten))
+
+
+def hail(f):
+    """An arm raised high, waving at someone far off, with a pause to see if they noticed.
+
+    Gives the wrist, elbow pole and palm for solve_arm or solve_left_arm.
+    """
+    reach = curve(f, [(0, 1), (100, 1), (118, .1), (140, .1), (160, 1), (END, 1)])
+    swing = reach * math.sin(math.tau*f/24)
+    wrist = Vector((.455 + .11*swing, .275, 1.78 - .025*swing*swing))
+    palm = (Quaternion((0, 1, 0), .4*swing) @ Quaternion((0, 0, 1), -math.pi/2)
+            @ Quaternion((0, 1, 0), math.pi/2))
+    return wrist, Vector((1, .6, -.6)), palm
+
+
+def arm_links(side, compact):
+    # Use fewer radial segments when both arms articulate, keeping the 2k budget.
+    left = side == 'L'
+    n = 6 if compact else 8
+    shoulder = Vector((-SHOULDER.x, SHOULDER.y, SHOULDER.z)) if left else SHOULDER
+    hand = glove(4 if compact else 6)
+    return [('Sleeve.'+side, shoulder-HIP, upper_arm(n, left)),
+            ('Forearm.'+side, UPPER*DOWN, forearm(n)),
+            ('Glove.'+side, LOWER*DOWN, hand.mirrored() if left else hand)]
 
 
 def build_master(pose, markers, legs_geo, torso_geo, hip, lean):
@@ -303,17 +340,28 @@ def build_master(pose, markers, legs_geo, torso_geo, hip, lean):
     for frame, label in markers:
         scene.timeline_markers.new(label, frame=frame)
     legs = object_at("Soldier", legs_geo)
-    torso = object_at("Field jacket", torso_geo, legs, hip)
+    if lean:
+        waist = object_at("Bend", None, legs, hip)
+        torso = object_at("Field jacket", torso_geo, waist)
+    else:
+        waist = torso = object_at("Field jacket", torso_geo, legs, hip)
     neck = object_at("Look", None, torso, NECK-HIP)
     face = object_at("Helmet", head(), neck)
-    arm = object_at("Sleeve.R", upper_arm(), torso, SHOULDER-HIP)
-    sleeve = object_at("Forearm.R", forearm(), arm, UPPER*DOWN)
-    hand = object_at("Glove.R", glove(), sleeve, LOWER*DOWN)
+    parts = [waist, neck, face]
+    for side in ('R', 'L') if lean else ('R',):
+        if side == 'L':
+            parts.append(torso)
+        parent = torso
+        for name, offset, geo in arm_links(side, lean):
+            parent = object_at(name, geo, parent, offset)
+            parts.append(parent)
     for f in range(END+1):
-        turn, look, pitch, *arm_pose = pose(f)
-        rotations = (Quaternion((1, 0, 0) if lean else (0, 0, 1), turn),
-                     Quaternion((0, 0, 1), look), Quaternion((1, 0, 0), pitch), *arm_pose)
-        for ob, rot in zip((torso, neck, face, arm, sleeve, hand), rotations):
+        turn, look, pitch, *arms = pose(f)
+        rotations = [Quaternion((1, 0, 0) if lean else (0, 0, 1), turn),
+                     Quaternion((0, 0, 1), look), Quaternion((1, 0, 0), pitch), *arms]
+        if lean:
+            rotations[6] = Quaternion((0, 1, 0), rotations[6])
+        for ob, rot in zip(parts, rotations, strict=True):
             if ob.rotation_quaternion.dot(rot) < 0:
                 rot.negate()
             ob.rotation_quaternion = rot
@@ -331,7 +379,7 @@ def build_master(pose, markers, legs_geo, torso_geo, hip, lean):
 
 
 def export_game(stem, pose, legs_geo, torso_geo, hip, lean):
-    """Slots 20..31 drive twelve rotation axes. Use one mesh per rigid link.
+    """Slots 20..31 drive the original rig, 0..9 the side bend and left arm.
 
     Blender Z, Y, X become game Y, -Z, X. Nest those pivots to reproduce each
     local XYZ Euler rotation, sampled from the master at the animation rate.
@@ -341,34 +389,46 @@ def export_game(stem, pose, legs_geo, torso_geo, hip, lean):
     root["attr"] = 1
     root["lod_dists"] = [4000]
     root["fps"] = FPS
-    cycle = []
-    for f in range(END):
-        turn, look, pitch, *arm_pose = pose(f)
-        angles = [turn, look, pitch]
-        for rot in arm_pose:
+    def sample(angles, arm):
+        for rot in arm:
             x, y, z = rot.to_euler("XYZ")
             angles.extend([z, -y, x])
-        cycle.append([round(-r * 65536 / math.tau + 32768) % 65536 - 32768 for r in angles])
+        return [round(-r * 65536 / math.tau + 32768) % 65536 - 32768 for r in angles]
+
+    cycle, balance = [], []
+    for f in range(END):
+        turn, look, pitch, *arms = pose(f)
+        cycle.append(sample([turn, look, pitch], arms[:3]))
+        if lean:
+            balance.append(sample([-arms[3]], arms[4:]))
     root["search_cycle"] = cycle
+    if lean:
+        root["balance_cycle"] = balance
     lod = object_at(name+"_lod0", legs_geo.scaled(K), root)
     lod["max_dist"] = 4000
     lod["radius"] = int(2*K)
 
     def pivot(i, parent, offset, geo=None, axis=0):
         part = object_at(name+"_part%d" % i, geo.scaled(K) if geo else None, parent, K*offset)
-        part["state_slot"] = 19+i
+        part["state_slot"] = 19+i if i <= 12 else i-13
         part["axis"] = axis
         return part
 
-    torso = pivot(1, lod, hip, torso_geo, axis=1 if lean else 0)
+    if lean:
+        waist = pivot(1, lod, hip, axis=1)
+        torso = pivot(13, waist, Vector(), torso_geo, axis=2)
+    else:
+        torso = pivot(1, lod, hip, torso_geo)
     neck = pivot(2, torso, NECK-HIP)
     pivot(3, neck, Vector(), head(), axis=1)
-    parent = torso
-    for i, offset, geo in [(4, SHOULDER-HIP, upper_arm()), (7, UPPER*DOWN, forearm()),
-                           (10, LOWER*DOWN, glove())]:
-        yaw = pivot(i, parent, offset)
-        roll = pivot(i+1, yaw, Vector(), axis=2)
-        parent = pivot(i+2, roll, Vector(), geo, axis=1)
+    for side in ('R', 'L') if lean else ('R',):
+        parent = torso
+        i = 4 if side == 'R' else 14
+        for _, offset, geo in arm_links(side, lean):
+            yaw = pivot(i, parent, offset)
+            roll = pivot(i+1, yaw, Vector(), axis=2)
+            parent = pivot(i+2, roll, Vector(), geo, axis=1)
+            i += 3
     bpy.ops.object.select_all(action='DESELECT')
     for ob in [root, *root.children_recursive]:
         ob.select_set(True)
@@ -379,7 +439,7 @@ def export_game(stem, pose, legs_geo, torso_geo, hip, lean):
     )
 
 
-def build(number, pose, markers, legs=lower_body, left=left_arm, hip=HIP, lean=False):
+def build(number, pose, markers, legs=lower_body, hip=HIP, lean=False):
     """Generate an editable animation and its matching model-state cycle."""
     stem = f"waiting-soldier-{number}"
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -387,7 +447,10 @@ def build(number, pose, markers, legs=lower_body, left=left_arm, hip=HIP, lean=F
     global MATERIAL
     MATERIAL = waiting_soldier_uniform.material()
     legs_geo = legs()
-    torso_geo = jacket().add(left()).scaled(1, -HIP)
+    torso_geo = jacket()
+    if not lean:
+        torso_geo.add(left_arm())
+    torso_geo = torso_geo.scaled(1, -HIP)
     build_master(pose, markers, legs_geo, torso_geo, hip, lean)
     parts = [ob.data for ob in bpy.context.scene.objects if ob.type == 'MESH']
     assert sum(len(m.loop_triangles) for m in parts) <= 2000

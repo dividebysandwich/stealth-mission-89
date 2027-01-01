@@ -39,6 +39,23 @@ pub const MAX_WAYPOINTS: usize = 32;
 pub const FARP: &str = "Farp";
 /// A friendly soldier waiting for pickup, used as the sole primary objective.
 pub const RESCUE: &str = "Rescue";
+
+/// Animation of the single pickup objective. Older missions and recordings use the lookout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum WaitingSoldier {
+    #[default]
+    #[serde(rename = "waiting-soldier-1")]
+    Lookout,
+    #[serde(rename = "waiting-soldier-2")]
+    Kneeling,
+}
+
+impl WaitingSoldier {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// A base ([`Start`], [`Action::Land`]) from here on is a placed one: this + its unit's id. Below
 /// it is an object of the theater's world.
 pub const PLACED_BASE: i16 = 0x4000;
@@ -329,6 +346,8 @@ pub struct BaseAt {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomMission {
     pub format: u32,
+    #[serde(default, skip_serializing_if = "WaitingSoldier::is_default")]
+    pub waiting_soldier: WaitingSoldier,
     pub name: String,
     /// The briefing's text, as the author wrote it.
     #[serde(default)]
@@ -396,6 +415,7 @@ impl CustomMission {
         let (m, d, y) = th.date_for(era);
         CustomMission {
             format: FORMAT,
+            waiting_soldier: WaitingSoldier::default(),
             name: String::new(),
             briefing: String::new(),
             theater: ALL_THEATERS[theater.min(ALL_THEATERS.len() - 1)].to_string(),
@@ -731,6 +751,8 @@ pub enum SetupKind {
 /// What the simulation spawns and judges in a custom mission ([`Mission::custom`]).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CustomSetup {
+    #[serde(default, skip_serializing_if = "WaitingSoldier::is_default")]
+    pub waiting_soldier: WaitingSoldier,
     pub units: Vec<SetupUnit>,
     pub primary: Vec<TargetRef>,
     pub secondary: Vec<TargetRef>,
@@ -1226,6 +1248,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         _ => None,
     };
     m.custom = Some(CustomSetup {
+        waiting_soldier: cm.waiting_soldier,
         units,
         primary: cm.primary.clone(),
         secondary: cm.secondary.clone(),

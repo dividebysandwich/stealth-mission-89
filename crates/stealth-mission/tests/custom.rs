@@ -18,6 +18,23 @@ fn data() -> &'static GameData {
 
 const CE: usize = 3;
 
+#[test]
+fn pickup_animation_survives_mission_and_recording_round_trips() {
+    for (json, pose) in [
+        (include_str!("../../../assets/mission/lynx-89.json"), WaitingSoldier::Lookout),
+        (include_str!("../../../assets/mission/lynx-89-2.json"), WaitingSoldier::Kneeling),
+    ] {
+        let cm = CustomMission::from_json(json).unwrap();
+        assert_eq!(cm.waiting_soldier, pose);
+        let mission = to_mission(data(), &cm, "Pilot").unwrap();
+        let recording = serde_json::to_string(&mission).unwrap();
+        let restored: Mission = serde_json::from_str(&recording).unwrap();
+        let setup = restored.custom.unwrap();
+        assert!(setup.rescue().is_some());
+        assert_eq!(setup.waiting_soldier, pose);
+    }
+}
+
 fn world() -> &'static MissionWorld {
     &data().theaters[CE].world
 }
