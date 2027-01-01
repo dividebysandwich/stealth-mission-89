@@ -272,7 +272,9 @@ def lattice(x0, x1, z0, z1, y, nx, nz, c):
 
 
 def project(view, p):
-    """A point in a drawing's view: "side" (y, z) or "front" (x, z)."""
+    """A point in the side, top or front elevation."""
+    if view == "top":
+        return (p.x, p.y)
     return (p.y, p.z) if view == "side" else (p.x, p.z)
 
 
@@ -476,7 +478,7 @@ def material(index):
     return m
 
 
-def faces_mesh(name, geo):
+def faces_mesh(name, geo, make_material=material):
     """Blender mesh of a Geo's faces (one material slot per colour byte)."""
     me = bpy.data.meshes.new(name)
     verts, polys, mats = [], [], []
@@ -487,7 +489,7 @@ def faces_mesh(name, geo):
         polys.append(list(range(i0, i0 + len(pts))))
         if c not in slots:
             slots[c] = len(slots)
-            me.materials.append(material(c))
+            me.materials.append(make_material(c))
         mats.append(slots[c])
     me.from_pydata(verts, [], polys)
     for p, mi in zip(me.polygons, mats):
