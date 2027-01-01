@@ -1358,6 +1358,7 @@ fn spawn_geom(
                 MeshMaterial3d(palette.per_vertex.clone()),
                 m.1,
                 tag.clone(),
+                crate::flight::ground::DrivingSurface::default(),
                 bevy::light::NotShadowCaster,
             ))
             .id();

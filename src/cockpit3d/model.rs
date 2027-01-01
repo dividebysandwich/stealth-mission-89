@@ -491,6 +491,11 @@ impl<'a> Spawner<'a> {
             ec.insert(YokeWheel);
             self.anchors.yoke_hub = Some(at.translation);
         }
+        // A ground vehicle's moving part (its steering wheel, pedals, levers, gauges' needles,
+        // wipers: `super::vehicle`).
+        if let Some(part) = extras["vehicle"].as_str().and_then(super::vehicle::Part::of) {
+            ec.insert(super::vehicle::VehiclePart { part, rest: node.transform });
+        }
         if extras["throttle"].as_bool() == Some(true) {
             ec.insert((ThrottleLever, tooltips::throttle_tip()));
             self.anchors.throttle_idle = at.translation;
@@ -551,6 +556,8 @@ impl<'a> Spawner<'a> {
                 "yoke_wheel",
                 "throttle",
                 "nozzle",
+                "vehicle",
+                "glass",
             ]
             .iter()
             .any(|k| extras.get(k).is_some_and(|v| !v.is_null()));
@@ -1085,6 +1092,10 @@ impl<'a> Spawner<'a> {
                 perceptual_roughness: g.perceptual_roughness,
                 metallic: g.metallic,
                 fog_enabled: false,
+                // A modelled glass (the HMMWV's windshield): blended, seen from both sides.
+                alpha_mode: g.alpha_mode,
+                double_sided: g.double_sided,
+                cull_mode: (!g.double_sided).then_some(bevy::render::render_resource::Face::Back),
                 ..default()
             });
         let m = self.materials.add(cockpit_part(m, ViewPart::Cockpit));
@@ -1458,6 +1469,37 @@ mod tests {
         }
     }
 
+    /// The HMMWV's cockpit models have the parts the game moves and their glass.
+    #[test]
+    fn humvee_cockpit_models() {
+        // The driver's seat: its steering wheel, pedals, levers, gauges' needles and wipers
+        // move (`super::super::vehicle`), its glass is see-through; the gunner's turret and M2.
+        let parts = |name: &str| -> Vec<String> {
+            let j = gltf_json(name);
+            j["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|n| n["extras"]["vehicle"].as_str().map(str::to_string))
+                .collect()
+        };
+        let driver = parts("cockpit_humvee");
+        for p in ["steering", "accelerator", "brake", "shift", "park", "speed", "fuel", "temp", "oil", "volt", "wiper"] {
+            assert!(driver.iter().any(|d| d == p), "cockpit_humvee: no {p}");
+        }
+        for p in &driver {
+            assert!(super::super::vehicle::Part::of(p).is_some(), "cockpit_humvee: {p}");
+        }
+        let mut gunner = parts("cockpit_humvee_gunner");
+        gunner.sort();
+        assert_eq!(gunner, ["gun", "turret"], "cockpit_humvee_gunner");
+        for name in ["cockpit_humvee", "cockpit_humvee_gunner"] {
+            let j = gltf_json(name);
+            let glass = j["nodes"].as_array().unwrap().iter().filter(|n| n["extras"]["glass"] == true).count();
+            assert!(glass >= 4, "{name}: {glass} panes of glass");
+        }
+    }
+
     /// Every cockpit model has everything the game binds to, and nothing it can't read.
     #[test]
     fn cockpit_models() {
@@ -1701,7 +1743,9 @@ mod tests {
                 | PanelStyle::A6Bn
                 | PanelStyle::F14
                 | PanelStyle::F14Rio
-                | PanelStyle::F35c => Vec::new(),
+                | PanelStyle::F35c
+                // (The HMMWV's cockpits are a car's: `humvee_cockpit_models`.)
+                | PanelStyle::Humvee => Vec::new(),
             });
             // The attitude indicator and the HSI where they are library instruments: placed by
             // reference, no screen.

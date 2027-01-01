@@ -1,5 +1,5 @@
 //! Loading converted models (.glb, exported from the Blender master copies) and spawning them
-//! with the shared palette materials.
+//! with the shared palette materials or explicitly textured surfaces.
 //!
 //! Each .glb holds one model per root node (`<model>_lod<N>` naming for detail levels).
 //! Triangles take their colour from the material name `pal_NNN`; line and dot primitives
@@ -11,7 +11,9 @@ use bevy::gltf::{Gltf, GltfMaterial, GltfMesh, GltfNode};
 use bevy::prelude::*;
 
 use crate::palette::{Palette, index_from_name};
-use crate::palette_material::{LEVEL_AIRCRAFT, PaletteMaterial, TAG_HOT, TAG_WARM, mesh_tag};
+use crate::palette_material::{
+    ATTRIBUTE_LIVERY, LEVEL_AIRCRAFT, PaletteMaterial, PaletteParams, TAG_HOT, TAG_WARM, mesh_tag,
+};
 use crate::scenery::projection;
 use bevy::mesh::MeshTag;
 
@@ -193,7 +195,7 @@ impl CollisionHull {
 }
 
 /// The height of triangle `t` over `q` (xz), if `q` lies under it.
-fn height_over(t: &[Vec3; 3], q: Vec2) -> Option<f32> {
+pub(crate) fn height_over(t: &[Vec3; 3], q: Vec2) -> Option<f32> {
     let [a, b, c] = t.map(|v| v.xz());
     let area = (b - a).perp_dot(c - a);
     if area.abs() < 1e-6 {
@@ -614,6 +616,8 @@ pub struct ModelAssets<'w> {
     pub nodes: Res<'w, Assets<GltfNode>>,
     pub meshes: Res<'w, Assets<GltfMesh>>,
     pub mesh_data: Res<'w, Assets<Mesh>>,
+    pub gltf_materials: Res<'w, Assets<GltfMaterial>>,
+    pub server: Res<'w, AssetServer>,
     pub palette: Res<'w, Palette>,
     pub dots: Res<'w, crate::dots::DotAssets>,
     pub terrain: Res<'w, crate::terrain::RefinedTerrain>,
@@ -692,6 +696,21 @@ impl ModelAssets<'_> {
         let node = g.named_nodes.get(name)?;
         let material_names: HashMap<AssetId<GltfMaterial>, &str> =
             g.named_materials.iter().map(|(n, h)| (h.id(), n.as_ref())).collect();
+        let textured_materials: HashMap<_, _> = material_names
+            .iter()
+            .filter(|(_, name)| name.starts_with("humvee_texture_"))
+            .filter_map(|(&id, name)| {
+                // Lit, hazed and seen in the FLIR as its palette colour is, like a livery.
+                let texture = self.gltf_materials.get(id)?.base_color_texture.clone()?;
+                let word = self.palette.word(index_from_name(name).unwrap_or(15)) as u32;
+                let material = self.server.add(PaletteMaterial {
+                    params: PaletteParams { word, ..default() },
+                    globals: self.palette.globals.clone(),
+                    livery: Some(texture),
+                });
+                Some((id, material))
+            })
+            .collect();
         let attr = self
             .nodes
             .get(node)
@@ -712,6 +731,7 @@ impl ModelAssets<'_> {
             commands,
             node,
             &material_names,
+            &textured_materials,
             root,
             Some(root),
             None,
@@ -728,6 +748,7 @@ impl ModelAssets<'_> {
         commands: &mut Commands,
         handle: &Handle<GltfNode>,
         material_names: &HashMap<AssetId<GltfMaterial>, &str>,
+        textured_materials: &HashMap<AssetId<GltfMaterial>, Handle<PaletteMaterial>>,
         root: Entity,
         reuse: Option<Entity>,
         mut lod: Option<Entity>,
@@ -844,13 +865,6 @@ impl ModelAssets<'_> {
                         .and_then(|n| index_from_name(n));
                     let color = node_color.or(prim_color).unwrap_or(15);
                     let (flat, warm) = self.shape_class(&prim.mesh, tag.0 & 7);
-                    let material = if name.contains("_lines_pal_") {
-                        self.palette.line_material(color)
-                    } else if flat {
-                        self.palette.material(color)
-                    } else {
-                        self.palette.dry_material(color)
-                    };
                     // Units (and the SAM sites' vehicles) are hot in the FLIR picture, but not
                     // their `_cold` parts (the sandbag wall round a defensive position).
                     let hot = tag.0 & 7 == LEVEL_AIRCRAFT || hot_tile_mesh(name);
@@ -864,9 +878,25 @@ impl ModelAssets<'_> {
                         (None, true, false) => MeshTag(tag.0 | TAG_WARM),
                         (None, false, _) => tag.clone(),
                     };
-                    let child = commands
-                        .spawn((Mesh3d(prim.mesh.clone()), MeshMaterial3d(material), child_tag))
-                        .id();
+                    let mut part = commands.spawn((Mesh3d(prim.mesh.clone()), child_tag));
+                    let textured = prim
+                        .material
+                        .as_ref()
+                        .and_then(|m| textured_materials.get(&m.id()))
+                        .and_then(|m| Some((m.clone(), self.textured_mesh(&prim.mesh)?)));
+                    if let Some((material, mesh)) = textured {
+                        part.insert((Mesh3d(self.server.add(mesh)), MeshMaterial3d(material)));
+                    } else {
+                        let material = if name.contains("_lines_pal_") {
+                            self.palette.line_material(color)
+                        } else if flat {
+                            self.palette.material(color)
+                        } else {
+                            self.palette.dry_material(color)
+                        };
+                        part.insert(MeshMaterial3d(material));
+                    }
+                    let child = part.id();
                     // `_s14v1` is the missile motor flame (aircraft models 1/10/15). The F-117 keeps
                     // its faceted shape, so its nozzle faces stay in the body mesh.
                     if name.ends_with("_exhaust")
@@ -878,7 +908,10 @@ impl ModelAssets<'_> {
                     }
                     // Projected overlays must not cast shadows on their receiver.
                     if flat {
-                        commands.entity(child).insert(bevy::light::NotShadowCaster);
+                        commands.entity(child).insert((
+                            bevy::light::NotShadowCaster,
+                            crate::flight::ground::DrivingSurface { projected: layer.is_some() },
+                        ));
                     }
                     if let Some(l) = lod {
                         commands
@@ -912,6 +945,7 @@ impl ModelAssets<'_> {
                 commands,
                 c,
                 material_names,
+                textured_materials,
                 root,
                 None,
                 lod,
@@ -1099,6 +1133,26 @@ impl ModelAssets<'_> {
             ),
             _ => None,
         }
+    }
+
+    /// A mesh with its texture coordinates as a livery's (`ATTRIBUTE_LIVERY`), in full light.
+    fn textured_mesh(&self, mesh: &Handle<Mesh>) -> Option<Mesh> {
+        let m = self.mesh_data.get(mesh)?;
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(uv)) =
+            m.attribute(Mesh::ATTRIBUTE_UV_0)
+        else {
+            return None;
+        };
+        let idx: Vec<usize> = match m.indices() {
+            Some(i) => i.iter().collect(),
+            None => (0..uv.len()).collect(),
+        };
+        let livery: Option<Vec<[f32; 3]>> =
+            idx.iter().map(|&i| uv.get(i).map(|&[x, y]| [x, y, 1.0])).collect();
+        let mut out = triangle_mesh(&self.triangles(mesh));
+        let livery = livery.filter(|l| l.len() == out.count_vertices())?;
+        out.insert_attribute(ATTRIBUTE_LIVERY, livery);
+        Some(out)
     }
 
     fn positions(&self, mesh: &Handle<Mesh>) -> Vec<Vec3> {

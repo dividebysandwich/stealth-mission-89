@@ -59,7 +59,11 @@ fn facts(era: Era) -> &'static [&'static str] {
 
 /// Years an aircraft (its family) is in service.
 pub fn aircraft_years(k: AircraftKind) -> Years {
-    crate::campaign::airframe_of(k).years()
+    match k {
+        // The M1151's first ones reached the units in 2006 (no campaign airframe of its own).
+        AircraftKind::Humvee => Years::since(2006),
+        _ => crate::campaign::airframe_of(k).years(),
+    }
 }
 
 /// The players fly aircraft `k` in `era` (any one with `any`).

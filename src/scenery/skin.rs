@@ -264,6 +264,7 @@ pub(super) fn stream_skin(
         let e = commands
             .spawn((
                 SkinChunk,
+                crate::flight::ground::DrivingSurface::default(),
                 Mesh3d(meshes.add(m)),
                 MeshMaterial3d(palette.per_vertex.clone()),
                 SkinColours(built.colours),

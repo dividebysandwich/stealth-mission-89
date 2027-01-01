@@ -415,7 +415,8 @@ fn atlas_scale(style: PanelStyle) -> i32 {
         | PanelStyle::F4eWso
         | PanelStyle::F15e
         | PanelStyle::F15eWso
-        | PanelStyle::Rafale => MM_TEXELS,
+        | PanelStyle::Rafale
+        | PanelStyle::Humvee => MM_TEXELS,
         PanelStyle::Typhoon => TYPHOON_TEXELS,
     }
 }

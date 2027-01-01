@@ -1165,6 +1165,7 @@ pub(crate) fn callsign(
         K::AC130 => "Spectre",
         K::AH64 => "Apache",
         K::MH60R => "Seahawk",
+        K::Humvee => "Mustang",
     };
     format!("{name} {flight}-{position}")
 }
@@ -1240,7 +1241,8 @@ fn control(
     mut tts: ResMut<crate::tts::Tts>,
 ) {
     let (Some(combat), Ok((a, pos))) = (combat, player.single()) else { return };
-    state.off = !settings.atc;
+    // (A ground vehicle drives off without a tower: no clearance, no pattern.)
+    state.off = !settings.atc || settings.aircraft.spec().vehicle();
     // Switched off: what was still to be said or answered is dropped, not kept for later.
     if state.off
         && let Some(atc) = state.atc.as_mut()

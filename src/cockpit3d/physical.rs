@@ -95,6 +95,8 @@ pub fn screens(style: PanelStyle) -> [Option<Screen>; SLOTS] {
         P::F14Rio => [None, Some(Screen::Ecmd), Some(Screen::Tid), Some(Screen::Ddd), None],
         // The panoramic display on MFD5, the large display's panel.
         P::F35c => [None, None, None, None, Some(Screen::Pcd)],
+        // The HMMWV: no displays.
+        P::Humvee => [None, None, None, None, None],
         P::Classic
         | P::F16
         | P::Ah1z

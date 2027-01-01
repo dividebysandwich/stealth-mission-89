@@ -1780,6 +1780,8 @@ pub fn airframe_of(k: crate::aircraft::AircraftKind) -> Airframe {
         crate::aircraft::AircraftKind::AC130 => Airframe::AC130,
         crate::aircraft::AircraftKind::AH64 => Airframe::AH64,
         crate::aircraft::AircraftKind::MH60R => Airframe::MH60R,
+        // (Not a campaign's: its AI wingmen are attack helicopters.)
+        crate::aircraft::AircraftKind::Humvee => Airframe::AH1Z,
     }
 }
 

@@ -74,7 +74,13 @@ enum Phase {
     Lift,
     /// In the hover, climbing.
     Hover,
+    /// A ground vehicle's driver: on to the waypoint (`flight::ground::Autodrive`).
+    Drive,
 }
+
+/// The AI driver drives this fast (m/s, ~45 km/h) and stops this short of the waypoint (m).
+const DRIVE_SPEED: f32 = 12.5;
+const DRIVE_STOP: f32 = 25.0;
 
 /// The nose comes up at this much over the stall speed, to this pitch (rad), by the stick at
 /// this gain (per rad).
@@ -163,6 +169,15 @@ pub(crate) fn take_off(
         }
         return;
     }
+    // A ground vehicle: the AI drives to the waypoint and stops there, wherever it is.
+    if let Some(v) = k.ground {
+        if !takeoff.active() {
+            info!("crew takeoff: driving");
+            *takeoff = CrewTakeoff { phase: Some(Phase::Drive), ..default() };
+        }
+        drive(&mut a, pos, &waypoints, &v, &mut takeoff);
+        return;
+    }
     if !takeoff.active() {
         // Only from where the sortie started: not after a landing; on a cold start once the
         // engines run and the rotor turns at full speed (`cold`).
@@ -232,6 +247,30 @@ pub(crate) fn take_off(
             a.on_ground
         );
     }
+}
+
+/// A ground vehicle's AI driver, one frame: to the current waypoint, stopping there (no
+/// waypoint: it stays where it is).
+fn drive(
+    a: &mut Aircraft,
+    pos: &WorldPos,
+    waypoints: &crate::hud::Waypoints,
+    v: &crate::flight::ground::Vehicle,
+    takeoff: &mut CrewTakeoff,
+) {
+    // Keep the player's parking brake engaged when switching to the turret.
+    // With no waypoint park until released, never pull back into reverse.
+    let target = waypoints.target();
+    a.brakes |= target.is_none();
+    takeoff.controls = Some(match target {
+        Some(w) if !a.brakes => crate::flight::ground::Autodrive {
+            goal: crate::world::wu_to_bevy(w.east, w.north, 0.0),
+            speed: DRIVE_SPEED.min(v.top_speed() * 0.8),
+            stop: DRIVE_STOP,
+        }
+        .controls(a, pos),
+        _ => FlightControls { throttle: Some(0.0), ..default() },
+    });
 }
 
 /// Flies a jet's take-off one frame.
@@ -400,6 +439,25 @@ fn wrap(a: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn humvee_driver_waits_for_the_parking_brake() {
+        let mut a = Aircraft::new_on_runway(100.0);
+        let pos = WorldPos(crate::world::wu_to_bevy(0.0, 0.0, 0.0));
+        let mut driver = CrewTakeoff::default();
+        let route = crate::hud::Waypoints {
+            points: vec![crate::hud::Waypoint { east: 0.0, north: 500.0 }],
+            ..default()
+        };
+        let v = crate::flight::ground::Vehicle::HUMVEE;
+        a.brakes = true;
+        drive(&mut a, &pos, &route, &v, &mut driver);
+        assert!(a.brakes);
+        assert_eq!(driver.controls.as_ref().unwrap().pitch, 0.0);
+        a.brakes = false;
+        drive(&mut a, &pos, &route, &v, &mut driver);
+        assert!(driver.controls.as_ref().unwrap().pitch < 0.0);
+    }
 
     #[test]
     fn it_climbs_steeply_until_clear_of_the_runway_end() {

@@ -385,6 +385,11 @@ aircraft-ah1z =
         Ударний гелікоптер
         Баштова гармата, Hellfire, AIM-9
         Гармата й Hellfire слідують за прицільним контейнером
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Двомісний ударний гелікоптер

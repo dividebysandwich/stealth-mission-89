@@ -1145,8 +1145,9 @@ impl Sim {
         };
         let pod = sight.filter(|_| self.pl.gunship)?;
         let p = &self.pl.p;
-        let az = s16(pod.heading as i32 - p.heading).clamp(-TURRET_AZIMUTH, TURRET_AZIMUTH);
-        let el = s16(pod.pitch as i32 - p.pitch).clamp(-TURRET_DEPRESSION, TURRET_ELEVATION);
+        let (az_max, depression, elevation) = crate::turret_limits(self.pl.humvee);
+        let az = s16(pod.heading as i32 - p.heading).clamp(-az_max, az_max);
+        let el = s16(pod.pitch as i32 - p.pitch).clamp(-depression, elevation);
         Some((s16(p.heading + az), s16(p.pitch + el)))
     }
 

@@ -66,9 +66,10 @@ pub(super) fn fly<F: bevy::ecs::query::QueryFilter>(
     lead
 }
 
-/// The aircraft types that orbit: any flyable one.
+/// The aircraft types that orbit: any flyable one (not the ground vehicles).
 fn orbit_kind(pick: usize) -> AircraftKind {
-    AircraftKind::ALL[pick % AircraftKind::ALL.len()]
+    let kind = AircraftKind::ALL[pick % AircraftKind::ALL.len()];
+    if kind.spec().vehicle() { AircraftKind::default() } else { kind }
 }
 
 /// A random aircraft weaving gently over the land, the camera circling it close.

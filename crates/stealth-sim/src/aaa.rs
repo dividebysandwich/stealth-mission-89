@@ -915,6 +915,9 @@ struct Track {
     lockheed: bool,
     helicopter: bool,
     comanche: bool,
+    /// A ground vehicle (the HMMWV): the guns and the armour fire at it on the ground, by eye
+    /// ([`direct_fire`]).
+    vehicle: bool,
     rcs: i32,
     low_level_ft: i32,
     aspect: Option<crate::radar::Pose>,
@@ -967,6 +970,42 @@ pub(crate) fn heli_spot_m(
     }
     m.max(if comanche { HELI_HEARD_M / 2.0 } else { HELI_HEARD_M })
 }
+
+/// How a gun or a fighting vehicle fires at a vehicle on the ground (the HMMWV), aimed by eye
+/// over open sights: muzzle velocity (m/s), reach (m), rounds a burst (tracers, one in two
+/// frames), seconds between bursts, aiming error (rad, one standard deviation, before the
+/// difficulty's skill). The 23 mm and 57 mm air defence guns fire their own ways
+/// (`update_aaa`); none for the units that never fire at a vehicle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DirectFire {
+    pub v0: f64,
+    pub reach: f64,
+    pub rounds: i32,
+    pub pause: f64,
+    pub sigma: f64,
+}
+
+pub fn direct_fire(kind: GroundKind) -> Option<DirectFire> {
+    let f = |v0, reach, rounds, pause, sigma| Some(DirectFire { v0, reach, rounds, pause, sigma });
+    match kind {
+        // The air defence guns lowered on a ground target.
+        GroundKind::Zsu => f(970.0, 2000.0, 0, 0.0, 0.0),
+        GroundKind::S60 | GroundKind::Zsu572 => f(1000.0, 3000.0, 0, 0.0, 0.0),
+        // The tanks' main guns: one round, aimed with their sights, a long reload.
+        GroundKind::T90 | GroundKind::T72 => f(1700.0, 3000.0, 1, 7.0, 0.0012),
+        GroundKind::T55 => f(1400.0, 2000.0, 1, 9.0, 0.0020),
+        // The fighting vehicles' cannon and machine guns: short bursts.
+        GroundKind::Bmp2 => f(970.0, 2000.0, 4, 2.5, 0.0040),
+        GroundKind::Btr60 => f(1000.0, 1200.0, 6, 2.0, 0.0060),
+        // A technical's heavy machine gun.
+        GroundKind::Technical => f(840.0, 900.0, 6, 2.0, 0.0090),
+        _ => None,
+    }
+}
+
+/// A vehicle in the open is this many times as easily spotted by eye as a helicopter low
+/// over the ground (`heli_spot_m`): the dust it raises, its size against the skyline.
+const VEHICLE_SPOT: f64 = 1.3;
 
 /// What the AAA does to the player in one frame.
 const ZSU_HIT_RADIUS: f64 = 9.0;
@@ -1328,6 +1367,7 @@ impl Sim {
                     lockheed: self.pl.lockheed,
                     helicopter: self.pl.helicopter,
                     comanche: self.pl.comanche,
+                    vehicle: self.pl.humvee,
                     rcs: self.pl.rcs(self.opts.campaign),
                     low_level_ft: self.pl.low_level_ft(),
                     aspect: self.pl.pose(self.opts.campaign),
@@ -1392,15 +1432,19 @@ impl Sim {
                 fire_can_of(&units, k, |r| self.aaa_blue(r) == blue).and_then(|r| on_scope[r])
             })
             .collect();
+        // A ground vehicle among the targets: the armour and the technicals fire at it too.
+        let any_vehicle = tracks.iter().any(|t| t.vehicle);
         for (i, u) in units.iter_mut().enumerate() {
             // Only the classic guns fight the player (the friendly ones never do).
-            // A supply convoy's technical fires at drones only (`campaign_guns`).
+            // A supply convoy's technical fires at drones only (`campaign_guns`), and at a
+            // vehicle on the ground as the enemy's armour does.
+            let at_vehicles = any_vehicle && direct_fire(u.kind).is_some();
             if u.destroyed
                 || u.offline()
                 || self.aaa_blue(i)
-                || u.kind.unarmed()
+                || (u.kind.unarmed() && !at_vehicles)
                 || u.kind.blue_gun()
-                || u.kind == GroundKind::Technical
+                || (u.kind == GroundKind::Technical && !at_vehicles)
             {
                 continue;
             }
@@ -1420,6 +1464,59 @@ impl Sim {
             let dist = len(d);
             let (v0, reach, ceiling) = u.kind.gun();
             let range_km = approx(s16(t.p.mx - u.x), s16(t.p.my - u.y)) >> 6;
+            // A vehicle on the ground: spotted by eye (as a helicopter low over the ground, if
+            // a little more easily), in sight over the ground between, fired at directly.
+            if t.vehicle {
+                let Some(df) = direct_fire(u.kind) else {
+                    u.burst = 0;
+                    continue;
+                };
+                let rain = self.weather.has_storms() && self.weather.under_storm(u.x, u.y, 0);
+                let spot = heli_spot_m(light_km, 0, false, haze_km, rain) * VEHICLE_SPOT;
+                let flat = d[0].hypot(d[1]);
+                let seen = flat < if u.tracking { spot * HELI_KEEP } else { spot }
+                    && (!self.weather.any()
+                        || self.weather.los_clear((u.x, u.y, 0), (t.p.mx, t.p.my, t.p.alt.max(0))))
+                    && self.sight_from_ground(u.x, u.y, (t.p.mx, t.p.my, t.p.alt + 6));
+                u.tracking = seen;
+                if !seen || dist > df.reach {
+                    u.burst = 0;
+                    continue;
+                }
+                // The air defence guns fire as they do at aircraft (below); the rest here.
+                if df.rounds > 0 {
+                    let pilot = t.k as u8;
+                    // Aimed at the middle of the vehicle, leading it.
+                    let aim = add(me, [0.0, 0.0, 1.0]);
+                    let (az, el, _) = lead(from, aim, vel, df.v0);
+                    u.aim_az = az as f32;
+                    u.aim_el = el as f32;
+                    if u.burst == 0 && u.cooldown == 0 {
+                        u.burst = df.rounds * 2;
+                    }
+                    if u.burst > 0 {
+                        u.burst -= 1;
+                        if u.burst == 0 {
+                            let pause = (df.pause * fs as f64) as i32;
+                            u.cooldown = pause + rng.random(pause.max(1));
+                        }
+                        if u.burst & 1 == 0 {
+                            let sigma = df.sigma * skill;
+                            let a = az + Self::aaa_gauss(&mut rng) * sigma;
+                            let e = el + Self::aaa_gauss(&mut rng) * sigma;
+                            fired.push(Shell {
+                                pos: add(from, [0.0, 0.0, 2.0]),
+                                vel: mul(direction(a, e), df.v0),
+                                ttl: (df.reach * 1.3 / df.v0 * fs as f64) as i32,
+                                flak: false,
+                                pilot,
+                                heavy: false,
+                            });
+                        }
+                    }
+                    continue;
+                }
+            }
             // A helicopter is a small sight, low against the trees and the hills: the crew
             // spots it much closer in than a jet, and keeps it a little further once it has it.
             let in_sight = if t.helicopter {
@@ -1441,9 +1538,13 @@ impl Sim {
             if radar && !u.tracking && !rwr.iter().any(|r| r.0 == t.k) {
                 rwr.push((t.k, RwrTone::Scan));
             }
-            u.tracking = radar || seen || laid.is_some();
-            let engage =
-                u.tracking && !on_ground && dist < reach && me[2] < ceiling && me[2] > 15.0;
+            // (A vehicle the gun has in sight, `direct_fire`.)
+            let vehicle = t.vehicle;
+            if !vehicle {
+                u.tracking = radar || seen || laid.is_some();
+            }
+            let engage = (vehicle && u.tracking)
+                || (u.tracking && !on_ground && dist < reach && me[2] < ceiling && me[2] > 15.0);
             if !engage {
                 u.burst = 0;
                 continue;

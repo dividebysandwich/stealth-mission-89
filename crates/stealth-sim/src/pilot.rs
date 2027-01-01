@@ -32,6 +32,9 @@ pub struct Pilot {
     /// The helicopter is a gunship (`SimOptions::gunship` for pilot 0): a turret cannon.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) gunship: bool,
+    /// A ground vehicle, the HMMWV (`SimOptions::humvee` for pilot 0).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) humvee: bool,
     /// The aircraft is the Tornado IDS (`SimOptions::tornado` for pilot 0).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) tornado: bool,
@@ -465,6 +468,7 @@ impl Sim {
             external_stores: p0.external_stores,
             helicopter: p0.helicopter,
             gunship: p0.gunship,
+            humvee: p0.humvee,
             tornado: p0.tornado,
             a10: p0.a10,
             comanche: p0.comanche,

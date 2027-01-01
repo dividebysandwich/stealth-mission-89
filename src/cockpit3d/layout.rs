@@ -143,6 +143,10 @@ pub enum PanelStyle {
     /// their dot-matrix displays, the up-front display and the engine and fuel panel under the
     /// HUD, the glare shield's and the keypad's keys; a centre stick (`typhoon_layout`).
     Typhoon,
+    /// The HMMWV M1151's driver's seat: a truck's dashboard, its gauges, switches and levers
+    /// modelled (`tools/models/build_cockpit_humvee.py`) and moved by `cockpit3d::vehicle`; no
+    /// MFDs, no HUD, nothing drawn on the instrument atlas.
+    Humvee,
 }
 
 /// The colour of a cockpit's instrument and flood lighting at night.
@@ -171,6 +175,8 @@ impl PanelStyle {
             F16 | Fa18e | Ea18gEwo | F22 | A10 | Av8b | Tornado | TornadoWso | Ah1z | Ah64
             | Ah64Cpg | Rah66 | Rah66Cpg | Oh58 | Oh58Cpg | Ch47 | Mh60r | C5 | C130 | F15e
             | F15eWso | F35c | Rafale | Typhoon => NightLight::NvisGreen,
+            // The HMMWV's dashboard: its gauges lit green as its NVG-compatible lighting.
+            Humvee => NightLight::NvisGreen,
         }
     }
 }
@@ -697,8 +703,12 @@ impl PanelStyle {
             | PanelStyle::Typhoon => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
-            // The A-6 and the F-14 have none.
-            PanelStyle::A6 | PanelStyle::A6Bn | PanelStyle::F14 | PanelStyle::F14Rio => 0,
+            // The A-6 and the F-14 have none, nor has the Humvee.
+            PanelStyle::A6
+            | PanelStyle::A6Bn
+            | PanelStyle::F14
+            | PanelStyle::F14Rio
+            | PanelStyle::Humvee => 0,
             _ => 2,
         }
     }
@@ -741,6 +751,7 @@ impl PanelLayout {
             PanelStyle::F35c => Self::f35c(),
             PanelStyle::Rafale => Self::rafale(),
             PanelStyle::Typhoon => Self::typhoon(),
+            PanelStyle::Humvee => Self::humvee(),
         }
     }
 
@@ -1515,6 +1526,27 @@ impl PanelLayout {
             // indicator's and the warning lights', 8 mm above them as they are apart.
             rwr: Some(rect(-360.0, -125.0, 72.0, 72.0)),
             ..u
+        }
+    }
+
+    /// The HMMWV M1151's driver's seat: nothing on the atlas, no displays (its gauges are the
+    /// model's own, `cockpit3d::vehicle`).
+    pub fn humvee() -> Self {
+        Self {
+            style: PanelStyle::Humvee,
+            items: Vec::new(),
+            adi: rect(0.0, 0.0, 0.0, 0.0),
+            mfds: Vec::new(),
+            rwr: None,
+            hsi: None,
+            tfr: None,
+            ded: None,
+            lmpd: None,
+            rmpd: None,
+            a6: None,
+            f14: None,
+            pcd: None,
+            aux: None,
         }
     }
 

@@ -385,6 +385,11 @@ aircraft-ah1z =
         Ründekopter
         Tornikahur, Hellfire'id, AIM-9
         Kahur ja Hellfire'id järgivad pod'i
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Ründekopter, kahekohaline

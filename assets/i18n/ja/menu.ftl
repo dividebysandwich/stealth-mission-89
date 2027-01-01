@@ -385,6 +385,11 @@ aircraft-ah1z =
         攻撃ヘリコプター
         ターレット機関砲、ヘルファイア、AIM-9
         機関砲とヘルファイアはポッドに追従
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         攻撃ヘリコプター、2席

@@ -413,7 +413,10 @@ fn start_combat(
     // (The F-35C carries its stores outside, giving up its small radar return, when its wing
     // pylons are loaded.)
     let external_stores = !settings.aircraft.spec().bomb_bay || loadout.on_pylons();
-    let helicopter = settings.aircraft.spec().helicopter;
+    // (The HMMWV is a helicopter to the simulation: it stops anywhere, judges its own
+    // "landings", has no ejection seat; its M2 is a gunship's turret gun.)
+    let humvee = settings.aircraft.humvee();
+    let helicopter = settings.aircraft.spec().helicopter || humvee;
     let gunship = settings.aircraft.spec().turret;
     // (The F-111 flies as the Tornado in the simulation: low under the radars, two seats.)
     let aardvark = settings.aircraft == crate::aircraft::AircraftKind::F111;
@@ -446,6 +449,7 @@ fn start_combat(
             external_stores,
             helicopter,
             gunship,
+            humvee,
             tornado,
             a10,
             comanche,
@@ -475,6 +479,7 @@ fn start_combat(
             external_stores,
             helicopter,
             gunship,
+            humvee,
             tornado,
             a10,
             comanche,
@@ -762,8 +767,9 @@ fn collect_commands(
 ) {
     // The F-16's stores need its mission computer and stations powered (`viper::power`).
     let release = gates.as_ref().is_none_or(|g| g.release);
-    // The helicopters, the C-5 and the AC-130 have no ejection seats.
+    // The helicopters, the C-5, the AC-130 and the HMMWV have no ejection seats.
     let no_seat = settings.aircraft.spec().helicopter
+        || settings.aircraft.humvee()
         || settings.aircraft == crate::aircraft::AircraftKind::C5
         || settings.aircraft.spectre();
     let combat = &mut *combat;
@@ -2646,7 +2652,9 @@ fn publish(
         // The turret along the sight the gun is slaved to (as `Sim::turret_aim`).
         let sight = if gun_on_pod { mfd.av.tgp.los } else { mfd.av.helmet.or(mfd.av.tgp.los) };
         let barrel = sight.filter(|_| settings.aircraft.spec().turret);
-        let barrel = barrel.map(|d| a.orientation * turret_dir(a.orientation.inverse() * d));
+        let barrel = barrel.map(|d| {
+            a.orientation * turret_dir(a.orientation.inverse() * d, settings.aircraft.humvee())
+        });
         let cue = gun_cue(&a, pos, eye, target, air, &ground, barrel);
         if hud_gun {
             new_cues.gun = Some(cue);
@@ -2668,12 +2676,13 @@ fn publish(
         };
         new_cues.rocket = rocket_cue(stealth_sim::rockets::spec_motor(spec), &a, pos, eye, &ground);
     }
-    if settings.aircraft.apache() {
-        // The chin gun along the sight it is slaved to (as `Sim::turret_aim`), the TADS along
-        // the pod's line of sight.
+    if settings.aircraft.apache() || settings.aircraft.humvee() {
+        // The chin gun (the HMMWV's turret) along the sight it is slaved to (as
+        // `Sim::turret_aim`), the TADS along the pod's line of sight.
+        let humvee = settings.aircraft.humvee();
         let body = |d: Vec3| a.orientation.inverse() * d;
         let sight = if gun_on_pod { mfd.av.tgp.los } else { mfd.av.helmet.or(mfd.av.tgp.los) };
-        new_cues.chin_gun = sight.map(|d| crate::avionics::pod_angles(turret_dir(body(d))));
+        new_cues.chin_gun = sight.map(|d| crate::avionics::pod_angles(turret_dir(body(d), humvee)));
         new_cues.tads_azimuth = mfd.av.tgp.los.map(|d| crate::avionics::pod_angles(body(d)).0);
     }
     *cam = info;
@@ -2866,11 +2875,12 @@ fn drop_cue(
 /// within `GROUND_RANGE` the pipper is where they hit it, with the range to that point.
 /// A turret's barrel (aircraft frame) pointed as near `d` as it turns
 /// (`stealth_sim::TURRET_*`).
-fn turret_dir(d: Vec3) -> Vec3 {
+fn turret_dir(d: Vec3, humvee: bool) -> Vec3 {
     let bam = |b: i32| b as f32 * std::f32::consts::TAU / 65536.0;
     let (az, el) = crate::avionics::pod_angles(d);
-    let az = az.clamp(-bam(stealth_sim::TURRET_AZIMUTH), bam(stealth_sim::TURRET_AZIMUTH));
-    let el = el.clamp(-bam(stealth_sim::TURRET_DEPRESSION), bam(stealth_sim::TURRET_ELEVATION));
+    let (az_max, depression, elevation) = stealth_sim::turret_limits(humvee);
+    let az = az.clamp(-bam(az_max), bam(az_max));
+    let el = el.clamp(-bam(depression), bam(elevation));
     crate::avionics::pod_dir(az, el)
 }
 

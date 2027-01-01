@@ -385,6 +385,11 @@ aircraft-ah1z =
         Hélicoptère d'attaque
         Canon en tourelle, Hellfire, AIM-9
         Le canon et les Hellfire suivent la nacelle
+aircraft-humvee =
+    .facts =
+        Véhicule terrestre blindé, deux postes
+        M2 de 12,7 mm en tourelle à 360°
+        Conduisez, ou prenez la tourelle pendant que l'IA conduit
 aircraft-ah64 =
     .facts =
         Hélicoptère d'attaque biplace

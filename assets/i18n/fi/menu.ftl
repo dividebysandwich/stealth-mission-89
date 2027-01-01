@@ -385,6 +385,11 @@ aircraft-ah1z =
         Taisteluhelikopteri
         Tornitykki, Hellfire-ohjuksia, AIM-9
         Tykki ja Hellfire-ohjukset seuraavat podia
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Taisteluhelikopteri, kaksipaikkainen

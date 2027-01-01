@@ -385,6 +385,11 @@ aircraft-ah1z =
         Ударен хеликоптер
         Оръдие на кула, Hellfire, AIM-9
         Оръдието и Hellfire следват контейнера за прицелване
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Ударен хеликоптер, двуместен

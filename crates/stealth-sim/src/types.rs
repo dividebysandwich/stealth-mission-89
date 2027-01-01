@@ -774,6 +774,21 @@ pub use crate::f117::LaserDesignation;
 pub const TURRET_AZIMUTH: i32 = 20025;
 pub const TURRET_DEPRESSION: i32 = 9102;
 pub const TURRET_ELEVATION: i32 = 3641;
+
+/// The HMMWV's gunner's turret (its M2 on the ring mount): all the way round, the gun 10
+/// degrees down and 50 up (BAM).
+pub const HUMVEE_TURRET_DEPRESSION: i32 = 1820;
+pub const HUMVEE_TURRET_ELEVATION: i32 = 9102;
+
+/// A turret's limits (BAM): how far it turns either side of the nose, how far its gun lowers
+/// and raises; the HMMWV's (`humvee`) or an attack helicopter's.
+pub fn turret_limits(humvee: bool) -> (i32, i32, i32) {
+    if humvee {
+        (32768, HUMVEE_TURRET_DEPRESSION, HUMVEE_TURRET_ELEVATION)
+    } else {
+        (TURRET_AZIMUTH, TURRET_DEPRESSION, TURRET_ELEVATION)
+    }
+}
 /// The Hellfire's missile table entry.
 pub const HELLFIRE_SPEC: i32 = 47;
 /// The CBU-105 sensor fuzed weapon's missile table entry (its dispenser) and weapon type.
@@ -877,6 +892,9 @@ pub struct Airframe {
     /// An attack helicopter (`SimOptions::gunship`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gunship: bool,
+    /// A ground vehicle, the HMMWV (`SimOptions::humvee`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub humvee: bool,
     /// The Tornado IDS (weapons outside): only its look differs from the F-16's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tornado: bool,
@@ -988,6 +1006,11 @@ pub struct SimOptions {
     /// targeting pod, flies no insertions and carries no troops.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gunship: bool,
+    /// The "aircraft" is a ground vehicle, the HMMWV (with `helicopter` and `gunship`: it stops
+    /// anywhere, its M2 in a turret): it never leaves the ground, the enemy's guns and armour
+    /// fire at it there, and it picks up and drops off troops on its insertions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub humvee: bool,
     /// The aircraft is the Tornado IDS: seen as one by the other pilots.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tornado: bool,
@@ -1108,6 +1131,7 @@ impl Default for SimOptions {
             external_stores: false,
             helicopter: false,
             gunship: false,
+            humvee: false,
             tornado: false,
             a10: false,
             comanche: false,

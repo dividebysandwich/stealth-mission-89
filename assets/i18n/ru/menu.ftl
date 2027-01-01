@@ -385,6 +385,11 @@ aircraft-ah1z =
         Ударный вертолёт
         Пушка в турели, Hellfire, AIM-9
         Пушка и Hellfire следуют за контейнером
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Двухместный ударный вертолёт

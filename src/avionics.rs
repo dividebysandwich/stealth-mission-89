@@ -633,6 +633,18 @@ pub fn pod_angles(d: Vec3) -> (f32, f32) {
     (d.x.atan2(-d.z), d.y.clamp(-1.0, 1.0).asin())
 }
 
+/// The M1151 traverses in the vehicle frame, even when the sight crosses
+/// the horizon. Moving a ground point like an airborne pod barely changes
+/// elevation at the gunner's eye height.
+fn humvee_slew(dir: Vec3, slew: Vec2, dt: f32) -> Vec3 {
+    let (az, el) = pod_angles(dir);
+    let (_, down, up) = stealth_sim::turret_limits(true);
+    let bam = std::f32::consts::TAU / 65536.0;
+    let limits = (-(down as f32) * bam, up as f32 * bam);
+    let pitch = el.clamp(limits.0, limits.1) + slew.y * 45_f32.to_radians() * dt;
+    pod_dir(az + slew.x * 90_f32.to_radians() * dt, pitch.clamp(limits.0, limits.1))
+}
+
 /// The ground a line of sight meets: the plane at height `y` (Bevy metres: the flat world or a
 /// carrier's deck) and the rolling hills over it.
 #[derive(Clone, Default)]
@@ -4426,7 +4438,20 @@ pub(crate) fn update_pod(
             _ => tgp.track = None,
         }
     }
-    let los = pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground);
+    let los =
+        if settings.aircraft.humvee() && settings.gunner_seat().is_some() && slew.length() > 0.05 {
+            let dir = pod_direction(tgp, a.orientation, origin)
+                .or(looking)
+                .unwrap_or(a.orientation * Vec3::NEG_Z);
+            let aimed =
+                a.orientation * humvee_slew(a.orientation.inverse() * dir, slew, time.delta_secs());
+            let hit = ground_hit(origin, aimed, &ground);
+            tgp.mode = TgpMode::Area(hit.unwrap_or(origin + aimed.as_dvec3() * POD_SKY));
+            tgp.idle = 0.0;
+            hit
+        } else {
+            pod_step(tgp, slew, time.delta_secs(), zoom, a.orientation, origin, looking, &ground)
+        };
     let lock_now = lock && soi && tgp.mode != TgpMode::Slaved;
     // The lock key with the pod's point near a unit, or a CZ onto a steerpoint on one: the pod
     // snaps onto it, locked (a gun or vehicle held in point track, the simulation's point on
@@ -5975,6 +6000,17 @@ mod tests {
     fn area_point(tgp: &TgpState) -> DVec3 {
         let TgpMode::Area(p) = tgp.mode else { panic!("{:?}", tgp.mode) };
         p
+    }
+
+    #[test]
+    fn humvee_traverse_wraps_and_elevation_crosses_the_horizon() {
+        let start = pod_dir(170_f32.to_radians(), -5_f32.to_radians());
+        let (az, el) = pod_angles(humvee_slew(start, Vec2::ONE, 0.25));
+        assert!((az.to_degrees() + 167.5).abs() < 0.001);
+        assert!((el.to_degrees() - 6.25).abs() < 0.001);
+        let low = humvee_slew(start, Vec2::NEG_Y, 2.0);
+        let raised = humvee_slew(low, Vec2::Y, 0.1);
+        assert!((pod_angles(raised).1 - pod_angles(low).1 - 4.5_f32.to_radians()).abs() < 1e-5);
     }
 
     #[test]

@@ -6,12 +6,15 @@
 //! the jets hang and their racks, the missiles in flight, the supply drop and the wreck. Their
 //! nodes are all named `aircraft_NNN`, whatever their file. 100-109 are the drones'
 //! (`drones_NNN`, drones.glb), 110-199 the low-level air defences' and the ships' guns
-//! (`aaa_NNN`, aaa.glb).
+//! (`aaa_NNN`, aaa.glb), 300-399 the drivable ground vehicles' (`vehicles_NNN`, vehicles.glb,
+//! tools/models/humvee.py).
 
 /// The drones' first model number (drones.glb).
 pub const DRONE_MODELS: i32 = 100;
 /// The air defences' first model number (aaa.glb).
 pub const AAA_MODELS: i32 = 110;
+/// The ground vehicles' first model number (vehicles.glb): the HMMWV M1151 is 300.
+pub const VEHICLE_MODELS: i32 = 300;
 /// The aircraft family's numbers after the first hundred.
 pub const NEW_MODELS: std::ops::Range<i32> = 200..300;
 /// The aircraft family's files.
@@ -69,6 +72,8 @@ pub fn file_of(model: i32) -> &'static str {
         } else {
             "aircraft"
         }
+    } else if model >= VEHICLE_MODELS {
+        "vehicles"
     } else if model >= AAA_MODELS {
         "aaa"
     } else {
@@ -81,6 +86,7 @@ pub fn node_of(model: i32) -> String {
     let family = match file_of(model) {
         "drones" => "drones",
         "aaa" => "aaa",
+        "vehicles" => "vehicles",
         _ => "aircraft",
     };
     format!("{family}_{:03}", model.clamp(0, 999))
@@ -95,6 +101,7 @@ pub fn file_of_node(name: &str) -> &'static str {
     match (family, number) {
         ("drones", _) => "drones",
         ("aaa", _) => "aaa",
+        ("vehicles", _) => "vehicles",
         ("aircraft", Some(n)) => file_of(n),
         _ => {
             debug_assert!(false, "{name}: not a numbered model");
@@ -179,5 +186,8 @@ mod tests {
         assert_eq!(node_of(153), "aaa_153");
         assert_eq!(file_of_node("aircraft_024_lod0"), "aircraft_blue");
         assert_eq!(file_of_node("drones_102"), "drones");
+        assert_eq!(file_of(300), "vehicles");
+        assert_eq!(node_of(300), "vehicles_300");
+        assert_eq!(file_of_node("vehicles_300_lod0"), "vehicles");
     }
 }

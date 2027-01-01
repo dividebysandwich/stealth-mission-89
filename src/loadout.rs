@@ -2609,6 +2609,25 @@ static C5_LAYOUT: Layout =
 static AC130_LAYOUT: Layout =
     Layout { outline: C130_OUTLINE, half_span: 20.28, length: 29.90, hardpoints: &[] };
 
+/// The HMMWV M1151 seen from above (half, tools/models/humvee.py): the bumper, the hood
+/// widening to the fenders, the cab with its mirrors, the rear deck.
+const HUMVEE_OUTLINE: &[(f32, f32)] = &[
+    (0.00, 0.00),
+    (0.95, 0.02),
+    (1.07, 0.12),
+    (1.09, 1.40),
+    (1.16, 1.48),
+    (1.16, 1.60),
+    (1.09, 1.62),
+    (1.09, 4.85),
+    (1.03, 4.93),
+    (0.00, 4.93),
+];
+
+/// The HMMWV's M2 is in its turret: no stores.
+static HUMVEE_LAYOUT: Layout =
+    Layout { outline: HUMVEE_OUTLINE, half_span: 1.16, length: 4.93, hardpoints: &[] };
+
 /// A campaign insertion's mission (the C-5 and CH-47 drop paratroopers on it).
 fn insertion(m: &Mission) -> bool {
     m.primary.type_name == "INSERTION"
@@ -2643,6 +2662,7 @@ pub fn layout(aircraft: AircraftKind) -> &'static Layout {
         AircraftKind::CH47 => &CH47_LAYOUT,
         AircraftKind::C5 => &C5_LAYOUT,
         AircraftKind::AC130 => &AC130_LAYOUT,
+        AircraftKind::Humvee => &HUMVEE_LAYOUT,
     }
 }
 
@@ -2850,7 +2870,7 @@ impl PlannedLoadout {
                     }
                 }
             }
-            AircraftKind::UH60 | AircraftKind::AC130 => {}
+            AircraftKind::UH60 | AircraftKind::AC130 | AircraftKind::Humvee => {}
             // An insertion: paratroopers to drop on the place (else the cabin is empty: its
             // sling loads are the mission's).
             AircraftKind::CH47 => {

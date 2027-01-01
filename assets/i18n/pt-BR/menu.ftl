@@ -385,6 +385,11 @@ aircraft-ah1z =
         Helicóptero de ataque
         Canhão em torreta, Hellfire, AIM-9
         O canhão e os Hellfire seguem o pod
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Helicóptero de ataque biposto

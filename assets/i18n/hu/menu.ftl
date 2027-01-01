@@ -385,6 +385,11 @@ aircraft-ah1z =
         Támadóhelikopter
         Forgótornyos gépágyú, Hellfire-ok, AIM-9
         Az ágyú és a Hellfire-ok a pod-ot követik
+aircraft-humvee =
+    .facts =
+        Armoured ground vehicle, two seats
+        M2 .50 cal in a 360° turret
+        Drive, or man the turret while the AI drives
 aircraft-ah64 =
     .facts =
         Kétüléses támadóhelikopter
