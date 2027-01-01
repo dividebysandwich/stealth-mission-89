@@ -974,6 +974,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         for (pose, label) in [
             (WaitingSoldier::Lookout, t!("cust-soldier-lookout")),
             (WaitingSoldier::Kneeling, t!("cust-soldier-kneeling")),
+            (WaitingSoldier::Waving, t!("cust-soldier-waving")),
         ] {
             ui.selectable_value(&mut e.mission.waiting_soldier, pose, label);
         }

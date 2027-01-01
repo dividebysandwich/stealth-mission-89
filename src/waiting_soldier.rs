@@ -67,6 +67,7 @@ pub(crate) fn draw(
     let model = match setup.waiting_soldier {
         WaitingSoldier::Lookout => "waiting-soldier-1",
         WaitingSoldier::Kneeling => "waiting-soldier-2",
+        WaitingSoldier::Waving => "waiting-soldier-3",
     };
     let file = library.load(&server, model);
     let Some(gltf) = assets.gltfs.get(&file) else { return };

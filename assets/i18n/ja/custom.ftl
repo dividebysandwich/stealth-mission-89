@@ -122,6 +122,7 @@ cust-type = 種類
 cust-waiting-soldier = 兵士の動作
 cust-soldier-lookout = 1. 遠くを見渡す
 cust-soldier-kneeling = 2. 膝をついて手を振る
+cust-soldier-waving = 3. 立って手を振る
 cust-aircraft = 機体
 cust-count = 機数
 cust-wingmen = 僚機

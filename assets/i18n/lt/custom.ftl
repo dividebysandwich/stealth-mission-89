@@ -127,6 +127,7 @@ cust-type = Tipas
 cust-waiting-soldier = Kario animacija
 cust-soldier-lookout = 1. Žvalgosi į tolį
 cust-soldier-kneeling = 2. Klūpi ir moja
+cust-soldier-waving = 3. Stovi ir moja
 cust-aircraft = Orlaivis
 cust-count = orlaiviai
 cust-wingmen = sparnininkai

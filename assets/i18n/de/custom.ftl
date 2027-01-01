@@ -125,6 +125,7 @@ cust-type = Typ
 cust-waiting-soldier = Soldatenanimation
 cust-soldier-lookout = 1. Hält Ausschau
 cust-soldier-kneeling = 2. Kniend, winkt
+cust-soldier-waving = 3. Stehend, winkt
 cust-aircraft = Flugzeug
 cust-count = Flugzeuge
 cust-wingmen = Rottenflieger

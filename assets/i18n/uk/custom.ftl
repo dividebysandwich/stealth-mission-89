@@ -127,6 +127,7 @@ cust-type = Тип
 cust-waiting-soldier = Анімація солдата
 cust-soldier-lookout = 1. Вдивляється в далечінь
 cust-soldier-kneeling = 2. Стоїть на коліні й махає
+cust-soldier-waving = 3. Стоїть і махає
 cust-aircraft = Літак
 cust-count = літаків
 cust-wingmen = ведених

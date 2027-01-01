@@ -122,6 +122,7 @@ cust-type = Jenis
 cust-waiting-soldier = Animasi prajurit
 cust-soldier-lookout = 1. Mengamati cakrawala
 cust-soldier-kneeling = 2. Berlutut sambil melambai
+cust-soldier-waving = 3. Berdiri sambil melambai
 cust-aircraft = Pesawat
 cust-count = pesawat
 cust-wingmen = wingman

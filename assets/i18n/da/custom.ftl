@@ -125,6 +125,7 @@ cust-type = Type
 cust-waiting-soldier = Soldatens animation
 cust-soldier-lookout = 1. Spejder mod horisonten
 cust-soldier-kneeling = 2. På knæ og vinker
+cust-soldier-waving = 3. Står og vinker
 cust-aircraft = Fly
 cust-count = fly
 cust-wingmen = wingmen

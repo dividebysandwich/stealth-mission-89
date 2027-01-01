@@ -1,4 +1,4 @@
-"""Shared mesh, rig and game export for the Blender waiting poses.
+"""Shared mesh, rig and game export for the three Blender waiting poses.
 
     blender -b --factory-startup --python-exit-code 1 --python tools/models/waiting-soldier-1.py
 

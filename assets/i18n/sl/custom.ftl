@@ -127,6 +127,7 @@ cust-type = Vrsta
 cust-waiting-soldier = Animacija vojaka
 cust-soldier-lookout = 1. Opazuje obzorje
 cust-soldier-kneeling = 2. Kleči in maha
+cust-soldier-waving = 3. Stoji in maha
 cust-aircraft = Letalo
 cust-count = letala
 cust-wingmen = krilni piloti

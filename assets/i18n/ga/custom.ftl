@@ -128,6 +128,7 @@ cust-type = Cineál
 cust-waiting-soldier = Beochan an tsaighdiúra
 cust-soldier-lookout = 1. Ag faire na spéire
 cust-soldier-kneeling = 2. Ar leathghlúin, ag croitheadh láimhe
+cust-soldier-waving = 3. Ina sheasamh, ag croitheadh láimhe
 cust-aircraft = Aerárthach
 cust-count = aerárthaí
 cust-wingmen = sciathánaithe

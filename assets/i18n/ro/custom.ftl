@@ -126,6 +126,7 @@ cust-type = Tip
 cust-waiting-soldier = Animația soldatului
 cust-soldier-lookout = 1. Scrutează orizontul
 cust-soldier-kneeling = 2. În genunchi, face semne
+cust-soldier-waving = 3. În picioare, face semne
 cust-aircraft = Avion
 cust-count = avioane
 cust-wingmen = coechipieri

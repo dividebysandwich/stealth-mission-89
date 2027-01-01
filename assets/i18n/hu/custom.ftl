@@ -125,6 +125,7 @@ cust-type = Típus
 cust-waiting-soldier = Katona animációja
 cust-soldier-lookout = 1. A horizontot kémleli
 cust-soldier-kneeling = 2. Térdelve integet
+cust-soldier-waving = 3. Állva integet
 cust-aircraft = Repülőgép
 cust-count = gép
 cust-wingmen = kísérő

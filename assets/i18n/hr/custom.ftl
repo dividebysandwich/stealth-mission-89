@@ -126,6 +126,7 @@ cust-type = Vrsta
 cust-waiting-soldier = Animacija vojnika
 cust-soldier-lookout = 1. Promatra obzor
 cust-soldier-kneeling = 2. Kleči i maše
+cust-soldier-waving = 3. Stoji i maše
 cust-aircraft = Zrakoplov
 cust-count = zrakoplovi
 cust-wingmen = pratitelji

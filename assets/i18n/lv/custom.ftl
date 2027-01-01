@@ -126,6 +126,7 @@ cust-type = Tips
 cust-waiting-soldier = Karavīra animācija
 cust-soldier-lookout = 1. Vēro apvārsni
 cust-soldier-kneeling = 2. Uz ceļa, māj ar roku
+cust-soldier-waving = 3. Stāv un māj ar roku
 cust-aircraft = Lidaparāts
 cust-count = lidaparāti
 cust-wingmen = pārinieki

@@ -48,6 +48,8 @@ pub enum WaitingSoldier {
     Lookout,
     #[serde(rename = "waiting-soldier-2")]
     Kneeling,
+    #[serde(rename = "waiting-soldier-3")]
+    Waving,
 }
 
 impl WaitingSoldier {

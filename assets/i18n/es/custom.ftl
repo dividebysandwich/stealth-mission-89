@@ -125,6 +125,7 @@ cust-type = Tipo
 cust-waiting-soldier = Animación del soldado
 cust-soldier-lookout = 1. Otea el horizonte
 cust-soldier-kneeling = 2. De rodillas, haciendo señas
+cust-soldier-waving = 3. De pie, haciendo señas
 cust-aircraft = Avión
 cust-count = aviones
 cust-wingmen = puntos

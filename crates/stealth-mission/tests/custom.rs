@@ -23,6 +23,7 @@ fn pickup_animation_survives_mission_and_recording_round_trips() {
     for (json, pose) in [
         (include_str!("../../../assets/mission/lynx-89.json"), WaitingSoldier::Lookout),
         (include_str!("../../../assets/mission/lynx-89-2.json"), WaitingSoldier::Kneeling),
+        (include_str!("../../../assets/mission/lynx-89-3.json"), WaitingSoldier::Waving),
     ] {
         let cm = CustomMission::from_json(json).unwrap();
         assert_eq!(cm.waiting_soldier, pose);

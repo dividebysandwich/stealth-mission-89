@@ -125,6 +125,7 @@ cust-type = Tyyppi
 cust-waiting-soldier = Sotilaan animaatio
 cust-soldier-lookout = 1. Tähystää horisonttiin
 cust-soldier-kneeling = 2. Polvillaan vilkuttaen
+cust-soldier-waving = 3. Seisten vilkuttaen
 cust-aircraft = Kone
 cust-count = konetta
 cust-wingmen = siipimiestä

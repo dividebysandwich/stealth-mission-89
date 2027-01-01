@@ -125,6 +125,7 @@ cust-type = Τύπος
 cust-waiting-soldier = Κίνηση στρατιώτη
 cust-soldier-lookout = 1. Σαρώνει τον ορίζοντα
 cust-soldier-kneeling = 2. Γονατιστός, γνέφει
+cust-soldier-waving = 3. Όρθιος, γνέφει
 cust-aircraft = Αεροσκάφος
 cust-count = αεροσκάφη
 cust-wingmen = σμηνίες

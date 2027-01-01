@@ -125,6 +125,7 @@ cust-type = Tüüp
 cust-waiting-soldier = Sõduri animatsioon
 cust-soldier-lookout = 1. Vaatab kaugusse
 cust-soldier-kneeling = 2. Põlvitab ja lehvitab
+cust-soldier-waving = 3. Seisab ja lehvitab
 cust-aircraft = Lennuk
 cust-count = lennukit
 cust-wingmen = tiivameest

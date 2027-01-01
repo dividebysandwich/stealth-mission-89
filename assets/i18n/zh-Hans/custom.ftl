@@ -122,6 +122,7 @@ cust-type = 类型
 cust-waiting-soldier = 士兵动作
 cust-soldier-lookout = 1. 眺望远方
 cust-soldier-kneeling = 2. 单膝跪地挥手
+cust-soldier-waving = 3. 站立挥手
 cust-aircraft = 飞机
 cust-count = 架数
 cust-wingmen = 僚机

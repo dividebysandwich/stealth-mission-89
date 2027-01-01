@@ -126,6 +126,7 @@ cust-type = Typ
 cust-waiting-soldier = Animace vojáka
 cust-soldier-lookout = 1. Vyhlíží do dálky
 cust-soldier-kneeling = 2. Klečí a mává
+cust-soldier-waving = 3. Stojí a mává
 cust-aircraft = Letadlo
 cust-count = letadla
 cust-wingmen = wingmani

@@ -128,6 +128,7 @@ cust-type = Tip
 cust-waiting-soldier = Animazzjoni tas-suldat
 cust-soldier-lookout = 1. Jgħarrex lejn ix-xefaq
 cust-soldier-kneeling = 2. Għarkupptejh, ixejjer idu
+cust-soldier-waving = 3. Bilwieqfa, ixejjer idu
 cust-aircraft = Ajruplan
 cust-count = ajruplani
 cust-wingmen = wingmen

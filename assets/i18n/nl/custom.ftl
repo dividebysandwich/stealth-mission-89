@@ -125,6 +125,7 @@ cust-type = Type
 cust-waiting-soldier = Animatie van de soldaat
 cust-soldier-lookout = 1. Speurt de horizon af
 cust-soldier-kneeling = 2. Knielt en zwaait
+cust-soldier-waving = 3. Staat en zwaait
 cust-aircraft = Toestel
 cust-count = toestellen
 cust-wingmen = wingmen
