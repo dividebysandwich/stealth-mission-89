@@ -20,6 +20,7 @@ sim-defend-left = Puolusta: { $count } min jäljellä
 sim-primary-failed = Päätavoite epäonnistui
 sim-secondary-failed = Sivutavoite epäonnistui
 sim-troops-inserted = Joukot maissa
+sim-squad-aboard = Ryhmä kyydissä
 sim-time-expired = Aika loppui
 sim-cargo-delivered = Lasti toimitettu
 sim-safe-landing = Turvallinen lasku

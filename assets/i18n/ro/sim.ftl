@@ -20,6 +20,7 @@ sim-defend-left = Apărare: încă { $count } min
 sim-primary-failed = Obiectivul principal a eșuat
 sim-secondary-failed = Obiectivul secundar a eșuat
 sim-troops-inserted = Trupe debarcate
+sim-squad-aboard = Grupa este la bord
 sim-time-expired = Timp expirat
 sim-cargo-delivered = Marfă livrată
 sim-safe-landing = Aterizare reușită

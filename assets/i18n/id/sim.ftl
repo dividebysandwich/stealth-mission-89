@@ -19,6 +19,7 @@ sim-defend-left = Pertahankan: { $count } mnt lagi
 sim-primary-failed = Sasaran utama gagal
 sim-secondary-failed = Sasaran sekunder gagal
 sim-troops-inserted = Pasukan diturunkan
+sim-squad-aboard = Regu sudah naik
 sim-time-expired = Waktu habis
 sim-cargo-delivered = Kargo terkirim
 sim-safe-landing = Pendaratan aman

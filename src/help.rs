@@ -59,6 +59,8 @@ Aircraft and rules
                                classic cockpit, 4 bays, cannon, air-to-air missiles)
   --asw-scenario blockade|convoy|carrier
                                the MH-60R's submarine hunt (default: by the seed)
+  --humvee-scenario supply|rescue|ambush
+                               the HMMWV's mission (default: the seed's)
   --classic-guidance           DOS era missile guidance instead of the realistic
   --realistic-damage           realistic weapon damage
   --no-crashes                 crash protection: collisions and ground contact are not fatal

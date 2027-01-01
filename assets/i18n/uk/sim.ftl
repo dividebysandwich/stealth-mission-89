@@ -20,6 +20,7 @@ sim-defend-left = Оборона: ще { $count } хв
 sim-primary-failed = Основне завдання провалено
 sim-secondary-failed = Додаткове завдання провалено
 sim-troops-inserted = Десант висаджено
+sim-squad-aboard = Відділення на борту
 sim-time-expired = Час вичерпано
 sim-cargo-delivered = Вантаж доставлено
 sim-safe-landing = Успішна посадка

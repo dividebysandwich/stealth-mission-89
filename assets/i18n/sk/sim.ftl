@@ -19,6 +19,7 @@ sim-defend-left = Obrana: zostáva { $count } min
 sim-primary-failed = Hlavný cieľ nesplnený
 sim-secondary-failed = Vedľajší cieľ nesplnený
 sim-troops-inserted = Jednotky vysadené
+sim-squad-aboard = Družstvo na palube
 sim-time-expired = Čas vypršal
 sim-cargo-delivered = Náklad doručený
 sim-safe-landing = Bezpečné pristátie

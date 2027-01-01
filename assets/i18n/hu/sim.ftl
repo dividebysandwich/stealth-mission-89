@@ -20,6 +20,7 @@ sim-defend-left = Védelem: még { $count } perc
 sim-primary-failed = Az elsődleges cél meghiúsult
 sim-secondary-failed = A másodlagos cél meghiúsult
 sim-troops-inserted = Csapatok beszállítva
+sim-squad-aboard = A raj beszállt
 sim-time-expired = Az idő lejárt
 sim-cargo-delivered = Rakomány leszállítva
 sim-safe-landing = Biztonságos leszállás

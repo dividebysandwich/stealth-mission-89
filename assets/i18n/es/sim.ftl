@@ -19,6 +19,7 @@ sim-defend-left = Defender: faltan { $count } min
 sim-primary-failed = Objetivo principal fallido
 sim-secondary-failed = Objetivo secundario fallido
 sim-troops-inserted = Tropas desembarcadas
+sim-squad-aboard = Escuadra a bordo
 sim-time-expired = Tiempo agotado
 sim-cargo-delivered = Carga entregada
 sim-safe-landing = Aterrizaje correcto

@@ -2172,6 +2172,17 @@ between the seats. The GPS receiver (DAGR) on the left of the dashboard always s
 and speed and the time. The SINCGARS radios on their rack between the seats and the intercom's boxes
 (AN/VIC-3) under the roof are there for the look of the cab.
 
+**Its missions** are short drives from a friendly airfield and back to it, in every theater:
+
+- **Supply run**: take supplies to an outpost, then pick up a squad. An enemy patrol crosses the road.
+- **Pickup under fire**: get to a squad pinned down near the enemy before the patrol closing in on it
+  does, then drop ammunition at an outpost.
+- **Raiders**: stop an enemy raiding party driving at the base with the M2, then pick up the team that
+  spotted it.
+
+To deliver or pick up, stop within 500 m of the place for 10 seconds. An outpost is a camp of tents behind an
+earth wall. The last waypoint is the base: stop there to end the mission.
+
 
 ---
 
