@@ -6,6 +6,7 @@
 #import bevy_render::view::View
 #import bevy_fast_clouds::layered::{LayeredGlobals, NO_CLOUD, goggles}
 #import bevy_fast_clouds::pixels::{AROUND, DETAIL_REACH, flat_shade, round_about}
+#import bevy_fast_clouds::scene_edge::{coverage_around, one_surface, texel_weight}
 
 @group(0) @binding(0) var clouds: texture_2d<f32>;
 @group(0) @binding(1) var clouds_sampler: sampler;
@@ -35,24 +36,95 @@ const VEILS: f32 = 3.0;
 // Their flat shades: more than the cumulus alone get, the decks are softer.
 const SHADES: f32 = 12.0;
 
+struct ColourOut {
+    @location(0) color: vec4<f32>,
+#ifdef MULTISAMPLED
+    @builtin(sample_mask) samples: u32,
+#endif
+}
+
+// View z of a (reversed) scene depth, as far as the march's textures hold.
+fn view_z(d: f32) -> f32 {
+    let near = view.clip_from_view[3][2];
+    return select(NO_CLOUD, min(near / d, NO_CLOUD), d > 0.0);
+}
+
 @fragment
-fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+fn fragment(in: FullscreenVertexOutput) -> ColourOut {
     let res = globals.params.y;
     let local = in.position.xy - view.viewport.xy;
-    let texel = vec2<i32>(local / res);
-    let first = textureLoad(depths, texel, 0).x;
-    let d = scene_depth(vec2<i32>(in.position.xy));
-    let near = view.clip_from_view[3][2];
-    let scene_z = select(1e30, near / d, d > 0.0);
-    if (scene_z < first * 0.97) {
-        discard;
-    }
+    let at = vec2<i32>(in.position.xy);
     let size = vec2<f32>(textureDimensions(clouds));
     let uv = local / res / size;
+    let last = vec2<i32>(size) - 1;
+    let own = min(vec2<i32>(local / res), last);
+    let around = coverage_around(clouds, clouds_sampler, local / res);
+    if (around.y <= 0.0) { discard; }
+    // The pixel's nearest and farthest surfaces, then with those round it.
+    var near = view_z(scene_depth(at));
+    var far = near;
+    var edge = false;
+#ifdef MULTISAMPLED
+    let samples = i32(textureNumSamples(depth_texture));
+#endif
+    if (around.x < 0.99) {
+#ifdef MULTISAMPLED
+        for (var s = 1; s < samples; s++) {
+            let z = view_z(textureLoad(depth_texture, at, s));
+            near = min(near, z);
+            far = max(far, z);
+        }
+#endif
+        var nearest = near;
+        var farthest = far;
+        let reach = i32(ceil(0.5 * res)) + 1;
+        let last_pixel = vec2<i32>(textureDimensions(depth_texture)) - 1;
+        for (var i = 0; i < 4; i++) {
+            let q = at + reach * (2 * vec2<i32>(i & 1, i >> 1u) - 1);
+            let z = view_z(scene_depth(clamp(q, vec2<i32>(0), last_pixel)));
+            nearest = min(nearest, z);
+            farthest = max(farthest, z);
+        }
+        edge = !one_surface(nearest, farthest);
+    }
+    var first = textureLoad(depths, own, 0).x;
     var c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
-    if (c.a <= 0.0) {
+    if (edge) {
+        // An edge: the texels marched up to the farthest surface.
+        var sum = vec4<f32>(0.0);
+        var weight = 0.0;
+        var start = NO_CLOUD;
+        for (var i = 0; i < 9; i++) {
+            let t = clamp(own + vec2<i32>(i % 3, i / 3) - 1, vec2<i32>(0), last);
+            let marched = textureLoad(depths, t, 0);
+            if (!one_surface(marched.w, far)) { continue; }
+            let w = texel_weight(local / res, t);
+            sum += w * textureLoad(clouds, t, 0);
+            weight += w;
+            start = min(start, marched.x);
+        }
+        if (weight > 0.0) {
+            c = sum / weight;
+            first = start;
+        } else {
+            c = textureLoad(clouds, own, 0);
+        }
+    }
+    // Nothing before something nearer than where the clouds start.
+    if (c.a <= 0.0 || far < first * 0.97) {
         discard;
     }
+    var out: ColourOut;
+#ifdef MULTISAMPLED
+    out.samples = 0xffffffffu;
+    if (near < first * 0.97) {
+        out.samples = 0u;
+        for (var s = 0; s < samples; s++) {
+            let z = view_z(textureLoad(depth_texture, at, s));
+            out.samples |= select(0u, 1u << u32(s), z >= first * 0.97);
+        }
+    }
+#endif
     if (globals.flash.w > 0.0) {
         // Hard edges and flat shades (pixels.wgsl).
         let cover = round(c.a * VEILS) / VEILS;
@@ -66,7 +138,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         }
         c = vec4<f32>(flat_shade(c.rgb / c.a, near, globals.sun_color.rgb, SHADES) * cover, cover);
     }
-    return goggles(c, in.position.xy, globals.goggles, view.viewport);
+    out.color = goggles(c, in.position.xy, globals.goggles, view.viewport);
+    return out;
 }
 
 struct DepthOut {

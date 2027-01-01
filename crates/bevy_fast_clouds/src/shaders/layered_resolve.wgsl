@@ -5,6 +5,7 @@
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 #import bevy_render::view::View
 #import bevy_fast_clouds::layered::{LayeredGlobals, LayeredView}
+#import bevy_fast_clouds::scene_edge::one_surface
 
 @group(0) @binding(0) var current: texture_2d<f32>;
 @group(0) @binding(1) var depths: texture_2d<f32>;
@@ -34,7 +35,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let cam = view.world_position;
     let scale = length(view.world_from_view[2].xyz);
     let forward = -view.world_from_view[2].xyz / scale;
-    let z = textureLoad(depths, pixel, 0).y;
+    let marched = textureLoad(depths, pixel, 0);
+    let z = marched.y;
     let t = z * scale / max(dot(rd, forward), 1e-4);
     let p = cam + rd * t + layered.shift.xyz;
     let clip = layered.prev_clip_from_world * vec4<f32>(p, 1.0);
@@ -49,13 +51,16 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(history));
     let uv = uv_view * (view.viewport.zw / res) / size;
     var h = textureSampleLevel(history, history_sampler, uv, 0.0);
-    // Neighbourhood clamp: no ghosts of clouds that moved on.
+    // Neighbourhood clamp: no ghosts of clouds that moved on, nor (the neighbours marched up to
+    // the same surface only) the holes nearer geometry left in the history.
     var lo = c;
     var hi = c;
     let last = vec2<i32>(textureDimensions(current)) - 1;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
-            let n = textureLoad(current, clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last), 0);
+            let at = clamp(pixel + vec2<i32>(x, y), vec2<i32>(0), last);
+            if (!one_surface(textureLoad(depths, at, 0).w, marched.w)) { continue; }
+            let n = textureLoad(current, at, 0);
             lo = min(lo, n);
             hi = max(hi, n);
         }
