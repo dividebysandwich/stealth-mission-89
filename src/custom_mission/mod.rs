@@ -13,7 +13,7 @@ pub mod store;
 
 use bevy::prelude::*;
 use bevy_egui::egui;
-use stealth_mission::custom::{CustomMission, Issue, Unit};
+use stealth_mission::custom::{CustomMission, Issue};
 use stealth_mission::{Era, GameData, MissionWorld};
 
 use crate::mission::MissionData;
@@ -125,7 +125,7 @@ impl CustomMissionWindow {
 /// player's aircraft.
 fn issues(m: &CustomMission, world: &MissionWorld) -> Vec<Issue> {
     let mut issues = m.validate(world);
-    if m.units.iter().any(Unit::is_soldier)
+    if m.primary.iter().chain(&m.secondary).any(|&t| m.is_pickup(t))
         && m.player().is_some()
         && !launch::player_aircraft(m).0.spec().helicopter
     {

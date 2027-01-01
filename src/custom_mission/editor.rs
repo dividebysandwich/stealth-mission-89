@@ -109,7 +109,6 @@ impl Editor {
     pub fn blank() -> Self {
         let mut m = CustomMission {
             format: stealth_mission::custom::FORMAT,
-            waiting_soldier: WaitingSoldier::default(),
             name: String::new(),
             briefing: String::new(),
             theater: "central_europe".into(),
@@ -165,9 +164,7 @@ impl Editor {
 
     /// Places a unit at (x, y) (map units), selected.
     pub(super) fn place(&mut self, p: &Placing, x: i32, y: i32, tables: &Tables) {
-        if self.mission.units.len() >= stealth_mission::custom::MAX_UNITS
-            || *p == Placing::Soldier && self.mission.units.iter().any(Unit::is_soldier)
-        {
+        if self.mission.units.len() >= stealth_mission::custom::MAX_UNITS {
             return;
         }
         let id = self.mission.next_id();
@@ -194,17 +191,8 @@ impl Editor {
             delay_min: 0,
             route: Vec::new(),
             looped: false,
+            pose: WaitingSoldier::default(),
         });
-        if *p == Placing::Soldier {
-            // His pickup is the whole mission: the targets there were are targets no more.
-            let m = &mut self.mission;
-            if !(m.primary.is_empty() && m.secondary.is_empty()) {
-                self.message = Some((t!("cust-soldier-only-target").to_string(), false));
-            }
-            m.primary = vec![TargetRef::Unit(id)];
-            m.secondary.clear();
-            m.defend.clear();
-        }
         self.selected = Selection::Unit(id);
         self.tool = Tool::Select;
     }
@@ -391,7 +379,13 @@ fn farp_name(m: &CustomMission, u: &Unit) -> String {
 
 /// What a unit is called on the map and the cards.
 pub(super) fn label_of(m: &CustomMission, u: &Unit, tables: &Tables) -> String {
-    if u.is_farp() { farp_name(m, u) } else { unit_name(u, tables) }
+    if u.is_farp() {
+        farp_name(m, u)
+    } else if u.is_soldier() {
+        m.soldier_name(u.id)
+    } else {
+        unit_name(u, tables)
+    }
 }
 
 /// A theater object's name: its place's, else its kind's.
@@ -764,9 +758,6 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
             }
         }
         Category::Rescue => {
-            if e.mission.units.iter().any(Unit::is_soldier) {
-                dim(ui, t!("cust-soldier-placed"));
-            }
             let friendly = crate::map_draw::FRIENDLY_BLUE;
             item(ui, &mut e.tool, Placing::Soldier, t!("cust-soldier"), friendly);
             ui.add_space(6.0);
@@ -871,14 +862,10 @@ fn friendly(m: &CustomMission, world: &MissionWorld, t: TargetRef) -> bool {
 /// PRIMARY / SECONDARY switches of a target, and whether it is to be defended (what is on the
 /// player's side is, unless its author says otherwise).
 fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, world: &MissionWorld, t: TargetRef) {
-    let friendly = friendly(m, world, t);
+    // (A soldier is picked up, not defended.)
+    let friendly = friendly(m, world, t) && !m.is_pickup(t);
     let was = m.primary.contains(&t) || m.secondary.contains(&t);
     section(ui, t!("cust-target"));
-    // (One that is a target already keeps its switches, to be taken off.)
-    if !was && m.units.iter().any(Unit::is_soldier) {
-        dim(ui, t!("cust-soldier-only-target"));
-        return;
-    }
     for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary-optional"))] {
         let list = if primary { &mut m.primary } else { &mut m.secondary };
         let mut on = list.contains(&t);
@@ -1099,7 +1086,7 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
     delete_button(ui, e, world, tables, id);
 }
 
-/// The waiting soldier's card: how he waits and which way he faces, nothing else is his to set.
+/// A waiting soldier's card: how he waits, which way he faces and whether he is a target.
 fn soldier_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, id: u32) {
     dim(ui, t!("cust-soldier-help"));
     section(ui, t!("cust-waiting-soldier"));
@@ -1108,9 +1095,12 @@ fn soldier_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables:
         (WaitingSoldier::Kneeling, t!("cust-soldier-kneeling")),
         (WaitingSoldier::Waving, t!("cust-soldier-waving")),
     ] {
-        ui.selectable_value(&mut e.mission.waiting_soldier, pose, label);
+        if let Some(u) = e.mission.unit_mut(id) {
+            ui.selectable_value(&mut u.pose, pose, label);
+        }
     }
     heading_box(ui, e, tables, id);
+    target_switches(ui, &mut e.mission, world, TargetRef::Unit(id));
     delete_button(ui, e, world, tables, id);
 }
 
@@ -1417,8 +1407,6 @@ fn issues_line(
                 }
                 Issue::PlayerLoop => t!("cust-issue-player-loop").to_string(),
                 Issue::Theater => t!("cust-issue-theater").to_string(),
-                Issue::TwoSoldiers => t!("cust-issue-two-soldiers").to_string(),
-                Issue::SoldierNotOnlyTarget => t!("cust-issue-soldier-target").to_string(),
                 Issue::SoldierSettings(_) => t!("cust-issue-soldier-settings").to_string(),
                 Issue::SoldierNoHelicopter => t!("cust-issue-soldier-helicopter").to_string(),
             };
@@ -1438,29 +1426,34 @@ pub(super) fn waypoint_at(x: i32, y: i32) -> Waypoint {
 mod tests {
     use super::*;
 
-    /// The soldier comes as the only objective, once, and a mission with him is flyable with a
-    /// helicopter only.
+    /// Soldiers are targets like any other, several of them and beside any others; one that is
+    /// a target takes a helicopter.
     #[test]
-    fn a_placed_soldier_is_the_only_objective() {
+    fn soldiers_are_objectives_among_others() {
         let data = stealth_host::theater::game_data().expect("mission data");
         let tables = Tables::load(&data);
         let mut e = Editor::blank();
         let world = super::super::world_of(&data, &e.mission).expect("a theater").clone();
         e.place(&Placing::Player(AircraftKind::parse("uh60").unwrap()), 9000, 9000, &tables);
         e.place(&Placing::Ground(GroundKind::T72), 9100, 9100, &tables);
-        e.mission.primary = vec![TargetRef::Unit(2)];
         e.place(&Placing::Soldier, 9000, 9002, &tables);
         e.place(&Placing::Soldier, 9000, 9004, &tables);
-        assert_eq!(e.mission.units.len(), 3);
-        assert_eq!(e.mission.primary, [TargetRef::Unit(3)]);
+        assert_eq!(e.mission.units.len(), 4);
+        e.mission.primary = vec![TargetRef::Unit(2), TargetRef::Unit(3)];
+        e.mission.secondary = vec![TargetRef::Unit(4)];
         assert_eq!(super::super::issues(&e.mission, &world), []);
+        assert_ne!(e.mission.soldier_name(3), e.mission.soldier_name(4));
         e.mission.units[0].kind = UnitKind::Player { aircraft: "f117".into(), wingmen: 0 };
-        e.mission.secondary = vec![TargetRef::Unit(2)];
         e.mission.units[2].delay_min = 5;
         assert_eq!(
             super::super::issues(&e.mission, &world),
-            [Issue::SoldierNotOnlyTarget, Issue::SoldierSettings(3), Issue::SoldierNoHelicopter]
+            [Issue::SoldierSettings(3), Issue::SoldierNoHelicopter]
         );
+        // Soldiers who are no target leave an aeroplane be.
+        e.mission.units[2].delay_min = 0;
+        e.mission.primary = vec![TargetRef::Unit(2)];
+        e.mission.secondary.clear();
+        assert_eq!(super::super::issues(&e.mission, &world), []);
     }
 
     /// Another type keeps what it can of a placed unit: a helicopter starts low and slow and

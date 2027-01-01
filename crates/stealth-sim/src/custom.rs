@@ -142,9 +142,12 @@ pub struct CustomRun {
     pub ground: Vec<GroundRun>,
     /// The primary and secondary targets are done.
     pub done: [bool; 2],
-    /// Uninterrupted time landed beside the soldier, in seconds.
+    /// Uninterrupted time landed beside a waiting soldier, in seconds.
     #[serde(default)]
     boarding: f64,
+    /// The soldiers aboard (unit ids), in the order they boarded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boarded: Vec<u32>,
     /// They cannot be any more: a defended target lost, or an aircraft landed.
     #[serde(default)]
     pub failed: [bool; 2],
@@ -298,6 +301,7 @@ impl Sim {
             ground,
             done: [false; 2],
             boarding: 0.0,
+            boarded: Vec::new(),
             failed: [false; 2],
             links: Vec::new(),
         }));
@@ -1056,6 +1060,9 @@ impl Sim {
                 .is_some_and(|o| o.flags & oflags::DESTROYED != 0),
             TargetRef::Unit(id) => {
                 let Some(n) = run.unit_index(id) else { return false };
+                if run.setup.units[n].is_soldier() {
+                    return run.boarded.contains(&id);
+                }
                 match run.setup.units[n].kind {
                     SetupKind::Aircraft { .. } => {
                         let mine: Vec<&AirRun> = run.air.iter().filter(|a| a.unit == n).collect();
@@ -1245,32 +1252,7 @@ impl Sim {
     /// The player's targets done once everything of them is destroyed, those to defend once
     /// they are safe; failed once one of them is lost or got away.
     fn custom_targets(&mut self) {
-        if let Some(run) = self.custom.as_mut()
-            && let Some(soldier) = run.setup.rescue()
-        {
-            if run.done[0] {
-                return;
-            }
-            let dx = (self.pl.p.wx as f64 - soldier.x as f64 * 32.0) * M_PER_WU;
-            let dy = (0x100000 as f64 - self.pl.p.wy as f64 - soldier.y as f64 * 32.0) * M_PER_WU;
-            if !self.pl.helicopter
-                || !self.pl.on_ground
-                || self.pl.p.knots > 1
-                || self.pl.eject != 0
-                || dx.hypot(dy) > 40.0
-            {
-                run.boarding = 0.0;
-                return;
-            }
-            run.boarding += 1.0 / self.fs.max(1) as f64;
-            if run.boarding + 1e-9 >= 10.0 {
-                run.done[0] = true;
-                self.mark_target_reached(0);
-                self.msg(text!("sim-rescued"));
-                self.finalize(0);
-            }
-            return;
-        }
+        let boarded = self.custom_pickup();
         if self.frame % self.fs.max(1) == 0 {
             self.custom_defence();
         }
@@ -1305,6 +1287,45 @@ impl Sim {
                 });
             }
         }
+        // Nothing to do but fetch the soldiers: the last one aboard ends the mission.
+        if boarded
+            && self.custom.as_ref().is_some_and(|r| {
+                r.setup.only_pickups() && r.done[0] && (r.done[1] || r.setup.secondary.is_empty())
+            })
+        {
+            self.finalize(0);
+        }
+    }
+
+    /// A helicopter standing within 40 m of a waiting soldier for 10 s takes him aboard. True
+    /// when one boards.
+    fn custom_pickup(&mut self) -> bool {
+        let Some(run) = self.custom.as_mut() else { return false };
+        let (x, y) = (self.pl.p.wx as f64, 0x100000 as f64 - self.pl.p.wy as f64);
+        let standing =
+            self.pl.helicopter && self.pl.on_ground && self.pl.p.knots <= 1 && self.pl.eject == 0;
+        let near = run
+            .setup
+            .soldiers()
+            .filter(|u| standing && !run.boarded.contains(&u.id))
+            .map(|u| {
+                let (dx, dy) = (x - u.x as f64 * 32.0, y - u.y as f64 * 32.0);
+                ((dx * M_PER_WU).hypot(dy * M_PER_WU), u.id)
+            })
+            .filter(|&(d, _)| d <= 40.0)
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, id)) = near else {
+            run.boarding = 0.0;
+            return false;
+        };
+        run.boarding += 1.0 / self.fs.max(1) as f64;
+        if run.boarding + 1e-9 < 10.0 {
+            return false;
+        }
+        run.boarding = 0.0;
+        run.boarded.push(id);
+        self.msg(text!("sim-rescued"));
+        true
     }
 
     /// A custom mission's run (its units' state), None in other missions.

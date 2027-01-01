@@ -1,7 +1,6 @@
 {
   "format": 3,
   "name": "Lynx 89 - Kneeling soldier",
-  "waiting_soldier": "waiting-soldier-2",
   "briefing": "A lone soldier is waiting east of Ahlhorn air base. Look for his orange armband. Land the Black Hawk within 40 m of him and hold still for 10 seconds. The mission ends as soon as he is aboard.",
   "theater": "central_europe",
   "date": [1989, 6, 21],
@@ -25,7 +24,8 @@
       "x": 2148,
       "y": 14272,
       "heading": 180,
-      "kind": { "Ground": { "kind": "Rescue", "count": 1 } }
+      "kind": { "Ground": { "kind": "Rescue", "count": 1 } },
+      "pose": "waiting-soldier-2"
     }
   ],
   "primary": [{ "Unit": 2 }],

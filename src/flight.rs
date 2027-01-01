@@ -2035,6 +2035,7 @@ pub(crate) mod tests {
             delay_min: 0,
             route: Vec::new(),
             looped: false,
+            pose: Default::default(),
         };
         let player = UnitKind::Player { aircraft: "f16".into(), wingmen: 0 };
         let farp = UnitKind::Ground { kind: FARP.into(), count: 1 };

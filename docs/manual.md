@@ -3763,15 +3763,18 @@ launchers in a ring 125 m round it, the trees there cleared. The battery's missi
 launchers; without its radar it is done for, without its launchers it only looks. The theater's own
 SAM sites can be switched on too: click one on the map and choose its system on its card.
 
-**Rescue**: a pickup mission has one **waiting soldier**, a friendly man for you to fetch with a
-helicopter. Choose RESCUE on the UNITS page and click on the map where he waits. His pickup is then
-the only objective: placing him takes the targets there were off, and no other can be set while he
-is in the mission. His card sets the way he faces and his animation: *Scanning the horizon*,
-*Kneeling and waving* or *Standing and waving*. To pick him up, land within 40 m of him and hold
-still for 10 seconds; the mission ends as he comes aboard. Your aircraft must be a helicopter. A
-recording of the flight opens on the soldier, and Page Up / Page Down goes between him and the
-aircraft while he waits. Three missions to import, `lynx-89.json`, `lynx-89-2.json` and
-`lynx-89-3.json`, are in the game's `assets/mission` folder, one for each animation.
+**Rescue**: a **waiting soldier** is a friendly man for you to fetch with a helicopter. Choose
+RESCUE on the UNITS page and click on the map where he waits, as many times as there are soldiers
+to place. His card sets his animation (*Scanning the horizon*, *Kneeling and waving* or *Standing
+and waving*), the way he faces, and whether fetching him is a **primary** or a **secondary** target,
+like any unit: a mission can have any number of soldiers to pick up, alone or beside targets to
+destroy or defend, in either order. To pick a soldier up, land within 40 m of him and hold still for
+10 seconds. A mission whose targets are all soldiers ends as the last one comes aboard; with other
+targets you end it as usual, landing at a friendly airfield. A soldier who is a target calls for a
+helicopter. A recording of the flight opens on the first soldier, and Page Up / Page Down goes
+between the soldiers still waiting and the aircraft. Three missions to import, `lynx-89.json`,
+`lynx-89-2.json` and `lynx-89-3.json`, are in the game's `assets/mission` folder, one for each
+animation.
 
 **On the map**: click selects a unit, an airfield, a SAM site or a place; drag a unit or a
 waypoint to move it, drag elsewhere to pan, and the wheel or the + and - buttons zoom. An airfield's
