@@ -124,6 +124,7 @@ kg-hide-controls = Piilota / näytä sauva ja kaasuvipu
 kg-controls-indicator = Näytä / piilota ohjainten näyttö
 kg-mouse-flight = Lennä hiirellä päälle / pois
 kg-menu = Asetusvalikko, tauko
+kg-dx-shift = Pohjassa pidettynä ohjaimen painikkeet tekevät toisen toimintonsa
 kg-kneeboard = Kneeboard
 kg-chat = Chat (moninpeli)
 kg-record-gif = Tallenna GIF: aloita / lopeta

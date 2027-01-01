@@ -77,6 +77,7 @@ input-keyboard-mouse = TASTATŪRA / PELE
 input-waiting = GAIDA
 input-add-key = Pievienot taustiņu (tas tiek atņemts jebkurai citai darbībai)
 input-press-button = NOSPIEDIET POGU...
+input-dx-shift-held = DX SHIFT: NOSPIEDIET OTRU POGU...
 input-profile = Profils
 input-profile-help = Profilam ir savi taustiņi, kursorsviras un VR pogas. Izmaiņas tiek saglabātas parādītajā profilā.
 input-profile-default = Noklusējuma

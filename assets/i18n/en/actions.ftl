@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Hide / show the stick and throttle
 action-controls-indicator = Show / hide the controls indicator
 action-mouse-flight = Fly with the mouse on / off
+action-dx-shift = DX shift (hold)
 action-chat = Chat
 action-voice-command = Voice order
 action-camera-zoom-in = Camera zoom in

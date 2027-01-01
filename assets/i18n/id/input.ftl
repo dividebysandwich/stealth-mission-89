@@ -77,6 +77,7 @@ input-keyboard-mouse = KEYBOARD / MOUSE
 input-waiting = MENUNGGU
 input-add-key = Tambah tombol (diambil dari aksi lain mana pun)
 input-press-button = TEKAN SUATU TOMBOL...
+input-dx-shift-held = DX SHIFT: TEKAN TOMBOL LAINNYA...
 input-profile = Profil
 input-profile-help = Setiap profil punya tombol papan ketik, joystick, dan VR sendiri. Perubahan disimpan di profil yang tampil.
 input-profile-default = Bawaan

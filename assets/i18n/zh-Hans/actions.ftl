@@ -91,6 +91,7 @@ action-kneeboard = 膝板
 action-hide-controls = 隐藏 / 显示操纵杆和油门
 action-controls-indicator = 显示 / 隐藏操纵指示器
 action-mouse-flight = 鼠标飞行 开 / 关
+action-dx-shift = DX Shift（按住）
 action-chat = 聊天
 action-voice-command = 语音命令
 action-camera-zoom-in = 摄像机放大

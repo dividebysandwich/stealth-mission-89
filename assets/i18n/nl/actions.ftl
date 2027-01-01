@@ -91,6 +91,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Stick en gashendel verbergen / tonen
 action-controls-indicator = Besturingsindicator tonen / verbergen
 action-mouse-flight = Vliegen met de muis aan / uit
+action-dx-shift = DX-shift (vasthouden)
 action-chat = Chat
 action-voice-command = Spraakbevel
 action-camera-zoom-in = Camera inzoomen

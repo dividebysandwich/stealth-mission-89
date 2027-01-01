@@ -122,6 +122,7 @@ kg-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου 
 kg-controls-indicator = Εμφάνιση / απόκρυψη ένδειξης χειριστηρίων
 kg-mouse-flight = Πτήση με το ποντίκι ναι / όχι
 kg-menu = Μενού ρυθμίσεων, παύση
+kg-dx-shift = Όσο κρατιέται, τα κουμπιά του joystick κάνουν τη δεύτερη λειτουργία τους
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-record-gif = Εγγραφή GIF: έναρξη / διακοπή

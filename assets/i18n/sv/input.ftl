@@ -77,6 +77,7 @@ input-keyboard-mouse = TANGENTBORD / MUS
 input-waiting = VÄNTAR
 input-add-key = Lägg till en tangent (den tas bort från alla andra funktioner)
 input-press-button = TRYCK PÅ EN KNAPP...
+input-dx-shift-held = DX SHIFT: TRYCK PÅ DEN ANDRA KNAPPEN...
 input-profile = Profil
 input-profile-help = En profil har sina egna tangenter samt joystick- och VR-knappar. Ändringar sparas i profilen som visas.
 input-profile-default = Standard

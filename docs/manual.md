@@ -316,6 +316,14 @@ change is saved at once.
   air. If the brakes hold while your feet are off the pedals, tick *Invert*.
 - **Buttons**: every action in the game, with its key. Click **BIND** and press a button; a hat or an
   axis pushed past halfway works too.
+- **DX shift** gives every button of a joystick or gamepad a second function. Bind *DX shift (hold)*
+  (under *Game*) to a button you can hold, such as a stick's pinky switch or a gamepad's shoulder
+  button; a key or a mouse button works too, but not a VR controller's. Then click **BIND** on another
+  action, hold the DX shift and press the button: it shows as *DX+Button 3*, and what the button does
+  without the shift stays as it was. A button with no second function does its usual one with the
+  shift held as well, so the trigger still fires. This works for hats and over the gamepad's and the
+  known joysticks' built-in layouts too. A button goes on with the function it was pressed with until
+  you let it go. To give the DX shift's own button another action, clear the DX shift first.
 - **Mouse buttons** sit in the keyboard column. Click **+** and press the mouse button on the
   *WAITING* button that appears (any key binds as well). The right button's look-around and the
   left button's cockpit clicks are actions too, *Mouse look* and *Click cockpit control*, so you can
@@ -351,7 +359,8 @@ change is saved at once.
   day and time, your materiel (*MAT*) and the enemy's (*RED*), the missions on the board (*MSN*),
   your fighters (*FTR*) and helicopters (*HEL*), and the latest event. Switch it off under
   OPTIONS > CONTROLS > MFD PANELS.
-- **Taken inputs.** A key, mouse button, joystick button or axis can only do one thing: binding it
+- **Taken inputs.** A key, mouse button, joystick button or axis can only do one thing (a joystick
+  button one more with the DX shift): binding it
   takes it away from whatever had it, and the line under the joysticks says so, e.g.
   `BRAKES -> ArrowLeft (was: ROLL LEFT)`. **UNDO** beside it puts the bindings back as they were
   before the last binding, *DEFAULT KEYS*, *DEFAULT JOYSTICK* or *CLEAR ALL*.

@@ -77,6 +77,7 @@ input-keyboard-mouse = キーボード / マウス
 input-waiting = 待機中
 input-add-key = キーを追加（他の操作から移動されます）
 input-press-button = ボタンを押してください...
+input-dx-shift-held = DXシフト: もう一つのボタンを押してください...
 input-profile = プロファイル
 input-profile-help = プロファイルごとにキー、ジョイスティック、VRボタンの設定があります。変更は表示中のプロファイルに保存されます。
 input-profile-default = デフォルト

@@ -122,6 +122,7 @@ kg-hide-controls = Ukryj / pokaż drążek i przepustnicę
 kg-controls-indicator = Pokaż / ukryj wskaźnik sterów
 kg-mouse-flight = Lot myszą wł. / wył.
 kg-menu = Menu ustawień, pauza
+kg-dx-shift = Przytrzymany nadaje przyciskom joysticka ich drugą funkcję
 kg-kneeboard = Kneeboard
 kg-chat = Czat (gra wieloosobowa)
 kg-record-gif = Nagraj GIF: start / stop

@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Piilota / näytä sauva ja kaasuvipu
 action-controls-indicator = Näytä / piilota ohjainten näyttö
 action-mouse-flight = Lennä hiirellä päälle / pois
+action-dx-shift = DX Shift (pidä)
 action-chat = Chat
 action-voice-command = Äänikäsky
 action-camera-zoom-in = Kameran lähennys

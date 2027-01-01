@@ -77,6 +77,7 @@ input-keyboard-mouse = NÄPPÄIMISTÖ / HIIRI
 input-waiting = ODOTTAA
 input-add-key = Lisää näppäin (se otetaan miltä tahansa muulta toiminnolta)
 input-press-button = PAINA PAINIKETTA...
+input-dx-shift-held = DX SHIFT: PAINA TOISTA PAINIKETTA...
 input-profile = Profiili
 input-profile-help = Profiililla on omat näppäimensä sekä ohjainsauvan ja VR:n painikkeet. Muutokset tallennetaan näkyvään profiiliin.
 input-profile-default = Oletus

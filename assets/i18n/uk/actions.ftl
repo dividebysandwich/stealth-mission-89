@@ -91,6 +91,7 @@ action-kneeboard = Планшет на коліно
 action-hide-controls = Сховати / показати ручку керування і РУД
 action-controls-indicator = Показати / сховати індикатор органів керування
 action-mouse-flight = Політ мишею увімк. / вимк.
+action-dx-shift = DX Shift (утримувати)
 action-chat = Чат
 action-voice-command = Голосова команда
 action-camera-zoom-in = Камера: збільшити

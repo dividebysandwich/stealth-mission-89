@@ -125,6 +125,7 @@ kg-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 kg-controls-indicator = Tampilkan / sembunyikan indikator kendali
 kg-mouse-flight = Terbang dengan mouse nyala / mati
 kg-menu = Menu pengaturan, jeda
+kg-dx-shift = Selama ditahan, tombol joystick menjalankan fungsi keduanya
 kg-kneeboard = Papan lutut
 kg-chat = Obrolan (multipemain)
 kg-record-gif = Rekam GIF: mulai / berhenti

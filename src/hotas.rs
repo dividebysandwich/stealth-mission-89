@@ -3,7 +3,7 @@
 //! actions by an `InputConfig` that the menu's input mapping dialog edits and saves as JSON with
 //! this computer's settings (`config/input.json` in the player's folder).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bevy::input::gamepad::GamepadInput;
 use bevy::platform::cell::SyncCell;
@@ -220,6 +220,13 @@ impl Source {
         }
     }
 
+    /// The raw code of the button or axis.
+    pub fn code(self) -> u32 {
+        match self {
+            Source::Button(c) | Source::AxisPositive(c) | Source::AxisNegative(c) => c,
+        }
+    }
+
     pub fn label(self) -> String {
         match self {
             Source::Button(c) => stealth_i18n::t!("input-button", n = c & 0xffff),
@@ -316,14 +323,24 @@ pub struct ButtonMapping {
     pub target: ButtonTarget,
     pub device: String,
     pub source: Source,
+    /// The button's second function: with the DX shift (`Action::DxShift`) held.
+    #[serde(default)]
+    pub shifted: bool,
+}
+
+/// An input's label, with the DX shift held or not: "DX+Button 3".
+pub fn shift_label(source: Source, shifted: bool) -> String {
+    if shifted { format!("DX+{}", source.label()) } else { source.label() }
 }
 
 impl ButtonMapping {
+    pub fn label(&self) -> String {
+        shift_label(self.source, self.shifted)
+    }
+
     /// The raw code of the button or axis.
     pub fn code(&self) -> u32 {
-        match self.source {
-            Source::Button(c) | Source::AxisPositive(c) | Source::AxisNegative(c) => c,
-        }
+        self.source.code()
     }
 }
 
@@ -816,10 +833,11 @@ impl InputConfig {
         self.axes.push(AxisMapping::new(control, device, code));
     }
 
-    /// Whether the mapping binds this device input to anything.
+    /// Whether the mapping binds this device input to anything (a function with the DX shift
+    /// leaves what it does without free).
     fn uses(&self, device: &str, code: u32) -> bool {
         self.axes.iter().any(|m| m.device == device && m.code == code)
-            || self.buttons.iter().any(|m| m.device == device && m.code() == code)
+            || self.buttons.iter().any(|m| !m.shifted && m.device == device && m.code() == code)
     }
 
     /// Whether a built-in layout's axis binding counts: the mapping binds neither its control
@@ -841,8 +859,25 @@ impl InputConfig {
 
     /// Binds a button, taking it away from any other target.
     pub fn bind_button(&mut self, target: ButtonTarget, device: String, source: Source) {
-        self.buttons.retain(|m| m.target != target && !(m.device == device && m.source == source));
-        self.buttons.push(ButtonMapping { target, device, source });
+        self.bind_button_on(target, device, source, false);
+    }
+
+    /// Binds a button, with the DX shift held (`shifted`) or without, taking it away from the
+    /// target it had so. The DX shift itself takes the button whole.
+    pub fn bind_button_on(
+        &mut self,
+        target: ButtonTarget,
+        device: String,
+        source: Source,
+        shifted: bool,
+    ) {
+        let whole = target == DX_SHIFT;
+        let shifted = shifted && !whole;
+        self.buttons.retain(|m| {
+            let same = m.device == device && m.source == source;
+            m.target != target && !(same && (whole || m.shifted == shifted))
+        });
+        self.buttons.push(ButtonMapping { target, device, source, shifted });
     }
 
     /// Keys bound to a target.
@@ -890,6 +925,14 @@ impl InputConfig {
     }
 }
 
+/// The DX shift: held, the joystick buttons do their second functions
+/// (`ButtonMapping::shifted`).
+pub const DX_SHIFT: ButtonTarget = ButtonTarget::Action(Action::DxShift);
+
+/// How far (-1..1) an analog trigger is let go that it is at rest (it does not always come back
+/// to nothing).
+const TRIGGER_REST: f32 = -0.6;
+
 /// A connected joystick, HOTAS part, pedals or gamepad.
 #[derive(Debug, Default, Clone)]
 pub struct Device {
@@ -923,9 +966,28 @@ pub struct Device {
     pub pulsed: BTreeSet<u32>,
     prev_buttons: BTreeSet<u32>,
     prev_axes: BTreeMap<u32, f32>,
+    /// The inputs that do their second function (`set_layers`).
+    on_shift: HashSet<Source>,
 }
 
 impl Device {
+    /// Which of the inputs with a second function do it, the DX shift held (`shift`) or not. A
+    /// button keeps the function it was pressed with until let go, so letting go of the shift
+    /// first does not set off the other one.
+    fn set_layers(&mut self, second: &[Source], shift: bool) {
+        let on = second.iter().copied().filter(|&s| {
+            let was = self.on_shift.contains(&s);
+            if self.active(s, false) {
+                return if self.active(s, true) { was } else { shift };
+            }
+            // A trigger on its way back does not yet do anything else.
+            let pulled = matches!(s, Source::Button(c) if self.button_axes.contains(&c)
+                && self.axes.get(&c).is_some_and(|&v| v > TRIGGER_REST));
+            shift || was && pulled
+        });
+        self.on_shift = on.collect();
+    }
+
     fn new(pad: gilrs::Gamepad) -> Self {
         let usb_id = pad.vendor_id().zip(pad.product_id());
         #[cfg(windows)]
@@ -1373,6 +1435,8 @@ pub struct Hotas {
     /// how often they moved (`flown`).
     flight_seen: Vec<(String, u32, f32)>,
     flown: u32,
+    /// The DX shift is held.
+    pub shift: bool,
 }
 
 impl Hotas {
@@ -1390,6 +1454,7 @@ impl Hotas {
             antenna_seen: None,
             flight_seen: Vec::new(),
             flown: 0,
+            shift: false,
         }
     }
 
@@ -1420,6 +1485,7 @@ impl Hotas {
             antenna_seen: None,
             flight_seen: Vec::new(),
             flown: 0,
+            shift: false,
         };
         #[cfg(target_os = "linux")]
         hotas.poll_evdev();
@@ -1525,9 +1591,51 @@ impl Hotas {
         self.mapped(device).any(|d| d.active(source, prev))
     }
 
-    /// A mapping's input went active since the last poll.
-    pub fn just_pressed(&self, device: &str, source: Source) -> bool {
-        self.active(device, source, false) && !self.active(device, source, true)
+    /// A button mapping's input is held, and does this function rather than its other one (with
+    /// or without the DX shift).
+    pub fn held(&self, m: &ButtonMapping) -> bool {
+        self.mapped(&m.device)
+            .any(|d| d.active(m.source, false) && d.on_shift.contains(&m.source) == m.shifted)
+    }
+
+    /// As `held`, since the last poll.
+    pub fn pressed(&self, m: &ButtonMapping) -> bool {
+        self.held(m) && !self.active(&m.device, m.source, true)
+    }
+
+    /// The device inputs (by device key) bound to the DX shift.
+    pub fn shift_inputs(&self, config: &InputConfig) -> Vec<(String, Source)> {
+        self.buttons(config)
+            .filter(|m| m.target == DX_SHIFT)
+            .flat_map(|m| self.mapped(&m.device).map(|d| (d.key.clone(), m.source)))
+            .collect()
+    }
+
+    /// Reads the DX shift (`other`: held on the keyboard or the mouse) and what each button does
+    /// with it.
+    fn read_shift(&mut self, config: &InputConfig, other: bool) {
+        let shift = other
+            || self
+                .buttons(config)
+                .any(|m| m.target == DX_SHIFT && self.active(&m.device, m.source, false));
+        let second: Vec<(String, Source)> = config
+            .buttons
+            .iter()
+            .filter(|m| m.shifted)
+            .flat_map(|m| self.mapped(&m.device).map(|d| (d.key.clone(), m.source)))
+            .collect();
+        for d in self.devices.values_mut() {
+            let of: Vec<Source> =
+                second.iter().filter(|(key, _)| *key == d.key).map(|&(_, s)| s).collect();
+            d.set_layers(&of, shift);
+        }
+        self.shift = shift;
+    }
+
+    /// Whether an axis (a hat's, a trigger's) works as a button's second function now, not as
+    /// the axis.
+    fn shifted_axis(&self, device: &str, code: u32) -> bool {
+        self.mapped(device).any(|d| d.on_shift.iter().any(|s| s.code() == code))
     }
 
     /// The standard gamepad layout's inputs that the mapping binds (see `bound_standard`).
@@ -1651,16 +1759,21 @@ fn effective_buttons<'a>(
 /// The standard gamepad layout's inputs that the mapping binds, with their device's USB ids and
 /// name: those only do what they are bound to (a Windows joystick's buttons 0 to 3 are the
 /// layout's X, A, B and Y, its axes 3 and 4 the triggers). A device with a built-in layout in
-/// use is a joystick, not a gamepad: none of its inputs follow the gamepad layout.
+/// use is a joystick, not a gamepad: none of its inputs follow the gamepad layout. One bound with
+/// the DX shift only leaves the layout while it does that.
 fn bound_standard<'a>(
     devices: impl Iterator<Item = &'a Device> + Clone,
     config: &'a InputConfig,
 ) -> Vec<BoundStandard<'a>> {
-    let buttons = effective_buttons(devices.clone(), config).map(|m| (&m.device, m.code()));
-    let axes = effective_axes(devices.clone(), config).map(|m| (&m.device, m.code));
+    let buttons = effective_buttons(devices.clone(), config)
+        .map(|m| (&m.device, m.code(), m.shifted.then_some(m.source)));
+    let axes = effective_axes(devices.clone(), config).map(|m| (&m.device, m.code, None));
     let mut out = Vec::new();
-    for (device, code) in buttons.chain(axes) {
+    for (device, code, shifted) in buttons.chain(axes) {
         for d in mapped(devices.clone(), device) {
+            if shifted.is_some_and(|s| !d.on_shift.contains(&s)) {
+                continue;
+            }
             for &(c, input) in &d.standard {
                 if c == code {
                     out.push((d.usb_id, d.name.as_str(), input));
@@ -1676,7 +1789,25 @@ fn bound_standard<'a>(
     out
 }
 
-/// Reads the joysticks and applies the mapping (after the keyboard and gamepad, overriding them).
+/// Reads the joysticks and the DX shift (before the gamepad layout, which leaves the buttons with
+/// a second function to it).
+pub fn poll_hotas(
+    mut hotas: ResMut<Hotas>,
+    config: Res<InputConfig>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Option<Res<ButtonInput<MouseButton>>>,
+) {
+    hotas.poll();
+    let mods = crate::input::held_mods(&keys);
+    let key = config.keys_for(DX_SHIFT).any(|m| {
+        keys.pressed(m.key)
+            && (m.mods == Mods::None && mods != Mods::RightCtrl || config.mods_held(m, mods))
+    });
+    let mouse = mouse.is_some_and(|b| config.mouse_for(DX_SHIFT).any(|m| b.pressed(m.button())));
+    hotas.read_shift(&config, key || mouse);
+}
+
+/// Applies the mapping to the joysticks (after the keyboard and gamepad, overriding them).
 pub fn read_hotas(
     mut hotas: ResMut<Hotas>,
     config: Res<InputConfig>,
@@ -1685,17 +1816,13 @@ pub fn read_hotas(
     mut zoom: MessageWriter<TgpZoomAxis>,
     (block, console): (Res<crate::input::InputBlock>, Res<crate::input::ConsoleStick>),
 ) {
-    hotas.poll();
     if block.0 {
         for m in hotas.buttons(&config) {
             // The radio talks over the Ops screen and the menus too.
             if m.target == ButtonTarget::Action(Action::Ptt) {
-                controls.talk |= hotas.active(&m.device, m.source, false);
+                controls.talk |= hotas.held(m);
             }
-            if m.target == ButtonTarget::Action(Action::Menu)
-                && hotas.active(&m.device, m.source, false)
-                && !hotas.active(&m.device, m.source, true)
-            {
+            if m.target == ButtonTarget::Action(Action::Menu) && hotas.pressed(m) {
                 actions.write(ActionEvent(Action::Menu));
             }
         }
@@ -1721,6 +1848,9 @@ pub fn read_hotas(
                     | AxisControl::SlewY
             )
         {
+            continue;
+        }
+        if hotas.shifted_axis(&m.device, m.code) {
             continue;
         }
         let Some(raw) = hotas.raw(m) else { continue };
@@ -1789,8 +1919,7 @@ pub fn read_hotas(
         }
     }
     for m in hotas.buttons(&config) {
-        let now = hotas.active(&m.device, m.source, false);
-        let pressed = now && !hotas.active(&m.device, m.source, true);
+        let (now, pressed) = (hotas.held(m), hotas.pressed(m));
         hold_button(m.target, now, pressed, console, &mut controls, &mut actions);
     }
 }
@@ -1823,6 +1952,8 @@ pub fn hold_button(
             }
             return;
         }
+        // (`poll_hotas` reads it.)
+        DX_SHIFT => return,
         ButtonTarget::Action(a) => a,
     };
     if let Some((r, p, y)) = a.stick_direction() {
@@ -2115,6 +2246,122 @@ mod tests {
         assert_eq!(back, c);
         let partial: InputConfig = serde_json::from_str("{}").unwrap();
         assert!(partial.device_defaults);
+    }
+
+    /// A joypad with button 6 the DX shift, button 1 the layout's A, and flares on 1 with the
+    /// shift.
+    fn shifted_pad() -> (Hotas, InputConfig) {
+        let mut hotas = Hotas::empty();
+        let pad = Device {
+            name: "Pad".into(),
+            key: "Pad".into(),
+            standard: vec![(1, GamepadInput::Button(GamepadButton::South))],
+            ..default()
+        };
+        hotas.devices.insert(DeviceId::Evdev(0), pad);
+        let mut c = InputConfig::default();
+        c.bind_button(DX_SHIFT, "Pad".into(), Source::Button(6));
+        let flare = ButtonTarget::Action(Action::Flare);
+        c.bind_button_on(flare, "Pad".into(), Source::Button(1), true);
+        (hotas, c)
+    }
+
+    /// A frame with these buttons pressed (1.0) or let go; the targets held and pressed then.
+    fn frame(
+        hotas: &mut Hotas,
+        c: &InputConfig,
+        changes: &[(u32, f32)],
+    ) -> (Vec<ButtonTarget>, Vec<ButtonTarget>) {
+        let d = hotas.devices.get_mut(&DeviceId::Evdev(0)).unwrap();
+        d.next_frame();
+        for &(code, v) in changes {
+            d.button_changed(code, v, false);
+        }
+        hotas.read_shift(c, false);
+        let of = |f: &dyn Fn(&ButtonMapping) -> bool| {
+            c.buttons.iter().filter(|m| m.target != DX_SHIFT && f(m)).map(|m| m.target).collect()
+        };
+        (of(&|m| hotas.held(m)), of(&|m| hotas.pressed(m)))
+    }
+
+    /// A button does its second function with the DX shift held, and goes on with the one it
+    /// was pressed with whichever of the two is let go first; one without a second function
+    /// does its own.
+    #[test]
+    fn dx_shift_gives_buttons_a_second_function() {
+        let (mut hotas, mut c) = shifted_pad();
+        let (gun, flare) = (ButtonTarget::Gun, ButtonTarget::Action(Action::Flare));
+        let gear = ButtonTarget::Action(Action::Gear);
+        c.bind_button(gun, "Pad".into(), Source::Button(1));
+        c.bind_button(gear, "Pad".into(), Source::Button(2));
+        assert_eq!(c.buttons.len(), 4, "both functions of button 1 stay");
+        let h = &mut hotas;
+        assert_eq!(frame(h, &c, &[(1, 1.0)]), (vec![gun], vec![gun]));
+        assert_eq!(frame(h, &c, &[(6, 1.0)]), (vec![gun], vec![]), "still the gun");
+        assert_eq!(frame(h, &c, &[(1, 0.0)]), (vec![], vec![]));
+        assert_eq!(frame(h, &c, &[(1, 1.0)]), (vec![flare], vec![flare]));
+        assert_eq!(frame(h, &c, &[(6, 0.0)]), (vec![flare], vec![]), "no gun");
+        assert_eq!(frame(h, &c, &[(1, 0.0)]), (vec![], vec![]));
+        assert_eq!(frame(h, &c, &[(6, 1.0), (1, 1.0)]).1, [flare], "both at once");
+        assert_eq!(frame(h, &c, &[(2, 1.0)]).1, [gear]);
+        // The shift on the keyboard.
+        frame(h, &c, &[(1, 0.0), (2, 0.0), (6, 0.0)]);
+        frame(h, &c, &[]);
+        h.devices.get_mut(&DeviceId::Evdev(0)).unwrap().button_changed(1, 1.0, false);
+        h.read_shift(&c, true);
+        assert!(h.shift && h.held(c.button(flare).unwrap()) && !h.held(c.button(gun).unwrap()));
+    }
+
+    /// The gamepad layout keeps a button with a second function but for while the shift is held.
+    #[test]
+    fn dx_shift_over_the_gamepad_layout() {
+        let (mut hotas, c) = shifted_pad();
+        let south = |h: &Hotas| {
+            h.bound_standard(&c).iter().any(|b| b.2 == GamepadInput::Button(GamepadButton::South))
+        };
+        frame(&mut hotas, &c, &[(1, 1.0)]);
+        assert!(!south(&hotas));
+        frame(&mut hotas, &c, &[(1, 0.0), (6, 1.0)]);
+        assert!(south(&hotas));
+        frame(&mut hotas, &c, &[(1, 1.0)]);
+        frame(&mut hotas, &c, &[(6, 0.0)]);
+        assert!(south(&hotas), "A does not fire as the shift is let go first");
+        frame(&mut hotas, &c, &[(1, 0.0)]);
+        assert!(!south(&hotas));
+    }
+
+    /// A trigger with a second function leaves its axis alone meanwhile, until it is back at
+    /// rest.
+    #[test]
+    fn dx_shift_on_a_trigger() {
+        let mut d = Device::default();
+        let second = [Source::Button(5)];
+        let mut pull = |v: f32, shift: bool| {
+            d.next_frame();
+            d.button_changed(5, v, true);
+            d.set_layers(&second, shift);
+            !d.on_shift.is_empty()
+        };
+        assert!(!pull(0.5, false) && !pull(0.0, false));
+        assert!(pull(0.0, true) && pull(1.0, true) && pull(1.0, false) && pull(0.5, false));
+        assert!(!pull(0.1, false));
+    }
+
+    /// The DX shift takes its button whole; bindings with it are saved, older ones have none;
+    /// a built-in layout's function stays under one.
+    #[test]
+    fn dx_shift_bindings() {
+        let (_, mut c) = shifted_pad();
+        let back: InputConfig = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        let old: ButtonMapping =
+            serde_json::from_str(r#"{"target":"Gun","device":"x","source":{"Button":1}}"#).unwrap();
+        assert!(!old.shifted);
+        let builtin = ButtonMapping { target: ButtonTarget::Gun, device: "Pad".into(), ..old };
+        assert!(c.takes_default_button(&builtin));
+        c.bind_button_on(DX_SHIFT, "Pad".into(), Source::Button(1), true);
+        assert_eq!(c.buttons.len(), 1);
+        assert!(!c.buttons[0].shifted && !c.takes_default_button(&builtin));
     }
 
     /// The TGP zoom axis is a lever over the zoom steps, holding a step near its edges.

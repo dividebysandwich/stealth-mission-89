@@ -77,6 +77,7 @@ input-keyboard-mouse = MÉARCHLÁR / LUCH
 input-waiting = AG FANACHT
 input-add-key = Cuir eochair leis (tógtar é ó aon ghníomh eile)
 input-press-button = BRÚIGH CNAIPE...
+input-dx-shift-held = DX SHIFT: BRÚIGH AN CNAIPE EILE...
 input-profile = Próifíl
 input-profile-help = Tá a heochracha féin agus a cnaipí luamháin stiúrtha agus VR féin ag gach próifíl. Sábháiltear athruithe sa phróifíl a thaispeántar.
 input-profile-default = Réamhshocrú

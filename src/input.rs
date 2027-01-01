@@ -22,6 +22,7 @@ impl Plugin for InputPlugin {
                 PreUpdate,
                 (
                     read_keyboard,
+                    crate::hotas::poll_hotas,
                     read_gamepad,
                     crate::hotas::read_hotas,
                     read_mouse,
@@ -236,6 +237,9 @@ pub enum Action {
     ControlsIndicator,
     /// The mouse flies the aircraft, or no longer (`mouse_flight`).
     MouseFlight,
+    /// The DX shift (held, not a discrete action): the joystick and gamepad buttons do their
+    /// second functions (`hotas::ButtonMapping::shifted`; unbound by default).
+    DxShift,
     /// Kneeboard: desktop, shows it over the view and turns its pages; VR, shows or hides the
     /// board on the thigh.
     Kneeboard,
@@ -400,6 +404,7 @@ const UNBOUND: &[Action] = &[
     Action::PanDown,
     Action::MouseLook,
     Action::ClickControl,
+    Action::DxShift,
 ];
 
 /// Every action, in the key summary's order (the unbound ones last).

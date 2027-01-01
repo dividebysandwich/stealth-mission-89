@@ -77,6 +77,7 @@ input-keyboard-mouse = CLAVIER / SOURIS
 input-waiting = EN ATTENTE
 input-add-key = Ajouter une touche (elle est retirée de toute autre action)
 input-press-button = APPUYEZ SUR UN BOUTON...
+input-dx-shift-held = DX SHIFT : APPUYEZ SUR L'AUTRE BOUTON...
 input-profile = Profil
 input-profile-help = Un profil garde ses propres touches et boutons de joystick et VR. Les changements sont enregistrés dans le profil affiché.
 input-profile-default = Par défaut

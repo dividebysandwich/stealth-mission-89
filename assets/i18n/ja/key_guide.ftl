@@ -124,6 +124,7 @@ kg-hide-controls = スティックとスロットルを表示／非表示
 kg-controls-indicator = 操縦装置インジケーターを表示／非表示
 kg-mouse-flight = マウス操縦のオン／オフ
 kg-menu = 設定メニュー、一時停止
+kg-dx-shift = 押している間、ジョイスティックのボタンが第二の機能になる
 kg-kneeboard = ニーボード
 kg-chat = チャット（マルチプレイヤー）
 kg-record-gif = GIF録画：開始 / 停止

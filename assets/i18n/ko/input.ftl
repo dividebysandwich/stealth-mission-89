@@ -77,6 +77,7 @@ input-keyboard-mouse = 키보드 / 마우스
 input-waiting = 대기 중
 input-add-key = 키 추가 (다른 동작에 할당된 키는 이쪽으로 옮겨집니다)
 input-press-button = 버튼을 누르십시오...
+input-dx-shift-held = DX 시프트: 다른 버튼을 누르십시오...
 input-profile = 프로필
 input-profile-help = 프로필마다 키, 조이스틱, VR 버튼 설정이 따로 있습니다. 변경은 표시된 프로필에 저장됩니다.
 input-profile-default = 기본

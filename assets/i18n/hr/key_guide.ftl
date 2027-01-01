@@ -124,6 +124,7 @@ kg-hide-controls = Sakrij / prikaži palicu i ručicu gasa
 kg-controls-indicator = Prikaži / sakrij pokazivač komandi
 kg-mouse-flight = Let mišem uklj. / isklj.
 kg-menu = Izbornik postavki, pauza
+kg-dx-shift = Dok se drži, tipke joysticka imaju svoju drugu funkciju
 kg-kneeboard = Kneeboard
 kg-chat = Chat (više igrača)
 kg-record-gif = Snimi GIF: početak / kraj

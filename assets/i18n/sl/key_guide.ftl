@@ -124,6 +124,7 @@ kg-hide-controls = Skrij / pokaži palico in ročico plina
 kg-controls-indicator = Pokaži / skrij prikaz krmil
 kg-mouse-flight = Letenje z miško vklop / izklop
 kg-menu = Meni nastavitev, pavza
+kg-dx-shift = Ko je pritisnjen, imajo gumbi igralne palice svojo drugo funkcijo
 kg-kneeboard = Kneeboard
 kg-chat = Klepet (večigralski način)
 kg-record-gif = Posnemi GIF: začetek / konec

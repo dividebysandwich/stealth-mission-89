@@ -124,6 +124,7 @@ kg-hide-controls = 조종간과 스로틀 숨기기 / 표시
 kg-controls-indicator = 조종 표시기 표시 / 숨기기
 kg-mouse-flight = 마우스 조종 켜기 / 끄기
 kg-menu = 설정 메뉴, 일시 정지
+kg-dx-shift = 누르고 있는 동안 조이스틱 버튼이 두 번째 기능을 합니다
 kg-kneeboard = 니보드
 kg-chat = 채팅 (멀티플레이어)
 kg-record-gif = GIF 녹화: 시작 / 정지

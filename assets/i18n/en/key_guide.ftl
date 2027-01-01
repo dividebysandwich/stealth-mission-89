@@ -136,6 +136,7 @@ kg-hide-controls = Hide / show the stick and throttle
 kg-controls-indicator = Show / hide the controls indicator
 kg-mouse-flight = Fly with the mouse on / off
 kg-menu = Settings menu, pause
+kg-dx-shift = Held, the joystick buttons do their second functions
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-ptt = Radio, hold to talk (multiplayer)

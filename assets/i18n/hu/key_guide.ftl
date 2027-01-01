@@ -125,6 +125,7 @@ kg-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
 kg-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
 kg-mouse-flight = Repülés egérrel be / ki
 kg-menu = Beállítások menü, szünet
+kg-dx-shift = Nyomva tartva a joystick gombjai a második funkciójukat végzik
 kg-kneeboard = Kneeboard
 kg-chat = Csevegés (többjátékos)
 kg-record-gif = GIF-felvétel: indítás / leállítás

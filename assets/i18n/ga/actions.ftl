@@ -91,6 +91,7 @@ action-kneeboard = Clár glúine
 action-hide-controls = Folaigh / taispeáin an maide agus an scóig
 action-controls-indicator = Taispeáin / folaigh táscaire na rialtán
 action-mouse-flight = Eitilt leis an luch ann / as
+action-dx-shift = DX Shift (coinnigh)
 action-chat = Comhrá
 action-voice-command = Ordú gutha
 action-camera-zoom-in = Súmáil an cheamara isteach

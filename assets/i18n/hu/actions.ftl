@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Botkormány és gázkar elrejtése / megjelenítése
 action-controls-indicator = Kormányállás-kijelző megjelenítése / elrejtése
 action-mouse-flight = Repülés egérrel be / ki
+action-dx-shift = DX Shift (nyomva tartva)
 action-chat = Csevegés
 action-voice-command = Hangparancs
 action-camera-zoom-in = Kamera nagyítása

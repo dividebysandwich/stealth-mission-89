@@ -124,6 +124,7 @@ kg-hide-controls = Peida / näita juhtkangi ja gaasihooba
 kg-controls-indicator = Näita / peida juhtseadmete näidikut
 kg-mouse-flight = Hiirega lendamine sees / väljas
 kg-menu = Seadete menüü, paus
+kg-dx-shift = All hoides täidavad juhtkangi nupud oma teist funktsiooni
 kg-kneeboard = Kneeboard
 kg-chat = Vestlus (mitmikmäng)
 kg-record-gif = Salvesta GIF: alusta / lõpeta

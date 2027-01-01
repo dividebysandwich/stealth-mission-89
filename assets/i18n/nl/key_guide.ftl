@@ -122,6 +122,7 @@ kg-hide-controls = Stick en gashendel verbergen / tonen
 kg-controls-indicator = Besturingsindicator tonen / verbergen
 kg-mouse-flight = Vliegen met de muis aan / uit
 kg-menu = Instellingenmenu, pauze
+kg-dx-shift = Vastgehouden doen de joystickknoppen hun tweede functie
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-record-gif = Een GIF opnemen: starten / stoppen

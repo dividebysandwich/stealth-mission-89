@@ -91,6 +91,7 @@ action-kneeboard = Prancheta de perna
 action-hide-controls = Ocultar / mostrar o manche e a manete
 action-controls-indicator = Mostrar / ocultar o indicador de comandos
 action-mouse-flight = Voar com o mouse sim / não
+action-dx-shift = DX Shift (segurar)
 action-chat = Chat
 action-voice-command = Ordem de voz
 action-camera-zoom-in = Aproximar a câmera

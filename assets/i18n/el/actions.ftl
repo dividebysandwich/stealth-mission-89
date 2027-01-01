@@ -91,6 +91,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Απόκρυψη / εμφάνιση χειριστηρίου και μανέτας
 action-controls-indicator = Εμφάνιση / απόκρυψη ένδειξης χειριστηρίων
 action-mouse-flight = Πτήση με το ποντίκι ναι / όχι
+action-dx-shift = DX Shift (κρατημένο)
 action-chat = Chat
 action-voice-command = Φωνητική εντολή
 action-camera-zoom-in = Ζουμ κάμερας μέσα

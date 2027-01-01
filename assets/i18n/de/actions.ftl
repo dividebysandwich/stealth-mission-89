@@ -92,6 +92,7 @@ action-kneeboard = Kniebrett
 action-hide-controls = Knüppel und Schubhebel aus- / einblenden
 action-controls-indicator = Steuerungsanzeige ein- / ausblenden
 action-mouse-flight = Mit der Maus fliegen ein / aus
+action-dx-shift = DX-Shift (halten)
 action-chat = Chat
 action-voice-command = Sprachbefehl
 action-camera-zoom-in = Kamera heranzoomen

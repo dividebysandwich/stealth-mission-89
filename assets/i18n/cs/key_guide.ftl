@@ -124,6 +124,7 @@ kg-hide-controls = Skrýt / zobrazit páku a plyn
 kg-controls-indicator = Zobrazit / skrýt ukazatel řízení
 kg-mouse-flight = Let myší zap. / vyp.
 kg-menu = Nabídka nastavení, pauza
+kg-dx-shift = Při držení mají tlačítka joysticku svou druhou funkci
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-record-gif = Nahrát GIF: start / stop

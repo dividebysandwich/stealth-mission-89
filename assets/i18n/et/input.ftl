@@ -77,6 +77,7 @@ input-keyboard-mouse = KLAVIATUUR / HIIR
 input-waiting = OOTAN
 input-add-key = Lisa klahv (see võetakse igast teisest tegevusest)
 input-press-button = VAJUTA NUPPU...
+input-dx-shift-held = DX SHIFT: VAJUTA TEIST NUPPU...
 input-profile = Profiil
 input-profile-help = Profiilil on oma klahvide, juhtkangi ja VR-nuppude seadistus. Muudatused salvestatakse näidatud profiili.
 input-profile-default = Vaikimisi

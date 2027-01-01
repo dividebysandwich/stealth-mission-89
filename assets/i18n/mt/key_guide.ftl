@@ -125,6 +125,7 @@ kg-hide-controls = Aħbi / uri l-lieva u t-throttle
 kg-controls-indicator = Uri / aħbi l-indikatur tal-kontrolli
 kg-mouse-flight = Titjira bil-maws iva / le
 kg-menu = Menu tal-issettjar, pawża
+kg-dx-shift = Waqt li żżommu, il-buttuni tal-joystick jagħmlu t-tieni funzjoni tagħhom
 kg-kneeboard = Kneeboard
 kg-chat = Chat (multiplayer)
 kg-record-gif = Irreġistra GIF: ibda / waqqaf

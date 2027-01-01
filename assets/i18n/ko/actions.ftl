@@ -91,6 +91,7 @@ action-kneeboard = 니보드
 action-hide-controls = 조종간과 스로틀 숨기기 / 표시
 action-controls-indicator = 조종 표시기 표시 / 숨기기
 action-mouse-flight = 마우스 조종 켜기 / 끄기
+action-dx-shift = DX 시프트 (누르고 있기)
 action-chat = 채팅
 action-voice-command = 음성 명령
 action-camera-zoom-in = 카메라 확대

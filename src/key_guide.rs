@@ -168,6 +168,7 @@ const SECTIONS: &[(&str, &[(Keys, &str)])] = {
             "kg-section-game",
             &[
                 (Actions(&[Menu]), "kg-menu"),
+                (Actions(&[DxShift]), "kg-dx-shift"),
                 (Actions(&[Kneeboard]), "kg-kneeboard"),
                 (Actions(&[Chat]), "kg-chat"),
                 (Actions(&[Ptt]), "kg-ptt"),

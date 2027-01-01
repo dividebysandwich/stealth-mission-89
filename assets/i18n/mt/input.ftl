@@ -77,6 +77,7 @@ input-keyboard-mouse = TASTIERA / MAWS
 input-waiting = JISTENNA
 input-add-key = Żid tast (jittieħed minn kwalunkwe azzjoni oħra)
 input-press-button = AGĦFAS BUTTUNA...
+input-dx-shift-held = DX SHIFT: AGĦFAS IL-BUTTUNA L-OĦRA...
 input-profile = Profil
 input-profile-help = Kull profil għandu t-tasti u l-buttuni tal-joystick u tal-VR tiegħu. Il-bidliet jiġu ssejvjati fil-profil li jidher.
 input-profile-default = Awtomatiku

@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Peida / näita juhtkangi ja gaasihooba
 action-controls-indicator = Näita / peida juhtseadmete näidikut
 action-mouse-flight = Hiirega lendamine sees / väljas
+action-dx-shift = DX Shift (hoia)
 action-chat = Vestlus
 action-voice-command = Häälkäsklus
 action-camera-zoom-in = Kaamera suum sisse

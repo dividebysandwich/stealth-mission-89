@@ -122,6 +122,7 @@ kg-hide-controls = Paslēpt / rādīt vadības sviru un droseli
 kg-controls-indicator = Rādīt / paslēpt vadības indikatoru
 kg-mouse-flight = Lidot ar peli ieslēgt / izslēgt
 kg-menu = Iestatījumu izvēlne, pauze
+kg-dx-shift = Kamēr tur, kursorsviras pogas veic savu otro funkciju
 kg-kneeboard = Kneeboard
 kg-chat = Čats (daudzspēlētāju režīms)
 kg-record-gif = Ierakstīt GIF: sākt / apturēt

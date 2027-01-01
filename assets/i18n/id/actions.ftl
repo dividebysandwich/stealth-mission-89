@@ -91,6 +91,7 @@ action-kneeboard = Papan lutut
 action-hide-controls = Sembunyikan / tampilkan tongkat dan tuas gas
 action-controls-indicator = Tampilkan / sembunyikan indikator kendali
 action-mouse-flight = Terbang dengan mouse nyala / mati
+action-dx-shift = DX Shift (tahan)
 action-chat = Obrolan
 action-voice-command = Perintah suara
 action-camera-zoom-in = Zoom in kamera

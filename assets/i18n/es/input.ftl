@@ -77,6 +77,7 @@ input-keyboard-mouse = TECLADO / RATÓN
 input-waiting = ESPERANDO
 input-add-key = Añadir una tecla (se quita de cualquier otra acción)
 input-press-button = PULSE UN BOTÓN...
+input-dx-shift-held = DX SHIFT: PULSE EL OTRO BOTÓN...
 input-profile = Perfil
 input-profile-help = Un perfil guarda sus propias teclas y botones de joystick y VR. Los cambios se guardan en el perfil mostrado.
 input-profile-default = Predeterminado

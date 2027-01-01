@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Skjul / vis pind og gashåndtag
 action-controls-indicator = Vis / skjul styreindikatoren
 action-mouse-flight = Flyv med musen til / fra
+action-dx-shift = DX Shift (hold)
 action-chat = Chat
 action-voice-command = Stemmeordre
 action-camera-zoom-in = Kamerazoom ind

@@ -77,6 +77,7 @@ input-keyboard-mouse = КЛАВІАТУРА / МИША
 input-waiting = ОЧІКУВАННЯ
 input-add-key = Додати клавішу (її буде знято з будь-якої іншої дії)
 input-press-button = НАТИСНІТЬ КНОПКУ...
+input-dx-shift-held = DX SHIFT: НАТИСНІТЬ ІНШУ КНОПКУ...
 input-profile = Профіль
 input-profile-help = Профіль має власні клавіші, кнопки джойстика та VR. Зміни зберігаються в показаному профілі.
 input-profile-default = Типовий

@@ -124,6 +124,7 @@ kg-hide-controls = Ascunde / arată manșa și maneta de gaze
 kg-controls-indicator = Arată / ascunde indicatorul comenzilor
 kg-mouse-flight = Zbor cu mouse-ul da / nu
 kg-menu = Meniul de setări, pauză
+kg-dx-shift = Cât este ținut, butoanele joystickului au a doua lor funcție
 kg-kneeboard = Planșetă (kneeboard)
 kg-chat = Chat (multiplayer)
 kg-record-gif = Înregistrează un GIF: pornire / oprire

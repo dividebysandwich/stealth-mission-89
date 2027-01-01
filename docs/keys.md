@@ -65,6 +65,7 @@ grouped by topic, with the mouse (desktop) or the VR controllers.
 | | hide / show the cockpit's stick and throttle (remake) | Alt K |
 | | controls indicator (remake): the stick, its trim, the throttle, the rudder and the toe brakes in a corner of the screen, on / off | Right Ctrl Enter |
 | | mouse flight (remake, desktop): the mouse flies the aircraft, on / off | Alt M |
+| | DX shift (remake): held, the joystick and gamepad buttons do their second functions | none (bind it, see 1.4) |
 | Time | accelerate / normal | Shift Z / Shift X |
 | Misc | pause (remake: settings menu, also Esc) / boss / quit / fullscreen | Alt P / Alt B / Alt Q / Alt Enter, F11 |
 | | volume / detail level | Alt V / Alt D |

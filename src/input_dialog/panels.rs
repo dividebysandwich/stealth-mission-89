@@ -44,7 +44,8 @@ fn short(config: &InputConfig, target: ButtonTarget) -> Option<(String, String)>
             Some(n) => format!("B{n}"),
             None => m.source.label(),
         };
-        return Some((short, binding_label(&m.device, &m.source.label())));
+        let short = if m.shifted { format!("DX+{short}") } else { short };
+        return Some((short, binding_label(&m.device, &m.label())));
     }
     config.keys.iter().find(|m| m.target == target).map(|m| {
         let key = crate::input::key_label(m.mods, m.key);

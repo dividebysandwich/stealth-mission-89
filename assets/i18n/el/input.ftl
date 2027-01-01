@@ -77,6 +77,7 @@ input-keyboard-mouse = ΠΛΗΚΤΡΟΛΟΓΙΟ / ΠΟΝΤΙΚΙ
 input-waiting = ΑΝΑΜΟΝΗ
 input-add-key = Προσθήκη πλήκτρου (αφαιρείται από κάθε άλλη ενέργεια)
 input-press-button = ΠΑΤΗΣΤΕ ΕΝΑ ΚΟΥΜΠΙ...
+input-dx-shift-held = DX SHIFT: ΠΑΤΗΣΤΕ ΤΟ ΑΛΛΟ ΚΟΥΜΠΙ...
 input-profile = Προφίλ
 input-profile-help = Κάθε προφίλ έχει δικά του πλήκτρα και κουμπιά χειριστηρίου και VR. Οι αλλαγές αποθηκεύονται στο προφίλ που φαίνεται.
 input-profile-default = Προεπιλογή

@@ -201,6 +201,7 @@ impl Profile {
                     target,
                     device: device.to_string(),
                     source: platform.source(input)?,
+                    shifted: false,
                 })
             })
             .collect();

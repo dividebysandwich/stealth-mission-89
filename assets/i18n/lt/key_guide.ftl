@@ -124,6 +124,7 @@ kg-hide-controls = Slėpti / rodyti vairalazdę ir droselį
 kg-controls-indicator = Rodyti / slėpti valdymo indikatorių
 kg-mouse-flight = Skristi pele įjungti / išjungti
 kg-menu = Nustatymų meniu, pauzė
+kg-dx-shift = Laikant vairasvirtės mygtukai atlieka antrąją funkciją
 kg-kneeboard = Kneeboard
 kg-chat = Pokalbis (daugiavietis žaidimas)
 kg-record-gif = Įrašyti GIF: pradėti / sustabdyti

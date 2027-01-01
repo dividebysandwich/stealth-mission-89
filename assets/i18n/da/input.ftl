@@ -77,6 +77,7 @@ input-keyboard-mouse = TASTATUR / MUS
 input-waiting = VENTER
 input-add-key = Tilføj en tast (den fjernes fra enhver anden handling)
 input-press-button = TRYK PÅ EN KNAP...
+input-dx-shift-held = DX SHIFT: TRYK PÅ DEN ANDEN KNAP...
 input-profile = Profil
 input-profile-help = En profil har sine egne taster samt joystick- og VR-knapper. Ændringer gemmes i den viste profil.
 input-profile-default = Standard

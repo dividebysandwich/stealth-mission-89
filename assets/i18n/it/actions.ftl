@@ -91,6 +91,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Nascondi / mostra la barra e la manetta
 action-controls-indicator = Mostra / nascondi l'indicatore dei comandi
 action-mouse-flight = Volo col mouse sì / no
+action-dx-shift = DX Shift (tenere premuto)
 action-chat = Chat
 action-voice-command = Ordine vocale
 action-camera-zoom-in = Zoom avanti della telecamera

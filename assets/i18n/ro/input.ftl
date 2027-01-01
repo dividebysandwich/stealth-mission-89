@@ -77,6 +77,7 @@ input-keyboard-mouse = TASTATURĂ / MOUSE
 input-waiting = AȘTEPT
 input-add-key = Adaugă o tastă (este luată de la orice altă acțiune)
 input-press-button = APĂSAȚI UN BUTON...
+input-dx-shift-held = DX SHIFT: APĂSAȚI CELĂLALT BUTON...
 input-profile = Profil
 input-profile-help = Un profil are propriile taste și butoane de joystick și VR. Modificările se salvează în profilul afișat.
 input-profile-default = Implicit

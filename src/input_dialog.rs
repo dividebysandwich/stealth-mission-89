@@ -15,8 +15,8 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 
 use crate::hotas::{
-    AxisControl, AxisMapping, ButtonTarget, Device, Hotas, InputConfig, MouseInput, Slot, Source,
-    VrGrab, VrHand, VrInput, action_name, default_vr_buttons,
+    AxisControl, AxisMapping, ButtonTarget, DX_SHIFT, Device, Hotas, InputConfig, MouseInput, Slot,
+    Source, VrGrab, VrHand, VrInput, action_name, default_vr_buttons, shift_label,
 };
 use crate::input::{Action, Mods, default_key_mappings};
 use crate::key_guide::{SEARCH_MAX, caret_shown, holds, search_query};
@@ -111,13 +111,13 @@ impl InputDialog {
             (target.map(|m| m.target), crate::input::key_label(mods, key))
         });
         let button = || {
-            if let Some(m) = hotas.buttons(config).find(|m| hotas.just_pressed(&m.device, m.source))
-            {
-                return Some((Some(m.target), binding_label(&m.device, &m.source.label())));
+            if let Some(m) = hotas.buttons(config).find(|m| hotas.pressed(m)) {
+                return Some((Some(m.target), binding_label(&m.device, &m.label())));
             }
             hotas.devices().into_iter().find_map(|d| {
                 let code = d.just_pressed().next()?;
-                Some((None, binding_label(&d.key, &Source::Button(code).label())))
+                let label = shift_label(Source::Button(code), hotas.shift);
+                Some((None, binding_label(&d.key, &label)))
             })
         };
         let Some((target, label)) = key.or_else(button) else { return };
@@ -201,6 +201,9 @@ struct Capture {
     /// The second button of an axis row's pair (`AxisControl::buttons`) being bound: the row,
     /// and the mapping before its first (what UNDO puts back).
     pair: Option<(AxisControl, InputConfig)>,
+    /// The DX shift's inputs (`Hotas::shift_inputs`): held to bind another button with it, so
+    /// not bound themselves.
+    shift: Vec<(String, Source)>,
 }
 
 impl Capture {
@@ -212,12 +215,23 @@ impl Capture {
             past: HashMap::new(),
             ignored: Vec::new(),
             pair: None,
+            shift: Vec::new(),
         };
         for d in devices {
             c.axes.extend(d.axes.iter().map(|(code, v)| ((d.key.clone(), *code), *v)));
             c.buttons.extend(d.buttons.iter().map(|code| (d.key.clone(), *code)));
         }
         c
+    }
+
+    /// Whether the capture binds the DX shift itself.
+    fn binds_shift(&self) -> bool {
+        matches!(self.what, Binding::Button(DX_SHIFT) | Binding::Key(DX_SHIFT))
+    }
+
+    /// Notes the DX shift's inputs, which this capture leaves out (unless it binds the shift).
+    fn leave_shift(&mut self, config: &InputConfig, hotas: &Hotas) {
+        self.shift = if self.binds_shift() { Vec::new() } else { hotas.shift_inputs(config) };
     }
 
     /// The first input that moved since the capture started, at `now` (seconds): a button as
@@ -231,6 +245,8 @@ impl Capture {
         spikes: &mut HashMap<AxisId, u8>,
     ) -> Option<(String, Found)> {
         let mut found = None;
+        let shift = std::mem::take(&mut self.shift);
+        let is_shift = |d: &Device, s: Source| shift.iter().any(|(k, i)| *k == d.key && *i == s);
         let past = if matches!(self.what, Binding::Axis(_)) { PAST_AXIS } else { PAST_BUTTON };
         for d in devices {
             // Buttons held at the start count again once released.
@@ -244,6 +260,7 @@ impl Capture {
                     Binding::Button(_) | Binding::Key(_) => true,
                     Binding::Axis(_) => !d.button_axes.contains(&code),
                 };
+                let takes = takes && !is_shift(d, Source::Button(code));
                 if takes && !self.buttons.contains(&(d.key.clone(), code)) {
                     found = found.or(Some((d.key.clone(), Found::Button(Source::Button(code)))));
                 }
@@ -255,6 +272,10 @@ impl Capture {
                 // Analog triggers already have a button above. Their resting value is -1:
                 // releasing one must not bind the negative half of its axis as a button.
                 if matches!(self.what, Binding::Button(_)) && d.button_axes.contains(&code) {
+                    continue;
+                }
+                // A trigger that is the DX shift.
+                if is_shift(d, Source::Button(code)) {
                     continue;
                 }
                 let id = (d.key.clone(), code);
@@ -297,6 +318,9 @@ impl Capture {
                         }
                         _ => continue,
                     };
+                    if matches!(input, Found::Button(s) if is_shift(d, s)) {
+                        continue;
+                    }
                     found = found.or(Some((d.key.clone(), input)));
                 }
             }
@@ -446,6 +470,39 @@ mod tests {
         assert_eq!(made.before, original);
     }
 
+    /// The DX shift held while a capture waits is not bound itself; the button pressed with it
+    /// gets a second function, its first one kept. The shift's own row takes any button.
+    #[test]
+    fn dx_shift_held_binds_a_second_function() {
+        let mut config = InputConfig::default();
+        config.bind_button(DX_SHIFT, "Pad".into(), Source::Button(6));
+        config.bind_button(ButtonTarget::Gun, "Pad".into(), Source::Button(1));
+        let mut hotas = Hotas::empty();
+        let mut d = Device::default();
+        d.key = "Pad".into();
+        let flare = ButtonTarget::Action(Action::Flare);
+        let mut cap = Capture::new(Binding::Button(flare), [&d]);
+        d.button_changed(6, 1.0, false);
+        hotas.shift = true;
+        cap.shift = vec![("Pad".into(), Source::Button(6))];
+        assert!(poll(&mut cap, &d, 0.0).is_none());
+        cap.shift = vec![("Pad".into(), Source::Button(6))];
+        d.button_changed(1, 1.0, false);
+        let (device, input) = poll(&mut cap, &d, 0.1).expect("button 1");
+        let made = bind_found(&mut config, &hotas, &mut cap, &device, input);
+        assert!(made.lost.is_empty() && made.label.starts_with("DX+"));
+        assert!(config.button(flare).is_some_and(|m| m.shifted));
+        assert!(config.button(ButtonTarget::Gun).is_some_and(|m| !m.shifted));
+        // The shift moved to button 1 takes it whole.
+        let mut cap = Capture::new(Binding::Button(DX_SHIFT), []);
+        cap.leave_shift(&config, &hotas);
+        let input = Found::Button(Source::Button(1));
+        let made = bind_found(&mut config, &hotas, &mut cap, "Pad", input);
+        assert_eq!(made.lost.len(), 2);
+        assert_eq!(config.buttons.len(), 1);
+        assert!(!config.buttons[0].shifted);
+    }
+
     /// A hat pushed on an axis's row binds as buttons (both its directions), not as an axis.
     #[test]
     fn hat_on_an_axis_row_binds_buttons() {
@@ -558,7 +615,8 @@ enum Taking<'a> {
     Key(Mods, KeyCode),
     Mouse(MouseInput),
     Axis(&'a str, u32),
-    Button(&'a str, Source),
+    /// With the DX shift held, or not.
+    Button(&'a str, Source, bool),
 }
 
 /// The other controls and targets that lose the input to `what` (the built-in layouts' too):
@@ -588,9 +646,10 @@ fn losing(config: &InputConfig, hotas: &Hotas, what: Binding, input: Taking) -> 
             .filter(|m| what != Binding::Axis(m.control))
             .map(|m| m.control.name().to_string())
             .collect(),
-        Taking::Button(device, source) => hotas
+        Taking::Button(device, source, shifted) => hotas
             .buttons(config)
             .filter(|m| m.device == device && m.source == source)
+            .filter(|m| m.shifted == shifted || target == Some(DX_SHIFT))
             .filter_map(|m| other(m.target))
             .collect(),
     };
@@ -619,7 +678,8 @@ struct Made {
     next: Option<Capture>,
 }
 
-/// Binds the input a capture found on `device`.
+/// Binds the input a capture found on `device`: a button pressed with the DX shift held as its
+/// second function.
 fn bind_found(
     config: &mut InputConfig,
     hotas: &Hotas,
@@ -628,6 +688,7 @@ fn bind_found(
     input: Found,
 ) -> Made {
     let what = cap.what;
+    let shifted = hotas.shift && !cap.binds_shift();
     let mut next = None;
     let before = cap.pair.take().map_or_else(|| config.clone(), |(_, before)| before);
     let (what, label, lost) = match (what, input) {
@@ -656,22 +717,26 @@ fn bind_found(
         (Binding::Axis(control), Found::Button(source)) => {
             let (first, second) = control.buttons().expect("an axis worked by buttons too");
             let (first, second) = (ButtonTarget::Action(first), ButtonTarget::Action(second));
-            let mut lost =
-                losing(config, hotas, Binding::Button(first), Taking::Button(device, source));
+            let mut lost = losing(
+                config,
+                hotas,
+                Binding::Button(first),
+                Taking::Button(device, source, shifted),
+            );
             clear_axis(config, hotas, control);
-            config.bind_button(first, device.to_string(), source);
+            config.bind_button_on(first, device.to_string(), source, shifted);
             let shown = match source.opposite() {
                 Some(other) => {
-                    let taking = Taking::Button(device, other);
+                    let taking = Taking::Button(device, other, shifted);
                     lost.extend(losing(config, hotas, Binding::Button(second), taking));
-                    config.bind_button(second, device.to_string(), other);
-                    (what, format!("{} / {}", source.label(), other.label()))
+                    config.bind_button_on(second, device.to_string(), other, shifted);
+                    (what, format!("{} / {}", shift_label(source, shifted), other.label()))
                 }
                 None => {
                     let mut cap = Capture::new(Binding::Button(second), hotas.devices());
                     cap.pair = Some((control, before.clone()));
                     next = Some(cap);
-                    (Binding::Button(first), source.label())
+                    (Binding::Button(first), shift_label(source, shifted))
                 }
             };
             let pair = [Binding::Key(first).name(), Binding::Key(second).name()];
@@ -680,9 +745,9 @@ fn bind_found(
         }
         (Binding::Button(target) | Binding::Key(target), Found::Button(source)) => {
             let what = Binding::Button(target);
-            let lost = losing(config, hotas, what, Taking::Button(device, source));
-            config.bind_button(target, device.to_string(), source);
-            (what, source.label(), lost)
+            let lost = losing(config, hotas, what, Taking::Button(device, source, shifted));
+            config.bind_button_on(target, device.to_string(), source, shifted);
+            (what, shift_label(source, shifted), lost)
         }
         _ => unreachable!("capture only reports inputs of its binding's kind"),
     };
@@ -880,6 +945,7 @@ pub fn show(
             dialog.bound(what, &crate::input::key_label(mods, key), lost);
             dialog.capture = None;
         } else if let Some((device, input)) = {
+            cap.leave_shift(config, hotas);
             let found = cap.poll(hotas.devices(), ctx.input(|i| i.time), &mut dialog.spikes);
             if let Some((device, code)) = cap.ignored.pop() {
                 warn!("input binding: axis {code:#x} of {device} is jittery, left out");
@@ -902,6 +968,7 @@ pub fn show(
     // ASSIGN PANEL: the first button pressed on a panel (Esc cancels).
     if let Some((k, cap)) = &mut dialog.assign {
         let k = *k;
+        cap.leave_shift(config, hotas);
         if escape {
             dialog.assign = None;
             dialog.status = None;
@@ -916,6 +983,7 @@ pub fn show(
     // ASSIGN ICP: each of the ICP's controls in turn (Esc stops).
     if let Some((k, cap)) = &mut dialog.icp_assign {
         let k = *k;
+        cap.leave_shift(config, hotas);
         if escape {
             dialog.icp_assign = None;
             dialog.status = None;
@@ -926,6 +994,8 @@ pub fn show(
         }
         ctx.request_repaint();
     }
+    // The DX shift held while a row waits: the button pressed next binds with it.
+    let shift_held = hotas.shift && dialog.capture.as_ref().is_some_and(|c| !c.binds_shift());
     if !capturing {
         dialog.jump_to_pressed(ctx, config, hotas, keys);
     }
@@ -1133,6 +1203,9 @@ pub fn show(
                                 }
                                 _ => None,
                             };
+                            let prompt = prompt.map(|p| {
+                                if shift_held { t!("input-dx-shift-held").to_string() } else { p }
+                            });
                             let capturing = prompt.is_some();
                             let builtin = hotas.default_axis(config, control).cloned();
                             let axis = config.axes.iter().any(|m| m.control == control)
@@ -1176,9 +1249,8 @@ pub fn show(
                                             let text = buttons
                                                 .iter()
                                                 .map(|b| {
-                                                    b.as_ref().map_or("-".to_string(), |(m, _)| {
-                                                        m.source.label()
-                                                    })
+                                                    b.as_ref()
+                                                        .map_or("-".to_string(), |(m, _)| m.label())
                                                 })
                                                 .collect::<Vec<_>>()
                                                 .join(" / ");
@@ -1254,7 +1326,10 @@ pub fn show(
                             // Behind the row it jumped to: a highlight, set once the row is
                             // laid out.
                             let highlight = ui.painter().add(egui::Shape::Noop);
-                            let name = ui.label(key.name());
+                            let mut name = ui.label(key.name());
+                            if target == DX_SHIFT {
+                                name = name.on_hover_text(t!("kg-dx-shift"));
+                            }
                             let capturing_key =
                                 dialog.capture.as_ref().is_some_and(|c| c.what == key);
                             let labels: Vec<String> = config
@@ -1263,6 +1338,7 @@ pub fn show(
                                 .chain(config.mouse_for(target).map(|b| b.label()))
                                 .collect();
                             let text = match (capturing_key, labels.is_empty()) {
+                                (true, _) if shift_held => t!("input-dx-shift-held").to_string(),
                                 (true, _) => t!("input-press-key-or-mouse").to_string(),
                                 (false, true) => "-".to_string(),
                                 (false, false) => labels.join(", "),
@@ -1317,12 +1393,12 @@ pub fn show(
                             let capturing = dialog.capture.as_ref().is_some_and(|c| c.what == what);
                             let builtin = hotas.default_button(config, target);
                             match config.button(target).or(builtin) {
-                                Some(m) => binding_cell(
-                                    ui,
-                                    &m.device,
-                                    &m.source.label(),
-                                    builtin.is_some(),
+                                _ if capturing && shift_held => ui.label(
+                                    egui::RichText::new(t!("input-dx-shift-held")).color(DIM),
                                 ),
+                                Some(m) => {
+                                    binding_cell(ui, &m.device, &m.label(), builtin.is_some())
+                                }
                                 None => ui.label(
                                     egui::RichText::new(if capturing {
                                         t!("input-press-button")
@@ -1556,12 +1632,12 @@ fn vr_targets() -> Vec<ButtonTarget> {
         .flat_map(|(_, targets)| targets)
         .filter(|t| {
             // The head looks around in VR, the fingertips press the controls, the thumbsticks
-            // slew.
+            // slew; the DX shift is the joysticks' buttons'.
             !matches!(t, ButtonTarget::Action(a)
                 if a.stick_direction().is_some()
                     || a.look_direction().is_some()
                     || a.slew_direction().is_some()
-                    || matches!(a, Action::MouseLook | Action::ClickControl))
+                    || matches!(a, Action::MouseLook | Action::ClickControl | Action::DxShift))
         })
         .collect()
 }

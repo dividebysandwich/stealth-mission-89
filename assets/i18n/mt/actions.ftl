@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Aħbi / uri l-lieva u t-throttle
 action-controls-indicator = Uri / aħbi l-indikatur tal-kontrolli
 action-mouse-flight = Titjira bil-maws iva / le
+action-dx-shift = DX Shift (żomm)
 action-chat = Chat
 action-voice-command = Ordni bil-vuċi
 action-camera-zoom-in = Zoom in tal-kamera

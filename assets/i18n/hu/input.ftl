@@ -77,6 +77,7 @@ input-keyboard-mouse = BILLENTYŰZET / EGÉR
 input-waiting = VÁRAKOZÁS
 input-add-key = Billentyű hozzáadása (minden más műveletből elveszi)
 input-press-button = NYOMJ MEG EGY GOMBOT...
+input-dx-shift-held = DX SHIFT: NYOMD MEG A MÁSIK GOMBOT...
 input-profile = Profil
 input-profile-help = A profilnak saját billentyűi, valamint joystick- és VR-gombjai vannak. A módosítások a látható profilba kerülnek.
 input-profile-default = Alapértelmezett

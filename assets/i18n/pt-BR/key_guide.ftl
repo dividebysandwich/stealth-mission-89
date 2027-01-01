@@ -125,6 +125,7 @@ kg-hide-controls = Ocultar / mostrar o manche e a manete
 kg-controls-indicator = Mostrar / ocultar o indicador de comandos
 kg-mouse-flight = Voar com o mouse sim / não
 kg-menu = Menu de configurações, pausa
+kg-dx-shift = Enquanto segurado, os botões do joystick fazem sua segunda função
 kg-kneeboard = Prancheta de perna
 kg-chat = Chat (multijogador)
 kg-record-gif = Gravar um GIF: iniciar / parar

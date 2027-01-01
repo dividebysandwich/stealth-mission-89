@@ -122,6 +122,7 @@ kg-hide-controls = Masquer / afficher le manche et la manette des gaz
 kg-controls-indicator = Afficher / masquer l'indicateur de commandes
 kg-mouse-flight = Pilotage à la souris oui / non
 kg-menu = Menu des réglages, pause
+kg-dx-shift = Maintenu, les boutons du joystick font leur seconde fonction
 kg-kneeboard = Planchette
 kg-chat = Chat (multijoueur)
 kg-record-gif = Enregistrer un GIF : démarrer / arrêter

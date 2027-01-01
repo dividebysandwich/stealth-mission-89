@@ -122,6 +122,7 @@ kg-hide-controls = Dölj / visa spak och gasreglage
 kg-controls-indicator = Visa / dölj styrindikatorn
 kg-mouse-flight = Flyg med musen på / av
 kg-menu = Inställningsmeny, paus
+kg-dx-shift = Nedhållen gör joystickens knappar sin andra funktion
 kg-kneeboard = Kneeboard
 kg-chat = Chatt (flerspelare)
 kg-record-gif = Spela in en GIF: start / stopp

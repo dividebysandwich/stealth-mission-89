@@ -124,6 +124,7 @@ kg-hide-controls = Folaigh / taispeáin an maide agus an scóig
 kg-controls-indicator = Taispeáin / folaigh táscaire na rialtán
 kg-mouse-flight = Eitilt leis an luch ann / as
 kg-menu = Roghchlár socruithe, sos
+kg-dx-shift = Agus é á choinneáil, déanann cnaipí an luamháin a ndara feidhm
 kg-kneeboard = Kneeboard
 kg-chat = Comhrá (illúinteoir)
 kg-record-gif = Taifead GIF: tosaigh / stop

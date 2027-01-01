@@ -92,6 +92,7 @@ action-kneeboard = Kneeboard
 action-hide-controls = Skrýt / zobrazit páku a plyn
 action-controls-indicator = Zobrazit / skrýt ukazatel řízení
 action-mouse-flight = Let myší zap. / vyp.
+action-dx-shift = DX Shift (držet)
 action-chat = Chat
 action-voice-command = Hlasový rozkaz
 action-camera-zoom-in = Přiblížit kameru

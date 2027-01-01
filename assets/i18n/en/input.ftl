@@ -80,6 +80,7 @@ input-keyboard-mouse = KEYBOARD / MOUSE
 input-waiting = WAITING
 input-add-key = Add a key (it is taken from any other action)
 input-press-button = PRESS A BUTTON...
+input-dx-shift-held = DX SHIFT: PRESS THE OTHER BUTTON...
 input-profile = Profile
 input-profile-help = A profile keeps its own keys, joystick and VR buttons. Changes are saved in the profile shown.
 input-profile-default = Default

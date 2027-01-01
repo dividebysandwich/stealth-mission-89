@@ -77,6 +77,7 @@ input-keyboard-mouse = 键盘 / 鼠标
 input-waiting = 等待中
 input-add-key = 添加按键（将从其他动作中移除）
 input-press-button = 请按下一个按钮...
+input-dx-shift-held = DX Shift：请按下另一个按钮...
 input-profile = 配置
 input-profile-help = 每个配置有自己的按键、摇杆和VR按钮。更改保存在显示的配置中。
 input-profile-default = 默认

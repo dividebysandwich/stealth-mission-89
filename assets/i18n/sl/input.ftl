@@ -77,6 +77,7 @@ input-keyboard-mouse = TIPKOVNICA / MIŠKA
 input-waiting = ČAKANJE
 input-add-key = Dodaj tipko (odvzeta bo vsem drugim dejanjem)
 input-press-button = PRITISNITE GUMB...
+input-dx-shift-held = DX SHIFT: PRITISNITE DRUGI GUMB...
 input-profile = Profil
 input-profile-help = Profil ima svoje tipke ter gumbe igralne palice in VR. Spremembe se shranijo v prikazani profil.
 input-profile-default = Privzeto

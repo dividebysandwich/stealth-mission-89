@@ -77,6 +77,7 @@ input-keyboard-mouse = KLAVIATŪRA / PELĖ
 input-waiting = LAUKIAMA
 input-add-key = Pridėti klavišą (jis atimamas iš kito veiksmo)
 input-press-button = PASPAUSKITE MYGTUKĄ...
+input-dx-shift-held = DX SHIFT: PASPAUSKITE KITĄ MYGTUKĄ...
 input-profile = Profilis
 input-profile-help = Profilis turi savus klavišus, vairasvirtės ir VR mygtukus. Pakeitimai įrašomi rodomame profilyje.
 input-profile-default = Numatytasis

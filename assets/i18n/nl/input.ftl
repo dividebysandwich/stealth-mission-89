@@ -77,6 +77,7 @@ input-keyboard-mouse = TOETSENBORD / MUIS
 input-waiting = WACHTEN
 input-add-key = Toets toevoegen (hij wordt bij elke andere actie weggehaald)
 input-press-button = DRUK OP EEN KNOP...
+input-dx-shift-held = DX-SHIFT: DRUK OP DE ANDERE KNOP...
 input-profile = Profiel
 input-profile-help = Een profiel heeft zijn eigen toetsen en joystick- en VR-knoppen. Wijzigingen worden in het getoonde profiel opgeslagen.
 input-profile-default = Standaard
