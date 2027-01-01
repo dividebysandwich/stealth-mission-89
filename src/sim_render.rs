@@ -41,6 +41,7 @@ impl Plugin for SimRenderPlugin {
             .add_systems(
                 Update,
                 (
+                    (crate::waiting_soldier::draw, crate::waiting_soldier::dress).chain(),
                     sync_objects.run_if(resource_exists::<Combat>),
                     sync_aaa.run_if(resource_exists::<Combat>),
                     crate::ground_fire::ground_fire

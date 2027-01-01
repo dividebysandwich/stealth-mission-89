@@ -75,6 +75,9 @@ pub(crate) struct Playback {
     pub(super) pointer_taken: bool,
     /// The object the camera goes with, and how it stands to it.
     pub(super) followed: Option<usize>,
+    /// A pickup recording opens on the soldier. Page Up/Down cycles through him too.
+    rescue: Option<(DVec3, f32)>,
+    watching_rescue: bool,
     pub(super) free: bool,
     /// Turned (rad) about the object, or in the free view where it looks.
     yaw: f32,
@@ -118,6 +121,8 @@ impl Playback {
             hidden: false,
             pointer_taken: false,
             followed,
+            rescue: None,
+            watching_rescue: false,
             free: followed.is_none(),
             yaw: 0.0,
             pitch: CHASE_PITCH,
@@ -130,7 +135,7 @@ impl Playback {
     }
 
     /// The time that went by in this frame (from, to).
-    pub(super) fn span(&self) -> (f64, f64) {
+    pub(crate) fn span(&self) -> (f64, f64) {
         (self.before, self.t)
     }
 
@@ -154,6 +159,11 @@ impl Playback {
         })
     }
 
+    /// The soldier is still waiting at the time shown, including after a backward seek.
+    pub(crate) fn waiting(&self) -> bool {
+        self.rec.pickup.is_none_or(|t| self.t < t)
+    }
+
     pub(super) fn jump(&mut self, t: f64) {
         self.seek = Some(t.clamp(0.0, self.rec.end));
     }
@@ -171,7 +181,24 @@ impl Playback {
             return;
         }
         let n = there.len() as i32;
-        let at = match self.followed.and_then(|f| there.iter().position(|&i| i == f)) {
+        let mut current = self.followed.and_then(|f| there.iter().position(|&i| i == f));
+        if self.rescue.is_some() && self.waiting() {
+            // The soldier comes before the first aircraft and after the last.
+            if self.watching_rescue {
+                current = None;
+            }
+            self.watching_rescue =
+                current.is_some_and(|i| if step > 0 { i + 1 == there.len() } else { i == 0 });
+            self.free = false;
+            self.course = None;
+            self.yaw = 0.0;
+            self.pitch = CHASE_PITCH;
+            self.zoom = 1.0;
+            if self.watching_rescue {
+                return;
+            }
+        }
+        let at = match current {
             Some(k) => (k as i32 + step).rem_euclid(n),
             None if step > 0 => 0,
             None => n - 1,
@@ -183,7 +210,9 @@ impl Playback {
 
     /// The followed object, as long as the view is on it.
     pub(super) fn object(&self) -> Option<&Object> {
-        self.followed.filter(|_| !self.free).and_then(|i| self.rec.objects.get(i))
+        self.followed
+            .filter(|_| !(self.free || self.watching_rescue && self.waiting()))
+            .and_then(|i| self.rec.objects.get(i))
     }
 
     pub(super) fn step_speed(&mut self, step: i32) {
@@ -205,8 +234,14 @@ pub(crate) fn start(
     *setup = crate::mission::setup_from_mission(&mission, start_dir);
     // No aircraft of the player's.
     setup.freecam = true;
+    let mut playback = Playback::new(rec);
+    if let Some(u) = mission.custom.as_ref().and_then(|c| c.rescue()) {
+        let at = draw::map_point(u.x as f64, u.y as f64, 0.0);
+        playback.rescue = Some((at, (u.heading as f32).to_radians()));
+        playback.watching_rescue = true;
+    }
     commands.insert_resource(crate::mission::ActiveMission(mission));
-    commands.insert_resource(Playback::new(rec));
+    commands.insert_resource(playback);
     commands.remove_resource::<crate::career::CareerFlight>();
     next.set(AppState::Flight);
 }
@@ -846,7 +881,15 @@ fn camera(
         *placed = false;
     }
     let dt = real.delta_secs().min(0.1);
-    if let Some(o) = p.followed.filter(|_| !p.free).and_then(|i| p.rec.objects.get(i)) {
+    if let Some((at, heading)) = p.rescue.filter(|_| p.watching_rescue && p.waiting() && !p.free) {
+        let foot = theater.as_ref().map_or(at, |t| draw::on_ground(&t.hills, at));
+        let course = heading + std::f32::consts::PI + 0.22;
+        p.course = Some(course);
+        p.zoom = (p.zoom * 0.88f32.powf(notches)).clamp(0.3, 200.0);
+        tf.rotation = Quat::from_euler(EulerRot::YXZ, p.yaw - course, p.pitch, 0.0);
+        pos.0 = foot + DVec3::Y * 0.88 - (tf.forward() * (2.9 * p.zoom)).as_dvec3();
+        *placed = true;
+    } else if let Some(o) = p.followed.filter(|_| !p.free).and_then(|i| p.rec.objects.get(i)) {
         let (at, rot, vel) = o.pose(p.t.clamp(o.from(), o.gone));
         let ahead = if vel.length() > 5.0 { vel.as_vec3() } else { nose(rot) };
         // (Straight up or down there is no course: the last stays.)
@@ -953,6 +996,27 @@ mod tests {
         p.set_free(true);
         assert!(p.object().is_none());
         assert_eq!(p.losses, [(20.0, false)]);
+    }
+
+    #[test]
+    fn rescue_view_follows_the_playhead() {
+        let mut p = Playback::new(recording());
+        p.rescue = Some((DVec3::ZERO, 0.0));
+        p.watching_rescue = true;
+        p.rec.pickup = Some(12.0);
+        assert!(p.object().is_none());
+        p.t = 12.0;
+        assert_eq!(p.object().unwrap().id, PLAYER);
+        p.t = 3.0;
+        assert!(p.object().is_none());
+        p.follow_next(1);
+        assert_eq!(p.object().unwrap().id, PLAYER);
+        p.follow_next(-1);
+        assert!(p.object().is_none());
+        p.follow_next(-1);
+        assert_eq!(p.object().unwrap().id, 0x1001);
+        p.follow_next(1);
+        assert!(p.object().is_none());
     }
 
     /// The tile objects are the same at a time whichever way it was reached.

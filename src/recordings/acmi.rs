@@ -242,6 +242,8 @@ pub struct Recording {
     /// Its length (s).
     pub end: f64,
     pub objects: Vec<Object>,
+    /// The instant the soldier boarded the helicopter, if he did.
+    pub pickup: Option<f64>,
     pub clocks: Vec<Clock>,
     pub blasts: Vec<Blast>,
     /// The tile objects' changes: the shape drawn, None as built.
@@ -551,6 +553,7 @@ fn own_line<'a>(
     let id = |w: Option<&str>| u64::from_str_radix(w?, 16).ok();
     let int = |w: Option<&str>| w?.parse::<i32>().ok();
     match what {
+        "pickup" if rest == "aboard" => rec.pickup = Some(now),
         "clock" => {
             let mut num = || words.next()?.parse::<f64>().ok().filter(|v| v.is_finite());
             if let (Some(seconds), Some(rate)) = (num(), num()) {
@@ -849,12 +852,13 @@ mod tests {
             "#0\n100000,T=1|1|0|0|0|90,Type=Ground+Heavy+Armor+Vehicle+Tank,Name=T-55\n\
              //SM89 unit 100000 T55\n1004,T=1|1|0|0|0|0,Type=Air+FixedWing,Name=MiG\n\
              //SM89 model 1004 21\n//SM89 clock 3600.0 2.0\n//SM89 tile 1 2 -3 4 261\n\
-             #10\n//SM89 blast 5 6 0 -100\n//SM89 tile 1 2 -3 4\n#20\n",
+             #10\n//SM89 pickup aboard\n//SM89 blast 5 6 0 -100\n//SM89 tile 1 2 -3 4\n#20\n",
         )
         .unwrap();
         assert_eq!((r.objects[0].kind, r.objects[0].unit), (Kind::Ground, Some(GroundKind::T55)));
         assert_eq!(r.objects[1].model, Some(21));
         assert_eq!(r.seconds_of_day(10.0), 3620.0);
+        assert_eq!(r.pickup, Some(10.0));
         assert_eq!(r.blasts, [Blast { t: 10.0, at: (5, 6, 0), kind: -100 }]);
         assert_eq!(r.tiles, [(0.0, (1, 2, -3, 4), Some(261)), (10.0, (1, 2, -3, 4), None)]);
     }

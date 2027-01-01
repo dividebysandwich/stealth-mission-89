@@ -115,6 +115,40 @@ fn custom(sim: &Sim) -> &CustomRun {
 }
 
 #[test]
+fn pickup_requires_a_continuous_stop_beside_the_soldier() {
+    let cm = CustomMission::from_json(include_str!("../../../assets/mission/lynx-89.json")).unwrap();
+    let m = to_mission(&data().gdata, &cm, "Pilot").unwrap();
+    let setup = m.custom.as_ref().unwrap();
+    assert!(setup.secondary.is_empty());
+    assert!(!m.orders.primary.contains("DESTROY"));
+    assert!(m.orders.return_to.is_empty());
+    let soldier = setup.rescue().unwrap();
+    let mut s =
+        Sim::with_options(&data().sim, &m, SimOptions { helicopter: true, ..Default::default() });
+    let mut ps = s.start_state();
+    let mut tick = |ps: &PlayerState, frames: usize| {
+        for _ in 0..frames {
+            s.step(ps, 15);
+        }
+        (custom(&s).done[0], s.mission_end().map(|e| e.outcome))
+    };
+    assert_eq!(tick(&ps, 160), (false, None));
+    ps.altitude = 0;
+    ps.on_ground = true;
+    ps.gear_up = false;
+    ps.x = (soldier.x + 6) * 32;
+    assert_eq!(tick(&ps, 160), (false, None));
+    ps.x = (soldier.x + 1) * 32;
+    ps.y = (0x8000 - soldier.y) * 32;
+    assert_eq!(tick(&ps, 90), (false, None));
+    ps.velocity = 5 * 27;
+    assert_eq!(tick(&ps, 1), (false, None));
+    ps.velocity = 0;
+    assert_eq!(tick(&ps, 149), (false, None));
+    assert_eq!(tick(&ps, 1), (true, Some(0)));
+}
+
+#[test]
 fn the_player_starts_in_the_air() {
     let b = world(CE).objects[field(CE, false)];
     let m = mission(CE, vec![tanks(2, Side::Red, b.x, b.y + 4 * KM, 1)]);

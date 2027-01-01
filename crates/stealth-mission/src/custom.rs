@@ -37,6 +37,8 @@ pub const MAX_WAYPOINTS: usize = 32;
 /// `GroundKind`'s name of a placed forward arming and refuelling point: a ground unit that is a
 /// base of its side's helicopters.
 pub const FARP: &str = "Farp";
+/// A friendly soldier waiting for pickup, used as the sole primary objective.
+pub const RESCUE: &str = "Rescue";
 /// A base ([`Start`], [`Action::Land`]) from here on is a placed one: this + its unit's id. Below
 /// it is an object of the theater's world.
 pub const PLACED_BASE: i16 = 0x4000;
@@ -745,6 +747,16 @@ pub struct CustomSetup {
     pub route: Vec<(i32, i32)>,
 }
 
+impl CustomSetup {
+    /// The pickup point in a single-objective rescue mission.
+    pub fn rescue(&self) -> Option<&SetupUnit> {
+        let [TargetRef::Unit(id)] = self.primary.as_slice() else { return None };
+        self.units.iter().find(|u| {
+            u.id == *id && matches!(&u.kind, SetupKind::Ground { kind, .. } if kind == RESCUE)
+        })
+    }
+}
+
 /// English month abbreviations (the briefing's date, which the sky reads back).
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -781,6 +793,9 @@ pub fn target_name(
                 .find(|p| p.id == *ty)
                 .map_or_else(|| ty.clone(), |p| p.name.clone()),
             Some(UnitKind::Ground { kind, .. }) => {
+                if kind == RESCUE {
+                    return cm.name.clone();
+                }
                 let farp = cm.units.iter().find(|u| TargetRef::Unit(u.id) == t && u.is_farp());
                 match farp.and_then(|u| cm.farp_name(u.id)) {
                     Some(name) => format!("FARP {name}"),
@@ -923,6 +938,25 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let carried = add_carried(&mut m.world, cm, &data.tables);
     let cm = &cm.placed_bases_resolved(&carried);
     let player = cm.player().expect("validated");
+    let mut rescue = None;
+    for u in &cm.units {
+        if let UnitKind::Ground { kind, count } = &u.kind
+            && kind == RESCUE
+        {
+            if rescue.is_some()
+                || u.side != player.side
+                || *count != 1
+                || cm.primary != [TargetRef::Unit(u.id)]
+                || !cm.secondary.is_empty()
+                || !cm.defend.is_empty()
+                || u.delay_min != 0
+                || !u.route.is_empty()
+            {
+                bail!("a rescue requires one stationary friendly soldier as the only target");
+            }
+            rescue = Some(say("cb-rescue", "Rescue - {place}", &[("place", &cm.name)]));
+        }
+    }
 
     // The player's start: the base he starts at, else (in the air) the nearest of his side's.
     let w = &m.world;
@@ -1114,6 +1148,10 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         }
         say("cust-briefing-secondary", "Secondary: {targets}", &[("targets", &what)])
     };
+    if let Some(task) = &rescue {
+        b.primary_objective = task.clone();
+        b.land_line.clear();
+    }
     b.depart_line = b.depart_line.replace(&old_takeoff, &home).replace(&old_depart, &depart);
     b.land_line = b.land_line.replace(&old_landing, &landing);
     b.roe_text = String::new();
@@ -1141,6 +1179,13 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     o.primary = upper(&destroy, &defend);
     o.secondary = upper(&destroy2, &defend2);
     o.return_to = format!("RETURN TO {}", landing.to_uppercase());
+
+    if let Some(task) = rescue {
+        o.lines.truncate(1);
+        o.lines.push(OrdersLine { text: task.clone(), color: 0x29 });
+        o.primary = task.to_uppercase();
+        o.return_to.clear();
+    }
 
     // The units for the simulation.
     let mut units = Vec::new();

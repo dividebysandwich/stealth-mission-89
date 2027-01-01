@@ -142,6 +142,9 @@ pub struct CustomRun {
     pub ground: Vec<GroundRun>,
     /// The primary and secondary targets are done.
     pub done: [bool; 2],
+    /// Uninterrupted time landed beside the soldier, in seconds.
+    #[serde(default)]
+    boarding: f64,
     /// They cannot be any more: a defended target lost, or an aircraft landed.
     #[serde(default)]
     pub failed: [bool; 2],
@@ -272,6 +275,8 @@ impl Sim {
                         });
                     }
                 }
+                // The soldier is drawn separately, never spawned as a combat vehicle.
+                SetupKind::Ground { ref kind, .. } if kind == stealth_mission::custom::RESCUE => {}
                 SetupKind::Ground { .. } => ground.push(GroundRun {
                     unit: n,
                     units: Vec::new(),
@@ -292,6 +297,7 @@ impl Sim {
             air,
             ground,
             done: [false; 2],
+            boarding: 0.0,
             failed: [false; 2],
             links: Vec::new(),
         }));
@@ -1239,6 +1245,32 @@ impl Sim {
     /// The player's targets done once everything of them is destroyed, those to defend once
     /// they are safe; failed once one of them is lost or got away.
     fn custom_targets(&mut self) {
+        if let Some(run) = self.custom.as_mut()
+            && let Some(soldier) = run.setup.rescue()
+        {
+            if run.done[0] {
+                return;
+            }
+            let dx = (self.pl.p.wx as f64 - soldier.x as f64 * 32.0) * M_PER_WU;
+            let dy = (0x100000 as f64 - self.pl.p.wy as f64 - soldier.y as f64 * 32.0) * M_PER_WU;
+            if !self.pl.helicopter
+                || !self.pl.on_ground
+                || self.pl.p.knots > 1
+                || self.pl.eject != 0
+                || dx.hypot(dy) > 40.0
+            {
+                run.boarding = 0.0;
+                return;
+            }
+            run.boarding += 1.0 / self.fs.max(1) as f64;
+            if run.boarding + 1e-9 >= 10.0 {
+                run.done[0] = true;
+                self.mark_target_reached(0);
+                self.msg(text!("sim-rescued"));
+                self.finalize(0);
+            }
+            return;
+        }
         if self.frame % self.fs.max(1) == 0 {
             self.custom_defence();
         }
