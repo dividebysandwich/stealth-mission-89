@@ -2130,6 +2130,48 @@ mouse or a touch on it works its tabs. Chapter 16.4 explains the displays in ful
 **Best for.** Everything: air superiority with MICAs, strikes with Hammers from far out, low-level
 penetration behind its terrain following.
 
+## 3.21 HMMWV M1151
+
+The first vehicle you drive: an up-armoured Humvee, its .50 M2 machine gun in the turret on the roof.
+The stick pushed forward is the accelerator, pulled back the brake (held back once stopped: reverse),
+left and right the steering wheel; **0** is the parking brake. With rudder pedals, either toe brake is the
+brake pedal.
+
+**The driver's display** in the middle of the cab shows one page at a time. The buttons along its top
+and bottom choose it, with the classic and the modern avionics alike:
+
+| Button | Key | Page |
+|---|---|---|
+| **MAP** | **F3** | The map with your route |
+| **TAC** | **F3** again | The tactical display round you |
+| **WAY** | **F7** | The waypoints: distance, time, fuel |
+| **ORD** | **F10** | The mission orders, the objectives achieved ticked |
+| **CAM** | **F6** (FLIR) | The camera on the roof, or the locked target |
+| **NAV** | | Heading, bearing and distance to the waypoint |
+| **WPN** | **F5** | The turret's M2 and its rounds |
+| **ENG** | | Speed, fuel, coolant temperature, oil pressure, battery |
+
+The buttons down its sides belong to the page: **ZM+** and **ZM-** (the zoom keys too), **NUP** / **HUP**
+(north or heading up), **WP+** and **WP-** (the next and the last waypoint), the camera's direction
+(**AHD**, **RGT**, **REAR**, **LFT**), its zoom and **FLIR**. **MOV** on the WAY page moves the selected
+waypoint, over the map.
+
+**The switch box** on top of the dashboard:
+
+- **AUTO** (or the autopilot key, **7**) lets the vehicle drive itself along the waypoints; it lets
+  the parking brake off. Take the wheel or the pedals and you drive again.
+- **GUNNER** takes you up to the turret: the driver goes on along the route, and **0** has them stop
+  or go on. The red lever marked **DRIVER**, right of the gun, takes you back down. (The in-flight
+  menu's seat entry does the same.)
+- **DVE** lets the driver's vision enhancer down from the roof before you, or folds it up: the road
+  ahead as a black-and-white thermal picture, by night or in fog. It shares the vehicle's one camera:
+  while it is down, the CAM page shows the same picture.
+
+**The cab's equipment.** The driver's display is the Blue Force Tracker's (AN/UYK-128), its keyboard
+between the seats. The GPS receiver (DAGR) on the left of the dashboard always shows your position, heading
+and speed and the time. The SINCGARS radios on their rack between the seats and the intercom's boxes
+(AN/VIC-3) under the roof are there for the look of the cab.
+
 
 ---
 

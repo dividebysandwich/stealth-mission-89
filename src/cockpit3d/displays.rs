@@ -676,6 +676,8 @@ pub(super) struct SideLabel {
 /// bezel, outlined dark, its top and left edges catching the light and its bottom and right in
 /// shadow (`k`: atlas texels per panel pixel).
 const OSB_FACE: u8 = 8;
+/// The HMMWV's display's keys' legends and frames.
+const OSB_YELLOW: u8 = 18;
 fn osb_cap(c: &mut Canvas, r: [i32; 4], k: i32) {
     let [x, y, w, h] = r;
     c.fill_rect(x, y, w, h, 0);
@@ -1505,6 +1507,21 @@ pub(super) fn update_displays(
                 }
                 true
             }
+            // The HMMWV's GPS receiver.
+            Face::Item(Elem::Dagr) => {
+                let own = d.mfd.aircraft.single().ok();
+                let at = own.zip(d.mfd.theater.as_deref()).map(|((_, p), theater)| {
+                    let (e, n, _) = crate::world::bevy_to_wu(p.0);
+                    let wu = crate::world::WU;
+                    crate::viper::pages::latlon(
+                        crate::world::geo_origin(&theater.id.to_ascii_lowercase()),
+                        (e * wu, n * wu),
+                    )
+                });
+                let now = crate::mfd::hms(d.panel.dial_value(Dial::Clock));
+                super::vehicle::draw_dagr(c, &fonts, r, t, at, own.map(|(a, _)| a), now);
+                true
+            }
             // The A-10C's clock and countermeasures set control windows: what lights them.
             Face::Item(Elem::A10(face)) => {
                 let on = |id: LampId| lit[id as usize];
@@ -1525,6 +1542,11 @@ pub(super) fn update_displays(
             Face::LedBars => {
                 draw_led_bars(c, glow, r, emv, egr, ear);
                 false
+            }
+            // The vehicle's vision enhancer's key: lit while its screen is down.
+            Face::Item(Elem::Label(text @ "DVE", ..)) if d.mfd.state.dve_on() => {
+                draw_lamp(c, &fonts, r, text, BUTTON.on, k, t);
+                true
             }
             Face::Item(Elem::Label(text, fg, bg)) => {
                 draw_label(c, &fonts, r, text, fg, bg, t);
@@ -1624,7 +1646,8 @@ pub(super) fn update_displays(
                 inked
             }
             // Modern avionics: blank caps, the labels are on the display.
-            Face::Osb(..) if d.mfd.state.modern => {
+            // (A ground vehicle's display has the labelled caps with either.)
+            Face::Osb(..) if d.mfd.state.modern && !d.mfd.state.car => {
                 osb_cap(c, r, k);
                 false
             }
@@ -1632,6 +1655,13 @@ pub(super) fn update_displays(
                 Some((label, _, true)) => {
                     draw_lamp(c, &fonts, r, label, (38, 47), k, t);
                     true
+                }
+                // The HMMWV's (the AN/UYK-128's): in yellow, framed.
+                Some((label, _, false)) if d.mfd.state.car => {
+                    c.fill_rect(r[0], r[1], r[2], r[3], OSB_YELLOW);
+                    let inner = [r[0] + k, r[1] + k, r[2] - 2 * k, r[3] - 2 * k];
+                    draw_label(c, &fonts, inner, label, OSB_YELLOW, 0, t);
+                    false
                 }
                 // Unlit: white label on the grey cap.
                 Some((label, _, false)) => {

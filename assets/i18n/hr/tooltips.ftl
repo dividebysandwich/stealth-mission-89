@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Ručica kočnice za nuždu i upravljanja (nije simulira
 tip-f15wso-pedals = Podešavanje pedala kormila pravca (nije simulirano)
 tip-f15wso-laser = Prekidač za aktiviranje lasera (nije simulirano: laser kontejnera uvijek je aktiviran)
 tip-f15wso-tews-fail = Kvar taktičkog sustava elektroničkog upozoravanja (nije simulirano)
+
+# HMMWV
+tip-vehicle-autopilot = Sam vozi prema waypointima; primite volan ili papučice za ponovnu vožnju
+tip-vehicle-gunner = Gore na mjesto strijelca u kupoli
+tip-vehicle-driver = Dolje na mjesto vozača
+tip-display-vehicle = Vozačev zaslon
+tip-vehicle-dve = Vozačev uređaj za noćno gledanje: spušta termalni zaslon ispred vas ili ga podiže
+tip-vehicle-gps = GPS prijamnik: vaš položaj, kurs i brzina

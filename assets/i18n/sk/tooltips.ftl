@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Rukoväť núdzovej brzdy a riadenia predného kolesa (
 tip-f15wso-pedals = Nastavenie pedálov smerovky (nesimulované)
 tip-f15wso-laser = Spínač odistenia lasera (nesimulované: laser kontajnera je vždy odistený)
 tip-f15wso-tews-fail = Porucha taktického elektronického výstražného systému (nesimulované)
+
+# HMMWV
+tip-vehicle-autopilot = Sám ide k waypointom; chyťte volant alebo pedále a riadite znova vy
+tip-vehicle-gunner = Hore na miesto strelca vo veži
+tip-vehicle-driver = Dole na miesto vodiča
+tip-display-vehicle = Displej vodiča
+tip-vehicle-dve = Zariadenie na nočné videnie vodiča: sklopí termovíznu obrazovku pred vás alebo ju zdvihne
+tip-vehicle-gps = Prijímač GPS: vaša poloha, kurz a rýchlosť

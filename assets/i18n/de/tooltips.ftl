@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Griff für Notbremse und Bugradlenkung (nicht simuliert
 tip-f15wso-pedals = Verstellung der Seitenruderpedale (nicht simuliert)
 tip-f15wso-laser = Laser-Scharfschalter (nicht simuliert: der Laser des Pods ist immer scharf)
 tip-f15wso-tews-fail = Ausfall des taktischen elektronischen Warnsystems (nicht simuliert)
+
+# HMMWV
+tip-vehicle-autopilot = Fährt selbstständig zu den Wegpunkten; Lenkrad oder Pedale betätigen, um wieder selbst zu fahren
+tip-vehicle-gunner = Hinauf zum Platz des Richtschützen im Turm
+tip-vehicle-driver = Hinunter zum Fahrersitz
+tip-display-vehicle = Anzeige des Fahrers
+tip-vehicle-dve = Fahrersichtgerät: klappt den Wärmebildschirm vor Ihnen herunter oder wieder hoch
+tip-vehicle-gps = GPS-Empfänger: Ihre Position, Ihr Kurs und Ihre Geschwindigkeit

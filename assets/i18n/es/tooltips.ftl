@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Maneta de freno de emergencia y dirección (no simulado
 tip-f15wso-pedals = Ajuste de los pedales del timón (no simulado)
 tip-f15wso-laser = Interruptor de armado del láser (no simulado: el láser del pod está siempre armado)
 tip-f15wso-tews-fail = Fallo del sistema táctico de alerta electrónica (no simulado)
+
+# HMMWV
+tip-vehicle-autopilot = Conduce solo hacia los waypoints; tome el volante o los pedales para volver a conducir
+tip-vehicle-gunner = Subir al puesto del artillero en la torreta
+tip-vehicle-driver = Bajar al asiento del conductor
+tip-display-vehicle = Pantalla del conductor
+tip-vehicle-dve = Visor térmico del conductor: baja la pantalla térmica delante de usted o la pliega
+tip-vehicle-gps = Receptor GPS: su posición, rumbo y velocidad

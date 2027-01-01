@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Emergency brake and steering handle (not simulated)
 tip-f15wso-pedals = Rudder pedal adjustment (not simulated)
 tip-f15wso-laser = Laser arm switch (not simulated: the pod's laser is always armed)
 tip-f15wso-tews-fail = Tactical electronic warning system set failure (not simulated)
+
+# HMMWV
+tip-vehicle-autopilot = Drives to the waypoints by itself; take the wheel or the pedals to drive again
+tip-vehicle-gunner = Up to the gunner's seat in the turret
+tip-vehicle-driver = Down to the driver's seat
+tip-display-vehicle = Driver's display
+tip-vehicle-dve = Driver's vision enhancer: lets its thermal screen down before you, or folds it up
+tip-vehicle-gps = GPS receiver: your position, heading and speed

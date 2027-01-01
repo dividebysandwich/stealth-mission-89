@@ -484,6 +484,9 @@ fn console_text(k: ConsoleKey) -> (&'static str, &'static str) {
         ConsoleKey::RangeIn => ("RANGE -", "tip-console-range"),
         ConsoleKey::RangeOut => ("RANGE +", "tip-console-range"),
         ConsoleKey::Leave => ("LEAVE", "tip-console-leave"),
+        // (`control_tip` tells the driver's from the gunner's.)
+        ConsoleKey::Seat => ("SEAT", "tip-vehicle-driver"),
+        ConsoleKey::Dve => ("DVE", "tip-vehicle-dve"),
         ConsoleKey::Radar => ("RADAR", "tip-console-radar"),
         ConsoleKey::Auto => ("AUTO", "tip-console-auto"),
         ConsoleKey::Manual => ("MANUAL", "tip-console-manual"),
@@ -527,6 +530,19 @@ fn station_text(store: Option<Option<(i32, i32)>>) -> String {
 /// A control's tooltip (bezel buttons: on the current page; None for a blank one).
 fn control_tip(effect: Effect, mfd: &MfdState, style: PanelStyle) -> Option<Tip> {
     let (title, detail) = match effect {
+        // A ground vehicle's: it drives.
+        Effect::Action(Action::Autopilot) if style == PanelStyle::Humvee => {
+            (action_text(Action::Autopilot).0, t!("tip-vehicle-autopilot").to_string())
+        }
+        // (The driver's button, the gunner's lever.)
+        Effect::Console(ConsoleKey::Seat) => {
+            let (title, id) = if mfd.car {
+                ("GUNNER", "tip-vehicle-gunner")
+            } else {
+                ("DRIVER", "tip-vehicle-driver")
+            };
+            (title.to_string(), t!(id).to_string())
+        }
         Effect::Action(a) => {
             let (title, detail) = action_text(a);
             (title, detail.to_string())
@@ -828,6 +844,7 @@ pub(super) fn face_tip(face: Face) -> Option<Tip> {
             };
             (face.label().to_string(), t!(id))
         }
+        Elem::Dagr => ("AN/PSN-13 DAGR".to_string(), t!("tip-vehicle-gps")),
         Elem::A10(crate::warthog::Face::Clock) => {
             return Some(tip("tip-dial-clock", &[]).reading(Readout::Dial(Dial::Clock)));
         }
@@ -869,6 +886,7 @@ pub(super) fn display_tip(role: CanvasRole, style: PanelStyle) -> Option<Tip> {
         CanvasRole::Lmpd if rafale => "tip-display-touch-menu",
         CanvasRole::Rmpd if rafale => "tip-display-autopilot",
         CanvasRole::Aux => "tip-display-fuel",
+        CanvasRole::Left if style == PanelStyle::Humvee => "tip-display-vehicle",
         CanvasRole::Left => "tip-display-left",
         CanvasRole::Right if style == PanelStyle::Modern => "tip-display-centre",
         CanvasRole::Right if style == PanelStyle::F22 => "tip-display-centre-mfd",
@@ -1441,6 +1459,7 @@ mod tests {
             PanelStyle::F15eWso,
             PanelStyle::Rafale,
             PanelStyle::Typhoon,
+            PanelStyle::Humvee,
         ] {
             for effect in PanelLayout::for_style(style).items.iter().filter_map(|p| p.cap) {
                 let tip = control_tip(effect, &mfd, style).unwrap_or_else(|| panic!("{effect:?}"));

@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Avārijas bremzes un stūrēšanas rokturis (nav simul�
 tip-f15wso-pedals = Pedāļu regulēšana (nav simulācijā)
 tip-f15wso-laser = Lāzera aktivizēšanas slēdzis (nav simulācijā: konteinera lāzers vienmēr ir aktivizēts)
 tip-f15wso-tews-fail = Taktiskās elektroniskās brīdināšanas sistēmas kļūme (nav simulācijā)
+
+# HMMWV
+tip-vehicle-autopilot = Pats brauc uz waypoint'iem; satveriet stūri vai pedāļus, lai atkal vadītu paši
+tip-vehicle-gunner = Augšup uz ložmetējnieka vietu tornītī
+tip-vehicle-driver = Lejup uz vadītāja vietu
+tip-display-vehicle = Vadītāja ekrāns
+tip-vehicle-dve = Vadītāja nakts redzamības ierīce: nolaiž termoekrānu jūsu priekšā vai paceļ to
+tip-vehicle-gps = GPS uztvērējs: jūsu atrašanās vieta, kurss un ātrums

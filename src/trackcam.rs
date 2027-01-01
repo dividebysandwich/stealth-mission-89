@@ -37,6 +37,12 @@ fn scale(settings: &crate::settings::Settings) -> u32 {
 }
 /// Photo lens depression below the nose (0x6EF BAM).
 const LENS_DEPRESSION: f32 = 0x6EF as f32;
+/// A ground vehicle's camera's below the horizon (rad).
+const CAR_DEPRESSION: f32 = 0.03;
+/// The camera's near plane (m): an aircraft's own parts are nearer; the ground just ahead of a
+/// vehicle is not to be cut off, its turret round the camera is.
+const NEAR: f32 = 20.0;
+const CAR_NEAR: f32 = 2.0;
 
 #[derive(Component)]
 pub struct TrackCamera;
@@ -66,7 +72,7 @@ fn wide_projection(z: u8) -> PerspectiveProjection {
     PerspectiveProjection {
         fov: 2.0 * half_h.atan(),
         aspect_ratio: half_w / half_h,
-        near: 20.0,
+        near: NEAR,
         far: 600_000.0,
         ..default()
     }
@@ -81,7 +87,7 @@ pub(crate) fn projection(z: u8) -> PerspectiveProjection {
     PerspectiveProjection {
         fov: 2.0 * half_h.atan(),
         aspect_ratio: half_w / half_h,
-        near: 20.0,
+        near: NEAR,
         far: 600_000.0,
         ..default()
     }
@@ -265,6 +271,14 @@ pub(crate) fn update_camera(
     }
     // The camera looks from the mast-mounted sight above the rotor where there is one.
     let eye = apos.0 + (a.orientation * settings.aircraft.spec().pod_origin()).as_dvec3();
+    // The driver's vision enhancer: ahead, as wide as it goes.
+    if mfd.dve_on() {
+        let dir = a.orientation * Vec3::new(0.0, -CAR_DEPRESSION, -1.0).normalize();
+        *info = TrackCam { live: true, name: ["DVE".into(), String::new()], ..default() };
+        aim(&mut tf, &mut pos, &mut proj, dir, None, eye, 0, false);
+        near(&mut proj, true);
+        return unsite(&mut sites);
+    }
     if mfd.ils {
         // ILS: the runway ahead with its PAPI, zoomed just enough to read the lights.
         let (h, _, _) = a.euler();
@@ -293,7 +307,7 @@ pub(crate) fn update_camera(
         }
     }
     // Modern avionics: the targeting pod in area or point track.
-    if mfd.modern
+    if (mfd.modern || mfd.car)
         && let Some(dir) = crate::avionics::pod_direction(&mfd.av.tgp, a.orientation, eye)
     {
         let range_m = mfd.av.tgp.los_ground.map(|g| (g - eye).length() as f32);
@@ -325,6 +339,7 @@ pub(crate) fn update_camera(
             ..default()
         };
         aim(&mut tf, &mut pos, &mut proj, dir, None, eye, zoom, false);
+        near(&mut proj, mfd.car);
         return stream_footprint(&mut sites, mfd.av.tgp.los_ground, pos.0, tf.rotation, &proj);
     }
     let sim = &combat.sim;
@@ -345,8 +360,12 @@ pub(crate) fn update_camera(
     };
     let dir = match target {
         Some(p) if (p - eye).length() > 1.0 => (p - eye).as_vec3().normalize(),
-        // The gunship's slaved pod: along its sight.
-        _ if let Some(d) = mfd.av.tgp.los.filter(|_| settings.aircraft.spec().slaved_pod()) => d,
+        // The gunship's slaved pod: along its sight (a ground vehicle's driver looks round).
+        _ if let Some(d) =
+            mfd.av.tgp.los.filter(|_| settings.aircraft.spec().slaved_pod() && !mfd.car) =>
+        {
+            d
+        }
         _ => {
             let (h, _, _) = a.euler();
             let d = match mfd.cam_dir {
@@ -355,7 +374,8 @@ pub(crate) fn update_camera(
                 CamDir::Rear => 0.5,
                 CamDir::Left => 0.75,
             } * std::f32::consts::TAU;
-            let p = -bam(LENS_DEPRESSION);
+            // (A ground vehicle's stands low: it looks ahead, a little down.)
+            let p = -if mfd.car { CAR_DEPRESSION } else { bam(LENS_DEPRESSION) };
             let yaw = h + d;
             Vec3::new(yaw.sin() * p.cos(), p.sin(), -yaw.cos() * p.cos())
         }
@@ -369,6 +389,7 @@ pub(crate) fn update_camera(
     // Only a target (or the runway on approach) is what the picture shows; bare terrain is not.
     info.focus = target.map(wu_point);
     aim(&mut tf, &mut pos, &mut proj, dir, None, eye, info.zoom.saturating_sub(1), false);
+    near(&mut proj, mfd.car);
     stream_footprint(&mut sites, look, pos.0, tf.rotation, &proj);
 }
 
@@ -476,6 +497,16 @@ fn aim(
     }
 }
 
+/// The near plane of an aircraft's or a ground vehicle's camera.
+fn near(proj: &mut Projection, car: bool) {
+    let want = if car { CAR_NEAR } else { NEAR };
+    if let Projection::Perspective(p) = proj
+        && p.near != want
+    {
+        p.near = want;
+    }
+}
+
 /// The SLAM-ER seeker's zoom step (2X) unless the pilot picks another.
 const SLAM_ZOOM: u8 = 1;
 
@@ -490,7 +521,7 @@ fn view_projection(tan_half_w: f32) -> PerspectiveProjection {
     PerspectiveProjection {
         fov: 2.0 * tan_half_h.atan(),
         aspect_ratio: tan_half_w / tan_half_h,
-        near: 20.0,
+        near: NEAR,
         far: 600_000.0,
         ..default()
     }

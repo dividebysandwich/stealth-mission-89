@@ -1258,6 +1258,16 @@ fn handle_actions(
             {
                 heli::engage_autopilot(&mut a, r)
             }
+            // A ground vehicle: the AI drives to the waypoint (`crew_takeoff`), the parking brake
+            // let off.
+            Action::Autopilot if k.vehicle() && !a.damage.autopilot_failed => {
+                if a.autopilot() {
+                    a.autopilot_alt = 0.0;
+                } else {
+                    a.autopilot_alt = 1.0;
+                    a.brakes = false;
+                }
+            }
             Action::Gear if k.heli.is_some_and(|r| r.retract_gear.is_none()) => {}
             // The nozzle lever (V/STOL types only).
             Action::NozzleDown
@@ -1440,7 +1450,14 @@ fn step_flight(
     {
         parked = c.clone();
     }
-    let controls = if manning.is_some() { &parked } else { &*controls };
+    // A ground vehicle on its autopilot: the AI drives, the driver at the wheel.
+    let auto = manning.is_none() && k.vehicle();
+    let auto = takeoff.controls.as_ref().filter(|_| auto);
+    let controls = match auto {
+        Some(c) => c,
+        None if manning.is_some() => &parked,
+        None => &*controls,
+    };
     // Sub-steps (at most 1/60 s classic, 1/120 s modern) keep accelerated test runs accurate.
     let total = time.delta_secs().min(1.0);
     // A V/STOL type always flies the modern model (the classic one can't hover), and so does a

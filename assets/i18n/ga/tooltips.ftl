@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Hanla an choscáin éigeandála agus na stiúrtha (níl
 tip-f15wso-pedals = Coigeartú na dtroitheán stiúrtha (níl sé insamhlaithe)
 tip-f15wso-laser = Lasc armála an léasair (níl sé insamhlaithe: bíonn léasar an phod armáilte i gcónaí)
 tip-f15wso-tews-fail = Teip an chórais oirbheartaíochta rabhaidh leictreonaigh (níl sé insamhlaithe)
+
+# HMMWV
+tip-vehicle-autopilot = Tiomáineann sé leis féin chuig na waypoints; beir ar an roth nó ar na troitheáin chun tiomáint arís
+tip-vehicle-gunner = Suas go suíochán an ghunnadóra sa túirín
+tip-vehicle-driver = Síos go suíochán an tiománaí
+tip-display-vehicle = Taispeáint an tiománaí
+tip-vehicle-dve = Feabhsaitheoir radhairc an tiománaí: ísleoidh sé an scáileán teirmeach os do chomhair, nó fillfidh sé suas é
+tip-vehicle-gps = Glacadóir GPS: do shuíomh, do threo agus do luas

@@ -14,7 +14,9 @@
 //! `lockpilot=1` locks another player's aircraft (pilot id 1, as a display
 //! lock does), `lock=primary` / `lock=secondary` the mission's target object, `press=Gear` pushes the 3D-cockpit control bound to that action
 //! (`press=Intruder(Vdi(Off))` an A-6 control, `intruder::Key`; `press=Tomcat(Wcs(Rws))` an
-//! F-14 control, `tomcat::Key`) and `osb=r2`
+//! F-14 control, `tomcat::Key`; `press=Seat` a ground vehicle's control to its other seat,
+//! `press=Dve` its driver's vision enhancer) and
+//! `osb=r2`
 //! pushes an MFD bezel button (`l` / `r` / `t`: the left, right or third MFD; 0..4 along the
 //! top, 5..9 along the bottom, 10..14 down the left edge, 15..19 down the right); `posb=1:6`
 //! pushes button 6 of the player's MFD1 panel, as a bound button does (`cockpit3d::physical`);
@@ -291,6 +293,7 @@ type Presses<'w> = (
     MessageWriter<'w, crate::typhoon::PressKey>,
     MessageWriter<'w, crate::viper::PressKey>,
     MessageWriter<'w, crate::cold::PressKey>,
+    MessageWriter<'w, crate::cockpit3d::ConsoleButton>,
 );
 
 fn apply(
@@ -393,6 +396,12 @@ fn apply(
             {
                 // A cold start switch (`press=Cold(A10(Battery))`).
                 presses.8.write(crate::cold::PressKey(key));
+            } else if name == "Seat" || name == "Dve" {
+                // A ground vehicle's way to its other seat (`press=Seat`), its driver's vision
+                // enhancer (`press=Dve`).
+                use crate::cockpit3d::ConsoleKey;
+                let key = if name == "Seat" { ConsoleKey::Seat } else { ConsoleKey::Dve };
+                presses.9.write(crate::cockpit3d::ConsoleButton(key));
             } else {
                 warn!("script: unknown action {name}");
             }

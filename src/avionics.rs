@@ -4420,7 +4420,12 @@ pub(crate) fn update_pod(
         state.av.tgp.idle = 0.0;
     }
     // (The Maverick page shares the pod's line of sight: slewed and locked from it the same.)
-    let soi = state.av.soi_format() == Some(Format::Tgp) || state.mav_picture();
+    // (A ground vehicle's driver: his camera page, whenever it is up.)
+    let soi = if state.car {
+        shown
+    } else {
+        state.av.soi_format() == Some(Format::Tgp) || state.mav_picture()
+    };
     let zoom = state.zoom_setting().unwrap_or(info.zoom.saturating_sub(1));
     // Not while the slew keys move a waypoint (the classic avionics have no SOI).
     let slew = if soi && shown && !crate::mfd::editing_waypoints(&state, &waypoints) {

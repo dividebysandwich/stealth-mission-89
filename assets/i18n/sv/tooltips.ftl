@@ -704,3 +704,11 @@ tip-f15wso-emerg-brake = Handtag för nödbroms och noshjulsstyrning (simuleras 
 tip-f15wso-pedals = Justering av roderpedalerna (simuleras inte)
 tip-f15wso-laser = Laserns armeringsbrytare (simuleras inte: kapselns laser är alltid armerad)
 tip-f15wso-tews-fail = Fel på det taktiska elektroniska varningssystemet (simuleras inte)
+
+# HMMWV
+tip-vehicle-autopilot = Kör själv till waypoints; ta ratten eller pedalerna för att köra igen
+tip-vehicle-gunner = Upp till skyttens plats i tornet
+tip-vehicle-driver = Ner till förarplatsen
+tip-display-vehicle = Förarens skärm
+tip-vehicle-dve = Förarens mörkerhjälpmedel: fäller ned värmeskärmen framför dig eller fäller upp den
+tip-vehicle-gps = GPS-mottagare: din position, kurs och fart

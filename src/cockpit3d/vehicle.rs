@@ -13,6 +13,11 @@
 //! * `wiper`: a windshield wiper, swinging about its local Z through `WIPE` while it rains.
 //! * `turret`, `gun`: the gunner's station's turret, turning about its local Y (up) where the
 //!   gunner points it, and its M2 elevating about its local X (`HudCues::chin_gun`).
+//! * `dve`: the driver's vision enhancer's display, modelled let down, folding up about its
+//!   local X under the roof (`mfd::MfdState::dve`).
+//! * `ring`: a control fixed on the turret (the lever to the driver's seat). It stands beside
+//!   the turret in the model, not under it (a control's place is the cockpit's:
+//!   `controls::Control::face_hit`), and is carried round the ring with it.
 
 use bevy::prelude::*;
 
@@ -34,6 +39,8 @@ pub enum Part {
     Wiper,
     Turret,
     Gun,
+    Ring,
+    Dve,
 }
 
 impl Part {
@@ -52,6 +59,8 @@ impl Part {
             "wiper" => Part::Wiper,
             "turret" => Part::Turret,
             "gun" => Part::Gun,
+            "ring" => Part::Ring,
+            "dve" => Part::Dve,
             _ => return None,
         })
     }
@@ -74,6 +83,10 @@ const SHIFT: [f32; 4] = [-0.30, -0.15, 0.0, 0.15];
 /// The speedometer's sweep (rad from 0 to 60 mph) and the small gauges' (from end to end).
 const SPEED_SWEEP: f32 = 4.19;
 const SMALL_SWEEP: f32 = 1.57;
+/// The vision enhancer's display folded up under the roof (rad), and how fast it goes (the way
+/// a second).
+const DVE_UP: f32 = -1.42;
+const DVE_RATE: f32 = 2.5;
 /// A wiper's swing (rad) and its strokes a second.
 const WIPE: f32 = 1.45;
 const WIPE_HZ: f32 = 0.7;
@@ -98,7 +111,13 @@ pub struct Readings {
     pub wipe: f32,
     /// The turret's azimuth (right +) and the gun's elevation (up +), rad.
     pub turret: (f32, f32),
+    /// The driver's vision enhancer: 0 folded up, 1 let down.
+    pub dve: f32,
 }
+
+/// The picture on the driver's vision enhancer's screen.
+#[derive(Component)]
+pub struct DvePicture;
 
 impl Readings {
     pub fn of(a: &Aircraft, k: &FlightConstants, raining: bool) -> Self {
@@ -135,6 +154,7 @@ impl Readings {
                 0.0
             },
             turret: (0.0, 0.0),
+            dve: 0.0,
         }
     }
 
@@ -153,8 +173,9 @@ impl Readings {
             Part::Oil => Quat::from_rotation_z(-needle(self.oil, SMALL_SWEEP)),
             Part::Volt => Quat::from_rotation_z(-needle(self.volt, SMALL_SWEEP)),
             Part::Wiper => Quat::from_rotation_z(self.wipe),
-            Part::Turret => Quat::from_rotation_y(-self.turret.0),
+            Part::Turret | Part::Ring => Quat::from_rotation_y(-self.turret.0),
             Part::Gun => Quat::from_rotation_x(self.turret.1),
+            Part::Dve => Quat::from_rotation_x(DVE_UP * (1.0 - self.dve)),
         }
     }
 }
@@ -165,6 +186,8 @@ pub(super) fn animate(
     cues: Option<Res<crate::hud::HudCues>>,
     player: Query<&Aircraft, With<Player>>,
     mut parts: Query<(&VehiclePart, &mut Transform)>,
+    (mfd, time, mut dve): (Res<crate::mfd::MfdState>, Res<Time>, Local<f32>),
+    mut picture: Query<&mut Visibility, With<DvePicture>>,
 ) {
     if parts.is_empty() {
         return;
@@ -173,11 +196,60 @@ pub(super) fn animate(
     let raining = weather.is_some_and(|w| w.raining());
     let mut r = Readings::of(a, &k, raining);
     r.turret = cues.and_then(|c| c.chin_gun).unwrap_or((0.0, 0.0));
+    let on = mfd.dve_on();
+    let step = DVE_RATE * time.delta_secs();
+    *dve = (*dve + if on { step } else { -step }).clamp(0.0, 1.0);
+    r.dve = *dve;
+    for mut v in &mut picture {
+        v.set_if_neq(if on { Visibility::Inherited } else { Visibility::Hidden });
+    }
+    let ring = parts.iter().find(|(p, _)| p.part == Part::Turret).map(|(p, _)| p.rest.translation);
     for (p, mut tf) in &mut parts {
+        if p.part == Part::Ring {
+            let to = carried(p.rest, ring.unwrap_or_default(), r.rotation(p.part));
+            tf.set_if_neq(to);
+            continue;
+        }
         let rot = p.rest.rotation * r.rotation(p.part);
         if tf.rotation != rot {
             tf.rotation = rot;
         }
+    }
+}
+
+/// The GPS receiver's screen (AN/PSN-13 DAGR) in `r`, `k` canvas pixels to one of the font's:
+/// the position, the track and the speed, the altitude, the time.
+pub(super) fn draw_dagr(
+    c: &mut crate::canvas::Canvas,
+    fonts: &crate::font::Fonts,
+    r: [i32; 4],
+    k: i32,
+    at: Option<(f64, f64)>,
+    a: Option<&Aircraft>,
+    clock: (u32, u32, u32),
+) {
+    let mut lines = vec!["NO POSITION".to_string()];
+    if let (Some((lat, lon)), Some(a)) = (at, a) {
+        // (Degrees and minutes; the font has no degree sign.)
+        let short = |s: String| s.replace('@', " ").replace('\'', "");
+        let heading = a.euler().0.to_degrees().rem_euclid(360.0).round() as u32 % 360;
+        lines = vec![
+            short(crate::viper::pages::fmt_lat(lat)),
+            short(crate::viper::pages::fmt_lon(lon)),
+            format!("HDG {heading:03}"),
+            format!("{:.0} KPH", a.drive_speed().abs() * 3.6),
+            format!("{:02}:{:02}:{:02}", clock.0, clock.1, clock.2),
+        ];
+    }
+    crate::panel::draw_label(c, fonts, r, &lines.join("\n"), 47, 44, 2 * k);
+}
+
+/// A pose carried round the vertical through `ring` by `turn`.
+fn carried(rest: Transform, ring: Vec3, turn: Quat) -> Transform {
+    Transform {
+        translation: ring + turn * (rest.translation - ring),
+        rotation: turn * rest.rotation,
+        ..rest
     }
 }
 
@@ -239,10 +311,43 @@ mod tests {
     }
 
     #[test]
+    fn a_control_on_the_ring_goes_round_with_the_turret() {
+        let ring = Vec3::new(0.0, -0.5, -0.5);
+        let rest = Transform::from_translation(ring + Vec3::NEG_Z * 0.6);
+        let r = Readings { turret: (std::f32::consts::FRAC_PI_2, 0.0), ..default() };
+        // Laid right: ahead of the gunner is to the right (+X), the face still towards him.
+        let t = carried(rest, ring, r.rotation(Part::Ring));
+        assert!((t.translation - (ring + Vec3::X * 0.6)).length() < 1e-4);
+        assert!((t.rotation * Vec3::Z - Vec3::NEG_X).length() < 1e-4);
+    }
+
+    #[test]
+    fn the_vision_enhancer_folds_up() {
+        // Let down it hangs; folded up its foot is back towards the driver (+Z), under the roof.
+        let foot = |dve| Readings { dve, ..default() }.rotation(Part::Dve) * Vec3::NEG_Y;
+        assert!((foot(1.0) - Vec3::NEG_Y).length() < 1e-6);
+        assert!(foot(0.0).z > 0.9 && foot(0.0).y < 0.0, "{}", foot(0.0));
+    }
+
+    #[test]
     fn names() {
-        for n in
-            ["steering", "accelerator", "brake", "shift", "park", "speed", "fuel", "temp", "oil", "volt", "wiper", "turret", "gun"]
-        {
+        for n in [
+            "steering",
+            "accelerator",
+            "brake",
+            "shift",
+            "park",
+            "speed",
+            "fuel",
+            "temp",
+            "oil",
+            "volt",
+            "wiper",
+            "turret",
+            "gun",
+            "ring",
+            "dve",
+        ] {
             assert!(Part::of(n).is_some(), "{n}");
         }
         assert!(Part::of("yoke").is_none());

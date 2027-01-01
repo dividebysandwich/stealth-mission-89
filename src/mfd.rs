@@ -110,6 +110,22 @@ pub enum RightMfd {
     Ord,
 }
 
+/// The pages of a ground vehicle's one display (`MfdState::car`): the classic MFDs' pages, the
+/// left one's and the right one's, and the third's and the fourth's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CarPage {
+    #[default]
+    Map,
+    Tac,
+    Way,
+    Ord,
+    Cam,
+    /// The HSI page: the heading and the way to the waypoint.
+    Nav,
+    Wpn,
+    Eng,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CamDir {
     #[default]
@@ -176,6 +192,13 @@ pub struct MfdState {
     pub cm_keys: (bool, bool, bool),
     /// The WAY page is in edit mode (F8), mirrored from the waypoints for the editing buttons.
     pub way_editing: bool,
+    /// A ground vehicle's driver (the HMMWV's): his one display, the left MFD, shows `car_page`
+    /// with either avionics.
+    pub car: bool,
+    pub car_page: CarPage,
+    /// His vision enhancer (the AN/VAS-5) is let down before him: the camera on the roof looks
+    /// ahead in infrared, on its screen (and the display's CAM page).
+    pub dve: bool,
 }
 
 impl Default for MfdState {
@@ -208,11 +231,53 @@ impl Default for MfdState {
             iff_asking: false,
             cm_keys: (false, false, false),
             way_editing: false,
+            car: false,
+            car_page: CarPage::Map,
+            dve: false,
         }
     }
 }
 
 impl MfdState {
+    /// The page up on a ground vehicle's one display (None: not in its driver's seat).
+    pub fn page(&self) -> Option<CarPage> {
+        self.car.then_some(self.car_page)
+    }
+
+    /// A command on a ground vehicle's display: puts its page up. Whether the classic MFDs'
+    /// command (`apply`) goes on from there.
+    fn car_command(&mut self, cmd: MfdCmd) -> bool {
+        use crate::avionics::{Format, TgpMode};
+        let page = match cmd {
+            MfdCmd::LeftPage(LeftMfd::Map) => CarPage::Map,
+            MfdCmd::LeftPage(LeftMfd::Tac) => CarPage::Tac,
+            MfdCmd::RightPage(RightMfd::Way) => CarPage::Way,
+            MfdCmd::RightPage(RightMfd::Ord) => CarPage::Ord,
+            MfdCmd::RightPage(RightMfd::Wpn) => CarPage::Wpn,
+            MfdCmd::RightPage(RightMfd::Camera) | MfdCmd::Flir => CarPage::Cam,
+            // The camera along the vehicle again, off what it was slewed to.
+            MfdCmd::Cam(_) => {
+                self.av.tgp.mode = TgpMode::Slaved;
+                self.av.tgp.track = None;
+                CarPage::Cam
+            }
+            MfdCmd::Format(_, Format::Hsi) => CarPage::Nav,
+            MfdCmd::Format(_, Format::Eng) => CarPage::Eng,
+            MfdCmd::TgpSlave => {
+                self.av.tgp.mode = TgpMode::Slaved;
+                self.av.tgp.track = None;
+                return false;
+            }
+            MfdCmd::ZoomIn | MfdCmd::ZoomOut => {
+                return matches!(self.car_page, CarPage::Map | CarPage::Tac);
+            }
+            MfdCmd::ToggleOrient => return true,
+            _ => return false,
+        };
+        self.car_page = page;
+        !matches!(page, CarPage::Nav | CarPage::Eng)
+    }
+
     pub fn max_map_zoom(&self) -> i32 {
         if self.hires { 10 } else { 9 }
     }
@@ -223,6 +288,9 @@ impl MfdState {
         // The F-14's: while its TID or VDI shows the LANTIRN's picture (`tomcat::avionics`).
         if let Some(tv) = self.tomcat_tv {
             return tv;
+        }
+        if let Some(page) = self.page() {
+            return page == CarPage::Cam || self.dve;
         }
         if self.modern {
             self.slam_picture()
@@ -262,12 +330,18 @@ impl MfdState {
         }
     }
 
+    /// The driver's vision enhancer shows its picture.
+    pub fn dve_on(&self) -> bool {
+        self.car && self.dve
+    }
+
     /// The tracking camera's picture is FLIR: switched on, or a SLAM-ER's or a Maverick's
     /// seeker (always).
     pub fn flir_on(&self) -> bool {
         // (The F-14's TCS is a television camera.)
         (self.modern && self.av.irads())
             || (self.flir && self.tcs.is_none())
+            || self.dve_on()
             || self.slam_picture()
             || self.mav_picture()
     }
@@ -287,7 +361,10 @@ impl MfdState {
 
     /// The moving map is up (classic: the left MFD's map; modern: the MAP format).
     pub fn map_shown(&self) -> bool {
-        if self.modern {
+        if let Some(page) = self.page() {
+            // (A waypoint is moved over the map.)
+            page == CarPage::Map || page == CarPage::Way && self.way_editing
+        } else if self.modern {
             self.av.shown(crate::avionics::Format::Map).is_some() && !self.av.map_way
                 || self.tsd_shown()
                 || self.rafale_tac_shown()
@@ -363,7 +440,9 @@ impl MfdState {
 
     /// The tracking camera page is on this MFD (not covered by its format menu).
     pub fn camera_on(&self, side: MfdSide) -> bool {
-        if self.modern {
+        if let Some(page) = self.page() {
+            side == MfdSide::Left && page == CarPage::Cam
+        } else if self.modern {
             // A SLAM-ER's seeker picture takes the camera from the pod, a Maverick's too.
             let page = if self.slam_picture() {
                 crate::avionics::Format::Slam
@@ -522,6 +601,9 @@ pub fn real_osb_slot(n: u8) -> Option<u8> {
 /// Label, function and lit state of a bezel button on the current page (None = blank).
 pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn, bool)> {
     use OsbFn::*;
+    if let Some(page) = s.page() {
+        return car_osb(side, slot, s, page);
+    }
     if s.modern {
         return crate::avionics::osb(side, slot, s);
     }
@@ -569,6 +651,59 @@ pub fn osb(side: MfdSide, slot: u8, s: &MfdState) -> Option<(&'static str, OsbFn
         // The third MFD's HSI page: the steerpoint.
         (MfdSide::Third, 0) => ("WP-", Action(crate::input::Action::LastWaypoint), false),
         (MfdSide::Third, 1) => ("WP+", Action(crate::input::Action::NextWaypoint), false),
+        _ => return None,
+    })
+}
+
+/// The buttons round a ground vehicle's display: its pages along the top and the bottom, the
+/// page's own down the sides (the zoom or the waypoint at the top of the right edge).
+fn car_osb(
+    side: MfdSide,
+    slot: u8,
+    s: &MfdState,
+    page: CarPage,
+) -> Option<(&'static str, OsbFn, bool)> {
+    use crate::avionics::Format;
+    use OsbFn::*;
+    if side != MfdSide::Left {
+        return None;
+    }
+    let up = |label, cmd, p| (label, Cmd(cmd), page == p);
+    let format = |f| MfdCmd::Format(MfdSide::Left, f);
+    Some(match (page, slot) {
+        (_, 0) => up("MAP", MfdCmd::LeftPage(LeftMfd::Map), CarPage::Map),
+        (_, 1) => up("TAC", MfdCmd::LeftPage(LeftMfd::Tac), CarPage::Tac),
+        (_, 2) => up("WAY", MfdCmd::RightPage(RightMfd::Way), CarPage::Way),
+        (_, 3) => up("ORD", MfdCmd::RightPage(RightMfd::Ord), CarPage::Ord),
+        (_, 4) => up("CAM", MfdCmd::RightPage(RightMfd::Camera), CarPage::Cam),
+        (_, 5) => up("NAV", format(Format::Hsi), CarPage::Nav),
+        (_, 6) => up("WPN", MfdCmd::RightPage(RightMfd::Wpn), CarPage::Wpn),
+        (_, 7) => up("ENG", format(Format::Eng), CarPage::Eng),
+        (CarPage::Way, 10..=16 | 19) => return way_osb(slot, s),
+        (CarPage::Map | CarPage::Tac, 15) => ("ZM+", Cmd(MfdCmd::ZoomIn), false),
+        (CarPage::Map | CarPage::Tac, 16) => ("ZM-", Cmd(MfdCmd::ZoomOut), false),
+        (CarPage::Map, 17) => {
+            (if s.map_heading_up { "HUP" } else { "NUP" }, Cmd(MfdCmd::ToggleOrient), false)
+        }
+        (CarPage::Map, 18) | (CarPage::Nav, 15) => {
+            ("WP+", Action(crate::input::Action::NextWaypoint), false)
+        }
+        (CarPage::Map, 19) | (CarPage::Nav, 16) => {
+            ("WP-", Action(crate::input::Action::LastWaypoint), false)
+        }
+        (CarPage::Cam, 10..=13) => {
+            let (label, dir) = [
+                ("AHD", CamDir::Ahead),
+                ("RGT", CamDir::Right),
+                ("REAR", CamDir::Rear),
+                ("LFT", CamDir::Left),
+            ][slot as usize - 10];
+            (label, Cmd(MfdCmd::Cam(dir)), s.cam_dir == dir)
+        }
+        (CarPage::Cam, 15) => {
+            (cam_zoom_label(s.cam_zoom), Cmd(MfdCmd::CamZoomCycle), s.cam_zoom.is_some())
+        }
+        (CarPage::Cam, 16) => ("FLIR", Cmd(MfdCmd::Flir), s.flir),
         _ => return None,
     })
 }
@@ -710,7 +845,11 @@ pub fn cmd_action(cmd: MfdCmd) -> Action {
 }
 
 pub fn apply(state: &mut MfdState, raster: &mut MapRaster, cmd: MfdCmd) {
-    if state.modern {
+    if state.car {
+        if !state.car_command(cmd) {
+            return;
+        }
+    } else if state.modern {
         crate::avionics::apply(state, raster, cmd);
         return;
     }
@@ -993,6 +1132,17 @@ impl Default for MissionClock {
     }
 }
 
+/// The player drives a ground vehicle: its one display is his (`MfdState::car`).
+fn driving(settings: &crate::settings::Settings) -> bool {
+    settings.aircraft.spec().vehicle() && settings.gunner_seat().is_none()
+}
+
+/// A ground vehicle's map (7 km across) and TAC display (9 km) come up at this zoom.
+const CAR_MAP_ZOOM: i32 = 7;
+const CAR_TAC_ZOOM: i32 = 4;
+/// The least speed the WAY page's times go by in a ground vehicle (the AI driver's).
+const CAR_KMH: f32 = 45.0;
+
 pub(crate) fn reset_mfd(
     mut state: ResMut<MfdState>,
     mut raster: ResMut<MapRaster>,
@@ -1043,8 +1193,13 @@ pub(crate) fn reset_mfd(
         // The targeting pod starts at 1X; the classic tracking camera zooms by range.
         cam_zoom: (!settings.classic_avionics).then_some(0),
         av,
+        car: driving(&settings),
         ..default()
     };
+    if settings.aircraft.spec().vehicle() {
+        state.map_zoom = CAR_MAP_ZOOM;
+        state.tac_zoom = CAR_TAC_ZOOM;
+    }
     raster.invalidate();
     raster.geometry_theater.clear();
 }
@@ -1106,6 +1261,11 @@ pub(crate) fn mfd_keys(
         state.hires = settings.hires_displays();
         state.modern = !settings.classic_avionics;
         state.map_zoom = state.map_zoom.min(state.max_map_zoom());
+        raster.invalidate();
+    }
+    let car = driving(&settings);
+    if state.car != car {
+        state.car = car;
         raster.invalidate();
     }
     let radar = settings.aircraft.spec().ground_radar;
@@ -1174,6 +1334,17 @@ pub(crate) fn mfd_keys(
     }
     for ActionEvent(a) in actions.read() {
         let cmd = match a {
+            Action::Maps if let Some(page) = state.page() => {
+                MfdCmd::LeftPage(if page == CarPage::Map { LeftMfd::Tac } else { LeftMfd::Map })
+            }
+            // (The driver's page stays up.)
+            Action::NearestTarget if state.car => MfdCmd::TgpSlave,
+            Action::Zoom | Action::MapZoomIn if state.page() == Some(CarPage::Cam) => {
+                MfdCmd::CamZoom(1)
+            }
+            Action::Unzoom | Action::MapZoomOut if state.page() == Some(CarPage::Cam) => {
+                MfdCmd::CamZoom(-1)
+            }
             Action::Maps if state.modern => match state.av.next_left_format() {
                 Some(f) => MfdCmd::Format(MfdSide::Left, f),
                 None => continue,
@@ -1231,7 +1402,7 @@ fn soi_zoom(state: &MfdState, a: Action) -> Option<MfdCmd> {
         Action::Unzoom | Action::CameraZoomOut | Action::MapZoomOut => -1,
         _ => return None,
     };
-    match state.av.soi_format().filter(|_| state.modern)? {
+    match state.av.soi_format().filter(|_| state.modern && !state.car)? {
         Format::Tgp => Some(MfdCmd::CamZoom(d)),
         Format::Mav => Some(MfdCmd::MavFov(d)),
         Format::Hsd | Format::Gm | Format::Fcr if d > 0 => Some(MfdCmd::ZoomIn),
@@ -1250,7 +1421,9 @@ const MAP_SIZE: f64 = 0x8000 as f64;
 
 /// The WAY page is up (with the modern avionics: the MAP showing the waypoint table).
 fn way_shown(state: &MfdState) -> bool {
-    if state.modern {
+    if let Some(page) = state.page() {
+        page == CarPage::Way
+    } else if state.modern {
         state.av.map_way && state.av.shown(crate::avionics::Format::Map).is_some()
     } else {
         state.right == RightMfd::Way
@@ -1261,7 +1434,7 @@ fn way_shown(state: &MfdState) -> bool {
 /// avionics, the sensor of interest (else the keys would also move the SOI's cursor or pod).
 pub(crate) fn editing_waypoints(state: &MfdState, wps: &Waypoints) -> bool {
     wps.editing
-        && if state.modern {
+        && if state.modern && !state.car {
             state.av.soi_format() == Some(crate::avionics::Format::Map)
         } else {
             way_shown(state)
@@ -1302,7 +1475,7 @@ fn edit_waypoints(
 ) {
     // The page switches on the key press itself; give it this frame to show.
     let pressed = actions.read().any(|a| a.0 == Action::ChangeWaypoint);
-    if pressed && state.modern && way_shown(&state) {
+    if pressed && state.modern && !state.car && way_shown(&state) {
         state.av.soi = Some(crate::avionics::Format::Map);
     }
     if wps.editing && !way_shown(&state) && !pressed {
@@ -1942,6 +2115,22 @@ impl MfdParams<'_, '_> {
     pub fn draw_left(&self, c: &mut Canvas, art: &CockpitArt, fonts: &Fonts) {
         let ac = self.aircraft.single().ok();
         c.reset_clip();
+        if let Some(page) = self.state.page() {
+            match page {
+                CarPage::Map => self.draw_map_hires(c, art, fonts, ac, false),
+                CarPage::Way if self.state.way_editing => {
+                    self.draw_map_hires(c, art, fonts, ac, false)
+                }
+                CarPage::Tac => self.draw_tac_hires(c, art, fonts, ac),
+                CarPage::Way => self.draw_way_hires(c, fonts, ac),
+                CarPage::Ord => self.draw_ord_hires(c, fonts),
+                CarPage::Cam => self.draw_camera_hires(c, fonts),
+                CarPage::Nav => crate::avionics::draw_hsi_page(self, c, fonts),
+                CarPage::Wpn => self.draw_car_weapons(c, fonts),
+                CarPage::Eng => self.draw_car_engine(c, fonts, ac.map(|a| a.0)),
+            }
+            return;
+        }
         if self.state.modern {
             crate::avionics::draw(self, MfdSide::Left, c, art, fonts);
             return;
@@ -2340,7 +2529,12 @@ impl MfdParams<'_, '_> {
     /// passed ones show 0.
     fn legs(&self, t: f32, a: &Aircraft, pos: &WorldPos) -> Vec<(f64, f64, f64)> {
         let (mut e, mut n, _) = bevy_to_wu(pos.0);
-        let kmh = (a.knots().max(360.0) * 1.852) as f64;
+        // (At least a jet's cruise, or a ground vehicle's pace.)
+        let kmh = if self.state.car {
+            (a.knots() * 1.852).max(CAR_KMH) as f64
+        } else {
+            (a.knots().max(360.0) * 1.852) as f64
+        };
         let mut eta = t as f64;
         let mut out = Vec::new();
         for (i, wp) in self.waypoints.points.iter().take(4).enumerate() {
@@ -2365,14 +2559,18 @@ impl MfdParams<'_, '_> {
         let fuel_div = self.constants.as_ref().map_or(1000.0, |k| k.fuel_div);
         // Burn every 2 s: set^2 / fuel_div + 2.
         let per_minute = ((a.set_thrust * a.set_thrust / fuel_div).floor() + 2.0) * 30.0;
-        let left = (a.fuel / FULL_FUEL).clamp(0.0, 1.0);
+        // A ground vehicle: its own tank, at a steady drive's burn (half its full power's).
+        let car = self.constants.as_ref().and_then(|k| Some((k.ground?, k.fuel)));
+        let (per_minute, full) =
+            car.map_or((per_minute, FULL_FUEL), |(v, fuel)| (v.fuel_burn * 30.0, fuel.max(1.0)));
+        let left = (a.fuel / full).clamp(0.0, 1.0);
         let mut spans = vec![(left, 1.0, 5)];
         let mut x = left;
         for (i, &(_, minutes, _)) in legs.iter().enumerate() {
             if self.waypoints.passed.get(i).copied().unwrap_or(false) || x <= 0.0 {
                 continue;
             }
-            let l = (x - minutes as f32 * per_minute / FULL_FUEL).max(0.0);
+            let l = (x - minutes as f32 * per_minute / full).max(0.0);
             let colour = if i == self.waypoints.current { 15 } else { self.way_colour(i) };
             spans.push((l, x, colour));
             x = l;
@@ -2814,6 +3012,52 @@ impl MfdParams<'_, '_> {
         }
     }
 
+    /// A ground vehicle's weapons page: its turret's gun and the rounds left.
+    fn draw_car_weapons(&self, c: &mut Canvas, fonts: &Fonts) {
+        c.clear(0);
+        let (w, h) = (c.w as i32, c.h as i32);
+        text2(c, fonts, 8, 8, "TURRET", 7);
+        c.hline(4, w - 5, 22, 7);
+        match self.stores.gun_rounds {
+            Some(n) => {
+                text2(c, fonts, 8, 32, "M2 .50 CAL", 47);
+                text2(c, fonts, 8, 50, &format!("ROUNDS {n}"), if n > 0 { 47 } else { 17 });
+            }
+            None => {
+                text2(c, fonts, 8, 32, "NO GUN", 17);
+            }
+        }
+        c.rect(0, 0, w, h, 47);
+    }
+
+    /// A ground vehicle's engine page: what its dashboard's gauges read.
+    fn draw_car_engine(&self, c: &mut Canvas, fonts: &Fonts, a: Option<&Aircraft>) {
+        c.clear(0);
+        let (Some(a), Some(k)) = (a, self.constants.as_deref()) else { return };
+        let r = crate::cockpit3d::vehicle::Readings::of(a, k, false);
+        let kmh = r.mph * 1.609;
+        for (i, (label, fraction, value)) in [
+            ("SPEED", kmh / 120.0, format!("{kmh:.0} KM/H")),
+            ("FUEL", r.fuel, format!("{:.0} %", r.fuel * 100.0)),
+            // The dashboard's scales: 100 to 250 F, 0 to 80 psi, 18 to 32 V.
+            ("TEMP", r.temp, format!("{:.0} F", 100.0 + 150.0 * r.temp)),
+            ("OIL", r.oil, format!("{:.0} PSI", 80.0 * r.oil)),
+            ("VOLT", r.volt, format!("{:.1} V", 18.0 + 14.0 * r.volt)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 14 + 32 * i as i32;
+            text2(c, fonts, 8, y, label, 15);
+            let (x0, w) = (62, 88);
+            // The last of the fuel in red.
+            let colour = if label == "FUEL" && fraction < 0.15 { 17 } else { 47 };
+            c.fill_rect(x0, y, (fraction.clamp(0.0, 1.0) * w as f32) as i32, 10, colour);
+            c.rect(x0 - 1, y - 1, w + 2, 12, 7);
+            text2(c, fonts, x0 + w + 8, y, &value, 15);
+        }
+    }
+
     /// The modern ORD page; the modern avionics draw it with the stroke font at full texel
     /// resolution.
     pub(crate) fn draw_ord_hires(&self, c: &mut Canvas, fonts: &Fonts) {
@@ -2976,6 +3220,67 @@ mod tests {
         assert_eq!(slots, (0..OSB_COUNT).collect::<Vec<_>>());
         assert_eq!(real_osb_slot(0), None);
         assert_eq!(real_osb_slot(21), None);
+    }
+
+    /// A ground vehicle's one display: every page has its button, lit while it is up, with the
+    /// classic and the modern avionics; the page's own buttons work it.
+    #[test]
+    fn a_vehicles_display_shows_every_page() {
+        for modern in [false, true] {
+            let mut s = MfdState { car: true, modern, ..default() };
+            let mut raster = MapRaster::default();
+            let press = |s: &mut MfdState, raster: &mut MapRaster, label: &str| {
+                let (_, f, _) = (0..OSB_COUNT)
+                    .filter_map(|n| osb(MfdSide::Left, n, s))
+                    .find(|o| o.0 == label)
+                    .unwrap_or_else(|| panic!("no {label} on {:?}", s.car_page));
+                if let OsbFn::Cmd(cmd) = f {
+                    apply_with_zoom(s, raster, cmd, 0);
+                }
+            };
+            for (label, page) in [
+                ("TAC", CarPage::Tac),
+                ("WAY", CarPage::Way),
+                ("ORD", CarPage::Ord),
+                ("CAM", CarPage::Cam),
+                ("NAV", CarPage::Nav),
+                ("WPN", CarPage::Wpn),
+                ("ENG", CarPage::Eng),
+                ("MAP", CarPage::Map),
+            ] {
+                press(&mut s, &mut raster, label);
+                assert_eq!(s.page(), Some(page));
+                let lit: Vec<_> = (0..10)
+                    .filter_map(|n| osb(MfdSide::Left, n, &s))
+                    .filter(|o| o.2)
+                    .map(|o| o.0)
+                    .collect();
+                assert_eq!(lit, [label]);
+                assert_eq!(s.camera_shown(), page == CarPage::Cam);
+                assert_eq!(s.camera_on(MfdSide::Left), page == CarPage::Cam);
+                assert_eq!(s.map_shown(), page == CarPage::Map);
+                assert_eq!(way_shown(&s), page == CarPage::Way);
+                assert!((0..OSB_COUNT).all(|n| osb(MfdSide::Right, n, &s).is_none()));
+            }
+            let zoom = s.map_zoom;
+            press(&mut s, &mut raster, "ZM+");
+            assert_eq!(s.map_zoom, zoom + 1);
+            press(&mut s, &mut raster, "NUP");
+            assert!(s.map_heading_up);
+            // The camera along the vehicle, off what it was slewed to.
+            press(&mut s, &mut raster, "CAM");
+            s.av.tgp.mode = crate::avionics::TgpMode::Point(bevy::math::DVec3::ZERO);
+            press(&mut s, &mut raster, "REAR");
+            assert_eq!((s.cam_dir, s.page()), (CamDir::Rear, Some(CarPage::Cam)));
+            assert!(s.av.tgp.mode == crate::avionics::TgpMode::Slaved);
+            // A waypoint is moved over the map.
+            press(&mut s, &mut raster, "WAY");
+            s.way_editing = true;
+            assert!(s.map_shown() && way_shown(&s));
+            // Up in the turret the pages are the avionics' again.
+            s.car = false;
+            assert_eq!(s.page(), None);
+        }
     }
 
     /// The HARM display comes with HARMs or Sidearms aboard (an AH-64 with Sidearms on its

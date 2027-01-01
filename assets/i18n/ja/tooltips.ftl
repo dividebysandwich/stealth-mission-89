@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = 緊急ブレーキ・ステアリング ハンドル（
 tip-f15wso-pedals = ラダーペダルの調整（未再現）
 tip-f15wso-laser = レーザー作動準備スイッチ（未再現：ポッドのレーザーは常に作動準備状態）
 tip-f15wso-tews-fail = 戦術電子警戒システムの故障（未再現）
+
+# HMMWV
+tip-vehicle-autopilot = ウェイポイントへ自動で走行します。ハンドルかペダルを操作すると手動運転に戻ります
+tip-vehicle-gunner = 銃塔の銃手席へ上がる
+tip-vehicle-driver = 運転席へ下りる
+tip-display-vehicle = 運転手のディスプレイ
+tip-vehicle-dve = 操縦手用暗視装置：熱画像スクリーンを目の前に下ろす、または上に畳む
+tip-vehicle-gps = GPS受信機：現在位置、方位、速度

@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Vészfék- és kormányzásfogantyú (nincs szimulálva
 tip-f15wso-pedals = Oldalkormánypedálok állítása (nincs szimulálva)
 tip-f15wso-laser = Lézerélesítő kapcsoló (nincs szimulálva: a konténer lézere mindig éles)
 tip-f15wso-tews-fail = A taktikai elektronikus figyelmeztető rendszer hibája (nincs szimulálva)
+
+# HMMWV
+tip-vehicle-autopilot = Magától vezet a waypointokhoz; fogd meg a kormányt vagy lépj a pedálra, hogy újra te vezess
+tip-vehicle-gunner = Fel a lövész helyére a toronyba
+tip-vehicle-driver = Le a vezetőülésbe
+tip-display-vehicle = A vezető kijelzője
+tip-vehicle-dve = Vezetői hőkamera: leengedi Ön elé a hőképernyőt, vagy felhajtja
+tip-vehicle-gps = GPS-vevő: az Ön helyzete, iránya és sebessége

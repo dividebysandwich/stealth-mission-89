@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Manku tal-brejk ta' emerġenza u tal-istering (mhux sim
 tip-f15wso-pedals = Aġġustament tal-pedali tar-rudder (mhux simulat)
 tip-f15wso-laser = Swiċċ biex jarma l-laser (mhux simulat: il-laser tal-pod dejjem armat)
 tip-f15wso-tews-fail = Ħsara fis-sistema tattika tat-twissija elettronika (mhux simulat)
+
+# HMMWV
+tip-vehicle-autopilot = Isuq waħdu lejn il-waypoints; aqbad l-istering jew il-pedali biex terġa' ssuq int
+tip-vehicle-gunner = Tela' fil-post tal-gunner fit-torretta
+tip-vehicle-driver = Inżel fil-post tas-sewwieq
+tip-display-vehicle = Skrin tas-sewwieq
+tip-vehicle-dve = Apparat tal-viżjoni tas-sewwieq: iniżżel l-iskrin termali quddiemek, jew jitwih 'il fuq
+tip-vehicle-gps = Riċevitur GPS: il-pożizzjoni, id-direzzjoni u l-veloċità tiegħek

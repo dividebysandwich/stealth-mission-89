@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Tuas rem darurat dan kemudi roda (tidak disimulasikan)
 tip-f15wso-pedals = Penyetelan pedal rudder (tidak disimulasikan)
 tip-f15wso-laser = Sakelar arm laser (tidak disimulasikan: laser pod selalu aktif)
 tip-f15wso-tews-fail = Kegagalan sistem peringatan elektronik taktis (tidak disimulasikan)
+
+# HMMWV
+tip-vehicle-autopilot = Mengemudi sendiri ke waypoint; pegang setir atau pedal untuk mengemudi lagi
+tip-vehicle-gunner = Naik ke kursi penembak di kubah
+tip-vehicle-driver = Turun ke kursi pengemudi
+tip-display-vehicle = Layar pengemudi
+tip-vehicle-dve = Alat bantu penglihatan pengemudi: menurunkan layar termal di depan Anda, atau melipatnya ke atas
+tip-vehicle-gps = Penerima GPS: posisi, arah, dan kecepatan Anda

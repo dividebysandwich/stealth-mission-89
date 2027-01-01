@@ -144,8 +144,8 @@ pub enum PanelStyle {
     /// HUD, the glare shield's and the keypad's keys; a centre stick (`typhoon_layout`).
     Typhoon,
     /// The HMMWV M1151's driver's seat: a truck's dashboard, its gauges, switches and levers
-    /// modelled (`tools/models/build_cockpit_humvee.py`) and moved by `cockpit3d::vehicle`; no
-    /// MFDs, no HUD, nothing drawn on the instrument atlas.
+    /// modelled (`tools/models/build_cockpit_humvee.py`) and moved by `cockpit3d::vehicle`; one
+    /// display with its buttons, no HUD.
     Humvee,
 }
 
@@ -276,6 +276,10 @@ pub enum ConsoleKey {
     RangeOut,
     /// Leave the console (back to the Ops screen).
     Leave,
+    /// To the other seat: a ground vehicle's driver's and gunner's (`gunner`).
+    Seat,
+    /// A ground vehicle's driver's vision enhancer let down before him, or folded up (`gunner`).
+    Dve,
     /// The radar on / off (off: silent against anti-radiation missiles, no lock).
     Radar,
     /// Drone command center: the drone on its route again, flown by hand; its camera held on
@@ -364,6 +368,8 @@ pub enum Elem {
     ColdPlate(crate::cold::plates::Plate),
     /// A cold start panel's light (`cold::Light`).
     ColdLight(crate::cold::Light),
+    /// The HMMWV's GPS receiver's screen (AN/PSN-13 DAGR, `vehicle::draw_dagr`).
+    Dagr,
 }
 
 /// The glyphs of `Elem::Arrow`: the four directions and the arrow back (reset).
@@ -582,6 +588,28 @@ fn tedac_osbs(s: PxRect) -> Vec<(u8, PxRect)> {
         .collect()
 }
 
+/// The keys round the HMMWV's display, large enough to read from the driver's seat (the display
+/// is as wide as a chart): wide ones over and under it, five down each side.
+fn humvee_osbs(s: PxRect) -> Vec<(u8, PxRect)> {
+    use crate::mfd::OsbEdge;
+    const GAP: f32 = 3.0;
+    let ((w, h), (side_w, side_h)) = ((40.0, 14.5), (27.0, 16.0));
+    (0..OSB_COUNT)
+        .map(|slot| {
+            let (edge, k) = crate::mfd::osb_edge(slot);
+            let f = (k as f32 + 0.5) / 5.0;
+            let (cx, cy) = (s.x + s.w * f, s.y + s.h * f);
+            let r = match edge {
+                OsbEdge::Top => rect(cx - w / 2.0, s.y - GAP - h, w, h),
+                OsbEdge::Bottom => rect(cx - w / 2.0, s.y + s.h + GAP, w, h),
+                OsbEdge::Left => rect(s.x - GAP - side_w, cy - side_h / 2.0, side_w, side_h),
+                OsbEdge::Right => rect(s.x + s.w + GAP, cy - side_h / 2.0, side_w, side_h),
+            };
+            (slot, r)
+        })
+        .collect()
+}
+
 /// The TEDAC's printed labels round its screen `s`: the knobs' (LEV, GAIN, DAY / NT / OFF), the
 /// rockers' between their halves, AZ by the azimuth rocker.
 fn tedac_labels(s: PxRect) -> Vec<Placed> {
@@ -703,7 +731,8 @@ impl PanelStyle {
             | PanelStyle::Typhoon => 3,
             // The Tornado pilot's one head-down display, the F-4E's radar scopes.
             PanelStyle::Tornado | PanelStyle::F4e | PanelStyle::F4eWso => 1,
-            // The A-6 and the F-14 have none, nor has the Humvee.
+            // The A-6 and the F-14 have none. The Humvee's one is no avionics MFD: it shows the
+            // driver's pages (`mfd::CarPage`), and its gunner aims with the pod's page.
             PanelStyle::A6
             | PanelStyle::A6Bn
             | PanelStyle::F14
@@ -771,6 +800,9 @@ impl PanelLayout {
         }
         if self.style == PanelStyle::F15e {
             return super::f15e_layout::f15e_osbs(s);
+        }
+        if self.style == PanelStyle::Humvee {
+            return humvee_osbs(s);
         }
         (0..OSB_COUNT)
             .map(|slot| {
@@ -1529,14 +1561,37 @@ impl PanelLayout {
         }
     }
 
-    /// The HMMWV M1151's driver's seat: nothing on the atlas, no displays (its gauges are the
-    /// model's own, `cockpit3d::vehicle`).
+    /// The HMMWV M1151's driver's seat (millimetres, life size;
+    /// `tools/models/build_cockpit_humvee.py`): its display in the middle of the cab with the
+    /// buttons round it (`mfd::CarPage`), the switch box on the dashboard's top (the autopilot,
+    /// the gunner's seat, the driver's vision enhancer), the GPS receiver's screen. Its gauges
+    /// are the model's own (`cockpit3d::vehicle`).
     pub fn humvee() -> Self {
+        let key = |k: f32, elem, effect| Placed {
+            elem,
+            rect: rect(-400.0 + 70.0 * k, 0.0, 60.0, 24.0),
+            cap: Some(effect),
+            round: false,
+        };
         Self {
             style: PanelStyle::Humvee,
-            items: Vec::new(),
+            items: vec![
+                key(0.0, Elem::Lamp(LampId::Auto, Some("AUTO")), Effect::Action(Action::Autopilot)),
+                key(1.0, Elem::Label("GUNNER", 47, 33), Effect::Console(ConsoleKey::Seat)),
+                key(2.0, Elem::Label("DVE", 47, 33), Effect::Console(ConsoleKey::Dve)),
+                Placed {
+                    elem: Elem::Dagr,
+                    rect: rect(-400.0, 40.0, 60.0, 46.0),
+                    cap: None,
+                    round: false,
+                },
+            ],
             adi: rect(0.0, 0.0, 0.0, 0.0),
-            mfds: Vec::new(),
+            mfds: vec![MfdUnit {
+                side: MfdSide::Left,
+                screen: rect(-125.0, -97.5, 250.0, 195.0),
+                osbs: true,
+            }],
             rwr: None,
             hsi: None,
             tfr: None,

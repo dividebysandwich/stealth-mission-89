@@ -705,3 +705,11 @@ tip-f15wso-emerg-brake = Hendel voor noodrem en neuswielbesturing (niet gesimule
 tip-f15wso-pedals = Verstelling van de roerpedalen (niet gesimuleerd)
 tip-f15wso-laser = Schakelaar om de laser te activeren (niet gesimuleerd: de laser van de pod is altijd geactiveerd)
 tip-f15wso-tews-fail = Storing van het tactische elektronische waarschuwingssysteem (niet gesimuleerd)
+
+# HMMWV
+tip-vehicle-autopilot = Rijdt zelf naar de waypoints; pak het stuur of de pedalen om weer zelf te rijden
+tip-vehicle-gunner = Omhoog naar de schuttersplaats in de koepel
+tip-vehicle-driver = Omlaag naar de bestuurdersplaats
+tip-display-vehicle = Scherm van de bestuurder
+tip-vehicle-dve = Nachtzichtsysteem van de bestuurder: laat het warmtebeeldscherm voor u zakken of klapt het op
+tip-vehicle-gps = GPS-ontvanger: uw positie, koers en snelheid
