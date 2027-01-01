@@ -327,7 +327,7 @@ employment-45 = Zasięg: 1-72 km, większy przy ataku z przedniej półsfery
 weapon-role-46 = Powietrze-powietrze, naprowadzanie na podczerwień, krótki zasięg
 employment-46 = Zasięg: 1-27 km, większy przy ataku z przedniej półsfery
 loadout-wingmen = SKRZYDŁOWI
-    .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe (\) wydaje im rozkazy
+    .facts = Od 1 do 3 skrzydłowych SI w tym samym samolocie i z tym samym uzbrojeniem startuje z tobą kolejno (lub dołącza w powietrzu) i leci w szyku V; menu radiowe ({ KEY("RadioMenu") }) wydaje im rozkazy
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Zbieranie danych wywiadowczych o celu śledzonym w DLIR

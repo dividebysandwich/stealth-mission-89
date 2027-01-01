@@ -327,7 +327,7 @@ employment-45 = Reichweite: 1-72 km, frontal weiter
 weapon-role-46 = Luft-Luft, Infrarotsuchkopf, kurze Reichweite
 employment-46 = Reichweite: 1-27 km, frontal weiter
 loadout-wingmen = ROTTENFLIEGER
-    .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü (\) gibt ihnen Befehle
+    .facts = 1 bis 3 KI-Rottenflieger im selben Flugzeug mit denselben Waffen starten gestaffelt nach dir (oder schließen in der Luft auf) und fliegen eine V-Formation; das Funkmenü ({ KEY("RadioMenu") }) gibt ihnen Befehle
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Aufklärungsdaten über ein im DLIR verfolgtes Ziel sammeln

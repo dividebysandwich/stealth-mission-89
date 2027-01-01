@@ -11,6 +11,8 @@
 //! t!("options-tooltips.desc")              // an attribute
 //! t!("debrief-hits", hits = 3)             // with arguments
 //! ```
+//!
+//! A text names a key by its action, `{ KEY("RadioMenu") }` ([`set_keys`]).
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -24,9 +26,11 @@ use serde::{Deserialize, Serialize};
 pub use fluent_bundle::FluentArgs as Args;
 
 mod fold;
+mod keys;
 mod text;
 
 pub use fold::{ascii_upper, fold_accents};
+pub use keys::set_keys;
 pub use text::{Arg, Text};
 
 /// `(language, file, text)` of every Fluent file.
@@ -317,6 +321,7 @@ fn build(l: Language) -> Bundle {
     if l == Language::Pseudo {
         b.set_transform(Some(pseudo));
     }
+    b.add_function(keys::FUNCTION, |args, _| keys::key(args)).expect("a new function");
     for (lang, file, text) in FILES {
         if *lang != source.code() {
             continue;
@@ -392,15 +397,29 @@ pub fn tr_args(id: &str, args: &Args) -> String {
     tr_args_in(language(), id, Some(args))
 }
 
-/// A message without arguments in `l`, kept for the rest of the run (texts drawn every frame).
+/// What [`tr_in`] and [`tr_lines_in`] made, by language and message.
+type Made<T> = LazyLock<RwLock<HashMap<(Language, String), &'static T>>>;
+static TEXTS: Made<str> = LazyLock::new(Default::default);
+static LINES: Made<[&'static str]> = LazyLock::new(Default::default);
+
+/// The texts are made again: the keys in some of them have changed (`set_keys`). Those made
+/// before stay in memory, as the player seldom binds a key.
+fn forget_texts() {
+    // (The lines are made of the texts: after them.)
+    TEXTS.write().unwrap().clear();
+    LINES.write().unwrap().clear();
+}
+
+/// A message without arguments in `l`, kept until the keys change (texts drawn every frame).
 pub fn tr_in(l: Language, id: &str) -> &'static str {
-    static CACHE: LazyLock<RwLock<HashMap<(Language, String), &'static str>>> =
-        LazyLock::new(Default::default);
-    if let Some(s) = CACHE.read().unwrap().get(&(l, id.to_string())) {
+    if let Some(s) = TEXTS.read().unwrap().get(&(l, id.to_string())) {
         return s;
     }
+    // (Made under the lock: `forget_texts` can't come between a text with old keys and its
+    // being kept.)
+    let mut texts = TEXTS.write().unwrap();
     let s: &'static str = Box::leak(tr_args_in(l, id, None).into_boxed_str());
-    CACHE.write().unwrap().insert((l, id.to_string()), s);
+    texts.insert((l, id.to_string()), s);
     s
 }
 
@@ -424,18 +443,17 @@ pub fn list_name(l: Language) -> &'static str {
     s
 }
 
-/// A message of several lines (the facts under a menu choice), one string per line, kept for
-/// the rest of the run.
+/// A message of several lines (the facts under a menu choice), one string per line, kept until
+/// the keys change.
 pub fn tr_lines_in(l: Language, id: &str) -> &'static [&'static str] {
-    type Lines = HashMap<(Language, String), &'static [&'static str]>;
-    static CACHE: LazyLock<RwLock<Lines>> = LazyLock::new(Default::default);
-    if let Some(s) = CACHE.read().unwrap().get(&(l, id.to_string())) {
+    if let Some(s) = LINES.read().unwrap().get(&(l, id.to_string())) {
         return s;
     }
+    let mut made = LINES.write().unwrap();
     let lines: Vec<&'static str> =
         tr_in(l, id).lines().map(str::trim).filter(|s| !s.is_empty()).collect();
     let s: &'static [&'static str] = Box::leak(lines.into_boxed_slice());
-    CACHE.write().unwrap().insert((l, id.to_string()), s);
+    made.insert((l, id.to_string()), s);
     s
 }
 
@@ -524,8 +542,8 @@ macro_rules! t_lines {
     };
 }
 
-/// For the tests: the messages of a language, with their attributes and the variables each
-/// one uses.
+/// For the tests: the messages of a language, with their attributes and the variables and keys
+/// (`KEY("RadioMenu")`) each one uses.
 #[doc(hidden)]
 pub fn messages(l: Language) -> Vec<(String, std::collections::BTreeSet<String>)> {
     let mut out = Vec::new();

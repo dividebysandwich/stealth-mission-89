@@ -32,7 +32,7 @@ options-auto-trim = Automātiskais trim
 options-keep-time-accel = Saglabāt laika paātrinājumu
     .facts =
         Paātrinājums vairs neizslēdzas, kad jūs pamana, izšaujat ieroci vai notriec
-        To maina tikai poga TIME un Shift + Z / Shift + X
+        To maina tikai poga TIME un { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Kabīnes tooltips
     .facts = Kas ir kabīnes vadības elements vai displejs, zem peles vai VR pirksta gala
 options-kill-cam = Trāpījuma kamera

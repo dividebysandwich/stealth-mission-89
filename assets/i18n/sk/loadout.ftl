@@ -327,7 +327,7 @@ employment-45 = Dosah: 1-72 km, vo vzájomnom čelnom kurze väčší
 weapon-role-46 = Vzduch-vzduch, infračervené navádzanie, krátky dosah
 employment-46 = Dosah: 1-27 km, vo vzájomnom čelnom kurze väčší
 loadout-wingmen = WINGMANI
-    .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu (\) im dáva rozkazy
+    .facts = 1 až 3 AI wingmani v rovnakom lietadle s rovnakou výzbrojou vzlietnu s vami v odstupoch (alebo sa pripoja vo vzduchu) a letia vo formácii V; rádiové menu ({ KEY("RadioMenu") }) im dáva rozkazy
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Zber spravodajských údajov o cieli sledovanom v DLIR

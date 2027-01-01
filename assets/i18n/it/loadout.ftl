@@ -327,7 +327,7 @@ employment-45 = Portata: 1-72 km, di più frontalmente
 weapon-role-46 = Aria-aria, guida a infrarossi, corto raggio
 employment-46 = Portata: 1-27 km, di più frontalmente
 loadout-wingmen = GREGARI
-    .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio (\) dà loro gli ordini
+    .facts = Da 1 a 3 gregari IA sullo stesso aereo con lo stesso armamento decollano scaglionati con te (o ti raggiungono in volo) e volano in formazione a V; il menu radio ({ KEY("RadioMenu") }) dà loro gli ordini
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Raccogliere informazioni su un bersaglio seguito con il DLIR

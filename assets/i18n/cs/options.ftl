@@ -32,7 +32,7 @@ options-auto-trim = Automatický trim
 options-keep-time-accel = Zachovat zrychlení času
     .facts =
         Zrychlení se již nevypne, když vás odhalí, vypustíte zbraň nebo vás sestřelí
-        Změní ho jen tlačítko TIME a Shift + Z / Shift + X
+        Změní ho jen tlačítko TIME a { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Tooltipy kokpitu
     .facts = Co je ovladač nebo displej kokpitu, pod myší nebo špičkou prstu ve VR
 options-kill-cam = Kamera zásahu

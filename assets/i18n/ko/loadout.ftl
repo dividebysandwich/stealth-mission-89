@@ -327,7 +327,7 @@ employment-45 = 사거리: 1-72 km, 정면 교전 시 더 멀리
 weapon-role-46 = 공대공, 적외선 유도, 단거리
 employment-46 = 사거리: 1-27 km, 정면 교전 시 더 멀리
 loadout-wingmen = 윙맨
-    .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴(\)로 명령한다
+    .facts = 같은 기체와 무장의 AI 윙맨 1~3기가 시차를 두고 함께 이륙하거나 이륙 후 합류하여 V자 편대로 비행한다. 무선 메뉴({ KEY("RadioMenu") })로 명령한다
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = DLIR로 추적하는 목표의 정보 수집

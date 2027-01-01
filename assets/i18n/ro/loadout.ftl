@@ -327,7 +327,7 @@ employment-45 = Distanță: 1-72 km, mai mare din față
 weapon-role-46 = Aer-aer, ghidare în infraroșu, rază scurtă
 employment-46 = Distanță: 1-27 km, mai mare din față
 loadout-wingmen = COECHIPIERI
-    .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio (\) le dă ordine
+    .facts = 1 până la 3 coechipieri IA în același avion și cu același armament decolează eșalonat cu tine (sau ți se alătură în aer) și zboară în formație V; meniul radio ({ KEY("RadioMenu") }) le dă ordine
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Colectează informații despre o țintă urmărită în DLIR

@@ -327,7 +327,7 @@ employment-45 = Alcance: 1-72 km, mais de frente
 weapon-role-46 = Ar-ar, guiagem infravermelha, curto alcance
 employment-46 = Alcance: 1-27 km, mais de frente
 loadout-wingmen = ALAS
-    .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio (\) dá as ordens
+    .facts = De 1 a 3 alas de IA na mesma aeronave e com o mesmo armamento decolam escalonados com você (ou se juntam a você no ar) e voam em V; o menu de rádio ({ KEY("RadioMenu") }) dá as ordens
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Coletar inteligência sobre um alvo rastreado no DLIR

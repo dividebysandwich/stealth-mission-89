@@ -1004,7 +1004,7 @@ fn voice_orders(
             .keys_for(ButtonTarget::Action(Action::VoiceCommand))
             .map(|m| crate::input::key_label(m.mods, m.key))
             .collect();
-        let key = if keys.is_empty() { t!("kg-unbound").to_string() } else { keys.join(", ") };
+        let key = if keys.is_empty() { crate::i18n::unbound() } else { keys.join(", ") };
         for (mode, id) in modes {
             let about = t!(&format!("{id}.facts"), key = key.as_str());
             facts(
@@ -1126,11 +1126,7 @@ fn bound_to(bindings: &InputConfig, action: crate::input::Action) -> String {
     let mouse = bindings.mouse_for(target).map(|b| b.label());
     let buttons = bindings.buttons.iter().filter(|m| m.target == target).map(|m| m.label());
     let all: Vec<String> = keys.chain(mouse).chain(buttons).collect();
-    if all.is_empty() {
-        // (The key guide's text: `_` is its font's space.)
-        return t!("kg-unbound").replace('_', " ");
-    }
-    all.join("  /  ")
+    if all.is_empty() { crate::i18n::unbound() } else { all.join("  /  ") }
 }
 
 fn control_options(

@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Jurišni zrakoplov V/STOL
         Vektorski potisak: lebdenje, slijeće bilo gdje
-        Ručica mlaznica: R / F, Shift za graničnike
+        Ručica mlaznica: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift za graničnike
 aircraft-uh60 =
     .facts =
         Višenamjenski helikopter

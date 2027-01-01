@@ -32,7 +32,7 @@ options-auto-trim = Auto-Trimmung
 options-keep-time-accel = Zeitraffer beibehalten
     .facts =
         Der Zeitraffer endet nicht mehr, wenn man entdeckt wird, eine Waffe abwirft oder abgeschossen wird
-        Nur die TIME-Taste und Shift + Z / Shift + X ändern ihn
+        Nur die TIME-Taste und { KEY("TimeAccel") } / { KEY("TimeNormal") } ändern ihn
 options-tooltips = Cockpit-Tooltips
     .facts = Was ein Bedienelement oder Display des Cockpits ist, unter der Maus oder einer VR-Fingerspitze
 options-kill-cam = Abschusskamera

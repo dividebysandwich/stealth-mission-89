@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Aerárthach ionsaithe V/STOL
         Sá veicteoireach: ainliú, tuirlingíonn áit ar bith
-        Luamhán na ngaibíní: R / F, Shift do na stopanna
+        Luamhán na ngaibíní: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift do na stopanna
 aircraft-uh60 =
     .facts =
         Héileacaptar fóntais

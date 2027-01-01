@@ -327,7 +327,7 @@ employment-45 = Rækkevidde: 1-72 km, længere forfra
 weapon-role-46 = Luft-til-luft, infrarød målsøgning, kort rækkevidde
 employment-46 = Rækkevidde: 1-27 km, længere forfra
 loadout-wingmen = WINGMEN
-    .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen (\) giver dem ordrer
+    .facts = 1 til 3 AI-wingmen i samme fly med samme bevæbning letter forskudt efter dig (eller slutter sig til dig i luften) og flyver i V-formation; radiomenuen ({ KEY("RadioMenu") }) giver dem ordrer
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Indsaml efterretninger om et mål fulgt i DLIR

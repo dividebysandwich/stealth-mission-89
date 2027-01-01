@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Avión de ataque V/STOL
         Empuje vectorial: vuelo estacionario, aterriza en cualquier sitio
-        Palanca de toberas: R / F, Mayús para los topes
+        Palanca de toberas: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Mayús para los topes
 aircraft-uh60 =
     .facts =
         Helicóptero de transporte

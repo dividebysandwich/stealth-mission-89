@@ -32,7 +32,7 @@ options-auto-trim = Trim automático
 options-keep-time-accel = Mantener la aceleración del tiempo
     .facts =
         La aceleración ya no se corta al ser detectado, lanzar un arma o ser derribado
-        Solo el botón TIME y Shift + Z / Shift + X la cambian
+        Solo el botón TIME y { KEY("TimeAccel") } / { KEY("TimeNormal") } la cambian
 options-tooltips = Tooltips de la cabina
     .facts = Qué es un mando o una pantalla de la cabina, bajo el ratón o un dedo en VR
 options-kill-cam = Cámara de derribo

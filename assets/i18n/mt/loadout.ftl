@@ -327,7 +327,7 @@ employment-45 = Firxa: 1-72 km, aktar bogħod head-on
 weapon-role-46 = Ajru-ajru, homing infrared, firxa qasira
 employment-46 = Firxa: 1-27 km, aktar bogħod head-on
 loadout-wingmen = WINGMEN
-    .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju (\) jagħtihom l-ordnijiet
+    .facts = Minn 1 sa 3 wingmen tal-IA fl-istess ajruplan bl-istess armi jitilqu miegħek wieħed wara l-ieħor (jew jingħaqdu miegħek fl-ajru) u jtiru f'formazzjoni V; il-menu tar-radju ({ KEY("RadioMenu") }) jagħtihom l-ordnijiet
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Iġbor intelliġenza fuq mira segwita bid-DLIR

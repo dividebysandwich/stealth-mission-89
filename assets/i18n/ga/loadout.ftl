@@ -327,7 +327,7 @@ employment-45 = Raon: 1-72 km, níos faide ar aghaidh
 weapon-role-46 = Aer-go-haer, baile infridhearg, raon gearr
 employment-46 = Raon: 1-27 km, níos faide ar aghaidh
 loadout-wingmen = SCIATHÁNAITHE
-    .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió (\) orduithe dóibh
+    .facts = Éiríonn 1 go 3 sciathánaithe IS san aerárthach céanna leis an armlón céanna leat i gcéimeanna (nó tagann siad leat san aer) agus eitlíonn siad i bhfoirmiú V; tugann an roghchlár raidió ({ KEY("RadioMenu") }) orduithe dóibh
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Faisnéis a bhailiú ar sprioc atá á rianú le DLIR

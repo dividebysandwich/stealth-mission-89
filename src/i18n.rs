@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use bevy::prelude::{Entity, Local, Query, Update};
+use bevy::prelude::{Entity, IntoScheduleConfigs, Local, Query, Res, SystemCondition, Update};
 use bevy_egui::egui;
 #[cfg(target_arch = "wasm32")]
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass};
@@ -12,6 +12,7 @@ use stealth_i18n::{Language, language, t, tr, tr_lines};
 use stealth_mission::{MissionKind, Sky};
 
 use crate::aircraft::AircraftKind;
+use crate::hotas::{ButtonTarget, InputConfig};
 use crate::menu::THEATERS;
 
 /// A theater's name ([`THEATERS`] index).
@@ -165,12 +166,49 @@ fn apply_egui_fonts(
     }
 }
 
-/// Sets up the fonts: `UiFont` and egui's.
+/// The free camera's keys in the texts, `{ KEY("FreeCamera") }`: fixed, so of no action.
+const FREE_CAMERA: &str = "FreeCamera";
+
+/// What the texts call the keys (`{ KEY("RadioMenu") }`): each action's first key, as bound and
+/// as the keyboard layout prints it.
+fn key_names(config: &InputConfig) -> HashMap<String, String> {
+    let name = |a| {
+        let mut keys = config.keys_for(ButtonTarget::Action(a));
+        (format!("{a:?}"), keys.next().map_or_else(unbound, |m| m.label()))
+    };
+    let mut names: HashMap<_, _> = crate::input::all_actions().into_iter().map(name).collect();
+    let [forward, back, left, right, down, up] = crate::camera::FREE_KEYS;
+    let free = [forward, left, back, right, down, up]
+        .map(|k| crate::input::key_label(crate::input::Mods::None, k));
+    names.insert(FREE_CAMERA.into(), free.join(" "));
+    names
+}
+
+/// What stands for the key of an action without one.
+pub fn unbound() -> String {
+    // (The key guide's text: `_` is its font's space.)
+    t!("kg-unbound").replace('_', " ")
+}
+
+/// Gives the texts the keys' names.
+fn name_keys(config: Res<InputConfig>) {
+    stealth_i18n::set_keys(key_names(&config));
+}
+
+/// Sets up the fonts (`UiFont` and egui's) and the keys' names in the texts.
 pub struct I18nPlugin;
 
 impl bevy::prelude::Plugin for I18nPlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
-        app.init_resource::<UiFont>().add_systems(Update, apply_egui_fonts);
+        use bevy::prelude::{resource_changed, resource_exists};
+        use bevy::time::common_conditions::on_timer;
+        // (Every second too: the player may switch the keyboard's layout.)
+        let changed =
+            resource_changed::<InputConfig>.or_else(on_timer(std::time::Duration::from_secs(1)));
+        app.init_resource::<UiFont>().add_systems(
+            Update,
+            (apply_egui_fonts, name_keys.run_if(resource_exists::<InputConfig>.and_then(changed))),
+        );
         #[cfg(target_arch = "wasm32")]
         if let Some(offer) = language_offer() {
             use bevy::prelude::*;
@@ -385,6 +423,30 @@ mod tests {
         }
         let missing: Vec<_> = ids.iter().filter(|id| !stealth_i18n::exists(id)).collect();
         assert!(missing.is_empty(), "no English text for {missing:?}");
+    }
+
+    /// The keys the texts name are an action's or the free camera's, and shown as bound now.
+    #[test]
+    fn the_texts_name_keys_there_are() {
+        use crate::input::{Action, Mods, key_label};
+        use bevy::prelude::KeyCode;
+        let mut config = InputConfig::default();
+        let names = key_names(&config);
+        let mut used = 0;
+        for (id, vars) in stealth_i18n::messages(Language::En) {
+            for key in vars.iter().filter_map(|v| v.strip_prefix("KEY(\"")?.strip_suffix("\")")) {
+                assert!(names.contains_key(key), "{id}: no action {key} (see `input::Action`)");
+                used += 1;
+            }
+        }
+        assert!(used > 0);
+        assert_eq!(names["TimeAccel"], key_label(Mods::Shift, KeyCode::KeyZ));
+        assert_eq!(names[FREE_CAMERA].split(' ').count(), crate::camera::FREE_KEYS.len());
+        let radio = ButtonTarget::Action(Action::RadioMenu);
+        config.keys.retain(|k| k.target != radio);
+        assert_eq!(key_names(&config)["RadioMenu"], unbound());
+        config.bind_key(radio, Mods::Alt, KeyCode::F5);
+        assert_eq!(key_names(&config)["RadioMenu"], "Alt+F5");
     }
 
     /// Every character of the CJK languages' texts is in their font, or the player would see an

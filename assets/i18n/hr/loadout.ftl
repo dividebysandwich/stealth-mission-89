@@ -327,7 +327,7 @@ employment-45 = Domet: 1-72 km, dalje čeono
 weapon-role-46 = Zrak-zrak, infracrveno samonavođenje, kratki domet
 employment-46 = Domet: 1-27 km, dalje čeono
 loadout-wingmen = PRATITELJI
-    .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik (\) im daje zapovijedi
+    .facts = 1 do 3 UI pratitelja u istom zrakoplovu s istim naoružanjem polijeću s vama stupnjevito (ili vam se pridružuju u zraku) i lete u formaciji V; radijski izbornik ({ KEY("RadioMenu") }) im daje zapovijedi
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Prikupljanje obavještajnih podataka o cilju praćenom DLIR-om

@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Aereo d'attacco V/STOL
         Spinta vettoriale: hovering, atterra ovunque
-        Leva degli ugelli: R / F, Maiusc per i fermi
+        Leva degli ugelli: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Maiusc per i fermi
 aircraft-uh60 =
     .facts =
         Elicottero utility

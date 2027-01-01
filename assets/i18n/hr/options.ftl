@@ -32,7 +32,7 @@ options-auto-trim = Automatski trim
 options-keep-time-accel = Zadrži ubrzanje vremena
     .facts =
         Ubrzanje se više ne prekida kad vas otkriju, ispalite oružje ili vas obore
-        Mijenjaju ga samo tipka TIME i Shift + Z / Shift + X
+        Mijenjaju ga samo tipka TIME i { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Tooltipi kokpita
     .facts = Što je pojedina komanda ili zaslon u kokpitu, pod mišem ili vrhom prsta u VR-u
 options-kill-cam = Kamera pogotka

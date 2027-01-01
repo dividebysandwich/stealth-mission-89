@@ -32,7 +32,7 @@ options-auto-trim = Uath-trim
 options-keep-time-accel = Coinnigh luasghéarú ama
     .facts =
         Ní stopann an luasghéarú a thuilleadh nuair a bhraitear thú, nuair a scaoileann tú arm nó nuair a scaoiltear anuas thú
-        Ní athraíonn ach an cnaipe TIME agus Shift + Z / Shift + X é
+        Ní athraíonn ach an cnaipe TIME agus { KEY("TimeAccel") } / { KEY("TimeNormal") } é
 options-tooltips = Leideanna uirlise an chockpit
     .facts = Cad is rialú nó scáileán cockpit ann, faoin luch nó faoi bharr méire i VR
 options-kill-cam = Ceamara scriosta

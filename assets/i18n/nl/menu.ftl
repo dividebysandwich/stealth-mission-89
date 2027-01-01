@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL-aanvalsvliegtuig
         Stuwkrachtvectoring: zweven, landt overal
-        Straalpijphendel: R / F, Shift voor de aanslagen
+        Straalpijphendel: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift voor de aanslagen
 aircraft-uh60 =
     .facts =
         Transporthelikopter

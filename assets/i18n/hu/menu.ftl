@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL csatarepülőgép
         Tolóerő-vektorálás: függés, bárhol leszáll
-        Fúvócsőkar: R / F, Shift az ütközőkhöz
+        Fúvócsőkar: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift az ütközőkhöz
 aircraft-uh60 =
     .facts =
         Szállítóhelikopter

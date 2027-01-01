@@ -32,6 +32,19 @@ option (`Settings::radio_language`, which the radio menu follows too). A call is
 `stealth_i18n::Text` for both (`src/radio_text.rs`; `radio.ftl`, `crew.ftl`): what the English
 file says is what is heard.
 
+## Keys
+
+Never write a key's letter in a text: the key at the position of QWERTY's Z reads W on AZERTY, and
+the player may have bound another. Name its action, in every language:
+
+```
+options-example = The radio menu ({ KEY("RadioMenu") }) gives them their orders
+```
+
+The game puts in the action's first key, as bound and as the keyboard prints it ("*" on AZERTY),
+with no code to write. The names are those of `Action` in `src/input.rs`; `FreeCamera` is the
+free camera's fixed keys. The test `no_key_is_written_by_hand` finds the letters left in a text.
+
 ## Fonts
 
 - Menus, tooltips, the 2D overlays: egui's Hack (Latin, Greek, Cyrillic), then a subset of

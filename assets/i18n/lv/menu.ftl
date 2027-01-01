@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL uzbrukuma lidmašīna
         Vektorizēta vilkme: karāšanās, nolaižas jebkur
-        Sprauslu svira: R / F, Shift atdurēm
+        Sprauslu svira: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift atdurēm
 aircraft-uh60 =
     .facts =
         Daudzfunkcionāls helikopters

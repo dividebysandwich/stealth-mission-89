@@ -327,7 +327,7 @@ employment-45 = 射程：1-72 km，迎头时更远
 weapon-role-46 = 空对空，红外制导，近程
 employment-46 = 射程：1-27 km，迎头时更远
 loadout-wingmen = 僚机
-    .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单(\)下达命令
+    .facts = 1 至 3 架同型号、同挂载的AI僚机与你错开起飞(或在你升空后加入),并以V字编队飞行;用无线电菜单({ KEY("RadioMenu") })下达命令
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = 收集 DLIR 跟踪目标的情报

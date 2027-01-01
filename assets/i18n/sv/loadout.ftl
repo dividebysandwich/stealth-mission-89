@@ -327,7 +327,7 @@ employment-45 = Räckvidd: 1-72 km, längre rakt framifrån
 weapon-role-46 = Luft-luft, infraröd målsökning, kort räckvidd
 employment-46 = Räckvidd: 1-27 km, längre rakt framifrån
 loadout-wingmen = ROTEKAMRATER
-    .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn (\) ger dem order
+    .facts = 1 till 3 AI-rotekamrater i samma flygplan med samma beväpning startar förskjutet med dig (eller ansluter i luften) och flyger i V-formation; radiomenyn ({ KEY("RadioMenu") }) ger dem order
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Samla underrättelser om ett mål som följs i DLIR

@@ -327,7 +327,7 @@ employment-45 = 射程：1-72 km、正面ならさらに遠く
 weapon-role-46 = 空対空、赤外線ホーミング、短射程
 employment-46 = 射程：1-27 km、正面ならさらに遠く
 loadout-wingmen = 僚機
-    .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー(\)で指示を出す
+    .facts = 同じ機体と兵装のAI僚機1〜3機が時間差で一緒に離陸し(または離陸後に合流し)、V字編隊を組む。無線メニュー({ KEY("RadioMenu") })で指示を出す
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = DLIRで追尾する目標の情報を収集

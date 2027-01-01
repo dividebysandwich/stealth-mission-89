@@ -32,7 +32,7 @@ options-auto-trim = Automatische trim
 options-keep-time-accel = Tijdversnelling behouden
     .facts =
         De versnelling stopt niet meer als je wordt ontdekt, een wapen afvuurt of wordt neergeschoten
-        Alleen de TIME-knop en Shift + Z / Shift + X wijzigen haar
+        Alleen de TIME-knop en { KEY("TimeAccel") } / { KEY("TimeNormal") } wijzigen haar
 options-tooltips = Cockpit-tooltips
     .facts = Wat een bedieningselement of display in de cockpit is, onder de muis of een vingertop in VR
 options-kill-cam = Neerschietcamera

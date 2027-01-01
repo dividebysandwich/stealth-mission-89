@@ -327,7 +327,7 @@ employment-45 = Nuotolis: 1-72 km, toliau iš priekio
 weapon-role-46 = Oras-oras, infraraudonųjų spindulių vedimas, mažas nuotolis
 employment-46 = Nuotolis: 1-27 km, toliau iš priekio
 loadout-wingmen = SPARNININKAI
-    .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu (\) duoda jiems įsakymus
+    .facts = 1–3 DI sparnininkai tuo pačiu orlaiviu su ta pačia ginkluote kyla su jumis pakopomis (arba prisijungia ore) ir skrenda V rikiuote; radijo meniu ({ KEY("RadioMenu") }) duoda jiems įsakymus
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Rinkti žvalgybos duomenis apie DLIR sekamą taikinį

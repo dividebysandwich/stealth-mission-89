@@ -32,7 +32,7 @@ options-auto-trim = Auto trim
 options-keep-time-accel = Keep time acceleration
     .facts =
         The acceleration is no longer cut when you are detected, release a weapon or are shot down
-        Only the TIME button and Shift + Z / Shift + X change it
+        Only the TIME button and { KEY("TimeAccel") } / { KEY("TimeNormal") } change it
 options-tooltips = Cockpit tooltips
     .facts = What a cockpit control or display is, under the mouse or a VR fingertip
 options-kill-cam = Kill camera

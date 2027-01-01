@@ -32,7 +32,7 @@ options-auto-trim = 자동 트림
 options-keep-time-accel = 시간 가속 유지
     .facts =
         탐지되거나 무장을 발사하거나 격추되어도 가속이 해제되지 않습니다
-        TIME 버튼과 Shift + Z / Shift + X로만 바꿀 수 있습니다
+        TIME 버튼과 { KEY("TimeAccel") } / { KEY("TimeNormal") }로만 바꿀 수 있습니다
 options-tooltips = 조종석 툴팁
     .facts = 마우스 아래 또는 VR 손끝에 있는 조종석 조작부나 디스플레이가 무엇인지 표시합니다
 options-kill-cam = 격추 카메라

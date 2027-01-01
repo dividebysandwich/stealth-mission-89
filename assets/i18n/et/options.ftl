@@ -32,7 +32,7 @@ options-auto-trim = Auto trim
 options-keep-time-accel = Hoia aja kiirendus alles
     .facts =
         Kiirendus ei katke enam, kui sind avastatakse, laskes relva või alla tulistatakse
-        Seda muudavad ainult nupp TIME ning Shift + Z / Shift + X
+        Seda muudavad ainult nupp TIME ning { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Cockpiti tooltips
     .facts = Mis on cockpiti juhtelement või ekraan, hiire all või VR-i sõrmeotsas
 options-kill-cam = Tabamuskaamera

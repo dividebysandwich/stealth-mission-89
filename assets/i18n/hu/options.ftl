@@ -32,7 +32,7 @@ options-auto-trim = Automatikus trim
 options-keep-time-accel = Időgyorsítás megtartása
     .facts =
         A gyorsítás már nem szakad meg, ha felfednek, fegyvert lősz ki, vagy lelőnek
-        Csak a TIME gomb és a Shift + Z / Shift + X változtatja meg
+        Csak a TIME gomb és a { KEY("TimeAccel") } / { KEY("TimeNormal") } változtatja meg
 options-tooltips = Pilótafülke-tooltipek
     .facts = Mi a pilótafülke egy kezelőszerve vagy kijelzője, az egér alatt vagy VR-ban egy ujjhegynél
 options-kill-cam = Találatkamera

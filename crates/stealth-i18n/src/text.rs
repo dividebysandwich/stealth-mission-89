@@ -162,7 +162,7 @@ macro_rules! text {
     };
 }
 
-/// The variables a pattern uses.
+/// The variables a pattern uses, and its keys as `KEY("RadioMenu")`.
 pub(crate) fn variables(p: &Pattern<&str>, out: &mut BTreeSet<String>) {
     for e in &p.elements {
         if let PatternElement::Placeable { expression } = e {
@@ -188,8 +188,11 @@ fn inline_vars(e: &InlineExpression<&str>, out: &mut BTreeSet<String>) {
         InlineExpression::VariableReference { id } => {
             out.insert(id.name.to_string());
         }
-        InlineExpression::FunctionReference { arguments, .. } => {
+        InlineExpression::FunctionReference { id, arguments } => {
             for a in &arguments.positional {
+                if let InlineExpression::StringLiteral { value } = a {
+                    out.insert(format!("{}(\"{value}\")", id.name));
+                }
                 inline_vars(a, out);
             }
             for a in &arguments.named {

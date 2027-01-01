@@ -32,7 +32,7 @@ options-auto-trim = Trim otomatis
 options-keep-time-accel = Pertahankan akselerasi waktu
     .facts =
         Akselerasi tidak lagi terputus saat Anda terdeteksi, melepas senjata, atau ditembak jatuh
-        Hanya tombol TIME dan Shift + Z / Shift + X yang mengubahnya
+        Hanya tombol TIME dan { KEY("TimeAccel") } / { KEY("TimeNormal") } yang mengubahnya
 options-tooltips = Tooltip kokpit
     .facts = Apa itu kontrol atau layar kokpit, di bawah mouse atau ujung jari VR
 options-kill-cam = Kamera penghancuran

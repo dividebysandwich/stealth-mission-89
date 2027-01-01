@@ -32,7 +32,7 @@ options-auto-trim = Auto trim
 options-keep-time-accel = Διατήρηση επιτάχυνσης χρόνου
     .facts =
         Η επιτάχυνση δεν διακόπτεται πλέον όταν εντοπίζεστε, ρίχνετε όπλο ή καταρρίπτεστε
-        Μόνο το κουμπί TIME και τα Shift + Z / Shift + X την αλλάζουν
+        Μόνο το κουμπί TIME και τα { KEY("TimeAccel") } / { KEY("TimeNormal") } την αλλάζουν
 options-tooltips = Tooltips πιλοτηρίου
     .facts = Τι είναι ένα χειριστήριο ή μια οθόνη του πιλοτηρίου, κάτω από το ποντίκι ή την άκρη του δαχτύλου σε VR
 options-kill-cam = Κάμερα κατάρριψης

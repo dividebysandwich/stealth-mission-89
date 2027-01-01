@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL atakos lėktuvas
         Vektorinė trauka: kabojimas, nusileidžia bet kur
-        Antgalių svirtis: R / F, Shift ribotuvams
+        Antgalių svirtis: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift ribotuvams
 aircraft-uh60 =
     .facts =
         Universalus sraigtasparnis

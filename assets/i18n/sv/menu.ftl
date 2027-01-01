@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL-attackflygplan
         Vektoriserad dragkraft: hovring, landar var som helst
-        Munstycksreglage: R / F, Skift för stoppen
+        Munstycksreglage: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Skift för stoppen
 aircraft-uh60 =
     .facts =
         Transporthelikopter
