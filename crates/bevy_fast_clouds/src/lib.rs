@@ -12,7 +12,7 @@ use bevy::{prelude::*, render::render_resource::TextureUsages};
 pub use blast::{BlastCamera, BlastLevel, Blasts, PackedBlasts};
 pub use layered::{CloudDeck, LayeredClouds};
 pub use lod::{CloudMode, CloudRenderSettings};
-pub use render::{CloudCamera, CloudShading};
+pub use render::{CloudCamera, CloudShading, ViewElsewhere};
 pub use volume::CloudVolume;
 
 pub struct FastCloudsPlugin;
