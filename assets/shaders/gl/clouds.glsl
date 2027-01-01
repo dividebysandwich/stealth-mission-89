@@ -163,31 +163,94 @@ const float NO_CLOUD = 65504.0;
 // The stored light's falloff (library.rs `LIGHT_K`).
 const float LIGHT_K = 3.0;
 
-// --- The clouds' contrast (layered_cloud.wgsl and gl/clouds.glsl follow it) -----------------
+// --- The clouds' contrast (as in hull_cloud.wgsl) ---------------------------------------------
+// Optical depth of one cloud radius of cloud, and of a neighbour as thick as it is wide.
+const float DEPTH_TAU = 16.0;
+const float NEIGHBOUR_TAU = 9.0;
+// How much less light the creases between the billows get.
+const float CREASE = 0.55;
+#ifdef DITHER
 // Brightness of direct sunlight on a lit edge.
 const float SUNLIT = 2.2;
 // Light diffused through the cloud between, and how fast it falls with optical depth.
 const float DIFFUSED = 0.5;
 const float DIFFUSED_FALL = 0.16;
-// How fast the shadow deepens with optical depth, and the sky's light left deep in it.
+// Optical depth of the billow towards the sun.
+const float RELIEF_TAU = 2.6;
+// How fast the shadow deepens with optical depth and the sky's light left deep in it, the shaded
+// sides' blue.
 const float SHADE_FALL = 0.12;
 const float SHADE_FLOOR = 0.5;
-// Optical depth of one cloud radius of cloud, of a neighbour as thick as it is wide, and of the
-// billow towards the sun.
-const float DEPTH_TAU = 16.0;
-const float NEIGHBOUR_TAU = 9.0;
-const float RELIEF_TAU = 2.6;
-// How much less light the creases between the billows get.
-const float CREASE = 0.55;
-// The shaded sides take the sky's blue.
 const vec3 SKY_TINT = vec3(0.68, 0.92, 1.3);
+const vec3 SUN_TINT = vec3(1.0, 1.0, 1.0);
+const float SUNLIT_BEHIND = SUNLIT;
+const float FLARE = 0.4;
+const float FLARE_FROM = 2.2;
+const float FLARE_AHEAD = FLARE_FROM;
+const float RELIEF_STEP = 0.07;
+const float CREASED = 1.0;
+// The noise's mip for the billow towards the sun, over the billow's own.
+const float RELIEF_LEVEL = 0.5;
+// How deep the noise cuts into the body's edge.
+const float ERODE = 0.78;
+#else
+// Brightness of the sunlight with the sun ahead and behind, and of what is diffused through the
+// cloud between, which falls with the optical depth.
+const float SUNLIT = 1.8;
+const float SUNLIT_BEHIND = 1.5;
+const float DIFFUSED = 0.5;
+const float DIFFUSED_FALL = 0.16;
+// Past this much light an edge flares up, the sooner the more it stands against the sun.
+const float FLARE = 0.45;
+const float FLARE_FROM = 2.2;
+const float FLARE_AHEAD = 1.7;
+// Optical depth of the billow towards the sun, and how far off it is looked for (cloud radii).
+const float RELIEF_TAU = 4.0;
+const float RELIEF_STEP = 0.11;
+// How fast the shadow deepens with the optical depth, and the sky's light left deep in it.
+const float SHADE_FALL = 0.22;
+const float SHADE_FLOOR = 0.32;
+// How deep the creases are for the light.
+const float CREASED = 1.5;
+// The sunlight's warmth and the shaded sides' blue.
+const vec3 SUN_TINT = vec3(1.04, 0.98, 0.9);
+const vec3 SKY_TINT = vec3(0.52, 0.83, 1.42);
+// How deep wisps and billows cut into the body, and how much of them is the fine noise at the
+// body's edge and deep in it.
+const float WISP_CUT = 0.6;
+const float BILLOW_CUT = 0.44;
+const float FINE_EDGE = 0.2;
+const float FINE_CORE = 0.42;
+// From very close even the fine noise is too coarse: it is folded twice, all of it where a pixel
+// is CLOSE_FROM of a noise tile, none from CLOSE_TO on.
+const float CLOSE_CUT = 0.35;
+const float CLOSE_FROM = 0.0008;
+const float CLOSE_TO = 0.002;
+// Here and there the edge frays into wisps instead, some of them off on their own: how deep these
+// cut, how soft what is left thins out, how contrasted they are and about which value, how much
+// broad ones there are among the fine, and how much of it a storm cell shows.
+const float FRAY_CUT = 1.3;
+const float FRAY_SOFT = 0.3;
+const float FRAY_SHARP = 2.8;
+const float FRAY_MID = 0.7;
+const float FRAY_BROAD = 0.5;
+const float FRAY_STORM = 0.6;
+// The frayed patches: waves per tile of the noise (radians), and from where on them it frays.
+const float FRAY_WAVES = 9.0;
+const float FRAY_FROM = -0.3;
+const float FRAY_TO = 0.4;
+// Far off the wisps are lost between the pixels: none from FRAY_FAR on (a pixel, in noise tiles).
+const float FRAY_NEAR = 0.007;
+const float FRAY_FAR = 0.013;
+// The noise's mip: a little sharper than the pixels, and softer for the billow towards the sun.
+const float SHARPEN = 0.5;
+const float RELIEF_LEVEL = 1.3;
+#endif
 // --------------------------------------------------------------------------------------------
 
 // Extinction at full density, over the cloud's radius: an edge turns opaque in about a
 // twentieth of it.
 const float EXTINCTION = 48.0;
-// How deep the noise cuts into the body's edge.
-const float ERODE = 0.78;
 // Clear air above the clouds (world units of haze distance).
 const float CLEAR_HAZE = 80000.0;
 
@@ -278,41 +341,97 @@ float by_texture(GpuVolume vol, float storm, float smooth_one, float ragged, flo
     return t == TEXTURE_SMOOTH ? smooth_one : t == TEXTURE_RAGGED ? ragged : t == TEXTURE_FIBROUS ? fibrous : (vol.misc.z & 1u) != 0u ? storm : other;
 }
 
-float noise_tile(GpuVolume vol) {
-    return by_texture(vol, 1.7, 2.6, 0.8, 1.2, 1.0) * sqrt(vol.radius * 900.0);
+#ifndef DITHER
+// Billows (1) where the cloud builds up, wisps (0) where it thins out: at its foot, all through
+// a shred or an anvil.
+float billowy(GpuVolume vol, float h) {
+    return by_texture(vol, 1.0, 1.0, 0.0, 0.0, 0.95) * mix(0.35, 1.0, smoothstep(0.03, 0.3, h));
 }
 
-// How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
-// in the creases between them. `level`: the noise's mip; `near`: how much of the fold.
-float erosion(GpuVolume vol, vec3 p, float level, float near) {
+// A cloud flatter than wide has smaller heads: finer billows, and its body grows faster upwards.
+float flatness(GpuVolume vol) {
+    return clamp(vol.height / vol.radius, 0.45, 1.0);
+}
+#endif
+
+float noise_tile(GpuVolume vol) {
+#ifdef DITHER
+    float heap = 1.0;
+#else
+    float heap = flatness(vol);
+#endif
+    return by_texture(vol, 1.7, 2.6, 0.8, 1.2, heap) * sqrt(vol.radius * 900.0);
+}
+
+// Where p is in the noise (tiles).
+vec3 noise_uvw(GpuVolume vol, vec3 p) {
     // Billows in proportion to the cloud, from a few hundred metres down to a few dozen.
-    float tile = noise_tile(vol);
     vec3 q = p - vol.box_min;
     if ((vol.misc.z >> 1u) == TEXTURE_FIBROUS) {
         // Streaks along the wind.
         vec3 d = along_wind(vol, p);
         q = ((vol.misc.w & 1u) != 0u ? d.zyx : d) * STREAK;
     }
-    vec4 n = textureLod(u_noise, q / tile + vol.fill.w, level);
+    return q / noise_tile(vol) + vol.fill.w;
+}
+
+#ifndef DITHER
+// How much the edge frays at p, 0..1: in patches far broader than the billows. Not a lens, nor what
+// is all wisps already.
+float frayed(GpuVolume vol, vec3 p) {
+    vec3 q = noise_uvw(vol, p) * FRAY_WAVES;
+    vec3 w = sin(q + 1.5 * sin(0.65 * q.yzx));
+    return by_texture(vol, FRAY_STORM, 0.0, 0.0, 0.0, 1.0)
+        * smoothstep(FRAY_FROM, FRAY_TO, w.x * w.z + 0.5 * w.y);
+}
+#endif
+
+// How much the noise takes from the body's edge at p, 0..1: little at the billows' middles, all
+// in the creases between them. `body`: the body there, `h` how high up the cloud; `level`: the
+// noise's mip; `near`: how much of the noise folded over near the eye. In y, what it takes where
+// the edge frays (`frayed`).
+vec2 erosion(GpuVolume vol, vec3 p, float body, float h, float level, float near) {
+    vec4 n = textureLod(u_noise, noise_uvw(vol, p), level);
+#ifdef DITHER
     float billow = n.g * 0.55 + n.b * 0.3 + n.a * 0.15;
     float e = sat((0.72 - billow) / 0.5);
 #ifdef FINE
     float fold = abs(abs(n.a * 2.0 - 1.0) * 2.0 - 1.0);
     e = sat(e + near * 0.32 * (fold * fold - 0.4));
 #endif
-    return e;
+    return vec2(e, 0.0);
+#else
+    float wisps = mix(n.r, n.g, 0.5 * body);
+    float billows = mix(n.b, n.a, mix(FINE_EDGE, FINE_CORE, body));
+    float e = 1.0 - mix(wisps, billows, billowy(vol, h));
+#ifdef FINE
+    float fold = abs(abs(n.a * 2.0 - 1.0) * 2.0 - 1.0);
+    e += CLOSE_CUT * near * (fold * fold - 0.35);
+#endif
+    float wisp = sat(0.5 - FRAY_SHARP * (mix(n.g, n.r, FRAY_BROAD) - FRAY_MID));
+    return vec2(sat(e), wisp);
+#endif
 }
 
-// The density where the body is `body` and the noise takes `e`, `h` up the cloud.
-float eroded(GpuVolume vol, float body, float e, float h) {
+// The density where the body is `body` and the noise takes `e` (`erosion`), `h` up the cloud and the
+// edge frayed by `fray`.
+float eroded(GpuVolume vol, float body, vec2 e, float h, float fray) {
     // A cloud building up or thinning out: less body, more holes.
     float b = body - 0.8 * (1.0 - vol.fill.x);
+#ifdef DITHER
     // The base is a little smoother than the rest (but a shred's and an anvil's).
     float low = by_texture(vol, 0.75, 0.45, 1.0, 1.0, 0.8);
-    float cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.05, 1.0) * e * mix(low, 1.0, smoothstep(0.02, 0.22, h));
+    float cut = ERODE * by_texture(vol, 0.7, 0.14, 1.15, 1.05, 1.0) * e.x * mix(low, 1.0, smoothstep(0.02, 0.22, h));
     float d = sat((b - cut) / (1.0 - cut));
     // Firm close behind the edge.
     return sqrt(sqrt(d) * d);
+#else
+    float deep = mix(mix(WISP_CUT, BILLOW_CUT, billowy(vol, h)), FRAY_CUT, fray);
+    float cut = deep * by_texture(vol, 0.85, 0.14, 1.15, 1.05, 1.0) * mix(e.x, e.y, fray);
+    // The wisps cut right through the edge, but not into the solid inside.
+    float d = max(sat((b - cut) / max(1.0 - cut, FRAY_SOFT)), smoothstep(0.55, 0.9, b) * fray);
+    return mix(sqrt(d), d, fray);
+#endif
 }
 
 // Optical depth of the clouds standing between p and the sun (volume.rs `shaders`): the ray's
@@ -379,7 +498,8 @@ vec3 shade(GpuVolume vol, float tau, float sky, float crease, float h, float cos
     // cloud between, gone deep in it.
     float scatter = exp(-tau) * phase(cos_t, 1.0) + 0.5 * exp(-0.4 * tau) * phase(cos_t, 0.5)
         + 0.25 * exp(-0.16 * tau) * phase(cos_t, 0.25);
-    float energy = SUNLIT * scatter + DIFFUSED * exp(-DIFFUSED_FALL * tau) * (1.0 - CREASE * crease);
+    float sunlight = mix(SUNLIT_BEHIND, SUNLIT, smoothstep(-0.4, 0.3, cos_t));
+    float energy = sunlight * scatter + DIFFUSED * exp(-DIFFUSED_FALL * tau) * (1.0 - CREASE * crease);
     // Soft saturation: lit billows keep their gradients.
     float sunlit = 1.0 - exp(-energy);
     // How deep in shadow it is: 0 at the lit edge. Dark clouds (storms) only darken there, their
@@ -392,9 +512,10 @@ vec3 shade(GpuVolume vol, float tau, float sky, float crease, float h, float cos
     ambient *= mix(1.0, SHADE_FLOOR, deep) * (1.0 - vol.fill.y * deep) * (1.0 - CREASE * crease);
     // What comes through the cloud has turned to the shade's colour.
     vec3 through = globals.sun_color.rgb * mix(vec3(1.0), SKY_TINT, deep * (1.0 - globals.sun_color.w));
-    vec3 light = mix(ambient, through, sunlit);
+    vec3 light = mix(ambient, through * SUN_TINT, sunlit);
     // Rims towards the sun flare up.
-    light += globals.sun_color.rgb * min(max(energy - 2.2, 0.0), 1.0) * 0.4;
+    float flare_from = mix(FLARE_FROM, FLARE_AHEAD, sat(2.0 * cos_t));
+    light += globals.sun_color.rgb * min(max(energy - flare_from, 0.0), 1.0) * FLARE;
     // A warm (sunset) colour past 1 would clip channel by channel into white: scaled as a whole.
     if (globals.sun_color.w > 0.0) {
         light /= max(max(light.r, max(light.g, light.b)), 1.0);
@@ -469,13 +590,23 @@ void main() {
             ds = 0.25 * ds;
         }
         float h = sat((p.y - vol.box_min.y) / (vol.box_max.y - vol.box_min.y));
+#ifdef DITHER
         float level = log2(max(max(pixel * t, 0.35 * ds) * NOISE_SIZE / tile, 1.0));
+        float close = 1.0 - smoothstep(0.004, 0.014, pixel * t / tile);
+#else
+        float level = max(log2(max(pixel * t, 0.35 * ds) * NOISE_SIZE / tile) - SHARPEN, 0.0);
+        float close = 1.0 - smoothstep(CLOSE_FROM, CLOSE_TO, pixel * t / tile);
+#endif
         float dens = 1.0;
         float crease = 0.0;
+        float fray = 0.0;
         if (shape.r < 0.98 || vol.fill.x < 1.0) {
-            float close = 1.0 - smoothstep(0.004, 0.014, pixel * t / tile);
-            crease = erosion(vol, p, level, close);
-            dens = eroded(vol, shape.r, crease, h);
+            vec2 e = erosion(vol, p, shape.r, h, level, close);
+            crease = e.x;
+#ifndef DITHER
+            fray = frayed(vol, p) * (1.0 - smoothstep(FRAY_NEAR, FRAY_FAR, pixel * t / tile));
+#endif
+            dens = eroded(vol, shape.r, e, h, fray);
         }
         if (dens <= 0.004) {
             t += ds;
@@ -484,8 +615,8 @@ void main() {
         }
 #ifdef RELIEF
         // Stepped into a billow: back up and feel for its edge, or every pixel would find it
-        // at another depth (grain).
-        if (empty > 0.0 && close_in == 0 && transmittance > 0.3) {
+        // at another depth (grain). Wisps are soft: no need there.
+        if (empty > 0.0 && close_in == 0 && transmittance > 0.3 && fray < 0.5) {
             t -= 0.8 * empty;
             empty = 0.0;
             close_in = 5;
@@ -500,11 +631,11 @@ void main() {
         float tau = -log(max(stored, 0.004)) / LIGHT_K * DEPTH_TAU + neighbours(vol, p, sun);
 #ifdef RELIEF
         // The billow in front of the sample.
-        vec3 q = p + sun * 0.07 * thin * vol.radius;
+        vec3 q = p + sun * RELIEF_STEP * thin * vol.radius;
         float body = textureLod(u_shapes, atlas_uvw(vol, q), 0.0).r;
-        tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, level + 0.5, 0.0), h);
+        tau += RELIEF_TAU * eroded(vol, body, erosion(vol, q, body, h, level + RELIEF_LEVEL, 0.0), h, fray);
 #endif
-        vec3 c = shade(vol, tau, shape.b, crease, h, cos_t);
+        vec3 c = shade(vol, tau, shape.b, sat(CREASED * crease), h, cos_t);
         c += globals.line_color.rgb * line_glow(p, shape.r);
         light += c * w;
         weight += w;

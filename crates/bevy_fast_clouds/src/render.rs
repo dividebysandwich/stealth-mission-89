@@ -11,6 +11,8 @@
 //!
 //! The hulls are marched near to far, each under those before it, and between them the pixels
 //! already opaque are marked (cloud_mask.wgsl) so that the clouds behind are not marched there.
+//! The nearest ones are marched at half that resolution first: where their picture is smooth it
+//! is taken over (cloud_refine.wgsl), only the rest is marched again.
 
 use std::collections::HashMap;
 
@@ -232,6 +234,7 @@ pub(crate) fn build_render(app: &mut App) {
     embedded_asset!(app, "shaders/hull_cloud.wgsl");
     embedded_asset!(app, "shaders/cloud_composite.wgsl");
     embedded_asset!(app, "shaders/cloud_mask.wgsl");
+    embedded_asset!(app, "shaders/cloud_refine.wgsl");
     embedded_asset!(app, "shaders/pixels.wgsl");
     embedded_asset!(app, "shaders/blast.wgsl");
     embedded_asset!(app, "shaders/blast_composite.wgsl");
@@ -263,7 +266,12 @@ pub(crate) fn build_render(app: &mut App) {
     render_app.add_systems(
         Render,
         (
-            (prepare_cloud_buffers, prepare_cloud_targets, prepare_cloud_textures)
+            (
+                prepare_cloud_buffers,
+                prepare_cloud_targets,
+                prepare_cloud_textures,
+                prepare_cloud_noise,
+            )
                 .in_set(RenderSystems::PrepareResources),
             queue_cloud_pipelines.in_set(RenderSystems::Prepare),
         ),
@@ -443,6 +451,8 @@ struct PipelineKey {
     fine: bool,
     dither: bool,
     scale: u32,
+    /// The nearest clouds' first march, at twice the clouds' own scale.
+    coarse: bool,
 }
 
 /// Composite pipelines per (view format, samples): colour, then cloud depth.
@@ -467,6 +477,11 @@ struct CloudPipelines {
     composites: HashMap<CompositeKey, [CachedRenderPipelineId; 2]>,
     mask_layout: BindGroupLayoutDescriptor,
     mask: CachedRenderPipelineId,
+    /// Single sampled and multisampled depth, as `layouts`.
+    refine_layouts: [BindGroupLayoutDescriptor; 2],
+    refine_shader: Handle<Shader>,
+    /// Per multisampled depth and resolution scale.
+    refines: HashMap<(bool, u32), CachedRenderPipelineId>,
     /// Trilinear, repeating (the noise and the shapes).
     smooth: Sampler,
     /// Bilinear upsampling; nearest for the dithered look (chunky pixels).
@@ -474,13 +489,24 @@ struct CloudPipelines {
     nearest: Sampler,
 }
 
-/// The view's pipelines: hulls, then the composite's colour and depth.
+/// The view's pipelines: hulls, the composite's colour and depth, and for the nearest clouds
+/// the coarse hulls and what takes their picture over.
 #[derive(Component)]
-struct ViewCloudPipelines([CachedRenderPipelineId; 2], [CachedRenderPipelineId; 2]);
+struct ViewCloudPipelines(
+    [CachedRenderPipelineId; 2],
+    [CachedRenderPipelineId; 2],
+    Option<([CachedRenderPipelineId; 2], CachedRenderPipelineId)>,
+);
 
-/// The view's cloud textures: colour and distance, and the depth marking the opaque pixels.
+/// The view's cloud textures: colour and distance, and the depth marking the opaque pixels; the
+/// same at half their size for the nearest clouds' coarse march (none in classic mode or WebGL2).
 #[derive(Component)]
-struct ViewCloudTarget(CachedTexture, CachedTexture, CachedTexture);
+struct ViewCloudTarget([CachedTexture; 3], Option<[CachedTexture; 3]>);
+
+/// The depths the nearest clouds' hulls are drawn at, and the others': a pixel marked `TAKEN`,
+/// between them, has the nearest clouds already (cloud_refine.wgsl), one marked 1 is full.
+const HULL_DEPTHS: [(f32, f32); 2] = [(0.0, 0.25), (0.5, 0.75)];
+const TAKEN: f32 = 0.4;
 
 /// The hulls seen from outside drawn before each marking of the opaque pixels: the nearest cover
 /// the most, later ones are worth a pass only in greater numbers.
@@ -546,6 +572,7 @@ fn hull_shader_defs(key: &PipelineKey) -> Vec<ShaderDefVal> {
         (key.fine, "FINE"),
         (key.depth_multisampled, "MULTISAMPLED"),
         (key.dither, "DITHER"),
+        (key.coarse, "COARSE"),
     ] {
         if on {
             defs.push(name.into());
@@ -658,6 +685,41 @@ fn composite_pipeline(
     })
 }
 
+/// Takes the nearest clouds over from their coarse march (cloud_refine.wgsl).
+fn refine_pipeline(
+    pipelines: &CloudPipelines,
+    pipeline_cache: &PipelineCache,
+    (multisampled, scale): (bool, u32),
+) -> CachedRenderPipelineId {
+    let mut defs = vec![
+        ShaderDefVal::Int("COARSE".into(), 2 * scale as i32),
+        // (No fractions among the shader's definitions.)
+        ShaderDefVal::Int("TAKEN_PERCENT".into(), (100.0 * TAKEN) as i32),
+    ];
+    if multisampled {
+        defs.push("MULTISAMPLED".into());
+    }
+    pipeline_cache.queue_render_pipeline(RenderPipelineDescriptor {
+        label: Some("cloud_refine".into()),
+        layout: vec![pipelines.refine_layouts[multisampled as usize].clone()],
+        vertex: pipelines.fullscreen.to_vertex_state(),
+        depth_stencil: Some(DepthStencilState {
+            format: CORE_3D_DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::Always),
+            stencil: default(),
+            bias: default(),
+        }),
+        fragment: Some(FragmentState {
+            shader: pipelines.refine_shader.clone(),
+            shader_defs: defs,
+            targets: [CLOUD_FORMAT, DISTANCE_FORMAT].map(|f| Some(f.into())).to_vec(),
+            ..default()
+        }),
+        ..default()
+    })
+}
+
 fn init_cloud_pipeline(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -735,6 +797,21 @@ fn init_cloud_pipeline(
         };
         BindGroupLayoutDescriptor::new(label, &entries)
     };
+    let refine_layout = |label: &'static str, multisampled: bool| {
+        BindGroupLayoutDescriptor::new(
+            label,
+            &BindGroupLayoutEntries::sequential(
+                ShaderStages::FRAGMENT,
+                (
+                    texture_2d(TextureSampleType::Float { filterable: true }),
+                    texture_2d(TextureSampleType::Float { filterable: false }),
+                    if multisampled { texture_depth_2d_multisampled() } else { texture_depth_2d() },
+                    sampler(SamplerBindingType::Filtering),
+                    uniform_buffer::<ViewUniform>(true),
+                ),
+            ),
+        )
+    };
     commands.insert_resource(CloudPipelines {
         layouts: [
             layout("cloud_hull_bind_group_layout", false),
@@ -765,6 +842,12 @@ fn init_cloud_pipeline(
         composites: HashMap::new(),
         mask_layout,
         mask,
+        refine_layouts: [
+            refine_layout("cloud_refine_bind_group_layout", false),
+            refine_layout("cloud_refine_bind_group_layout_msaa", true),
+        ],
+        refine_shader: load_embedded_asset!(asset_server.as_ref(), "shaders/cloud_refine.wgsl"),
+        refines: HashMap::new(),
         smooth: render_device.create_sampler(&SamplerDescriptor {
             label: Some("cloud_smooth"),
             address_mode_u: AddressMode::Repeat,
@@ -815,6 +898,7 @@ fn queue_cloud_pipelines(
     frame: Res<CloudFrame>,
     mut pipelines: ResMut<CloudPipelines>,
     pipeline_cache: Res<PipelineCache>,
+    render_device: Res<RenderDevice>,
 ) {
     for (entity, target, msaa) in &views {
         let key = PipelineKey {
@@ -824,8 +908,9 @@ fn queue_cloud_pipelines(
             relief: frame.relief,
             fine: frame.fine,
             scale: frame.resolution_scale,
+            coarse: false,
         };
-        let ids = match pipelines.ids.get(&key) {
+        let mut hulls = |key: PipelineKey| match pipelines.ids.get(&key) {
             Some(ids) => *ids,
             None => {
                 let p = &*pipelines;
@@ -835,6 +920,21 @@ fn queue_cloud_pipelines(
                 ids
             }
         };
+        let ids = hulls(key);
+        let coarse = (!key.dither && storage_buffers(&render_device))
+            .then(|| hulls(PipelineKey { scale: 2 * key.scale, coarse: true, ..key }));
+        let coarse = coarse.map(|hulls| {
+            let key = (key.depth_multisampled, key.scale);
+            let refine = match pipelines.refines.get(&key) {
+                Some(id) => *id,
+                None => {
+                    let id = refine_pipeline(&pipelines, &pipeline_cache, key);
+                    pipelines.refines.insert(key, id);
+                    id
+                }
+            };
+            (hulls, refine)
+        });
         let key = (target.main_texture_format(), msaa.samples());
         let composite = match pipelines.composites.get(&key) {
             Some(ids) => *ids,
@@ -845,7 +945,7 @@ fn queue_cloud_pipelines(
                 ids
             }
         };
-        commands.entity(entity).insert(ViewCloudPipelines(ids, composite));
+        commands.entity(entity).insert(ViewCloudPipelines(ids, composite, coarse));
     }
 }
 
@@ -859,26 +959,35 @@ fn prepare_cloud_targets(
 ) {
     let scale = frame.resolution_scale.max(1);
     for (entity, view) in &views {
-        let size = ((view.viewport.zw() + (scale - 1)) / scale).max(UVec2::ONE);
-        let mut texture = |label, format| {
-            cache.get(
-                &render_device,
-                TextureDescriptor {
-                    label: Some(label),
-                    size: Extent3d { width: size.x, height: size.y, depth_or_array_layers: 1 },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: TextureDimension::D2,
-                    format,
-                    usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                },
-            )
+        let mut textures = |labels: [&'static str; 3], scale: u32| {
+            let size = ((view.viewport.zw() + (scale - 1)) / scale).max(UVec2::ONE);
+            let mut texture = |label, format| {
+                cache.get(
+                    &render_device,
+                    TextureDescriptor {
+                        label: Some(label),
+                        size: Extent3d { width: size.x, height: size.y, depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: TextureDimension::D2,
+                        format,
+                        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    },
+                )
+            };
+            [
+                texture(labels[0], CLOUD_FORMAT),
+                texture(labels[1], DISTANCE_FORMAT),
+                texture(labels[2], CORE_3D_DEPTH_FORMAT),
+            ]
         };
         let target = ViewCloudTarget(
-            texture("cloud_colour", CLOUD_FORMAT),
-            texture("cloud_distance", DISTANCE_FORMAT),
-            texture("cloud_mask", CORE_3D_DEPTH_FORMAT),
+            textures(["cloud_colour", "cloud_distance", "cloud_mask"], scale),
+            (!frame.dither && storage_buffers(&render_device)).then(|| {
+                let labels = ["cloud_coarse_colour", "cloud_coarse_distance", "cloud_coarse_mask"];
+                textures(labels, 2 * scale)
+            }),
         );
         commands.entity(entity).insert(target);
     }
@@ -929,9 +1038,56 @@ struct CloudTextures {
     shape: TextureView,
     light: Texture,
     light_view: TextureView,
-    noise: TextureView,
     /// Which bake of the light each of its slots holds.
     lit: [u32; LIGHTS],
+}
+
+/// What cuts the billows into the clouds, on the GPU: classic mode's noise, and the modern look's
+/// and the deck's (`NoiseSet::billows`).
+#[derive(Resource)]
+pub(crate) struct CloudNoise(pub(crate) [TextureView; 2]);
+
+/// Uploads the noise once it is made and there is a cloud to cut.
+pub(crate) fn prepare_cloud_noise(
+    mut commands: Commands,
+    frame: Res<CloudFrame>,
+    layered: Res<crate::layered::LayeredFrame>,
+    ready: Option<Res<CloudNoise>>,
+    device: Res<RenderDevice>,
+    queue: Res<RenderQueue>,
+) {
+    if ready.is_some() || (frame.volumes.is_empty() && !layered.on) {
+        return;
+    }
+    let Some(set) = noise::get() else { return };
+    let cube = |n: u32| Extent3d { width: n, height: n, depth_or_array_layers: n };
+    commands.insert_resource(CloudNoise([&set.shape, &set.billows].map(|texels| {
+        let mips = noise::mips(texels, noise::SHAPE);
+        let texture = device.create_texture(&TextureDescriptor {
+            label: Some("cloud_noise"),
+            size: cube(noise::SHAPE as u32),
+            mip_level_count: 1 + mips.len() as u32,
+            sample_count: 1,
+            dimension: TextureDimension::D3,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        for (level, data) in std::iter::once(texels).chain(&mips).enumerate() {
+            let n = noise::SHAPE as u32 >> level;
+            queue.write_texture(
+                TexelCopyTextureInfo { mip_level: level as u32, ..texture.as_image_copy() },
+                data,
+                TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4 * n),
+                    rows_per_image: Some(n),
+                },
+                cube(n),
+            );
+        }
+        texture.create_view(&TextureViewDescriptor::default())
+    })));
 }
 
 fn prepare_cloud_textures(
@@ -967,12 +1123,12 @@ fn prepare_cloud_textures(
     let textures = match textures {
         Some(t) => t.into_inner(),
         None => {
-            let (Some(shapes), Some(noise)) = (library::get(), noise::get()) else { return };
-            let make = |label, size: Extent3d, mips: u32, format| {
+            let Some(shapes) = library::get() else { return };
+            let make = |label, size: Extent3d, format| {
                 device.create_texture(&TextureDescriptor {
                     label: Some(label),
                     size,
-                    mip_level_count: mips,
+                    mip_level_count: 1,
                     sample_count: 1,
                     dimension: TextureDimension::D3,
                     format,
@@ -987,36 +1143,17 @@ fn prepare_cloud_textures(
             };
             let lights =
                 Extent3d { depth_or_array_layers: (library::TURNS * SLOT) as u32, ..atlas };
-            let shape = make("cloud_shapes", atlas, 1, TextureFormat::Rgba8Unorm);
+            let shape = make("cloud_shapes", atlas, TextureFormat::Rgba8Unorm);
             for slot in 0..SLOTS {
                 let (x, y) = library::corner(slot);
                 write_slot(&shape, (x, y, 0), 4, shapes.shape(slot));
             }
-            let light = make("cloud_light", lights, 1, TextureFormat::R8Unorm);
-            let n = noise::SHAPE as u32;
-            let cube = |n: u32| Extent3d { width: n, height: n, depth_or_array_layers: n };
-            let mips = noise::mips(&noise.shape, noise::SHAPE);
-            let texture =
-                make("cloud_noise", cube(n), 1 + mips.len() as u32, TextureFormat::Rgba8Unorm);
-            for (level, data) in std::iter::once(&noise.shape).chain(&mips).enumerate() {
-                let n = n >> level;
-                queue.write_texture(
-                    TexelCopyTextureInfo { mip_level: level as u32, ..texture.as_image_copy() },
-                    data,
-                    TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(4 * n),
-                        rows_per_image: Some(n),
-                    },
-                    cube(n),
-                );
-            }
+            let light = make("cloud_light", lights, TextureFormat::R8Unorm);
             let view = |t: &Texture| t.create_view(&TextureViewDescriptor::default());
             fresh.insert(CloudTextures {
                 shape: view(&shape),
                 light_view: view(&light),
                 light,
-                noise: view(&texture),
                 lit: [0; LIGHTS],
             })
         }
@@ -1029,10 +1166,34 @@ fn prepare_cloud_textures(
     }
 }
 
+/// How many texels of a cloud's noise a pixel of the coarse march may cover at most: from there
+/// on hardly any of its picture is smooth enough to be taken over (cloud_refine.wgsl).
+const COARSE_TEXELS: f32 = 8.0;
+
+/// How many of the frame's clouds, near to far, are near enough to be marched coarsely first
+/// (none in classic mode, whose dither is drawn pixel by pixel).
+fn near_clouds(frame: &CloudFrame, view: &ExtractedView) -> u32 {
+    if frame.dither {
+        return 0;
+    }
+    let cam = view.world_from_view.translation();
+    // Width of a coarse pixel at distance 1.
+    let pixel = 4.0 * frame.resolution_scale as f32
+        / (view.clip_from_view.y_axis.y * view.viewport.w as f32);
+    let near = |v: &&GpuVolume| {
+        let away = cam.distance(cam.clamp(v.box_min, v.box_max));
+        // (As in hull_cloud.wgsl `noise_tile`.)
+        let texel = (v.radius * 900.0).sqrt() / noise::SHAPE as f32;
+        pixel * away < COARSE_TEXELS * texel
+    };
+    frame.volumes.iter().rev().take_while(near).count() as u32
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn draw_cloud_hulls(
     view: ViewQuery<(
         &ExtractedCamera,
+        &ExtractedView,
         &ViewTarget,
         &ViewDepthTexture,
         &ViewUniformOffset,
@@ -1043,25 +1204,25 @@ fn draw_cloud_hulls(
     frame: Res<CloudFrame>,
     pipelines: Option<Res<CloudPipelines>>,
     buffers: Option<Res<CloudBuffers>>,
-    textures: Option<Res<CloudTextures>>,
+    textures: (Option<Res<CloudTextures>>, Option<Res<CloudNoise>>),
     pipeline_cache: Res<PipelineCache>,
     view_uniforms: Res<ViewUniforms>,
     mut ctx: RenderContext,
 ) {
-    let (Some(pipelines), Some(buffers), Some(textures)) = (pipelines, buffers, textures) else {
+    let (Some(pipelines), Some(buffers), (Some(textures), Some(noise))) =
+        (pipelines, buffers, textures)
+    else {
         return;
     };
     if frame.volumes.is_empty() {
         return;
     }
-    let (camera, target, depth, view_offset, ids, msaa, clouds) = view.into_inner();
-    let mut hulls = [None; 2];
-    for (hull, id) in hulls.iter_mut().zip(ids.0) {
-        *hull = pipeline_cache.get_render_pipeline(id);
-        if hull.is_none() {
-            return;
-        }
-    }
+    let (camera, extracted, target, depth, view_offset, ids, msaa, clouds) = view.into_inner();
+    let hulls_of = |ids: [CachedRenderPipelineId; 2]| {
+        let [outside, inside] = ids.map(|id| pipeline_cache.get_render_pipeline(id));
+        Some([outside?, inside?])
+    };
+    let Some(hulls) = hulls_of(ids.0) else { return };
     let (Some(composite), Some(depth_write), Some(mask)) = (
         pipeline_cache.get_render_pipeline(ids.1[0]),
         pipeline_cache.get_render_pipeline(ids.1[1]),
@@ -1079,7 +1240,7 @@ fn draw_cloud_hulls(
     let layout =
         pipeline_cache.get_bind_group_layout(&pipelines.layouts[(msaa.samples() > 1) as usize]);
     let entries = (depth.view(), view_binding.clone(), globals.clone());
-    let shapes = (&textures.shape, &textures.light_view, &textures.noise);
+    let shapes = (&textures.shape, &textures.light_view, &noise.0[!frame.dither as usize]);
     let bind_group = match &buffers.data {
         CloudData::Storage(volumes) => {
             let Some(volumes) = volumes.binding() else { return };
@@ -1121,78 +1282,116 @@ fn draw_cloud_hulls(
         ops: Operations { load, store: StoreOp::Store },
     };
     let no_cloud = LinearRgba::gray(NO_CLOUD).into();
-    let mask_group = ctx.render_device().create_bind_group(
-        "cloud_mask_bind_group",
-        &pipeline_cache.get_bind_group_layout(&pipelines.mask_layout),
-        &BindGroupEntries::sequential((&clouds.0.default_view,)),
-    );
     // The passes' GPU time (the application's profile).
     let diagnostics = ctx.diagnostic_recorder();
     let diagnostics = diagnostics.as_deref();
 
-    // The instances (near to far): the hulls the camera is inside of, then the others in growing
-    // groups, the opaque pixels marked before each.
+    // The instances are near to far: the hulls the camera is inside of, then the others. The
+    // nearest are marched coarsely first, then again where that isn't good enough.
     let inside = frame.batches[1].y;
     let all = frame.volumes.len() as u32;
-    let mut groups = vec![0];
-    groups.extend(MASK_AFTER.iter().map(|&n| inside + n).take_while(|&n| n < all));
-    groups.push(all);
-    for (i, group) in groups.windows(2).enumerate() {
-        let first = i == 0;
-        if !first {
+    let near = near_clouds(&frame, extracted);
+    let coarse = ids.2.zip(clouds.1.as_ref()).filter(|_| near > 0);
+    let coarse = coarse.and_then(|((hulls, refine), textures)| {
+        Some((hulls_of(hulls)?, pipeline_cache.get_render_pipeline(refine)?, textures))
+    });
+    let near = if coarse.is_some() { near } else { 0 };
+    let marches = coarse
+        .as_ref()
+        .map(|(hulls, _, textures)| (*hulls, *textures, near, None))
+        .into_iter()
+        .chain([(hulls, &clouds.0, all, coarse.as_ref())]);
+    for (hulls, [colour, distance, marks], all, coarse) in marches {
+        let mask_group = ctx.render_device().create_bind_group(
+            "cloud_mask_bind_group",
+            &pipeline_cache.get_bind_group_layout(&pipelines.mask_layout),
+            &BindGroupEntries::sequential((&colour.default_view,)),
+        );
+        let refine_group = coarse.map(|(.., [colour, distance, _])| {
+            ctx.render_device().create_bind_group(
+                "cloud_refine_bind_group",
+                &pipeline_cache.get_bind_group_layout(
+                    &pipelines.refine_layouts[(msaa.samples() > 1) as usize],
+                ),
+                &BindGroupEntries::sequential((
+                    &colour.default_view,
+                    &distance.default_view,
+                    depth.view(),
+                    &pipelines.linear,
+                    view_binding.clone(),
+                )),
+            )
+        });
+        let size = colour.texture.size();
+        // In growing groups, the opaque pixels marked before each.
+        let mut groups = vec![0];
+        groups.extend(MASK_AFTER.iter().map(|&n| inside + n).take_while(|&n| n < all));
+        groups.push(all);
+        for (i, group) in groups.windows(2).enumerate() {
+            let first = i == 0;
+            if !first {
+                let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+                    label: Some("cloud_mask_pass"),
+                    color_attachments: &[],
+                    depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                        view: &marks.default_view,
+                        depth_ops: Some(Operations { load: LoadOp::Load, store: StoreOp::Store }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                let span = diagnostics.pass_span(&mut pass, "cloud_mask_pass");
+                pass.set_render_pipeline(mask);
+                pass.set_bind_group(0, &mask_group, &[]);
+                pass.draw(0..3, 0..1);
+                span.end(&mut pass);
+            }
             let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-                label: Some("cloud_mask_pass"),
-                color_attachments: &[],
+                label: Some("cloud_hull_pass"),
+                color_attachments: &[
+                    Some(attachment(
+                        &colour.default_view,
+                        if first { LoadOp::Clear(LinearRgba::NONE.into()) } else { LoadOp::Load },
+                    )),
+                    Some(attachment(
+                        &distance.default_view,
+                        if first { LoadOp::Clear(no_cloud) } else { LoadOp::Load },
+                    )),
+                ][..if pipelines.webgl2 { 1 } else { 2 }],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view: &clouds.2.default_view,
-                    depth_ops: Some(Operations { load: LoadOp::Load, store: StoreOp::Store }),
+                    view: &marks.default_view,
+                    depth_ops: Some(Operations {
+                        load: if first { LoadOp::Clear(0.0) } else { LoadOp::Load },
+                        store: StoreOp::Store,
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            let span = diagnostics.pass_span(&mut pass, "cloud_mask_pass");
-            pass.set_render_pipeline(mask);
-            pass.set_bind_group(0, &mask_group, &[]);
-            pass.draw(0..3, 0..1);
-            span.end(&mut pass);
-        }
-        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-            label: Some("cloud_hull_pass"),
-            color_attachments: &[
-                Some(attachment(
-                    &clouds.0.default_view,
-                    if first { LoadOp::Clear(LinearRgba::NONE.into()) } else { LoadOp::Load },
-                )),
-                Some(attachment(
-                    &clouds.1.default_view,
-                    if first { LoadOp::Clear(no_cloud) } else { LoadOp::Load },
-                )),
-            ][..if pipelines.webgl2 { 1 } else { 2 }],
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: &clouds.2.default_view,
-                depth_ops: Some(Operations {
-                    load: if first { LoadOp::Clear(0.0) } else { LoadOp::Load },
-                    store: StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        let span = diagnostics.pass_span(&mut pass, "cloud_hull_pass");
-        pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
-        // (Seen from inside: the second pipeline.)
-        let split = inside.clamp(group[0], group[1]);
-        for (hull, range) in [(1, group[0]..split), (0, split..group[1])] {
-            if !range.is_empty() {
-                pass.set_render_pipeline(hulls[hull].unwrap());
+            let span = diagnostics.pass_span(&mut pass, "cloud_hull_pass");
+            if let Some((group, (_, refine, _))) =
+                refine_group.as_ref().zip(coarse).filter(|_| first)
+            {
+                pass.set_render_pipeline(refine);
+                pass.set_bind_group(0, group, &[view_offset.offset]);
+                pass.draw(0..3, 0..1);
+            }
+            pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
+            // (Seen from inside: the second pipeline.)
+            let mut cuts = [group[0], inside, near, group[1]].map(|n| n.clamp(group[0], group[1]));
+            cuts.sort_unstable();
+            for range in cuts.windows(2).map(|c| c[0]..c[1]).filter(|r| !r.is_empty()) {
+                let (from, to) = HULL_DEPTHS[(range.start >= near) as usize];
+                pass.set_viewport(0.0, 0.0, size.width as f32, size.height as f32, from, to);
+                pass.set_render_pipeline(hulls[(range.start < inside) as usize]);
                 pass.draw(0..36, range);
             }
+            span.end(&mut pass);
         }
-        span.end(&mut pass);
     }
 
     // Over the view, then into its depth buffer: transparent geometry behind the clouds (light
@@ -1201,11 +1400,11 @@ fn draw_cloud_hulls(
         "cloud_composite_bind_group",
         &pipeline_cache.get_bind_group_layout(&pipelines.composite_layout),
         &BindGroupEntries::sequential((
-            &clouds.0.default_view,
+            &clouds.0[0].default_view,
             if frame.dither { &pipelines.nearest } else { &pipelines.linear },
             view_binding,
             globals,
-            &clouds.1.default_view,
+            &clouds.0[1].default_view,
         )),
     );
     let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {

@@ -350,18 +350,19 @@ struct Anvil {
 }
 
 impl Anvil {
-    fn depth(&self, p: Vec3) -> f32 {
+    /// What of it depends only on where across it is.
+    fn column(&self, x: f32, z: f32) -> AnvilColumn {
         // 0 over the tower's middle, 1 at the rim.
-        let reach = if p.x < 0.0 { self.back } else { self.ahead };
-        let q = Vec2::new(p.x / reach, p.z / self.side).length();
-        let a = p.z.atan2(p.x);
+        let reach = if x < 0.0 { self.back } else { self.ahead };
+        let q = Vec2::new(x / reach, z / self.side).length();
+        let a = z.atan2(x);
         let q = q
             * (1.0
                 + 0.09 * (2.0 * a + self.wave).sin()
                 + 0.06 * (5.0 * a + 2.3 * self.wave).sin()
                 + 0.03 * (11.0 * a + 4.1 * self.wave).sin());
         if q >= 1.0 {
-            return (1.0 - q) * self.side;
+            return AnvilColumn::Out((1.0 - q) * self.side);
         }
         // Its middle rises outwards from the tower, its thickness falls; round at the rim.
         let round = (1.0 - q.powi(6)).sqrt();
@@ -370,7 +371,22 @@ impl Anvil {
         let middle = top - 0.5 * self.rim;
         let up = middle + 0.5 * self.rim * round;
         let down = middle - (thick - 0.5 * self.rim) * round;
-        (1.5 * (up - p.y)).min(1.2 * (p.y - down)).min((1.0 - q) * self.side)
+        AnvilColumn::In { up, down, side: (1.0 - q) * self.side }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum AnvilColumn {
+    Out(f32),
+    In { up: f32, down: f32, side: f32 },
+}
+
+impl AnvilColumn {
+    fn depth(self, y: f32) -> f32 {
+        match self {
+            Self::Out(d) => d,
+            Self::In { up, down, side } => (1.5 * (up - y)).min(1.2 * (y - down)).min(side),
+        }
     }
 }
 
@@ -387,19 +403,38 @@ struct Lens {
 }
 
 impl Lens {
-    fn depth(&self, p: Vec3) -> f32 {
-        let at = p - self.centre;
-        let a = at.z.atan2(at.x);
+    /// What of it depends only on where across it is.
+    fn column(&self, x: f32, z: f32) -> LensColumn {
+        let (ax, az) = (x - self.centre.x, z - self.centre.z);
+        let a = az.atan2(ax);
         let uneven = 0.10 * (2.0 * a + self.wave).sin()
             + 0.08 * (3.0 * a + 2.3 * self.wave).sin()
             + 0.04 * (5.0 * a + 4.1 * self.wave).sin();
-        let q = Vec2::new(at.x / self.half.x, at.z / self.half.y).length() * (1.04 + uneven);
+        let q = Vec2::new(ax / self.half.x, az / self.half.y).length() * (1.04 + uneven);
         if q >= 1.0 {
-            return (1.0 - q) * self.half.min_element();
+            return LensColumn::Out((1.0 - q) * self.half.min_element());
         }
         // Thick in the middle, thinning out to the rim.
         let bulge = (1.0 - q * q).powf(1.15);
-        (self.up * bulge - at.y).min(at.y + self.down * bulge)
+        LensColumn::In { y: self.centre.y, up: self.up * bulge, down: self.down * bulge }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum LensColumn {
+    Out(f32),
+    In { y: f32, up: f32, down: f32 },
+}
+
+impl LensColumn {
+    fn depth(self, py: f32) -> f32 {
+        match self {
+            Self::Out(d) => d,
+            Self::In { y, up, down } => {
+                let at = py - y;
+                (up - at).min(at + down)
+            }
+        }
     }
 }
 
@@ -494,25 +529,53 @@ struct Body {
 }
 
 impl Body {
-    /// About how deep inside the cloud a point is (cloud radii, negative outside).
-    fn depth(&self, p: Vec3) -> f32 {
+    /// What all the heights over (`x`, `z`) share.
+    fn column(&self, x: f32, z: f32, out: &mut Column) {
+        out.base = self.base.height(Vec3::new(x, 0.0, z));
+        out.heads.clear();
+        for &(c, r) in &self.heads {
+            // (One this far aside never shows.)
+            let reach = r + NEAR;
+            let aside = (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z);
+            if aside < reach * reach {
+                out.heads.push((c, r));
+            }
+        }
+        out.anvil = self.anvil.as_ref().map(|a| a.column(x, z));
+        out.lenses.clear();
+        out.lenses.extend(self.lenses.iter().map(|l| l.column(x, z)));
+    }
+
+    /// About how deep inside the cloud a point of `column` is (cloud radii, negative outside:
+    /// how far is only roughly right there).
+    fn depth(&self, p: Vec3, column: &Column) -> f32 {
         let p = p / Vec3::new(1.0, 1.0 + self.stretch, 1.0);
+        if let Some(s) = &self.sheet {
+            return s.depth(p);
+        }
+        let floor = 1.4 * (p.y - column.base);
+        // (Under the base, nothing else can fill it.)
+        if floor <= 0.0 && column.anvil.is_none() && self.lenses.is_empty() {
+            return floor;
+        }
         let mut d = f32::MIN;
         for l in &self.lobes {
             d = smax(d, l.depth(p), 0.1);
         }
-        for &(c, r) in &self.heads {
-            d = smax(d, r - p.distance(c), 0.06);
+        for &(c, r) in &column.heads {
+            // Too far to change anything: told without the root.
+            let reach = (r - d + 0.06001).min(r + NEAR);
+            let away = p.distance_squared(c);
+            if reach > 0.0 && away < reach * reach {
+                d = smax(d, r - away.sqrt(), 0.06);
+            }
         }
-        d = d.min(1.4 * (p.y - self.base.height(p)));
-        if let Some(s) = &self.sheet {
-            return s.depth(p);
+        d = d.min(floor);
+        if let Some(a) = column.anvil {
+            d = smax(d, a.depth(p.y), 0.12);
         }
-        if let Some(a) = &self.anvil {
-            d = smax(d, a.depth(p), 0.12);
-        }
-        for l in &self.lenses {
-            d = d.max(l.depth(p));
+        for l in &column.lenses {
+            d = d.max(l.depth(p.y));
         }
         d
     }
@@ -547,6 +610,17 @@ impl Body {
         self.stretch = 0.98 * h / (top * wide) - 1.0;
         self
     }
+}
+
+/// How far outside a head it still bears on the shape (cloud radii).
+const NEAR: f32 = 0.5;
+
+#[derive(Default)]
+struct Column {
+    base: f32,
+    heads: Vec<(Vec3, f32)>,
+    anvil: Option<AnvilColumn>,
+    lenses: Vec<LensColumn>,
 }
 
 /// Half a body's width (cloud radii): the noise takes some of it.
@@ -892,16 +966,18 @@ impl Shape {
         let n = SLOT as f32;
         let cell = Vec3::new(2.0 * reach / n, h * (1.0 + 2.0 * MARGIN_Y) / n, 2.0 * reach / n);
         let mut body = vec![f32::MIN; SLOT * SLOT * SLOT];
-        for z in 0..SLOT {
-            for y in 0..SLOT {
-                for x in 0..SLOT {
-                    // The outermost texels stay empty: nothing bleeds into the next slot.
-                    if [x, y, z].iter().any(|&v| v == 0 || v == SLOT - 1) {
-                        continue;
-                    }
+        let mut column = Column::default();
+        // The outermost texels stay empty: nothing bleeds into the next slot.
+        for z in 1..SLOT - 1 {
+            for x in 1..SLOT - 1 {
+                let point = |y: usize| {
                     let c = Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32 + 0.5) * cell;
-                    let p = c + Vec3::new(ahead - reach, low, -reach);
-                    body[at(x, y, z)] = shape.depth(p);
+                    c + Vec3::new(ahead - reach, low, -reach)
+                };
+                let p = point(0);
+                shape.column(p.x, p.z, &mut column);
+                for y in 1..SLOT - 1 {
+                    body[at(x, y, z)] = shape.depth(point(y), &column);
                 }
             }
         }
@@ -921,7 +997,8 @@ impl Shape {
             (Vec3::new(0.3, 0.7, -1.0), 0.18),
         ] {
             for (s, d) in sky.iter_mut().zip(depths(&density, cell, dir.normalize())) {
-                *s += weight * (-SKY_K * d).exp();
+                // (Most see the open sky.)
+                *s += if d == 0.0 { weight } else { weight * (-SKY_K * d).exp() };
             }
         }
         let width = 2.0 * reach;
@@ -944,6 +1021,8 @@ fn distances(body: &[f32], cell: Vec3) -> Vec<f32> {
     // Squared distances, one axis after the other (lower envelope of parabolas).
     let mut line = [0.0f32; SLOT];
     for (axis, step) in [(0, cell.x), (1, cell.y), (2, cell.z)] {
+        // The squared distance so many texels along this axis.
+        let apart: [f32; SLOT] = std::array::from_fn(|n| (n as f32 * step).powi(2));
         for a in 0..SLOT {
             for b in 0..SLOT {
                 let i = |k: usize| match axis {
@@ -954,10 +1033,24 @@ fn distances(body: &[f32], cell: Vec3) -> Vec<f32> {
                 for (k, v) in line.iter_mut().enumerate() {
                     *v = d[i(k)];
                 }
+                if line.iter().all(|&v| v >= FAR) {
+                    continue;
+                }
                 for k in 0..SLOT {
-                    d[i(k)] = (0..SLOT)
-                        .map(|j| line[j] + ((j as f32 - k as f32) * step).powi(2))
-                        .fold(f32::MAX, f32::min);
+                    // Outwards from the texel, until no farther one can be nearer.
+                    let mut best = line[k];
+                    for n in 1..SLOT {
+                        if apart[n] >= best {
+                            break;
+                        }
+                        if n <= k {
+                            best = best.min(line[k - n] + apart[n]);
+                        }
+                        if k + n < SLOT {
+                            best = best.min(line[k + n] + apart[n]);
+                        }
+                    }
+                    d[i(k)] = best;
                 }
             }
         }
@@ -977,19 +1070,22 @@ fn depths(density: &[f32], cell: Vec3, dir: Vec3) -> Vec<f32> {
     let (du, dv) = (v[ua] / v[axis].abs(), v[va] / v[axis].abs());
     // Length of the ray between two slices.
     let len = 1.0 / v[axis].abs();
-    let i = |s: usize, u: usize, w: usize| {
-        let mut c = [0; 3];
-        (c[axis], c[ua], c[va]) = (s, u, w);
-        at(c[0], c[1], c[2])
+    // Steps through the texels along the three axes.
+    let stride = [1, SLOT, SLOT * SLOT];
+    let (ss, su, sw) = (stride[axis], stride[ua], stride[va]);
+    // Where across the slice before each ray came from: the texel there and how far past it.
+    let came = |by: f32| -> [(isize, f32); SLOT] {
+        std::array::from_fn(|u| {
+            let p = u as f32 + by;
+            (p.floor() as isize, p - p.floor())
+        })
     };
+    let (along_u, along_w) = (came(du), came(dv));
     let last = SLOT as isize - 1;
     for k in 1..SLOT {
         let (s, from) = if v[axis] > 0.0 { (SLOT - 1 - k, SLOT - k) } else { (k, k - 1) };
-        for w in 0..SLOT {
-            for u in 0..SLOT {
-                let (pu, pw) = (u as f32 + du, w as f32 + dv);
-                let (fu, fw) = (pu.floor(), pw.floor());
-                let (tu, tw) = (pu - fu, pw - fw);
+        for (w, &(fw, tw)) in along_w.iter().enumerate() {
+            for (u, &(fu, tu)) in along_u.iter().enumerate() {
                 let mut depth = 0.0;
                 let mut dense = 0.0;
                 for (ou, ow, share) in [
@@ -998,14 +1094,14 @@ fn depths(density: &[f32], cell: Vec3, dir: Vec3) -> Vec<f32> {
                     (0, 1, (1.0 - tu) * tw),
                     (1, 1, tu * tw),
                 ] {
-                    let (cu, cw) = (fu as isize + ou, fw as isize + ow);
+                    let (cu, cw) = (fu + ou, fw + ow);
                     if (0..=last).contains(&cu) && (0..=last).contains(&cw) {
-                        let j = i(from, cu as usize, cw as usize);
+                        let j = from * ss + cu as usize * su + cw as usize * sw;
                         depth += share * out[j];
                         dense += share * density[j];
                     }
                 }
-                let j = i(s, u, w);
+                let j = s * ss + u * su + w * sw;
                 out[j] = depth + 0.5 * (dense + density[j]) * len;
             }
         }

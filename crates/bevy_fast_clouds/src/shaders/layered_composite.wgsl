@@ -35,22 +35,37 @@ const VEILS: f32 = 3.0;
 // Their flat shades: more than the cumulus alone get, the decks are softer.
 const SHADES: f32 = 12.0;
 
+// Where the clouds start at a texel (view z). The picture is accumulated over frames, the depths
+// are this frame's alone: along an edge, where its jittered ray found nothing, the nearest of the
+// texels round it (else the edge is cut into a comb over the ground).
+fn start_at(texel: vec2<i32>) -> f32 {
+    var first = textureLoad(depths, texel, 0).x;
+    if (first < NO_CLOUD) {
+        return first;
+    }
+    let last = vec2<i32>(textureDimensions(depths)) - 1;
+    for (var i = 0; i < 9; i++) {
+        let at = clamp(texel + vec2<i32>(i % 3, i / 3) - 1, vec2<i32>(0), last);
+        first = min(first, textureLoad(depths, at, 0).x);
+    }
+    return first;
+}
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let res = globals.params.y;
     let local = in.position.xy - view.viewport.xy;
-    let texel = vec2<i32>(local / res);
-    let first = textureLoad(depths, texel, 0).x;
-    let d = scene_depth(vec2<i32>(in.position.xy));
-    let near = view.clip_from_view[3][2];
-    let scene_z = select(1e30, near / d, d > 0.0);
-    if (scene_z < first * 0.97) {
-        discard;
-    }
     let size = vec2<f32>(textureDimensions(clouds));
     let uv = local / res / size;
     var c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
     if (c.a <= 0.0) {
+        discard;
+    }
+    let first = start_at(vec2<i32>(local / res));
+    let d = scene_depth(vec2<i32>(in.position.xy));
+    let near = view.clip_from_view[3][2];
+    let scene_z = select(1e30, near / d, d > 0.0);
+    if (scene_z < first * 0.97) {
         discard;
     }
     if (globals.flash.w > 0.0) {

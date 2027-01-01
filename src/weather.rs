@@ -191,8 +191,7 @@ pub struct WeatherState {
     puffs: HashMap<CloudKey, Streamed>,
     /// Where and with which layers the clouds were last streamed.
     streamed: Option<((i32, i32), Layer, Layer)>,
-    /// The deck is drawn by the layered clouds (`CloudQuality::Ultra`), not by its planes and
-    /// the sky.
+    /// The deck is drawn by the layered clouds ([`layered_on`]), not by its planes and the sky.
     pub deck_volumetric: bool,
     /// Flat shaded polygons (`CloudQuality::Polygon`): the deck in triangles, no cirrus.
     pub polygons: bool,
@@ -442,6 +441,18 @@ impl SheetLook {
             _ => (0, 420.0, 0.25, 0.0),
         };
         Self { genus, relief, through, dark }
+    }
+}
+
+/// The billows of a sheet drawn as a volume (`CloudDeck::billows`): small apart flakes, broad
+/// heads, or hardly any.
+fn billows(species: Species) -> (u32, f32) {
+    match species {
+        Species::Altocumulus => (20, 1.15),
+        Species::Stratus => (5, 0.3),
+        Species::Altostratus => (3, 0.35),
+        Species::Nimbostratus => (3, 0.6),
+        _ => (10, 1.0),
     }
 }
 
@@ -1273,10 +1284,13 @@ fn shade_clouds(
     };
     let q = settings.cloud_quality.level(settings.vr);
     let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
-    // Ultra: the layered clouds march more steps at half resolution.
-    let layered = layered_on(&settings);
-    let (steps, scale) =
-        if layered { (LAYERED_STEPS, LAYERED_SCALE) } else { (q.step_count, q.resolution_scale) };
+    // Ultra's layered sky marches more steps at half resolution; High's as many as its hulls.
+    let layered = layered_on(&settings, &state.weather.stratus);
+    let (steps, scale) = if layered && settings.cloud_quality == CloudQuality::Ultra {
+        (LAYERED_STEPS, LAYERED_SCALE)
+    } else {
+        (q.step_count, q.resolution_scale)
+    };
     let want = CloudRenderSettings {
         mode: if layered { CloudMode::Layered } else { CloudMode::Hulls },
         step_count: env("SM89_CLOUD_STEPS").unwrap_or(steps),
@@ -1341,18 +1355,28 @@ pub(crate) fn gl_vr() -> bool {
     *ON.get_or_init(|| std::env::args().any(|a| a == "--gl-vr"))
 }
 
-/// Ultra draws the layered clouds (Bevy's renderer, modern shading) once their noise textures
-/// are made; until then, and with glvr or classic shading, the hull march as on High.
-pub fn layered_on(settings: &crate::settings::Settings) -> bool {
-    if settings.cloud_quality != CloudQuality::Ultra || !settings.modern_shading || gl_vr() {
+/// Ultra draws every deck as layered clouds (Bevy's renderer, modern shading), High on the
+/// screen a stratocumulus (the other genera keep their finer patterns there), once their noise
+/// textures are made; until then, and with glvr or classic shading, as planes and sky with the
+/// hull march.
+pub fn layered_on(settings: &crate::settings::Settings, deck: &Layer) -> bool {
+    let quality = match settings.cloud_quality {
+        CloudQuality::Ultra => true,
+        // (In VR two eyes would march it: not measured there.)
+        CloudQuality::High | CloudQuality::Auto => {
+            !settings.vr && deck.present() && deck.species == Species::Stratocumulus
+        }
+        _ => false,
+    };
+    if !quality || !settings.modern_shading || gl_vr() {
         return false;
     }
     bevy_fast_clouds::layered::noise::start();
     bevy_fast_clouds::layered::noise::ready()
 }
 
-/// The layered clouds' deck (`CloudQuality::Ultra`): the stratus layer as the simulation has it.
-/// The cumulus and the storms are drawn one by one as on High. The deck's planes are hidden
+/// The layered clouds' deck ([`layered_on`]): the stratus layer as the simulation has it.
+/// The cumulus and the storms are drawn one by one. The deck's planes are hidden
 /// meanwhile, and the sky leaves the deck out (`WeatherState::deck_volumetric`).
 fn layered_clouds(
     settings: Res<crate::settings::Settings>,
@@ -1362,7 +1386,7 @@ fn layered_clouds(
     mut layered: ResMut<LayeredClouds>,
     mut state: ResMut<WeatherState>,
 ) {
-    let on = layered_on(&settings) && clouds_enabled();
+    let on = layered_on(&settings, &state.weather.stratus) && clouds_enabled();
     state.deck_volumetric = on && state.cover[1] > 0.0;
     let want = if on { Visibility::Hidden } else { Visibility::Inherited };
     for mut v in &mut decks {
@@ -1386,6 +1410,9 @@ fn layered_clouds(
         along: Vec2::from(field.along),
         stretch: field.stretch,
         mean_cover: state.cover[1] / 100.0,
+        billows: billows(l.species),
+        flakes: (l.species == Species::Altocumulus) as u32 as f32,
+        cells: (l.species == Species::Stratocumulus) as u32 as f32,
     });
     layered.darken = gloomy(&state);
     // The clouds' texture drifts at a quarter of the wind (knots to m/s; east +x, north -z).
@@ -1395,8 +1422,8 @@ fn layered_clouds(
     layered.drift = Vec2::new(drift.x.rem_euclid(period), drift.y.rem_euclid(period));
 }
 
-/// How the clouds are drawn (`Settings::cloud_quality`, OPTIONS): as billboards or polygons, how
-/// finely the volumetric clouds are marched, or (Ultra) as one layered sky with the deck.
+/// How the clouds are drawn (`Settings::cloud_quality`, OPTIONS): as billboards or polygons, or
+/// how finely the volumetric clouds are marched, and from High on decks with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CloudQuality {
     /// Low in VR, high on the screen.
@@ -1410,10 +1437,9 @@ pub enum CloudQuality {
     /// The Steam Frame's default.
     Low,
     Medium,
+    /// A stratocumulus marched as a volume (`bevy_fast_clouds::layered`) on the screen.
     High,
-    /// The layered clouds: the deck marched as a volume (`bevy_fast_clouds::layered`), the
-    /// cumulus and the storms as on High in more steps; High's hull march for all where those
-    /// can't draw.
+    /// As High, every deck as a volume, in VR too, and in more steps.
     Ultra,
 }
 
