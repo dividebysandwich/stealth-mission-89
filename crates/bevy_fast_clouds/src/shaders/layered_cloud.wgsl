@@ -4,7 +4,8 @@
 // scene depth as the hull march does (hull_cloud.wgsl).
 //
 // Out: premultiplied colour and coverage, and depths (view z, view units): where the clouds
-// start (x), the coverage-weighted mean (y, reprojection) and where they turn opaque (z).
+// start (x), the coverage-weighted mean (y, reprojection), where they turn opaque (z) and the scene
+// they were marched up to (w).
 
 #import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput
 #import bevy_render::view::View
@@ -493,7 +494,7 @@ fn fragment(in: FullscreenVertexOutput) -> FragOut {
         select(min(m.t_first * to_z, NO_CLOUD), NO_CLOUD, m.t_first >= 1e19),
         min(t_mean * to_z, NO_CLOUD),
         select(min(m.t_opaque * to_z, NO_CLOUD), NO_CLOUD, m.t_opaque >= 1e19),
-        0.0,
+        select(NO_CLOUD, min(near / scene_depth, NO_CLOUD), scene_depth > 0.0),
     );
     return out;
 }

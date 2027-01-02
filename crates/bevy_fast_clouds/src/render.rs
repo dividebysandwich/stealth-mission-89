@@ -6,8 +6,8 @@
 //! march through the depth buffer, transparent geometry (glass, smoke, lights) is drawn over the
 //! clouds afterwards. The march goes into a texture per view (smaller with a resolution scale
 //! above 1) with the distance at which the clouds turn opaque; it is upsampled over the view
-//! and that distance written into the view's depth, so transparent geometry behind the clouds
-//! is hidden.
+//! (along the scene's edges from the same side only, scene_edge.wgsl) and that distance written
+//! into the view's depth, so transparent geometry behind the clouds is hidden.
 //!
 //! The hulls are marched near to far, each under those before it, and between them the pixels
 //! already opaque are marked (cloud_mask.wgsl) so that the clouds behind are not marched there.
@@ -243,6 +243,7 @@ pub(crate) fn build_render(app: &mut App) {
     embedded_asset!(app, "shaders/cloud_composite.wgsl");
     embedded_asset!(app, "shaders/cloud_mask.wgsl");
     embedded_asset!(app, "shaders/pixels.wgsl");
+    embedded_asset!(app, "shaders/scene_edge.wgsl");
     embedded_asset!(app, "shaders/blast.wgsl");
     embedded_asset!(app, "shaders/blast_composite.wgsl");
     embedded_asset!(app, "shaders/layered_common.wgsl");
@@ -510,7 +511,11 @@ struct CloudPipelines {
     shader: Handle<Shader>,
     /// From outside, from inside.
     ids: HashMap<PipelineKey, [CachedRenderPipelineId; 2]>,
-    composite_layout: BindGroupLayoutDescriptor,
+    /// Single sampled and multisampled depth, as `layouts`; none for writing the clouds' depth.
+    composite_layouts: [BindGroupLayoutDescriptor; 2],
+    composite_depth_layout: BindGroupLayoutDescriptor,
+    /// For the composite, without layered clouds: a black texel.
+    no_deck: TextureView,
     composite_shader: Handle<Shader>,
     /// Imported by the composites.
     _pixels: Handle<Shader>,
@@ -670,7 +675,7 @@ fn hull_pipeline(
     })
 }
 
-/// Upsampling the clouds over the view (depth tested always, not written), then their depth
+/// Upsampling the clouds over the view (the scene's depth read in the shader), then their depth
 /// where they are opaque (tested, so nearer geometry keeps its own; of the colour only the
 /// alpha is written, `CloudShading::alpha`).
 fn composite_pipeline(
@@ -679,31 +684,39 @@ fn composite_pipeline(
     (format, samples): CompositeKey,
     depth_write: bool,
 ) -> CachedRenderPipelineId {
+    let multisampled = samples > 1;
+    let mut defs = Vec::new();
+    if multisampled {
+        defs.push("MULTISAMPLED".into());
+    } else if pipelines.webgl2 {
+        defs.push("WEBGL2".into());
+    }
+    let layout = if depth_write {
+        &pipelines.composite_depth_layout
+    } else {
+        &pipelines.composite_layouts[multisampled as usize]
+    };
     pipeline_cache.queue_render_pipeline(RenderPipelineDescriptor {
         label: Some(if depth_write { "cloud_depth" } else { "cloud_composite" }.into()),
-        layout: vec![pipelines.composite_layout.clone()],
+        layout: vec![layout.clone()],
         vertex: pipelines.fullscreen.to_vertex_state(),
-        depth_stencil: Some(DepthStencilState {
+        depth_stencil: depth_write.then(|| DepthStencilState {
             format: CORE_3D_DEPTH_FORMAT,
-            depth_write_enabled: Some(depth_write),
-            depth_compare: Some(if depth_write {
-                CompareFunction::GreaterEqual
-            } else {
-                CompareFunction::Always
-            }),
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::GreaterEqual),
             stencil: default(),
             bias: default(),
         }),
         multisample: MultisampleState { count: samples, ..default() },
         fragment: Some(FragmentState {
             shader: pipelines.composite_shader.clone(),
+            shader_defs: defs,
             entry_point: Some(if depth_write { "depth" } else { "fragment" }.into()),
             targets: vec![Some(ColorTargetState {
                 format,
                 blend: Some(COMPOSITE),
                 write_mask: if depth_write { ColorWrites::ALPHA } else { ColorWrites::ALL },
             })],
-            ..default()
         }),
         ..default()
     })
@@ -742,14 +755,17 @@ fn init_cloud_pipeline(
         ..default()
     });
     let storage = storage_buffers(&render_device);
-    let layout = |label: &'static str, multisampled: bool| {
-        let depth = if multisampled {
+    let scene_depth = |multisampled: bool| {
+        if multisampled {
             texture_depth_2d_multisampled()
         } else if storage {
             texture_depth_2d()
         } else {
             texture_2d(TextureSampleType::Float { filterable: false })
-        };
+        }
+    };
+    let layout = |label: &'static str, multisampled: bool| {
+        let depth = scene_depth(multisampled);
         let entries =
             (depth, uniform_buffer::<ViewUniform>(true), uniform_buffer::<CloudGlobals>(false));
         let entries = if storage {
@@ -786,6 +802,32 @@ fn init_cloud_pipeline(
         };
         BindGroupLayoutDescriptor::new(label, &entries)
     };
+    let composite_entries = (
+        texture_2d(TextureSampleType::Float { filterable: true }),
+        sampler(SamplerBindingType::Filtering),
+        uniform_buffer::<ViewUniform>(true),
+        uniform_buffer::<CloudGlobals>(false),
+        texture_2d(TextureSampleType::Float { filterable: false }),
+    );
+    let composite_layout = |label: &'static str, multisampled: bool| {
+        let (clouds, smooth, view, globals, distance) = composite_entries;
+        BindGroupLayoutDescriptor::new(
+            label,
+            &BindGroupLayoutEntries::sequential(
+                ShaderStages::FRAGMENT,
+                (
+                    clouds,
+                    smooth,
+                    view,
+                    globals,
+                    distance,
+                    scene_depth(multisampled),
+                    sampler(SamplerBindingType::NonFiltering),
+                    texture_2d(TextureSampleType::Float { filterable: false }),
+                ),
+            ),
+        )
+    };
     commands.insert_resource(CloudPipelines {
         layouts: [
             layout("cloud_hull_bind_group_layout", false),
@@ -794,19 +836,26 @@ fn init_cloud_pipeline(
         webgl2: !storage,
         shader: load_embedded_asset!(asset_server.as_ref(), "shaders/hull_cloud.wgsl"),
         ids: HashMap::new(),
-        composite_layout: BindGroupLayoutDescriptor::new(
-            "cloud_composite_bind_group_layout",
-            &BindGroupLayoutEntries::sequential(
-                ShaderStages::FRAGMENT,
-                (
-                    texture_2d(TextureSampleType::Float { filterable: true }),
-                    sampler(SamplerBindingType::Filtering),
-                    uniform_buffer::<ViewUniform>(true),
-                    uniform_buffer::<CloudGlobals>(false),
-                    texture_2d(TextureSampleType::Float { filterable: false }),
-                ),
-            ),
+        composite_layouts: [
+            composite_layout("cloud_composite_bind_group_layout", false),
+            composite_layout("cloud_composite_bind_group_layout_msaa", true),
+        ],
+        composite_depth_layout: BindGroupLayoutDescriptor::new(
+            "cloud_depth_bind_group_layout",
+            &BindGroupLayoutEntries::sequential(ShaderStages::FRAGMENT, composite_entries),
         ),
+        no_deck: render_device
+            .create_texture(&TextureDescriptor {
+                label: Some("cloud_no_deck"),
+                size: Extent3d::default(),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: CLOUD_FORMAT,
+                usage: TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&TextureViewDescriptor::default()),
         composite_shader: load_embedded_asset!(
             asset_server.as_ref(),
             "shaders/cloud_composite.wgsl"
@@ -1090,6 +1139,7 @@ fn draw_cloud_hulls(
         &ViewCloudPipelines,
         &Msaa,
         &ViewCloudTarget,
+        Option<&crate::layered::ViewLayered>,
     )>,
     frame: Res<CloudFrame>,
     pipelines: Option<Res<CloudPipelines>>,
@@ -1105,7 +1155,7 @@ fn draw_cloud_hulls(
     if frame.volumes.is_empty() {
         return;
     }
-    let (camera, target, depth, view_offset, ids, msaa, clouds) = view.into_inner();
+    let (camera, target, depth, view_offset, ids, msaa, clouds, layered) = view.into_inner();
     let mut hulls = [None; 2];
     for (hull, id) in hulls.iter_mut().zip(ids.0) {
         *hull = pipeline_cache.get_render_pipeline(id);
@@ -1248,37 +1298,71 @@ fn draw_cloud_hulls(
 
     // Over the view, then into its depth buffer: transparent geometry behind the clouds (light
     // dots, smoke) is hidden by them.
+    let smooth = if frame.dither { &pipelines.nearest } else { &pipelines.linear };
     let bind_group = ctx.render_device().create_bind_group(
         "cloud_composite_bind_group",
-        &pipeline_cache.get_bind_group_layout(&pipelines.composite_layout),
+        &pipeline_cache
+            .get_bind_group_layout(&pipelines.composite_layouts[(msaa.samples() > 1) as usize]),
         &BindGroupEntries::sequential((
             &clouds.0.default_view,
-            if frame.dither { &pipelines.nearest } else { &pipelines.linear },
+            smooth,
+            view_binding.clone(),
+            globals.clone(),
+            &clouds.1.default_view,
+            depth.view(),
+            &pipelines.nearest,
+            layered.map_or(&pipelines.no_deck, |l| &l.depths.default_view),
+        )),
+    );
+    {
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("cloud_composite_pass"),
+            color_attachments: &[Some(target.get_color_attachment())],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let span = diagnostics.pass_span(&mut pass, "cloud_composite_pass");
+        if let Some(viewport) = camera.viewport.as_ref() {
+            pass.set_camera_viewport(viewport);
+        }
+        pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
+        pass.set_render_pipeline(composite);
+        pass.set_blend_constant(LinearRgba::new(0.0, 0.0, 0.0, frame.alpha));
+        pass.draw(0..3, 0..1);
+        span.end(&mut pass);
+    }
+    if pipelines.webgl2 {
+        return;
+    }
+    let bind_group = ctx.render_device().create_bind_group(
+        "cloud_depth_bind_group",
+        &pipeline_cache.get_bind_group_layout(&pipelines.composite_depth_layout),
+        &BindGroupEntries::sequential((
+            &clouds.0.default_view,
+            smooth,
             view_binding,
             globals,
             &clouds.1.default_view,
         )),
     );
     let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("cloud_composite_pass"),
+        label: Some("cloud_depth_pass"),
         color_attachments: &[Some(target.get_color_attachment())],
         depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
         timestamp_writes: None,
         occlusion_query_set: None,
         multiview_mask: None,
     });
-    let span = diagnostics.pass_span(&mut pass, "cloud_composite_pass");
+    let span = diagnostics.pass_span(&mut pass, "cloud_depth_pass");
     if let Some(viewport) = camera.viewport.as_ref() {
         pass.set_camera_viewport(viewport);
     }
     pass.set_bind_group(0, &bind_group, &[view_offset.offset]);
-    pass.set_render_pipeline(composite);
+    pass.set_render_pipeline(depth_write);
     pass.set_blend_constant(LinearRgba::new(0.0, 0.0, 0.0, frame.alpha));
     pass.draw(0..3, 0..1);
-    if !pipelines.webgl2 {
-        pass.set_render_pipeline(depth_write);
-        pass.draw(0..3, 0..1);
-    }
     span.end(&mut pass);
 }
 

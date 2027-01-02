@@ -88,8 +88,8 @@ pub(crate) fn build_render(app: &mut App) {
 
 #[derive(Resource)]
 struct LayeredPipelines {
-    /// Held so the shaders' import stays loaded.
-    _common: Handle<Shader>,
+    /// Held so the shaders' imports stay loaded.
+    _common: [Handle<Shader>; 2],
     maps_shader: Handle<Shader>,
     march_shader: Handle<Shader>,
     resolve_shader: Handle<Shader>,
@@ -140,12 +140,12 @@ struct Histories {
 
 /// The view's pipelines, textures and uniform offset this frame.
 #[derive(Component)]
-struct ViewLayered {
+pub(crate) struct ViewLayered {
     march: CachedRenderPipelineId,
     composite: [CachedRenderPipelineId; 2],
     offset: u32,
     colour: CachedTexture,
-    depths: CachedTexture,
+    pub(crate) depths: CachedTexture,
     history_read: TextureView,
     history_write: TextureView,
 }
@@ -232,7 +232,7 @@ fn init_layered(
         })
     };
     commands.insert_resource(LayeredPipelines {
-        _common: shader("layered_common.wgsl"),
+        _common: [shader("layered_common.wgsl"), shader("scene_edge.wgsl")],
         maps_shader: shader("layered_maps.wgsl"),
         march_shader: shader("layered_cloud.wgsl"),
         resolve_shader: shader("layered_resolve.wgsl"),

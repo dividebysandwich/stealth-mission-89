@@ -27,7 +27,7 @@ use bevy::{
 
 use crate::{CloudRenderSettings, CloudShading};
 
-pub(crate) use render::build_render;
+pub(crate) use render::{ViewLayered, build_render};
 
 /// The layered clouds' passes; the hull march (the cumulus and the storms) comes after them.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
