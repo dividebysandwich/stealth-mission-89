@@ -6,7 +6,7 @@ use bevy_egui::egui;
 use stealth_i18n::{t, t_lines};
 use stealth_mission::custom::{
     Action, BaseAt, CustomMission, DEFEND_MAX, DEFEND_MIN, Issue, Owner, SamSite, Side, SnapTo,
-    Start, TargetRef, Unit, UnitKind, Waypoint, snap_to_base,
+    Start, TargetRef, Unit, UnitKind, WaitingSoldier, Waypoint, snap_to_base,
 };
 use stealth_mission::world::flags as F;
 use stealth_mission::{Era, GameData, MissionWorld};
@@ -55,6 +55,8 @@ pub enum Placing {
     Aircraft(String),
     Player(AircraftKind),
     Ground(GroundKind),
+    /// The soldier waiting for pickup.
+    Soldier,
 }
 
 /// The palette's kinds of unit.
@@ -68,6 +70,7 @@ enum Category {
     Armour,
     Ships,
     Structures,
+    Rescue,
 }
 
 /// The left column's pages.
@@ -171,6 +174,10 @@ impl Editor {
                 (UnitKind::Player { aircraft: a.id().into(), wingmen: 0 }, Side::Blue)
             }
             Placing::Ground(k) => (UnitKind::Ground { kind: kind_id(*k), count: 1 }, self.side),
+            Placing::Soldier => {
+                let kind = stealth_mission::custom::RESCUE.to_string();
+                (UnitKind::Ground { kind, count: 1 }, Side::Blue)
+            }
         };
         let start = airborne(helicopter(&kind, tables));
         self.mission.units.push(Unit {
@@ -184,6 +191,7 @@ impl Editor {
             delay_min: 0,
             route: Vec::new(),
             looped: false,
+            pose: WaitingSoldier::default(),
         });
         self.selected = Selection::Unit(id);
         self.tool = Tool::Select;
@@ -349,6 +357,9 @@ pub(super) fn unit_name(u: &Unit, tables: &Tables) -> String {
 
 /// A ground unit kind's name ("T-90") from its serde name ("T90").
 pub(super) fn ground_kind_name(kind: &str) -> String {
+    if kind == stealth_mission::custom::RESCUE {
+        return t!("cust-soldier").to_string();
+    }
     stealth_sim::custom::ground_kind(kind)
         .map_or_else(|| kind.to_string(), |k| k.name().to_string())
 }
@@ -368,7 +379,13 @@ fn farp_name(m: &CustomMission, u: &Unit) -> String {
 
 /// What a unit is called on the map and the cards.
 pub(super) fn label_of(m: &CustomMission, u: &Unit, tables: &Tables) -> String {
-    if u.is_farp() { farp_name(m, u) } else { unit_name(u, tables) }
+    if u.is_farp() {
+        farp_name(m, u)
+    } else if u.is_soldier() {
+        m.soldier_name(u.id)
+    } else {
+        unit_name(u, tables)
+    }
 }
 
 /// A theater object's name: its place's, else its kind's.
@@ -415,7 +432,7 @@ pub fn ui(
             return Outcome::Close;
         }
     }
-    let issues = e.mission.validate(world);
+    let issues = super::issues(&e.mission, world);
     let title = if e.mission.name.is_empty() {
         t!("cust-editor").to_string()
     } else {
@@ -695,6 +712,7 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
         (Category::Armour, t!("cust-cat-armour")),
         (Category::Ships, t!("cust-cat-ships")),
         (Category::Structures, t!("cust-cat-structures")),
+        (Category::Rescue, t!("cust-cat-rescue")),
     ];
     ui.horizontal_wrapped(|ui| {
         for (c, name) in categories {
@@ -738,6 +756,12 @@ fn palette(ui: &mut egui::Ui, e: &mut Editor, tables: &Tables) {
                 let c = if in_service(p.years, year) { colour } else { colour.gamma_multiply(0.6) };
                 item(ui, &mut e.tool, Placing::Aircraft(p.id.clone()), &p.name, c);
             }
+        }
+        Category::Rescue => {
+            let friendly = crate::map_draw::FRIENDLY_BLUE;
+            item(ui, &mut e.tool, Placing::Soldier, t!("cust-soldier"), friendly);
+            ui.add_space(6.0);
+            dim(ui, t!("cust-soldier-help"));
         }
         Category::AirDefence | Category::Armour | Category::Ships | Category::Structures => {
             let kinds = stealth_sim::custom::placeable_kinds(e.side == Side::Blue);
@@ -788,17 +812,20 @@ fn aground(ui: &mut egui::Ui, e: &Editor, data: &GameData, id: u32) {
     let Some(u) = e.mission.unit(id) else { return };
     let UnitKind::Ground { kind, .. } = &u.kind else { return };
     let theater = e.mission.theater_index().and_then(|t| data.theaters.get(t));
-    let (Some(theater), Some(kind)) = (theater, stealth_sim::custom::ground_kind(kind)) else {
-        return;
+    let Some(theater) = theater else { return };
+    let ship = match stealth_sim::custom::ground_kind(kind) {
+        Some(k) => k.ship(),
+        None if u.is_soldier() => false,
+        None => return,
     };
     let way = u.route.iter().map(|w| (w.x, w.y));
-    let wrong = if kind.ship() {
+    let wrong = if ship {
         std::iter::once((u.x, u.y)).chain(way).any(|(x, y)| !theater.is_water(x, y))
     } else {
         theater.is_water(u.x, u.y)
     };
     if wrong {
-        let why = if kind.ship() { t!("cust-ship-aground") } else { t!("cust-in-water") };
+        let why = if ship { t!("cust-ship-aground") } else { t!("cust-in-water") };
         ui.label(egui::RichText::new(why).color(crate::map_draw::ENGAGE_YELLOW));
     }
 }
@@ -835,7 +862,8 @@ fn friendly(m: &CustomMission, world: &MissionWorld, t: TargetRef) -> bool {
 /// PRIMARY / SECONDARY switches of a target, and whether it is to be defended (what is on the
 /// player's side is, unless its author says otherwise).
 fn target_switches(ui: &mut egui::Ui, m: &mut CustomMission, world: &MissionWorld, t: TargetRef) {
-    let friendly = friendly(m, world, t);
+    // (A soldier is picked up, not defended.)
+    let friendly = friendly(m, world, t) && !m.is_pickup(t);
     let was = m.primary.contains(&t) || m.secondary.contains(&t);
     section(ui, t!("cust-target"));
     for (primary, label) in [(true, t!("cust-primary")), (false, t!("cust-secondary-optional"))] {
@@ -950,6 +978,10 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
     if player {
         dim(ui, t!("cust-player-unit"));
     }
+    if u.is_soldier() {
+        soldier_card(ui, e, world, tables, id);
+        return;
+    }
     // Side (the enemy's SAM systems are the enemy's only).
     let ground = match &u.kind {
         UnitKind::Ground { kind, .. } => stealth_sim::custom::ground_kind(kind),
@@ -1051,6 +1083,35 @@ fn unit_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &T
         target_switches(ui, &mut e.mission, world, TargetRef::Unit(id));
     }
     route_card(ui, e, world, tables, id);
+    delete_button(ui, e, world, tables, id);
+}
+
+/// A waiting soldier's card: how he waits, which way he faces and whether he is a target.
+fn soldier_card(ui: &mut egui::Ui, e: &mut Editor, world: &MissionWorld, tables: &Tables, id: u32) {
+    dim(ui, t!("cust-soldier-help"));
+    section(ui, t!("cust-waiting-soldier"));
+    for (pose, label) in [
+        (WaitingSoldier::Lookout, t!("cust-soldier-lookout")),
+        (WaitingSoldier::Kneeling, t!("cust-soldier-kneeling")),
+        (WaitingSoldier::Waving, t!("cust-soldier-waving")),
+    ] {
+        if let Some(u) = e.mission.unit_mut(id) {
+            ui.selectable_value(&mut u.pose, pose, label);
+        }
+    }
+    heading_box(ui, e, tables, id);
+    target_switches(ui, &mut e.mission, world, TargetRef::Unit(id));
+    delete_button(ui, e, world, tables, id);
+}
+
+/// Takes unit `id` out of the mission.
+fn delete_button(
+    ui: &mut egui::Ui,
+    e: &mut Editor,
+    world: &MissionWorld,
+    tables: &Tables,
+    id: u32,
+) {
     ui.add_space(10.0);
     if ui.add(big_button(t!("cust-delete-unit")).icon(icon::DELETE)).clicked() {
         let base = e.mission.unit(id).and_then(Unit::as_base);
@@ -1346,6 +1407,8 @@ fn issues_line(
                 }
                 Issue::PlayerLoop => t!("cust-issue-player-loop").to_string(),
                 Issue::Theater => t!("cust-issue-theater").to_string(),
+                Issue::SoldierSettings(_) => t!("cust-issue-soldier-settings").to_string(),
+                Issue::SoldierNoHelicopter => t!("cust-issue-soldier-helicopter").to_string(),
             };
             ui.label(egui::RichText::new(format!("• {text}")).color(AMBER));
         }
@@ -1362,6 +1425,36 @@ pub(super) fn waypoint_at(x: i32, y: i32) -> Waypoint {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Soldiers are targets like any other, several of them and beside any others; one that is
+    /// a target takes a helicopter.
+    #[test]
+    fn soldiers_are_objectives_among_others() {
+        let data = stealth_host::theater::game_data().expect("mission data");
+        let tables = Tables::load(&data);
+        let mut e = Editor::blank();
+        let world = super::super::world_of(&data, &e.mission).expect("a theater").clone();
+        e.place(&Placing::Player(AircraftKind::parse("uh60").unwrap()), 9000, 9000, &tables);
+        e.place(&Placing::Ground(GroundKind::T72), 9100, 9100, &tables);
+        e.place(&Placing::Soldier, 9000, 9002, &tables);
+        e.place(&Placing::Soldier, 9000, 9004, &tables);
+        assert_eq!(e.mission.units.len(), 4);
+        e.mission.primary = vec![TargetRef::Unit(2), TargetRef::Unit(3)];
+        e.mission.secondary = vec![TargetRef::Unit(4)];
+        assert_eq!(super::super::issues(&e.mission, &world), []);
+        assert_ne!(e.mission.soldier_name(3), e.mission.soldier_name(4));
+        e.mission.units[0].kind = UnitKind::Player { aircraft: "f117".into(), wingmen: 0 };
+        e.mission.units[2].delay_min = 5;
+        assert_eq!(
+            super::super::issues(&e.mission, &world),
+            [Issue::SoldierSettings(3), Issue::SoldierNoHelicopter]
+        );
+        // Soldiers who are no target leave an aeroplane be.
+        e.mission.units[2].delay_min = 0;
+        e.mission.primary = vec![TargetRef::Unit(2)];
+        e.mission.secondary.clear();
+        assert_eq!(super::super::issues(&e.mission, &world), []);
+    }
 
     /// Another type keeps what it can of a placed unit: a helicopter starts low and slow and
     /// snaps to its own bases, a building loses the route and the column of the tanks it was.

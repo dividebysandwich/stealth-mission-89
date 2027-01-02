@@ -18,6 +18,23 @@ fn data() -> &'static GameData {
 
 const CE: usize = 3;
 
+#[test]
+fn pickup_animation_survives_mission_and_recording_round_trips() {
+    for (json, pose) in [
+        (include_str!("../../../assets/mission/lynx-89.json"), WaitingSoldier::Lookout),
+        (include_str!("../../../assets/mission/lynx-89-2.json"), WaitingSoldier::Kneeling),
+        (include_str!("../../../assets/mission/lynx-89-3.json"), WaitingSoldier::Waving),
+    ] {
+        let cm = CustomMission::from_json(json).unwrap();
+        let mission = to_mission(data(), &cm, "Pilot").unwrap();
+        let recording = serde_json::to_string(&mission).unwrap();
+        let restored: Mission = serde_json::from_str(&recording).unwrap();
+        let setup = restored.custom.unwrap();
+        assert_eq!(setup.soldiers().map(|u| u.pose).collect::<Vec<_>>(), [pose]);
+        assert!(setup.only_pickups());
+    }
+}
+
 fn world() -> &'static MissionWorld {
     &data().theaters[CE].world
 }
@@ -55,6 +72,7 @@ fn sample() -> CustomMission {
         delay_min: 0,
         route: vec![Waypoint::at(ro.x - 300, ro.y), Waypoint::at(ro.x, ro.y)],
         looped: false,
+        pose: Default::default(),
     });
     cm.units.push(Unit {
         id: 2,
@@ -73,6 +91,7 @@ fn sample() -> CustomMission {
             Waypoint::at(ro.x + 400, ro.y),
         ],
         looped: true,
+        pose: Default::default(),
     });
     cm.units.push(Unit {
         id: 3,
@@ -85,6 +104,7 @@ fn sample() -> CustomMission {
         delay_min: 0,
         route: vec![Waypoint::at(ro.x + 300, ro.y + 100)],
         looped: false,
+        pose: Default::default(),
     });
     cm.primary = vec![TargetRef::Object(red as i16)];
     cm.secondary = vec![TargetRef::Unit(3)];

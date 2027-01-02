@@ -63,6 +63,7 @@ fn mission(theater: usize, units: Vec<Unit>) -> Mission {
         delay_min: 0,
         route: vec![],
         looped: false,
+        pose: Default::default(),
     });
     cm.primary = vec![TargetRef::Unit(units[0].id)];
     cm.units.extend(units);
@@ -81,6 +82,7 @@ fn unit(id: u32, side: Side, x: i32, y: i32, kind: UnitKind) -> Unit {
         delay_min: 0,
         route: vec![],
         looped: false,
+        pose: Default::default(),
     }
 }
 
@@ -112,6 +114,87 @@ fn run(sim: &mut Sim, secs: u32, mut each: impl FnMut(&Sim, u32) -> bool) {
 
 fn custom(sim: &Sim) -> &CustomRun {
     sim.custom_run().expect("a custom mission")
+}
+
+#[test]
+fn pickup_requires_a_continuous_stop_beside_the_soldier() {
+    let cm =
+        CustomMission::from_json(include_str!("../../../assets/mission/lynx-89.json")).unwrap();
+    let m = to_mission(&data().gdata, &cm, "Pilot").unwrap();
+    let setup = m.custom.as_ref().unwrap();
+    assert!(setup.secondary.is_empty());
+    assert!(!m.orders.primary.contains("DESTROY"));
+    assert!(m.orders.return_to.is_empty());
+    let soldier = setup.soldiers().next().unwrap();
+    let mut s =
+        Sim::with_options(&data().sim, &m, SimOptions { helicopter: true, ..Default::default() });
+    let mut ps = s.start_state();
+    let mut tick = |ps: &PlayerState, frames: usize| {
+        for _ in 0..frames {
+            s.step(ps, 15);
+        }
+        (custom(&s).done[0], s.mission_end().map(|e| e.outcome))
+    };
+    assert_eq!(tick(&ps, 160), (false, None));
+    ps.altitude = 0;
+    ps.on_ground = true;
+    ps.gear_up = false;
+    ps.x = (soldier.x + 6) * 32;
+    assert_eq!(tick(&ps, 160), (false, None));
+    ps.x = (soldier.x + 1) * 32;
+    ps.y = (0x8000 - soldier.y) * 32;
+    assert_eq!(tick(&ps, 90), (false, None));
+    ps.velocity = 5 * 27;
+    assert_eq!(tick(&ps, 1), (false, None));
+    ps.velocity = 0;
+    assert_eq!(tick(&ps, 149), (false, None));
+    assert_eq!(tick(&ps, 1), (true, Some(0)));
+}
+
+/// Two soldiers and a tank column as targets, in the order asked for.
+fn pickups(primary: &[u32], secondary: &[u32]) -> (Sim, CustomSetup) {
+    let mut cm =
+        CustomMission::from_json(include_str!("../../../assets/mission/lynx-89.json")).unwrap();
+    let mut other = cm.unit(2).unwrap().clone();
+    (other.id, other.y) = (3, other.y - 5 * KM);
+    let (x, y) = (other.x, other.y - 40 * KM);
+    cm.units.extend([other, tanks(4, Side::Red, x, y, 1)]);
+    let targets = |ids: &[u32]| ids.iter().map(|&i| TargetRef::Unit(i)).collect();
+    (cm.primary, cm.secondary) = (targets(primary), targets(secondary));
+    let m = to_mission(&data().gdata, &cm, "Pilot").unwrap();
+    let opts = SimOptions { helicopter: true, ..Default::default() };
+    (Sim::with_options(&data().sim, &m, opts), m.custom.unwrap())
+}
+
+/// The helicopter stands beside soldier `id` for 11 s.
+fn stand_beside(sim: &mut Sim, setup: &CustomSetup, id: u32) {
+    let u = setup.soldiers().find(|u| u.id == id).unwrap();
+    let mut ps = sim.start_state();
+    (ps.altitude, ps.on_ground, ps.gear_up, ps.velocity) = (0, true, false, 0);
+    (ps.x, ps.y) = ((u.x + 1) * 32, (0x8000 - u.y) * 32);
+    for _ in 0..165 {
+        sim.step(&ps, 15);
+    }
+}
+
+#[test]
+fn the_last_of_several_soldiers_ends_a_mission_of_pickups() {
+    let (mut s, setup) = pickups(&[2], &[3]);
+    stand_beside(&mut s, &setup, 3);
+    assert_eq!((custom(&s).done, s.mission_end().is_some()), ([false, true], false));
+    stand_beside(&mut s, &setup, 2);
+    assert_eq!((custom(&s).done, s.mission_end().map(|e| e.outcome)), ([true, true], Some(0)));
+    assert_eq!(custom(&s).boarded, [3, 2]);
+}
+
+#[test]
+fn a_pickup_beside_a_target_to_destroy_leaves_the_mission_running() {
+    let (mut s, setup) = pickups(&[2, 3], &[4]);
+    stand_beside(&mut s, &setup, 2);
+    assert!(!custom(&s).done[0]);
+    stand_beside(&mut s, &setup, 3);
+    assert_eq!((custom(&s).done, s.mission_end().is_some()), ([true, false], false));
+    assert!(setup.soldiers().count() == 2 && !setup.only_pickups());
 }
 
 #[test]

@@ -55,6 +55,8 @@ struct Tape {
     flown: f32,
     flushed: f32,
     clocked: f32,
+    /// The soldiers aboard written.
+    aboard: usize,
     /// The cockpit's lasting sounds written, and when (flown) each other sound was.
     cockpit: Option<Cockpit>,
     sounded: HashMap<u8, f32>,
@@ -89,6 +91,7 @@ impl Tape {
             flown: 0.0,
             flushed: 0.0,
             clocked: f32::INFINITY,
+            aboard: 0,
             cockpit: None,
             sounded: HashMap::new(),
         })
@@ -231,6 +234,12 @@ fn record(
         mission_lines(&mission.0, &mut text);
     }
     let dt = time.delta_secs();
+    if let Some(run) = combat.sim.custom_run() {
+        for id in run.boarded.iter().skip(tape.aboard) {
+            let _ = writeln!(text, "{OWN}pickup {id}");
+        }
+        tape.aboard = run.boarded.len();
+    }
     tape.flown += dt;
     tape.flushed += dt;
     tape.clocked += dt;

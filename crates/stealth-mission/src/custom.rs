@@ -37,6 +37,27 @@ pub const MAX_WAYPOINTS: usize = 32;
 /// `GroundKind`'s name of a placed forward arming and refuelling point: a ground unit that is a
 /// base of its side's helicopters.
 pub const FARP: &str = "Farp";
+/// A friendly soldier waiting for pickup: as a target, one to bring aboard.
+pub const RESCUE: &str = "Rescue";
+
+/// How a soldier waiting for pickup is animated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum WaitingSoldier {
+    #[default]
+    #[serde(rename = "waiting-soldier-1")]
+    Lookout,
+    #[serde(rename = "waiting-soldier-2")]
+    Kneeling,
+    #[serde(rename = "waiting-soldier-3")]
+    Waving,
+}
+
+impl WaitingSoldier {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// A base ([`Start`], [`Action::Land`]) from here on is a placed one: this + its unit's id. Below
 /// it is an object of the theater's world.
 pub const PLACED_BASE: i16 = 0x4000;
@@ -299,10 +320,17 @@ pub struct Unit {
     /// Flies (drives) its route again and again (not the player's).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub looped: bool,
+    /// A waiting soldier's animation.
+    #[serde(default, skip_serializing_if = "WaitingSoldier::is_default")]
+    pub pose: WaitingSoldier,
 }
 
 impl Unit {
     /// It is a forward arming and refuelling point.
+    pub fn is_soldier(&self) -> bool {
+        matches!(&self.kind, UnitKind::Ground { kind, .. } if kind == RESCUE)
+    }
+
     pub fn is_farp(&self) -> bool {
         matches!(&self.kind, UnitKind::Ground { kind, .. } if kind == FARP)
     }
@@ -383,6 +411,12 @@ pub enum Issue {
     EnemyBase(u32),
     /// The player's route loops.
     PlayerLoop,
+    /// A soldier (unit id) is not one man of the player's side, waiting from the start, to be
+    /// picked up.
+    SoldierSettings(u32),
+    /// The player's aircraft cannot pick a soldier up. Found by the game, which knows the
+    /// aircraft: [`CustomMission::validate`] does not.
+    SoldierNoHelicopter,
     /// Unknown theater code.
     Theater,
 }
@@ -621,6 +655,14 @@ impl CustomMission {
                 }
             }
         }
+        let side = self.player().map_or(Side::Blue, |p| p.side);
+        for u in self.units.iter().filter(|u| u.is_soldier()) {
+            let alone = matches!(u.kind, UnitKind::Ground { count: 1, .. });
+            let defended = self.defended(TargetRef::Unit(u.id)).is_some();
+            if u.side != side || !alone || u.delay_min != 0 || !u.route.is_empty() || defended {
+                issues.push(Issue::SoldierSettings(u.id));
+            }
+        }
         refs.sort_by_key(|t| match *t {
             TargetRef::Unit(id) => (0, id as i64),
             TargetRef::Object(i) => (1, i as i64),
@@ -713,6 +755,9 @@ pub struct SetupUnit {
     pub delay_s: u32,
     pub route: Vec<Waypoint>,
     pub looped: bool,
+    /// A waiting soldier's animation.
+    #[serde(default, skip_serializing_if = "WaitingSoldier::is_default")]
+    pub pose: WaitingSoldier,
     /// The world object of its first vehicle ([`carried`]), the others' following it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<u16>,
@@ -745,6 +790,28 @@ pub struct CustomSetup {
     pub route: Vec<(i32, i32)>,
 }
 
+impl SetupUnit {
+    pub fn is_soldier(&self) -> bool {
+        matches!(&self.kind, SetupKind::Ground { kind, .. } if kind == RESCUE)
+    }
+}
+
+impl CustomSetup {
+    /// The soldiers waiting for pickup.
+    pub fn soldiers(&self) -> impl Iterator<Item = &SetupUnit> {
+        self.units.iter().filter(|u| u.is_soldier())
+    }
+
+    /// Every target is a soldier to pick up: the mission ends with the last one aboard.
+    pub fn only_pickups(&self) -> bool {
+        let soldier = |t: &TargetRef| match *t {
+            TargetRef::Unit(id) => self.soldiers().any(|u| u.id == id),
+            TargetRef::Object(_) => false,
+        };
+        !self.primary.is_empty() && self.primary.iter().chain(&self.secondary).all(soldier)
+    }
+}
+
 /// English month abbreviations (the briefing's date, which the sky reads back).
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -766,6 +833,24 @@ pub(crate) fn object_name(w: &MissionWorld, i: usize) -> String {
     w.name(k).to_string()
 }
 
+impl CustomMission {
+    /// What waiting soldier `id` is called: numbered where there are several.
+    pub fn soldier_name(&self, id: u32) -> String {
+        let name = say("cust-soldier", "Waiting soldier", &[]);
+        let soldiers: Vec<u32> =
+            self.units.iter().filter(|u| u.is_soldier()).map(|u| u.id).collect();
+        match soldiers.iter().position(|&i| i == id) {
+            Some(n) if soldiers.len() > 1 => format!("{name} {}", n + 1),
+            _ => name,
+        }
+    }
+
+    /// Target `t` is a soldier to pick up.
+    pub fn is_pickup(&self, t: TargetRef) -> bool {
+        matches!(t, TargetRef::Unit(id) if self.unit(id).is_some_and(Unit::is_soldier))
+    }
+}
+
 /// What a target is called in the briefing.
 pub fn target_name(
     cm: &CustomMission,
@@ -781,6 +866,11 @@ pub fn target_name(
                 .find(|p| p.id == *ty)
                 .map_or_else(|| ty.clone(), |p| p.name.clone()),
             Some(UnitKind::Ground { kind, .. }) => {
+                if kind == RESCUE
+                    && let TargetRef::Unit(id) = t
+                {
+                    return cm.soldier_name(id);
+                }
                 let farp = cm.units.iter().find(|u| TargetRef::Unit(u.id) == t && u.is_farp());
                 match farp.and_then(|u| cm.farp_name(u.id)) {
                     Some(name) => format!("FARP {name}"),
@@ -923,7 +1013,6 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let carried = add_carried(&mut m.world, cm, &data.tables);
     let cm = &cm.placed_bases_resolved(&carried);
     let player = cm.player().expect("validated");
-
     // The player's start: the base he starts at, else (in the air) the nearest of his side's.
     let w = &m.world;
     let blue_base_near = |x: i32, y: i32| {
@@ -1069,7 +1158,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     let none = say("cust-briefing-none", "None", &[]);
     let named = |list: &[TargetRef], defended: bool| -> Vec<String> {
         list.iter()
-            .filter(|&&t| cm.defended(t).is_some() == defended)
+            .filter(|&&t| cm.defended(t).is_some() == defended && !cm.is_pickup(t))
             .map(|&t| {
                 let name = target_name(cm, &m.world, tables, t);
                 match cm.defended(t) {
@@ -1081,6 +1170,17 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     };
     let (destroy, defend) = (named(&cm.primary, false), named(&cm.primary, true));
     let (destroy2, defend2) = (named(&cm.secondary, false), named(&cm.secondary, true));
+    let pickups = |list: &[TargetRef]| -> Vec<String> {
+        list.iter()
+            .filter(|&&t| cm.is_pickup(t))
+            .map(|&t| target_name(cm, &m.world, tables, t))
+            .collect()
+    };
+    let (rescue, rescue2) = (pickups(&cm.primary), pickups(&cm.secondary));
+    let only_pickups =
+        !cm.primary.is_empty() && cm.primary.iter().chain(&cm.secondary).all(|&t| cm.is_pickup(t));
+    let rescue_line =
+        |v: &[String]| say("cb-rescue", "Rescue - {place}", &[("place", &v.join(", "))]);
     let defend_line = |v: &[String]| {
         say("cust-briefing-defend", "Defend: {targets}", &[("targets", &v.join(", "))])
     };
@@ -1098,31 +1198,49 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
         let v = if v.is_empty() { none.clone() } else { v.join(", ") };
         say("cust-briefing-primary", "Destroy: {targets}", &[("targets", &v)])
     };
-    b.primary_objective = match (destroy.is_empty(), defend.is_empty()) {
-        (_, true) => destroy_line(&destroy),
-        (true, false) => defend_line(&defend),
-        (false, false) => format!("{}. {}", destroy_line(&destroy), defend_line(&defend)),
-    };
+    let mut lines = Vec::new();
+    if !destroy.is_empty() {
+        lines.push(destroy_line(&destroy));
+    }
+    if !defend.is_empty() {
+        lines.push(defend_line(&defend));
+    }
+    if !rescue.is_empty() {
+        lines.push(rescue_line(&rescue));
+    }
+    if lines.is_empty() {
+        lines.push(destroy_line(&destroy));
+    }
+    b.primary_objective = lines.join(". ");
     b.secondary_summary = String::new();
     b.secondary_objective = if secondary_names.is_empty() {
         String::new()
     } else {
-        let mut what = destroy2.join(", ");
-        if !defend2.is_empty() {
-            let line = defend_line(&defend2);
-            what = if what.is_empty() { line } else { format!("{what}. {line}") };
+        let mut what = Vec::new();
+        if !destroy2.is_empty() {
+            what.push(destroy2.join(", "));
         }
+        if !defend2.is_empty() {
+            what.push(defend_line(&defend2));
+        }
+        if !rescue2.is_empty() {
+            what.push(rescue_line(&rescue2));
+        }
+        let what = what.join(". ");
         say("cust-briefing-secondary", "Secondary: {targets}", &[("targets", &what)])
     };
     b.depart_line = b.depart_line.replace(&old_takeoff, &home).replace(&old_depart, &depart);
     b.land_line = b.land_line.replace(&old_landing, &landing);
+    if only_pickups {
+        b.land_line.clear();
+    }
     b.roe_text = String::new();
     briefing_lines(b, &data.briefings.labels);
-    let upper = |destroy: &[String], defend: &[String]| {
+    let upper = |destroy: &[String], defend: &[String], rescue: &[String]| {
         let part = |verb: &str, v: &[String]| {
             (!v.is_empty()).then(|| format!("{verb} {}", v.join(", ").to_uppercase()))
         };
-        [part("DESTROY", destroy), part("DEFEND", defend)]
+        [part("DESTROY", destroy), part("DEFEND", defend), part("RESCUE", rescue)]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -1130,17 +1248,27 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
     };
     let o = &mut m.orders;
     o.lines = vec![OrdersLine { text: m.briefing.title.clone(), color: 0x11 }];
-    for (verb, list) in
-        [("Destroy", &destroy), ("Defend", &defend), ("Then", &destroy2), ("Then defend", &defend2)]
-    {
+    for (verb, list) in [
+        ("Destroy", &destroy),
+        ("Defend", &defend),
+        ("Rescue", &rescue),
+        ("Then", &destroy2),
+        ("Then defend", &defend2),
+        ("Then rescue", &rescue2),
+    ] {
         for n in list {
             o.lines.push(OrdersLine { text: format!("{verb} {n}"), color: 0x29 });
         }
     }
     o.lines.push(OrdersLine { text: format!("Return to {landing}"), color: 0x29 });
-    o.primary = upper(&destroy, &defend);
-    o.secondary = upper(&destroy2, &defend2);
+    o.primary = upper(&destroy, &defend, &rescue);
+    o.secondary = upper(&destroy2, &defend2, &rescue2);
     o.return_to = format!("RETURN TO {}", landing.to_uppercase());
+
+    if only_pickups {
+        o.lines.pop();
+        o.return_to.clear();
+    }
 
     // The units for the simulation.
     let mut units = Vec::new();
@@ -1171,6 +1299,7 @@ pub fn to_mission(data: &GameData, cm: &CustomMission, pilot: &str) -> Result<Mi
             delay_s: if u.is_farp() { 0 } else { u.delay_min as u32 * 60 },
             route: u.route.iter().take(MAX_WAYPOINTS).copied().collect(),
             looped: u.looped && u.route.len() >= 2,
+            pose: u.pose,
             object: carried.iter().find(|c| c.0 == u.id).map(|c| c.1),
         });
     }

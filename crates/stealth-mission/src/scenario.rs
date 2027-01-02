@@ -128,6 +128,7 @@ impl Build<'_> {
             delay_s,
             route,
             looped,
+            pose: Default::default(),
             object: None,
         });
         id

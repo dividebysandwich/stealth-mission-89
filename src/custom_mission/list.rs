@@ -135,7 +135,8 @@ fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData, sett
                                 units = m.units.len()
                             ),
                         );
-                        let issues = super::world_of(&data.0, m).map_or(0, |w| m.validate(w).len());
+                        let issues =
+                            super::world_of(&data.0, m).map_or(0, |w| super::issues(m, w).len());
                         if issues > 0 {
                             ui.label(
                                 egui::RichText::new(t!("cust-row-issues", count = issues))
@@ -193,7 +194,8 @@ fn rows(ui: &mut egui::Ui, w: &mut CustomMissionWindow, data: &MissionData, sett
                 {
                     action = Some(Row::Edit(e.slug.clone(), m.clone()));
                 }
-                let flyable = super::world_of(&data.0, m).is_some_and(|w| m.validate(w).is_empty());
+                let flyable =
+                    super::world_of(&data.0, m).is_some_and(|w| super::issues(m, w).is_empty());
                 let fly = ui
                     .add_enabled(flyable, big_button(t!("menu-fly")).icon(icon::FLY).primary())
                     .on_disabled_hover_text(t!("cust-fly.issues"));

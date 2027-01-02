@@ -214,6 +214,7 @@ mod voice_command;
 mod voice_dialog;
 #[cfg(feature = "xr")]
 mod vr_menu;
+mod waiting_soldier;
 mod warthog;
 mod water_ssr;
 mod weather;
