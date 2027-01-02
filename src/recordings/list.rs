@@ -22,6 +22,8 @@ pub(crate) struct RecordingsWindow {
     list: Vec<Entry>,
     /// The file asked about being deleted.
     confirm_delete: Option<std::path::PathBuf>,
+    /// DELETE ALL was clicked, awaiting confirmation.
+    confirm_delete_all: bool,
     message: Option<String>,
     reading: Option<Reading>,
     /// `--play-recording <file>`: played at once (tests, screenshots).
@@ -55,6 +57,7 @@ impl Default for RecordingsWindow {
             open: false,
             list: Vec::new(),
             confirm_delete: None,
+            confirm_delete_all: false,
             message: None,
             reading: None,
             asked,
@@ -76,6 +79,7 @@ impl RecordingsWindow {
 
     fn refresh(&mut self) {
         self.confirm_delete = None;
+        self.confirm_delete_all = false;
         self.message = None;
         self.list = entries();
     }
@@ -163,7 +167,9 @@ pub(crate) fn ui(
             None => w.message = Some(t!("rec-error-theater").to_string()),
         }
     }
-    let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && w.reading.is_none();
+    let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    // Escape first cancels what DELETE ALL asks, then closes the window.
+    let mut close = escape && w.reading.is_none() && !w.confirm_delete_all;
     let total: u64 = w.list.iter().map(|e| e.size).sum();
     let note = format!("{}  //  {}", w.list.len(), megabytes(total));
     Panel::new(t!("rec-title")).note(note).window(
@@ -187,20 +193,61 @@ pub(crate) fn ui(
                 }
                 folder(ui);
                 ui.add_space(4.0);
-                if facts(ui.add(big_button(t!("back")).icon(icon::BACK)), t_lines!("back.facts"))
-                    .clicked()
-                {
-                    close = true;
-                }
+                ui.horizontal(|ui| {
+                    let back = ui.add(big_button(t!("back")).icon(icon::BACK));
+                    if facts(back, t_lines!("back.facts")).clicked() {
+                        close = true;
+                    }
+                    let button = big_button(t!("rec-delete-all")).icon(icon::DELETE);
+                    let delete_all = ui.add_enabled(!w.list.is_empty(), button);
+                    if facts(delete_all, t_lines!("rec-delete-all.facts")).clicked() {
+                        w.confirm_delete = None;
+                        w.confirm_delete_all = true;
+                    }
+                });
             });
         },
     );
+    if w.confirm_delete_all {
+        let answer = crate::campaign::confirm_delete(
+            ctx,
+            "Delete all the recordings",
+            t!("rec-delete-all-ask"),
+            &t!("rec-count", count = w.list.len()),
+            escape,
+        );
+        match answer {
+            Some(true) => {
+                let error = delete_all(&w.list);
+                w.refresh();
+                w.message = error;
+            }
+            Some(false) => w.confirm_delete_all = false,
+            None => {}
+        }
+    }
     reading(ctx, w);
     if close {
         w.open = false;
         w.reading = None;
     }
     None
+}
+
+/// Deletes the recordings of the list. One that can't be deleted doesn't keep the others: the
+/// first error is returned.
+fn delete_all(list: &[Entry]) -> Option<String> {
+    let mut error = None;
+    for e in list {
+        match std::fs::remove_file(&e.path) {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+                warn!("recording {}: {err}", e.path.display());
+                error.get_or_insert_with(|| format!("{}: {err}", e.name));
+            }
+            _ => {}
+        }
+    }
+    error
 }
 
 fn megabytes(size: u64) -> String {
@@ -336,5 +383,35 @@ fn reading(ctx: &egui::Context, w: &mut RecordingsWindow) {
     });
     if cancel {
         w.reading = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delete_all_goes_on_past_one_it_cannot_delete() {
+        let dir = std::env::temp_dir().join(format!("sm89-delete-all-{}", std::process::id()));
+        // A folder in a recording's place: no file to delete.
+        std::fs::create_dir_all(dir.join("b.acmi")).unwrap();
+        for name in ["a.acmi", "c.acmi", "kept.txt"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        let entry = |name: &str| Entry {
+            path: dir.join(name),
+            name: name.into(),
+            named: None,
+            size: 1,
+            seconds: None,
+            modified: std::time::UNIX_EPOCH,
+        };
+        // (One gone since the list was read is no error.)
+        let error = delete_all(&["a.acmi", "b.acmi", "gone.acmi", "c.acmi"].map(entry));
+        assert!(error.is_some_and(|e| e.starts_with("b.acmi: ")));
+        assert!(!dir.join("a.acmi").exists() && !dir.join("c.acmi").exists());
+        assert!(dir.join("kept.txt").exists());
+        assert_eq!(delete_all(&[entry("gone.acmi")]), None);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

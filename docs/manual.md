@@ -3638,7 +3638,8 @@ online, unless you uncheck *Record every flight* in OPTIONS > GAME. The files ar
 with your files (on Windows `Documents\My Games\Stealth Mission 89\tacview`, on Linux
 `~/.local/share/stealth-mission-89/tacview`; Appendix B), named after the theater, the kind of game and
 when the flight began, such as `central-europe_campaign_2026-12-28_14-57-03.acmi`. They are never
-deleted by themselves: TOOLS > RECORDINGS shows how much room they take.
+deleted by themselves: TOOLS > RECORDINGS shows how much room they take. There *DELETE* removes one and
+*DELETE ALL* every recording, each after a confirmation.
 
 **Watching them.** TOOLS > RECORDINGS in the main menu lists them, the newest first. *PLAY* shows the flight
 again in the game's world, on the monitor only, not in VR. The bar at the bottom of the screen has:

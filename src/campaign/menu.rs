@@ -94,7 +94,11 @@ pub(crate) fn confirm_delete(
         .resizable(false)
         .title_bar(false)
         .order(egui::Order::Foreground);
-    crate::menu::Panel::new(title).window(window, ctx, |ui| {
+    let panel = crate::menu::Panel::new(title);
+    // (A title wider than the rest keeps its tab inside the panel.)
+    let least = panel.min_width(ctx) - 2.0 * crate::menu::PANEL_MARGIN;
+    panel.window(window, ctx, |ui| {
+        ui.set_min_width(least);
         ui.label(egui::RichText::new(label).color(BRIGHT));
         ui.label(egui::RichText::new(t!("delete-permanent")).color(DIM));
         ui.add_space(8.0);
