@@ -89,6 +89,8 @@ impl Plugin for GlVrPlugin {
                 // view (bevy_fast_clouds takes 1.7 for XR eyes).
                 Projection::Perspective(PerspectiveProjection { fov: 1.7, ..default() }),
                 bevy_fast_clouds::CloudCamera,
+                // The headset's view turns on its own (glvr::render picks per eye).
+                bevy_fast_clouds::ViewElsewhere,
                 Transform::IDENTITY,
                 Visibility::default(),
                 bevy::camera::visibility::RenderLayers::from_layers(&[

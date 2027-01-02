@@ -16,12 +16,17 @@ use std::collections::HashMap;
 
 use bevy::{
     asset::{embedded_asset, load_embedded_asset},
+    camera::{
+        primitives::{Aabb, Frustum},
+        visibility::VisibilitySystems,
+    },
     core_pipeline::{
         Core3dSystems, FullscreenShader,
         core_3d::CORE_3D_DEPTH_FORMAT,
         core_3d::{main_opaque_pass_3d, main_transparent_pass_3d},
         schedule::Core3d,
     },
+    math::Affine3A,
     prelude::*,
     render::{
         Render, RenderApp, RenderStartup, RenderSystems,
@@ -57,6 +62,11 @@ use crate::{
 /// a volume.
 #[derive(Component, Clone, Copy, Default, ExtractComponent)]
 pub struct CloudCamera;
+
+/// On a [`CloudCamera`] whose own view isn't the one drawn from it (a headset's, where the head
+/// turns on its own): no cloud is then left out for standing outside the view.
+#[derive(Component, Clone, Copy, Default)]
+pub struct ViewElsewhere;
 
 /// Light and colour of the clouds (set by the application, e.g. by time of day).
 #[derive(Resource, Clone, Copy, Debug)]
@@ -253,7 +263,8 @@ pub(crate) fn build_render(app: &mut App) {
             PostUpdate,
             upload_cloud_frame
                 .in_set(crate::CloudSystems)
-                .after(bevy::transform::TransformSystems::Propagate),
+                .after(bevy::transform::TransformSystems::Propagate)
+                .after(VisibilitySystems::UpdateFrusta),
         );
 
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
@@ -293,8 +304,40 @@ pub(crate) struct ShadeCache {
     shaders: Vec<[Shade; SHADERS]>,
 }
 
+/// How much farther round than the view clouds are kept, by their distance: the view may still
+/// turn a little before the picture.
+const VIEW_MARGIN: f32 = 0.1;
+
+/// Whether the box from `min` to `max` reaches into one of `views`, as seen from `eye`. Without
+/// views, everything does.
+fn in_view(views: &[&Frustum], min: Vec3, max: Vec3, eye: Vec3) -> bool {
+    let margin = Vec3::splat(VIEW_MARGIN * eye.distance(0.5 * (min + max)));
+    let aabb = Aabb::from_min_max(min - margin, max + margin);
+    views.is_empty()
+        || views.iter().any(|f| f.intersects_obb(&aabb, &Affine3A::IDENTITY, true, false))
+}
+
+/// Keeps `most` of the clouds (around the eye, distance squared, size squared, the cloud): those
+/// that look the largest, so that a storm far off stays among many small clouds near by. Then
+/// puts those outside before those around the eye, each far to near.
+fn pick_drawn<T>(clouds: &mut Vec<(bool, f32, f32, T)>, most: usize) {
+    if clouds.len() > most {
+        clouds.sort_by(|a, b| (a.1 / a.2).total_cmp(&(b.1 / b.2)));
+        clouds.truncate(most);
+    }
+    clouds.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+}
+
+/// The cameras that draw the clouds: where they are and what they see.
+type Views<'w, 's> = Query<
+    'w,
+    's,
+    (&'static GlobalTransform, Option<&'static Frustum>, Has<ViewElsewhere>),
+    With<CloudCamera>,
+>;
+
 pub(crate) fn upload_cloud_frame(
-    cameras: Query<&GlobalTransform, With<CloudCamera>>,
+    cameras: Views,
     volumes: Query<(Entity, &CloudVolume, &GlobalTransform, &InheritedVisibility)>,
     settings: Res<CloudRenderSettings>,
     shading: Res<CloudShading>,
@@ -306,7 +349,7 @@ pub(crate) fn upload_cloud_frame(
     let frame = frame.as_mut();
     frame.volumes.clear();
     frame.batches = [UVec2::ZERO; 2];
-    let Some(cam_tf) = cameras.iter().next() else {
+    let Some((cam_tf, ..)) = cameras.iter().next() else {
         return;
     };
     let mut used = [false; LIGHTS];
@@ -376,15 +419,25 @@ pub(crate) fn upload_cloud_frame(
         *cache = ShadeCache { sun, clouds: key.collect(), shaders: shaders(&all, sun) };
     }
 
-    let mut packed: Vec<(bool, f32, GpuVolume)> = clouds
+    // The views to leave clouds out by: none if one of them can't be told.
+    let views: Vec<&Frustum> = if cameras.iter().any(|(_, f, elsewhere)| elsewhere || f.is_none()) {
+        Vec::new()
+    } else {
+        cameras.iter().filter_map(|(_, f, _)| f).collect()
+    };
+
+    let mut packed: Vec<(bool, f32, f32, GpuVolume)> = clouds
         .iter()
         .zip(&cache.shaders)
         .filter(|((.., slot, turn), _)| {
             frame.light.slots.get(turn * SLOTS + slot).is_some_and(Option::is_some)
         })
-        .map(|((_, v, base, slot, turn), shade)| {
+        .filter_map(|((_, v, base, slot, turn), shade)| {
             let (lo, hi) = library::slot_box(v.form, v.radius, v.height, v.seed, v.lean);
             let (box_min, box_max) = (*base + lo, *base + hi);
+            if !in_view(&views, box_min, box_max, cam) {
+                return None;
+            }
             let interior = aabb_contains(box_min, box_max, cam);
             let mut gpu = GpuVolume {
                 box_min,
@@ -415,16 +468,14 @@ pub(crate) fn upload_cloud_frame(
             }
             // Sorted by their middles: the boxes of neighbours overlap.
             let middle = *base + Vec3::Y * 0.4 * v.height;
-            (interior, cam.distance_squared(middle), gpu)
+            let size = box_min.distance_squared(box_max);
+            Some((interior, cam.distance_squared(middle), size, gpu))
         })
         .collect();
-    // Nearest first when there are too many; then far to near.
-    packed.sort_by(|a, b| a.1.total_cmp(&b.1));
-    packed.truncate(MAX_VOLUMES);
-    packed.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    pick_drawn(&mut packed, MAX_VOLUMES);
     let outside = packed.iter().filter(|p| !p.0).count() as u32;
     frame.batches = [UVec2::new(0, outside), UVec2::new(outside, packed.len() as u32 - outside)];
-    frame.volumes.extend(packed.into_iter().map(|p| p.2));
+    frame.volumes.extend(packed.into_iter().map(|p| p.3));
 }
 
 /// Formats of the cloud textures: premultiplied colour and coverage, and the view depth (view
@@ -1229,4 +1280,38 @@ fn draw_cloud_hulls(
         pass.draw(0..3, 0..1);
     }
     span.end(&mut pass);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::camera::CameraProjection;
+
+    #[test]
+    fn clouds_outside_the_view_are_left_out() {
+        // Looking along -z.
+        let view = PerspectiveProjection::default().compute_frustum(&GlobalTransform::IDENTITY);
+        let seen = |at: Vec3, views: &[&Frustum]| {
+            in_view(views, at - Vec3::splat(500.0), at + Vec3::splat(500.0), Vec3::ZERO)
+        };
+        assert!(seen(Vec3::new(0.0, 0.0, -20_000.0), &[&view]));
+        assert!(!seen(Vec3::new(0.0, 0.0, 20_000.0), &[&view]));
+        assert!(!seen(Vec3::new(30_000.0, 0.0, 0.0), &[&view]));
+        // Around the eye.
+        assert!(seen(Vec3::ZERO, &[&view]));
+        // No view to go by.
+        assert!(seen(Vec3::new(0.0, 0.0, 20_000.0), &[]));
+    }
+
+    #[test]
+    fn a_storm_far_off_stays_among_many_small_clouds() {
+        // Eight small clouds from 10 to 17 km, a storm at 60 km.
+        let small = |k: i32| (false, (10_000.0 + 1000.0 * k as f32).powi(2), 800.0f32.powi(2), k);
+        let mut clouds: Vec<_> = (0..8).map(small).collect();
+        clouds.push((false, 60_000.0f32.powi(2), 20_000.0f32.powi(2), 100));
+        pick_drawn(&mut clouds, 4);
+        let kept: Vec<i32> = clouds.iter().map(|c| c.3).collect();
+        // Far to near: the storm, then the nearest small ones.
+        assert_eq!(kept, [100, 2, 1, 0]);
+    }
 }
