@@ -327,7 +327,7 @@ employment-45 = Portée : 1-72 km, plus de face
 weapon-role-46 = Air-air, guidage infrarouge, courte portée
 employment-46 = Portée : 1-27 km, plus de face
 loadout-wingmen = AILIERS
-    .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio (\) leur donne leurs ordres
+    .facts = 1 à 3 ailiers IA du même avion avec le même armement décollent avec vous en échelon (ou vous rejoignent en l'air) et volent en V ; le menu radio ({ KEY("RadioMenu") }) leur donne leurs ordres
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Recueillir du renseignement sur une cible suivie au DLIR

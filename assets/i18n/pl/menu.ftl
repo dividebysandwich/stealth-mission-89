@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Samolot szturmowy V/STOL
         Wektorowanie ciągu: zawis, lądowanie wszędzie
-        Dźwignia dysz: R / F, Shift do oporów
+        Dźwignia dysz: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift do oporów
 aircraft-uh60 =
     .facts =
         Śmigłowiec wielozadaniowy

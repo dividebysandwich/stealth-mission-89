@@ -283,7 +283,7 @@ fn tab_options(
         Tab::Game => game_options(ui, settings),
         Tab::Graphics => graphics_options(ui, settings, window),
         Tab::Sound => sound_options(ui, settings, voices, speech, bindings),
-        Tab::Controls => control_options(ui, settings, head, dialog),
+        Tab::Controls => control_options(ui, settings, head, dialog, bindings),
     }
 }
 
@@ -1004,7 +1004,7 @@ fn voice_orders(
             .keys_for(ButtonTarget::Action(Action::VoiceCommand))
             .map(|m| crate::input::key_label(m.mods, m.key))
             .collect();
-        let key = if keys.is_empty() { t!("kg-unbound").to_string() } else { keys.join(", ") };
+        let key = if keys.is_empty() { crate::i18n::unbound() } else { keys.join(", ") };
         for (mode, id) in modes {
             let about = t!(&format!("{id}.facts"), key = key.as_str());
             facts(
@@ -1118,11 +1118,23 @@ fn mic_devices() -> &'static [String] {
     DEVICES.get_or_init(crate::voice::devices)
 }
 
+/// What an action is bound to: its keys as the keyboard layout prints them ("Alt+," for QWERTY's
+/// Alt+M on AZERTY), its mouse buttons and the player's joystick buttons.
+fn bound_to(bindings: &InputConfig, action: crate::input::Action) -> String {
+    let target = crate::hotas::ButtonTarget::Action(action);
+    let keys = bindings.keys_for(target).map(|m| m.label());
+    let mouse = bindings.mouse_for(target).map(|b| b.label());
+    let buttons = bindings.buttons.iter().filter(|m| m.target == target).map(|m| m.label());
+    let all: Vec<String> = keys.chain(mouse).chain(buttons).collect();
+    if all.is_empty() { crate::i18n::unbound() } else { all.join("  /  ") }
+}
+
 fn control_options(
     ui: &mut egui::Ui,
     settings: &mut SettingsMut,
     head: Option<crate::headtrack::Source>,
     dialog: &mut crate::input_dialog::InputDialog,
+    bindings: &InputConfig,
 ) {
     section(ui, t!("options-section-bindings"));
     if facts(
@@ -1160,6 +1172,12 @@ fn control_options(
                     mode.facts(),
                 );
             }
+        });
+        // What switches it on: nothing else here tells, and its key's name depends on the layout.
+        let action = crate::input::Action::MouseFlight;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(crate::hotas::action_name(action)).color(DIM));
+            ui.label(bound_to(bindings, action));
         });
     }
     // The browser build hears no tracking program.
@@ -1250,6 +1268,32 @@ mod reset_tests {
         reset_tab(Tab::Game, &mut s, &d);
         assert_eq!(s.engine_volume, d.engine_volume);
         assert_eq!(s.classic_hud, d.classic_hud);
+    }
+}
+
+#[cfg(test)]
+mod bound_to_tests {
+    use super::*;
+    use crate::hotas::{ButtonTarget, MouseInput, Source};
+    use crate::input::{Action, Mods, key_label};
+
+    /// The keys as the layout prints them, then the mouse and joystick buttons, as bound now.
+    #[test]
+    fn an_action_tells_what_it_is_bound_to() {
+        let action = Action::MouseFlight;
+        let target = ButtonTarget::Action(action);
+        let mut config = InputConfig::default();
+        let key = key_label(Mods::Alt, KeyCode::KeyM);
+        assert_eq!(bound_to(&config, action), key);
+        config.bind_mouse(target, MouseInput::Middle);
+        config.bind_button(target, "stick".into(), Source::Button(3));
+        let (mouse, button) = (MouseInput::Middle.label(), Source::Button(3).label());
+        assert_eq!(bound_to(&config, action), format!("{key}  /  {mouse}  /  {button}"));
+        config.keys.clear();
+        config.mouse.clear();
+        config.buttons.clear();
+        let unbound = bound_to(&config, action);
+        assert!(!unbound.is_empty() && !unbound.contains('_'));
     }
 }
 

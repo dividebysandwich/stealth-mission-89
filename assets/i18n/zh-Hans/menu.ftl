@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL 攻击机
         推力矢量：悬停，随处降落
-        喷口杆：R / F，Shift 用于止动位
+        喷口杆：{ KEY("NozzleAft") } / { KEY("NozzleDown") }，Shift 用于止动位
 aircraft-uh60 =
     .facts =
         通用直升机

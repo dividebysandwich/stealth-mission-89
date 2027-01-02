@@ -327,7 +327,7 @@ employment-45 = Rādiuss: 1-72 km, tālāk pret pretinieku
 weapon-role-46 = Gaiss-gaiss, infrasarkanā vadība, mazs rādiuss
 employment-46 = Rādiuss: 1-27 km, tālāk pret pretinieku
 loadout-wingmen = PĀRINIEKI
-    .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne (\) dod tiem pavēles
+    .facts = 1 līdz 3 MI pārinieki tajā pašā lidmašīnā ar tādu pašu bruņojumu paceļas kopā ar jums pakāpeniski (vai pievienojas gaisā) un lido V formācijā; radio izvēlne ({ KEY("RadioMenu") }) dod tiem pavēles
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Vākt izlūkdatus par mērķi, ko seko DLIR

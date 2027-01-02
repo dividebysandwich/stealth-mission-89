@@ -32,7 +32,7 @@ options-auto-trim = Trim awtomatiku
 options-keep-time-accel = Żomm l-aċċelerazzjoni tal-ħin
     .facts =
         L-aċċelerazzjoni ma titwaqqafx aktar meta tkun skoperta, tefa' arma jew tinżel
-        Biss il-buttuna TIME u Shift + Z / Shift + X ibiddluha
+        Biss il-buttuna TIME u { KEY("TimeAccel") } / { KEY("TimeNormal") } ibiddluha
 options-tooltips = Tooltips tal-kokpit
     .facts = X'inhi kontroll jew display tal-kokpit, taħt il-maws jew ras is-swaba' f'VR
 options-kill-cam = Kamera tal-qerda

@@ -327,7 +327,7 @@ employment-45 = Doseg: 1-72 km, dlje čelno
 weapon-role-46 = Zrak-zrak, infrardeče samonavajanje, kratek doseg
 employment-46 = Doseg: 1-27 km, dlje čelno
 loadout-wingmen = KRILNI PILOTI
-    .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni (\) jim daje ukaze
+    .facts = 1 do 3 krilni piloti UI v istem letalu z isto oborožitvijo vzletijo z vami zamaknjeno (ali se vam pridružijo v zraku) in letijo v formaciji V; radijski meni ({ KEY("RadioMenu") }) jim daje ukaze
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Zbiranje obveščevalnih podatkov o cilju, sledenem z DLIR

@@ -32,7 +32,7 @@ options-auto-trim = オートトリム
 options-keep-time-accel = 時間加速を維持
     .facts =
         発見されても、兵装を発射しても、撃墜されても加速が解除されません
-        加速を変えるのは TIME ボタンと Shift + Z / Shift + X のみ
+        加速を変えるのは TIME ボタンと { KEY("TimeAccel") } / { KEY("TimeNormal") } のみ
 options-tooltips = コックピットのツールチップ
     .facts = マウスまたは VR の指先の下にある、コックピットの操作部や表示の説明
 options-kill-cam = 撃破カメラ

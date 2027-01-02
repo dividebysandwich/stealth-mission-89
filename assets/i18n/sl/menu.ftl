@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Jurišno letalo V/STOL
         Usmerjeni potisk: lebdenje, pristane kjerkoli
-        Ročica šob: R / F, Shift za omejila
+        Ročica šob: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift za omejila
 aircraft-uh60 =
     .facts =
         Večnamenski helikopter

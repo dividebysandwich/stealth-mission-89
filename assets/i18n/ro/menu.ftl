@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Avion de atac V/STOL
         Tracțiune vectorială: zbor staționar, aterizează oriunde
-        Maneta ajutajelor: R / F, Shift pentru opritoare
+        Maneta ajutajelor: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift pentru opritoare
 aircraft-uh60 =
     .facts =
         Elicopter utilitar

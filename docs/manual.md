@@ -394,8 +394,9 @@ matching actions.
 | Stick click | Push-to-talk (PTT, held) | Lock cursor target |
 
 **Mouse flight.** On the desktop **Alt M** (*Fly with the mouse on / off*, which you can also bind to a
-button) lets the mouse fly the aircraft. Pull the mouse towards you to raise the nose, push it to lower it. OPTIONS >
-CONTROLS and the in-flight menu choose how:
+button) lets the mouse fly the aircraft. Like every key, M stands for its position on a US keyboard: on AZERTY it is
+**Alt ,** (the key right of N). OPTIONS > CONTROLS shows the key as your keyboard prints it. Pull the mouse towards
+you to raise the nose, push it to lower it. OPTIONS > CONTROLS and the in-flight menu choose how:
 
 - *Relative*: the mouse moves an orange steering point on the screen, which is where the stick stands. In
   the middle, marked by a small dot, you fly straight; the further out, the faster you roll or pitch, also

@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL attack aircraft
         Vectored thrust: hover, land anywhere
-        Nozzle lever: R / F, Shift for the stops
+        Nozzle lever: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift for the stops
 aircraft-uh60 =
     .facts =
         Utility helicopter

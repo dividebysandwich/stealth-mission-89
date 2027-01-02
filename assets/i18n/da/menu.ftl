@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL-angrebsfly
         Vektoriseret tryk: svæv, lander hvor som helst
-        Dysehåndtag: R / F, Skift for stoppene
+        Dysehåndtag: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Skift for stoppene
 aircraft-uh60 =
     .facts =
         Transporthelikopter

@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL 공격기
         추력 편향: 호버링, 어디에나 착륙
-        노즐 레버: R / F, Shift로 정지점
+        노즐 레버: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift로 정지점
 aircraft-uh60 =
     .facts =
         다목적 헬리콥터

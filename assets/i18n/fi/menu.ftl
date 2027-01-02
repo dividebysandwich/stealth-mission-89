@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL-rynnäkkökone
         Työntövoiman suuntaus: leijunta, laskeutuu minne vain
-        Suutinvipu: R / F, Shift rajoittimiin
+        Suutinvipu: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift rajoittimiin
 aircraft-uh60 =
     .facts =
         Yleiskäyttöhelikopteri

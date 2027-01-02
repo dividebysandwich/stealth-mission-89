@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL ründelennuk
         Suunatav tõukejõud: hõljumine, maandub kõikjal
-        Düüside hoob: R / F, Shift piirikuteks
+        Düüside hoob: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift piirikuteks
 aircraft-uh60 =
     .facts =
         Üldotstarbeline kopter

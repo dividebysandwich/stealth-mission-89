@@ -32,7 +32,7 @@ options-auto-trim = Trim automatique
 options-keep-time-accel = Garder l'accélération
     .facts =
         L'accélération ne se coupe plus quand vous êtes détecté, larguez une arme ou êtes abattu
-        Seuls le bouton TIME et Maj + Z / Maj + X la modifient
+        Seuls le bouton TIME et { KEY("TimeAccel") } / { KEY("TimeNormal") } la modifient
 options-tooltips = Tooltips du cockpit
     .facts = Ce qu'est une commande ou un écran du cockpit, sous la souris ou un doigt en VR
 options-kill-cam = Caméra de destruction

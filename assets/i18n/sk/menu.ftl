@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Bitevné lietadlo V/STOL
         Vektorovanie ťahu: visenie, pristátie kdekoľvek
-        Páka dýz: R / F, Shift pre dorazy
+        Páka dýz: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift pre dorazy
 aircraft-uh60 =
     .facts =
         Univerzálny vrtuľník

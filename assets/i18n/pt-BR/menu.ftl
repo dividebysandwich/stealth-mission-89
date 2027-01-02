@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Aeronave de ataque V/STOL
         Empuxo vetorado: voo pairado, pousa em qualquer lugar
-        Alavanca dos bocais: R / F, Shift para os batentes
+        Alavanca dos bocais: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift para os batentes
 aircraft-uh60 =
     .facts =
         Helicóptero utilitário

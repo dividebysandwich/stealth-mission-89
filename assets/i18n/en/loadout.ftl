@@ -327,7 +327,7 @@ employment-45 = Range: 1-72 km, farther head-on
 weapon-role-46 = Air-to-air, infrared homing, short range
 employment-46 = Range: 1-27 km, farther head-on
 loadout-wingmen = WINGMEN
-    .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu (\) gives them their orders
+    .facts = 1 to 3 AI wingmen in the same aircraft with the same stores take off with you in a stagger (or join you once you are up) and fly a V on you; the radio menu ({ KEY("RadioMenu") }) gives them their orders
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Collect intelligence on a target tracked in DLIR

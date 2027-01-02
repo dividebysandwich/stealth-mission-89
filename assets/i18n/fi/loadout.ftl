@@ -327,7 +327,7 @@ employment-45 = Kantama: 1-72 km, kauempana vastakkain
 weapon-role-46 = Ilma-ilma, infrapunahakeutuva, lyhyt kantama
 employment-46 = Kantama: 1-27 km, kauempana vastakkain
 loadout-wingmen = SIIPIMIEHET
-    .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko (\) antaa niille käskyt
+    .facts = 1–3 tekoälysiipimiestä samalla koneella ja samoilla aseilla nousee porrastetusti kanssasi (tai liittyy seuraasi ilmassa) ja lentää V-muodostelmassa; radiovalikko ({ KEY("RadioMenu") }) antaa niille käskyt
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Kerää tiedustelutietoa DLIR:llä seuratusta maalista

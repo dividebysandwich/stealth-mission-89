@@ -327,7 +327,7 @@ employment-45 = Bereik: 1-72 km, verder van voren
 weapon-role-46 = Lucht-lucht, infraroodgeleiding, korte afstand
 employment-46 = Bereik: 1-27 km, verder van voren
 loadout-wingmen = WINGMEN
-    .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu (\) geeft hun opdrachten
+    .facts = 1 tot 3 AI-wingmen in hetzelfde toestel met dezelfde bewapening stijgen gespreid met je op (of sluiten in de lucht aan) en vliegen in V-formatie; het radiomenu ({ KEY("RadioMenu") }) geeft hun opdrachten
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Inlichtingen verzamelen over een doel gevolgd in de DLIR

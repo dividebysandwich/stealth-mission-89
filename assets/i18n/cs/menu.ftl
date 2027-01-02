@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Bitevní letoun V/STOL
         Vektorování tahu: visení, přistání kdekoli
-        Páka trysek: R / F, Shift pro dorazy
+        Páka trysek: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift pro dorazy
 aircraft-uh60 =
     .facts =
         Víceúčelový vrtulník

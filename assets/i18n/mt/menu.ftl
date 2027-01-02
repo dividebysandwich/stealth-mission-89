@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Ajruplan tal-attakk V/STOL
         Spinta vettorjali: hover, jinżel kullimkien
-        Lieva tan-nozzles: R / F, Shift għall-waqfiet
+        Lieva tan-nozzles: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Shift għall-waqfiet
 aircraft-uh60 =
     .facts =
         Ħelikopter utilitarju

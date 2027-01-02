@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         V/STOL攻撃機
         推力偏向：ホバリング、どこにでも着陸
-        ノズルレバー：R / F、Shiftでストップ
+        ノズルレバー：{ KEY("NozzleAft") } / { KEY("NozzleDown") }、Shiftでストップ
 aircraft-uh60 =
     .facts =
         多用途ヘリコプター

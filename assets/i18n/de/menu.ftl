@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Senkrechtstart-Erdkampfflugzeug
         Schubvektor: Schwebeflug, überall landen
-        Düsenhebel: R / F, Umschalt für die Anschläge
+        Düsenhebel: { KEY("NozzleAft") } / { KEY("NozzleDown") }, Umschalt für die Anschläge
 aircraft-uh60 =
     .facts =
         Transporthubschrauber

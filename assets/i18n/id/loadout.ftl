@@ -327,7 +327,7 @@ employment-45 = Jangkauan: 1-72 km, lebih jauh dari depan
 weapon-role-46 = Udara-ke-udara, pemandu inframerah, jarak pendek
 employment-46 = Jangkauan: 1-27 km, lebih jauh dari depan
 loadout-wingmen = WINGMAN
-    .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio (\) memberi mereka perintah
+    .facts = 1 sampai 3 wingman AI dengan pesawat dan persenjataan yang sama lepas landas bertahap bersama Anda (atau bergabung di udara) dan terbang dalam formasi V; menu radio ({ KEY("RadioMenu") }) memberi mereka perintah
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Kumpulkan intelijen atas sasaran yang dilacak DLIR

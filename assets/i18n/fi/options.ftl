@@ -32,7 +32,7 @@ options-auto-trim = Autotrimmi
 options-keep-time-accel = Pidä ajan kiihdytys päällä
     .facts =
         Kiihdytys ei enää katkea, kun sinut havaitaan, laukaiset aseen tai sinut ammutaan alas
-        Sitä muuttavat vain TIME-painike ja Shift + Z / Shift + X
+        Sitä muuttavat vain TIME-painike ja { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Ohjaamon työkaluvihjeet
     .facts = Mikä ohjaamon säädin tai näyttö on, hiiren tai VR-sormenpään alla
 options-kill-cam = Tuhoamiskamera

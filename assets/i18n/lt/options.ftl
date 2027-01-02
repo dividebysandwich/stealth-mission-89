@@ -32,7 +32,7 @@ options-auto-trim = Autom. trim
 options-keep-time-accel = Išlaikyti laiko spartinimą
     .facts =
         Spartinimas nebeišsijungia, kai jus aptinka, paleidžiate ginklą ar numuša
-        Jį keičia tik mygtukas TIME ir Shift + Z / Shift + X
+        Jį keičia tik mygtukas TIME ir { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Kabinos paaiškinimai
     .facts = Kas yra kabinos valdiklis ar ekranas, po pele arba VR piršto galiuku
 options-kill-cam = Pataikymo kamera

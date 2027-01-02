@@ -32,7 +32,7 @@ options-auto-trim = Automatyczny trym
 options-keep-time-accel = Zachowaj przyspieszenie czasu
     .facts =
         Przyspieszenie nie wyłącza się już po wykryciu, odpaleniu broni lub zestrzeleniu
-        Zmieniają je tylko przycisk TIME oraz Shift + Z / Shift + X
+        Zmieniają je tylko przycisk TIME oraz { KEY("TimeAccel") } / { KEY("TimeNormal") }
 options-tooltips = Tooltipy kokpitu
     .facts = Czym jest element sterowania lub wyświetlacz kokpitu, pod myszą lub pod palcem w VR
 options-kill-cam = Kamera zestrzelenia

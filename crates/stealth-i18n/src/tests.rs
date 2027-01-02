@@ -10,8 +10,8 @@ fn ids(l: Language) -> BTreeMap<String, BTreeSet<String>> {
     map
 }
 
-/// Every language has every English message, nothing English lacks, and no variable that
-/// English does not pass.
+/// Every language has every English message, nothing English lacks, no variable that English
+/// does not pass, and English's keys.
 #[test]
 fn every_language_is_complete() {
     let en = ids(Language::En);
@@ -30,13 +30,139 @@ fn every_language_is_complete() {
                 None => problems.push(format!("{}: {id} is not in English", l.code())),
                 Some(en_vars) => {
                     for v in vars.difference(en_vars) {
-                        problems.push(format!("{}: {id} uses ${v}, English does not", l.code()));
+                        problems.push(format!("{}: {id} uses {v}, English does not", l.code()));
+                    }
+                    for k in en_vars.difference(vars).filter(|v| v.starts_with(keys::FUNCTION)) {
+                        problems.push(format!("{}: {id} lacks English's {{ {k} }}", l.code()));
                     }
                 }
             }
         }
     }
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// Messages that may name a key by its letter: read by letter, not by position, it is the same
+/// on every layout, and it can't be rebound.
+const KEYS_BY_LETTER: &[&str] = &["livery-mirror-note"];
+
+/// The names of the modifier keys in the texts.
+const MODIFIERS: &[&str] = &[
+    "Alt", "AltGr", "Ctrl", "RCtrl", "Strg", "Shift", "Maj", "Umschalt", "Mayús", "Maiusc",
+    "Skift", "Vaihto",
+];
+
+/// A key written by hand in a text: after a modifier or a plus ("Shift + Z", "Alt M"), a row of
+/// three letters or more ("W A S D", "W/S/A/D"), a symbol in parentheses ("(\\)"), or an English
+/// "key M", "press M".
+fn written_key(text: &str) -> Option<String> {
+    let text = text.replace('+', " + ").replace('/', " ");
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let bare = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+    // A letter or digit alone, but for what a language writes onto it ("X로만").
+    let character = |w: &str| {
+        let w = bare(w);
+        let mut chars = w.chars();
+        let alone = chars.next().is_some_and(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+        alone && chars.next().is_none_or(|c| c >= '\u{1100}')
+    };
+    let symbol = |w: &str| w.len() == 1 && w.starts_with(|c: char| c.is_ascii_punctuation());
+    for (i, pair) in words.windows(2).enumerate() {
+        let (before, key) = (bare(pair[0]), pair[1]);
+        let held = MODIFIERS.contains(&before.as_str()) && character(key);
+        let plus = pair[0] == "+"
+            && i > 0
+            && words[i - 1].ends_with(char::is_alphabetic)
+            && (character(key) || symbol(key) && !["{", "-"].contains(&key));
+        let named = ["key", "keys", "press"].contains(&before.to_lowercase().as_str())
+            && character(key)
+            && bare(key) != "A";
+        if held || plus || named {
+            return Some(format!("{} {key}", pair[0]));
+        }
+    }
+    let mut row = Vec::new();
+    for w in &words {
+        if character(w) && w.starts_with(|c: char| c.is_ascii_uppercase()) {
+            row.push(*w);
+            if row.len() >= 3 {
+                return Some(row.join(" "));
+            }
+            if w.len() == 1 {
+                continue;
+            }
+        }
+        row.clear();
+    }
+    words.iter().find_map(|w| {
+        let inside = w.strip_prefix('(')?.split_once(')')?.0;
+        (symbol(inside)).then(|| format!("({inside})"))
+    })
+}
+
+/// No text names a key by hand: its letter is wrong on another keyboard layout, and once the
+/// player has bound another key.
+#[test]
+fn no_key_is_written_by_hand() {
+    for text in [
+        "TIME and Shift + Z change it",
+        "Maj + Z / Maj + X",
+        "Press Alt M to fly",
+        "Alt + , flies",
+        "Fly it with W A S D, Shift: faster",
+        "Free camera: W/S/A/D/Q/E",
+        "TIME 버튼과 Shift + X로만",
+        "the radio menu (\\) gives",
+        "the other side (key M)",
+    ] {
+        assert!(written_key(text).is_some(), "{text}");
+    }
+    for text in [
+        "Manual trim: Alt + arrow keys, Alt + Home centres it",
+        "also Alt Enter or F11",
+        "HUD mode AIR (A/A), A/G, NAV",
+        "PRESS A KEY...",
+        "Zoom + / -",
+        "Shift + { KEY(\"TimeAccel\") }",
+        "the radio menu ({ KEY(\"RadioMenu\") }) gives",
+    ] {
+        assert_eq!(written_key(text), None, "{text}");
+    }
+    let mut problems = Vec::new();
+    for (lang, file, text) in FILES {
+        let mut id = "";
+        for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.starts_with('#')) {
+            if !line.starts_with([' ', '}'])
+                && let Some((name, _)) = line.split_once(" =")
+            {
+                id = name;
+            }
+            if let Some(key) = written_key(line).filter(|_| !KEYS_BY_LETTER.contains(&id)) {
+                problems.push(format!("{lang}/{file}:{}: {id}: \"{key}\"", n + 1));
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "{} keys written by hand. Name the action instead, as in {{ KEY(\"RadioMenu\") }} \
+         (assets/i18n/README.md, Keys):\n{}",
+        problems.len(),
+        problems.join("\n")
+    );
+}
+
+/// A text shows the keys the game gave last, also where it was made before.
+#[test]
+fn texts_show_the_keys() {
+    let text = || tr_in(Language::En, "loadout-wingmen.facts");
+    let give = |key: &str| set_keys([("RadioMenu".to_string(), key.to_string())].into());
+    assert!(text().contains("the radio menu (RadioMenu)"));
+    give("*");
+    assert!(text().contains("the radio menu (*)"));
+    assert!(tr_lines_in(Language::En, "loadout-wingmen.facts")[0].contains("(*)"));
+    give("F5");
+    assert!(text().contains("the radio menu (F5)"));
+    assert!(tr_lines_in(Language::En, "loadout-wingmen.facts")[0].contains("(F5)"));
 }
 
 /// Every language offered has its files.

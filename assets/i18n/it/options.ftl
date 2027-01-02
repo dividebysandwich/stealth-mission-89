@@ -32,7 +32,7 @@ options-auto-trim = Trim automatico
 options-keep-time-accel = Mantieni l'accelerazione del tempo
     .facts =
         L'accelerazione non si interrompe più quando vieni individuato, sganci un'arma o vieni abbattuto
-        Solo il pulsante TIME e Shift + Z / Shift + X la cambiano
+        Solo il pulsante TIME e { KEY("TimeAccel") } / { KEY("TimeNormal") } la cambiano
 options-tooltips = Tooltip del cockpit
     .facts = Che cos'è un comando o un display del cockpit, sotto il mouse o un dito in VR
 options-kill-cam = Telecamera abbattimento

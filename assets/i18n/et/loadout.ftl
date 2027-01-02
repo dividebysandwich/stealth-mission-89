@@ -327,7 +327,7 @@ employment-45 = Kaugus: 1-72 km, kaugemale otse vastu
 weapon-role-46 = Õhk-õhk, infrapunajuhtimisega, lühike laskekaugus
 employment-46 = Kaugus: 1-27 km, kaugemale otse vastu
 loadout-wingmen = TIIVAMEHED
-    .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü (\) annab neile käske
+    .facts = 1 kuni 3 sama lennuki ja relvastusega TI-tiivameest tõusevad sinuga astmeliselt õhku (või liituvad õhus) ja lendavad V-rivis; raadiomenüü ({ KEY("RadioMenu") }) annab neile käske
 
 # F-117 bay reconnaissance equipment (fictional).
 weapon-role-sigint = Luureandmete kogumine DLIR-iga jälgitava sihtmärgi kohta

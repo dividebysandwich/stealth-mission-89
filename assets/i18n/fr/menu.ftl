@@ -374,7 +374,7 @@ aircraft-av8b =
     .facts =
         Avion d'attaque ADAC/V
         Poussée vectorielle : vol stationnaire, se pose partout
-        Levier des tuyères : R / F, Maj pour les butées
+        Levier des tuyères : { KEY("NozzleAft") } / { KEY("NozzleDown") }, Maj pour les butées
 aircraft-uh60 =
     .facts =
         Hélicoptère de transport

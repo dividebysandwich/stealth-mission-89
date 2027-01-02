@@ -32,7 +32,7 @@ options-auto-trim = 自动配平
 options-keep-time-accel = 保持时间加速
     .facts =
         被发现、发射武器或被击落时，加速不再中断
-        只有 TIME 按钮和 Shift + Z / Shift + X 能改变它
+        只有 TIME 按钮和 { KEY("TimeAccel") } / { KEY("TimeNormal") } 能改变它
 options-tooltips = 座舱提示
     .facts = 鼠标或 VR 指尖所指的座舱控件或显示器是什么
 options-kill-cam = 击毁镜头
