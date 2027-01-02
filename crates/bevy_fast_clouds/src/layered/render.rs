@@ -1,4 +1,4 @@
-//! The layered clouds' render world: noise textures, the deck's map around the eye (rebuilt when
+//! The layered clouds' render world: the deck's map around the eye (rebuilt when
 //! the deck or the map's place change), and per view the march, the temporal resolve into the
 //! view's history and the composite (drawn between the opaque and the transparent pass, like
 //! the hull march).
@@ -36,7 +36,7 @@ use bevy::{
 };
 
 use super::{LayeredClouds, LayeredFrame, LayeredGlobals, MAP_SIZE, noise};
-use crate::render::{COMPOSITE, CloudCamera, storage_buffers};
+use crate::render::{COMPOSITE, CloudCamera, CloudNoise, storage_buffers};
 
 const SHADER_DIR: &str = "embedded://bevy_fast_clouds/shaders/";
 const COLOUR_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
@@ -111,11 +111,10 @@ struct LayeredPipelines {
     nearest: Sampler,
 }
 
-/// The maps, the noise and the uniforms.
+/// The maps and the uniforms.
 #[derive(Resource)]
 struct LayeredMaps {
     deck: TextureView,
-    noise: Option<(TextureView, TextureView)>,
     deck_gen: u64,
     globals: UniformBuffer<LayeredGlobals>,
     map: UniformBuffer<MapUniform>,
@@ -195,7 +194,6 @@ fn init_layered(
                     texture_2d(float),
                     sampler(SamplerBindingType::Filtering),
                     texture_3d(float),
-                    texture_3d(float),
                     sampler(SamplerBindingType::Filtering),
                     sampler(SamplerBindingType::NonFiltering),
                 ),
@@ -228,6 +226,7 @@ fn init_layered(
             address_mode_w: mode,
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
+            mipmap_filter: MipmapFilterMode::Linear,
             ..default()
         })
     };
@@ -293,7 +292,6 @@ fn init_layered(
     });
     commands.insert_resource(LayeredMaps {
         deck: map_texture(&device, "layered_deck", DECK_FORMAT),
-        noise: None,
         deck_gen: 0,
         globals: UniformBuffer::default(),
         map: UniformBuffer::default(),
@@ -343,8 +341,7 @@ fn target(format: TextureFormat) -> Option<ColorTargetState> {
     Some(ColorTargetState { format, blend: None, write_mask: ColorWrites::ALL })
 }
 
-/// Pipelines that don't depend on the view, the noise textures, the uniforms, and the maps
-/// when they changed.
+/// Pipelines that don't depend on the view, the uniforms, and the maps when they changed.
 #[allow(clippy::too_many_arguments)]
 fn prepare_layered(
     frame: Res<LayeredFrame>,
@@ -383,41 +380,6 @@ fn prepare_layered(
             1,
         );
         p.resolve = Some(pipeline_cache.queue_render_pipeline(resolve));
-    }
-
-    // The noise, once made.
-    if maps.noise.is_none()
-        && let Some(set) = noise::get()
-    {
-        let texture3d = |label, n: usize, data: &[u8]| {
-            let size =
-                Extent3d { width: n as u32, height: n as u32, depth_or_array_layers: n as u32 };
-            let texture = device.create_texture(&TextureDescriptor {
-                label: Some(label),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D3,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-            queue.write_texture(
-                texture.as_image_copy(),
-                data,
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(n as u32 * 4),
-                    rows_per_image: Some(n as u32),
-                },
-                size,
-            );
-            texture.create_view(&TextureViewDescriptor::default())
-        };
-        maps.noise = Some((
-            texture3d("layered_shape_noise", noise::SHAPE, &set.shape),
-            texture3d("layered_detail_noise", noise::DETAIL, &set.detail),
-        ));
     }
 
     maps.globals.set(frame.globals);
@@ -509,6 +471,7 @@ fn prepare_layered_views(
             let mut defs = depth_defs(p, ms);
             defs.push(ShaderDefVal::Int("MARCH_STEPS".into(), frame.steps as i32));
             defs.push(ShaderDefVal::Int("RES_SCALE".into(), scale as i32));
+            defs.push(ShaderDefVal::UInt("NOISE_SIZE".into(), noise::SHAPE as u32));
             let id = pipeline_cache.queue_render_pipeline(fullscreen_pipeline(
                 p,
                 "layered_march",
@@ -656,19 +619,17 @@ fn draw_layered_clouds(
     frame: Res<LayeredFrame>,
     pipelines: Option<Res<LayeredPipelines>>,
     maps: Option<Res<LayeredMaps>>,
+    noise: Option<Res<CloudNoise>>,
     pipeline_cache: Res<PipelineCache>,
     view_uniforms: Res<ViewUniforms>,
     mut ctx: RenderContext,
 ) {
-    let (Some(p), Some(maps)) = (pipelines, maps) else {
+    let (Some(p), Some(maps), Some(noise)) = (pipelines, maps, noise) else {
         return;
     };
     if !frame.on || maps.deck_gen != frame.deck_gen {
         return;
     }
-    let Some((shape, detail)) = maps.noise.as_ref() else {
-        return;
-    };
     let (camera, target, depth, view_offset, layered, msaa) = view.into_inner();
     let get = |id: CachedRenderPipelineId| pipeline_cache.get_render_pipeline(id);
     let (Some(march), Some(resolve), Some(composite), Some(depth_write)) = (
@@ -704,8 +665,7 @@ fn draw_layered_clouds(
             globals.clone(),
             &maps.deck,
             &p.clamp_linear,
-            shape,
-            detail,
+            &noise.0[1],
             &p.repeat_linear,
             &p.nearest,
         )),

@@ -14,9 +14,9 @@ struct LayeredGlobals {
     fog: vec4<f32>,
     // Shade ramp: 0 sunlit (and the haze colour) .. 15 darkest.
     ramp: array<vec4<f32>, 16>,
-    // Deck: base and top (render y), threshold.
+    // Deck: base and top (render y), threshold, how much it is of flakes 0..1.
     deck: vec4<f32>,
-    // Deck: mean coverage, darkening.
+    // Deck: mean coverage, darkening, the noise's tile (m), how deep it cuts.
     deck_field: vec4<f32>,
     // Map: centre x and z (render), half span (m).
     map: vec4<f32>,

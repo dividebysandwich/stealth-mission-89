@@ -7,8 +7,9 @@
 //! - Where the deck is comes from the application ([`LayeredClouds`]): its heights and its
 //!   coverage field (a value noise field over a threshold), drawn into a map around the eye.
 //!   Noise only erodes the edges; the bodies stay where the application put them.
-//! - Shapes: Perlin-Worley base noise remapped by coverage and a height profile (a flat-based
-//!   deck with a lumpy top), eroded by Worley detail noise.
+//! - Shapes: the coverage and a height profile (a lens towards the edges, heaped up inside), cut
+//!   by the noise of the clouds drawn one by one: billows, and wisps where the edge frays. A sheet
+//!   is of one piece or of thin flakes ([`CloudDeck::flakes`]).
 //! - Light: Beer-powder, a two-lobe Henyey-Greenstein phase, three multiple scattering octaves,
 //!   a short march towards the sun, ambient light from above and below, and the colours of the
 //!   application's 16-entry cloud ramp ([`crate::CloudShading`]): sunlit (entry 0) to darkest.
@@ -38,7 +39,7 @@ pub const MAP_SIZE: u32 = 1024;
 pub const MAP_HALF: f32 = 56_000.0;
 /// The map is centred again when the eye is this far from its centre (metres).
 const MAP_RECENTRE: f64 = 12_000.0;
-/// The noise's tiles all divide this (metres): the floating origin is handed over modulo it.
+/// The noise repeats a whole number of times over this (metres): the floating origin is handed over modulo it.
 pub const NOISE_PERIOD: f64 = 24_000.0;
 
 /// The deck (a stratus layer): world heights and its coverage field, which is the
@@ -62,6 +63,13 @@ pub struct CloudDeck {
     pub stretch: f32,
     /// The share of the sky it covers on average, 0..1 (drawn far away).
     pub mean_cover: f32,
+    /// Its billows: how many times the noise that cuts them repeats over [`NOISE_PERIOD`] (three
+    /// broad ones each time), and how deep it cuts (1: right through the sheet's edges).
+    pub billows: (u32, f32),
+    /// Of thin flakes that let the light through, apart from each other, 0..1.
+    pub flakes: f32,
+    /// Parted into heaps with thin creases between them, as a stratocumulus, 0..1.
+    pub cells: f32,
 }
 
 /// What the layered clouds draw (set by the application each frame).
@@ -88,11 +96,11 @@ pub struct LayeredGlobals {
     pub line_color: Vec4,
     pub fog: Vec4,
     pub ramp: [Vec4; 16],
-    /// Deck: base and top (render y), threshold.
+    /// Deck: base and top (render y), threshold, how much it is of flakes.
     pub deck: Vec4,
-    /// Deck: mean coverage, darkening.
+    /// Deck: mean coverage, darkening, the noise's tile (m), how deep it cuts.
     pub deck_field: Vec4,
-    /// Map: centre x and z (render), half span (m).
+    /// Map: centre x and z (render), half span (m); w: `CloudDeck::cells`.
     pub map: Vec4,
     /// Noise offset: render position plus this, modulo `NOISE_PERIOD`, is the noise position.
     pub noise: Vec4,
@@ -201,9 +209,14 @@ pub(crate) fn upload_layered_frame(
         line_color: s.line_color.extend(0.0),
         fog: s.fog,
         ramp: s.ramp,
-        deck: Vec4::new(render_y(deck.base), render_y(deck.top), deck.threshold, 0.0),
-        deck_field: Vec4::new(deck.mean_cover, clouds.darken, 0.0, 0.0),
-        map: Vec4::new(centre.x, centre.y, MAP_HALF, 0.0),
+        deck: Vec4::new(render_y(deck.base), render_y(deck.top), deck.threshold, deck.flakes),
+        deck_field: Vec4::new(
+            deck.mean_cover,
+            clouds.darken,
+            NOISE_PERIOD as f32 / deck.billows.0.max(1) as f32,
+            deck.billows.1,
+        ),
+        map: Vec4::new(centre.x, centre.y, MAP_HALF, deck.cells),
         noise: Vec4::new(
             noise_off(origin.x + clouds.drift.x as f64),
             noise_off(origin.z + clouds.drift.y as f64),
@@ -224,27 +237,15 @@ pub(crate) fn upload_layered_frame(
 
 #[cfg(test)]
 mod tests {
-    /// Every noise tile of the march divides `NOISE_PERIOD`: positions wrap there, and a tile
-    /// that doesn't fit leaves a straight seam through the clouds.
+    /// The march wraps its positions where the floating origin is handed over: anything else leaves
+    /// a straight seam through the clouds.
     #[test]
-    fn noise_tiles_divide_the_period() {
+    fn the_shader_has_the_same_period() {
         let shader = include_str!("../shaders/layered_cloud.wgsl");
-        let tiles: Vec<(String, f64)> = shader
+        let period = shader
             .lines()
-            .filter_map(|l| {
-                let l = l.trim().strip_prefix("const ")?;
-                let (name, rest) = l.split_once(": f32 = ")?;
-                if !name.ends_with("TILE") {
-                    return None;
-                }
-                let v: f64 = rest.trim_end_matches(';').parse().expect("a number");
-                Some((name.to_string(), v))
-            })
-            .collect();
-        assert!(tiles.len() >= 2, "{tiles:?}");
-        for (name, tile) in tiles {
-            let n = super::NOISE_PERIOD / tile;
-            assert!((n - n.round()).abs() < 1e-9, "{name} = {tile} doesn't divide the period");
-        }
+            .find_map(|l| l.strip_prefix("const NOISE_PERIOD: f32 = ")?.strip_suffix(';'))
+            .and_then(|v| v.parse::<f64>().ok());
+        assert_eq!(period, Some(super::NOISE_PERIOD));
     }
 }

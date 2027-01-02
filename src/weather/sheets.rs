@@ -1,6 +1,6 @@
 //! The patterns of the sheet clouds (stratocumulus cells, stratus backs, altocumulus and
 //! cirrocumulus grains, cirrus filaments...): `assets/sky/cloud_sheets.png`, made by
-//! `tools/gen_cloud_sheets.py`, as an array texture of two layers with all its mip levels
+//! `tools/gen_cloud_sheets.py`, as an array texture of three layers with all its mip levels
 //! (palette.wgsl `cloud_sheets`, which channel is which: the tool).
 
 use bevy::asset::{RenderAssetUsages, uuid_handle};
@@ -15,7 +15,7 @@ pub const CLOUD_SHEETS: Handle<Image> = uuid_handle!("c1a5b0f2-73de-4d0b-8f4e-52
 
 /// Width and height of a layer (texels), layers and mip levels.
 pub const SIZE: u32 = 1024;
-pub const LAYERS: u32 = 2;
+pub const LAYERS: u32 = 3;
 pub const MIPS: u32 = SIZE.ilog2() + 1;
 /// How far aslant the sheets are still sharp.
 pub const ANISOTROPY: u16 = 8;

@@ -49,6 +49,22 @@ fn view_z(d: f32) -> f32 {
     return select(NO_CLOUD, min(near / d, NO_CLOUD), d > 0.0);
 }
 
+// Where the clouds start at a texel (view z). The picture is accumulated over frames, the depths
+// are this frame's alone: along an edge, where its jittered ray found nothing, the nearest of the
+// texels round it (else the edge is cut into a comb over the ground).
+fn start_at(texel: vec2<i32>) -> f32 {
+    var first = textureLoad(depths, texel, 0).x;
+    if (first < NO_CLOUD) {
+        return first;
+    }
+    let last = vec2<i32>(textureDimensions(depths)) - 1;
+    for (var i = 0; i < 9; i++) {
+        let at = clamp(texel + vec2<i32>(i % 3, i / 3) - 1, vec2<i32>(0), last);
+        first = min(first, textureLoad(depths, at, 0).x);
+    }
+    return first;
+}
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> ColourOut {
     let res = globals.params.y;
@@ -87,7 +103,7 @@ fn fragment(in: FullscreenVertexOutput) -> ColourOut {
         }
         edge = !one_surface(nearest, farthest);
     }
-    var first = textureLoad(depths, own, 0).x;
+    var first = start_at(own);
     var c = textureSampleLevel(clouds, clouds_sampler, uv, 0.0);
     if (edge) {
         // An edge: the texels marched up to the farthest surface.

@@ -1486,9 +1486,11 @@ fn cirrus_cover(hit: vec3<f32>, nd: vec3<f32>, d: f32) -> f32 {
         let ring = exp(-off_ring * off_ring) * smoothstep(-0.05, 0.1, sun.y);
         thick = there * (0.38 + 0.25 * fibres + 0.3 * ring);
     } else if (grains > 0.5) {
-        let tile = CIRRUS_PERIOD / 44.0;
-        let turned = smoothstep(0.45, 0.55, sheet_layer(1, s, CIRRUS_PERIOD / 16.0, vec2<f32>(0.3)).a);
-        let grain = mix(sheet_layer(0, s, tile, vec2<f32>(0.0)).a, sheet_layer_turned(0, s, tile, vec2<f32>(0.0)).a, turned);
+        // Elsewhere another part of the pattern, so that no repetition shows; the rows lie the same
+        // way all over.
+        let tile = CIRRUS_PERIOD / 28.0;
+        let other = smoothstep(0.35, 0.65, sheet_layer(1, s, CIRRUS_PERIOD / 16.0, vec2<f32>(0.3)).a);
+        let grain = mix(sheet_layer(2, s, tile, vec2<f32>(0.0)).r, sheet_layer(2, s, tile, vec2<f32>(0.43, 0.61)).r, other);
         // A thin veil between the grains; at the edge of a bank only the grains are left.
         thick = there * (0.12 + 0.2 * there) + smoothstep(0.0, 0.5, there) * grain * (0.35 + 0.35 * there);
     } else {

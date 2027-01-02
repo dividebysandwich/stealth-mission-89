@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """The patterns of the sheet clouds: assets/sky/cloud_sheets.png (src/weather/sheets.rs).
 
-Two RGBA pictures of SIZE x SIZE texels, one over the other, each channel a pattern of its own
+Three RGBA pictures of SIZE x SIZE texels, one over the other, each channel a pattern of its own
 that repeats seamlessly (0..255):
 
   first   R  stratocumulus from above: round heads on heads, as a cauliflower (height)
           G  stratus from above: broad low backs, a few winding furrows (height)
           B  a sheet from below: soft pebbles and rolls (thickness)
-          A  the grains of altocumulus and cirrocumulus, here and there in ripples (thickness)
+          A  the grains of altocumulus, here and there in ripples (thickness)
   second  R  cirrus fibratus: tufts and the filaments the wind combs out of them (thickness)
           G  cirrus uncinus: hooks, a dense head and a tail that bends into the wind (thickness)
           B  a fibrous veil: cirrostratus, altostratus (thickness)
           A  banks: where a sheet is, evenly spread over 0..255 (a threshold gives the cover)
+  third   R  the flakes of cirrocumulus, in rows across the wind (thickness); the rest is free
 
 The wind blows towards +x. Needs numpy, scipy and Pillow; run it from the repository's root.
 """
@@ -178,6 +179,43 @@ def grains():
     return level(gaussian_filter(g, 1.0, mode="wrap") + 0.025 * fractal(49, 60, 1.6), 0.5, 99.8)
 
 
+def rows(seed, count, along):
+    """Points in rows across the wind, `count` rows of about `along` points."""
+    rng = np.random.default_rng(seed); gap = SIZE / count; p = []
+    for i in range(count):
+        n = along + rng.integers(-2, 3)
+        y = (np.arange(n) + rng.random() + 0.2 * rng.standard_normal(n)) * SIZE / n
+        x = (i + 0.5) * gap + 0.13 * gap * rng.standard_normal(n)
+        keep = rng.random(n) < 0.93
+        p.append(np.stack([x, y], -1)[keep])
+    return np.concatenate(p) % SIZE
+
+
+def flakes():
+    """Soft round flakes in rows across the wind, running into one another."""
+    # Bent by a smooth swell only: the rows keep the same way all over.
+    swell = np.exp(-((K / 2.2) ** 2))
+    x, y = X + 17 * noise(41, swell), Y + 12 * noise(42, swell)
+    x, y = x + 2.2 * fractal(43, 24, 2.2), y + 2.2 * fractal(44, 24, 2.2)
+    p = rows(45, 40, 40)
+    d, i = cKDTree(p, boxsize=SIZE).query(np.stack([x % SIZE, y % SIZE], -1), k=4, workers=-1)
+    own = np.random.default_rng(46).random(len(p) + 1)
+    r = 18.0 * (0.6 + 0.6 * own)
+    g = np.zeros((SIZE, SIZE), np.float32)
+    for k in range(4):
+        t = np.clip(1 - (d[..., k] / r[i[..., k]]) ** 2, 0, 1)
+        # (Not cells with cracks between them.)
+        g = g + (0.5 + 0.5 * own[i[..., k]]) * t * t * (1 - 0.4 * g)
+    # The rows show, here more, there less.
+    row = np.cos(2 * np.pi * (x * 40 / SIZE - 0.5))
+    g = g * (1 + (0.18 * ramp(fractal(50, 3, 2.4), -0.9, 0.9)) * row)
+    waves = ramp(sample(band(47, 7, 2.0, 0.0, 0.22), x, y), -1.9, 0.9)
+    patches = ramp(fractal(48, 4, 1.9), -1.7, 0.7)
+    much = (0.35 + 0.65 * waves) * (0.35 + 0.65 * patches)
+    g = g * much * (1 + 0.13 * fractal(49, 30, 2.0)) + 0.24 * much
+    return level(gaussian_filter(np.maximum(g, 0), 1.6, mode="wrap"), 0.5, 99.85)
+
+
 def stream(source, turn, length, steps, hook=0.0, bend=1.0):
     """What the wind draws out of `source`: each texel leaves a trail downwind that thins out over
     `length` texels, turned by `turn` (radians) and, with `hook`, first falling across the wind."""
@@ -242,7 +280,7 @@ def banks():
     return even(0.55 * (lumps / lumps.std()) + 1.0 * (lambda d: (d - d.mean()) / d.std())(stream(lumps, turn, 40, 40)))
 
 
-PATTERNS = [stratocumulus, stratus, underside, grains, fibratus, uncinus, veil, banks]
+PATTERNS = [stratocumulus, stratus, underside, grains, fibratus, uncinus, veil, banks, flakes]
 
 
 def main():
@@ -254,7 +292,8 @@ def main():
     # (A little random rounding: no steps on the smooth slopes.)
     dither = np.random.default_rng(99).random((SIZE, SIZE))
     texels = [np.clip(np.floor(m * 254 + dither), 0, 255).astype(np.uint8) for m in maps]
-    sheet = np.concatenate([np.stack(texels[:4], -1), np.stack(texels[4:], -1)])
+    texels += [np.zeros((SIZE, SIZE), np.uint8)] * (-len(texels) % 4)
+    sheet = np.concatenate([np.stack(texels[i : i + 4], -1) for i in range(0, len(texels), 4)])
     Image.fromarray(sheet, "RGBA").save(out, optimize=True)
 
 

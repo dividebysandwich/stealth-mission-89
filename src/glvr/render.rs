@@ -503,8 +503,9 @@ pub struct Renderer {
     cloud_programs: std::cell::RefCell<HashMap<(u32, u32, bool, bool, bool), Program>>,
     cloud_buffers: [glow::Buffer; 2],
     cloud_vao: glow::VertexArray,
-    /// Their shapes, light and noise, made with the first clouds; which light each slot holds.
-    cloud_textures: Option<([glow::Texture; 3], [u32; library::LIGHTS])>,
+    /// Their shapes, light, and classic mode's and the modern look's noise, made with the first
+    /// clouds; which light each slot holds.
+    cloud_textures: Option<([glow::Texture; 4], [u32; library::LIGHTS])>,
     /// The march's target (both eyes' layers) and the composite's program.
     cloud_target: Option<CloudTarget>,
     cloud_composite: Program,
@@ -2100,7 +2101,6 @@ impl Renderer {
             };
             // SAFETY: the context is current.
             unsafe { gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1) };
-            let mips = noise::mips(&noise.shape, noise::SHAPE);
             let make = |levels: usize, format, [wide, high, deep]: [usize; 3]| unsafe {
                 // SAFETY: the context is current.
                 let t = gl.create_texture()?;
@@ -2126,27 +2126,32 @@ impl Renderer {
                 write_slot((x, y, 0), glow::RGBA, shapes.shape(k));
             }
             let light = make(1, glow::R8, [atlas[0], atlas[1], library::TURNS * atlas[2]])?;
-            let texture = make(1 + mips.len(), glow::RGBA8, [noise::SHAPE; 3])?;
-            for (level, data) in std::iter::once(&noise.shape).chain(&mips).enumerate() {
-                let n = (noise::SHAPE >> level) as i32;
-                // SAFETY: the context is current; `data` is the whole level.
-                unsafe {
-                    gl.tex_sub_image_3d(
-                        glow::TEXTURE_3D,
-                        level as i32,
-                        0,
-                        0,
-                        0,
-                        n,
-                        n,
-                        n,
-                        glow::RGBA,
-                        glow::UNSIGNED_BYTE,
-                        glow::PixelUnpackData::Slice(Some(data)),
-                    );
+            let tiling = |texels: &Vec<u8>| {
+                let mips = noise::mips(texels, noise::SHAPE);
+                let texture = make(1 + mips.len(), glow::RGBA8, [noise::SHAPE; 3])?;
+                for (level, data) in std::iter::once(texels).chain(&mips).enumerate() {
+                    let n = (noise::SHAPE >> level) as i32;
+                    // SAFETY: the context is current; `data` is the whole level.
+                    unsafe {
+                        gl.tex_sub_image_3d(
+                            glow::TEXTURE_3D,
+                            level as i32,
+                            0,
+                            0,
+                            0,
+                            n,
+                            n,
+                            n,
+                            glow::RGBA,
+                            glow::UNSIGNED_BYTE,
+                            glow::PixelUnpackData::Slice(Some(data)),
+                        );
+                    }
                 }
-            }
-            self.cloud_textures = Some(([shape, light, texture], [0; library::LIGHTS]));
+                Ok::<_, String>(texture)
+            };
+            let textures = [shape, light, tiling(&noise.shape)?, tiling(&noise.billows)?];
+            self.cloud_textures = Some((textures, [0; library::LIGHTS]));
         }
         let Some((textures, lit)) = &mut self.cloud_textures else { return Ok(false) };
         // SAFETY: the context is current.
@@ -2159,9 +2164,10 @@ impl Renderer {
         Ok(true)
     }
 
-    /// The clouds' textures for the march's program `p` (current).
-    fn bind_cloud_textures(&self, p: &Program) {
-        let Some((textures, _)) = &self.cloud_textures else { return };
+    /// The clouds' textures for the march's program `p` (current), in classic mode or not.
+    fn bind_cloud_textures(&self, p: &Program, dither: bool) {
+        let Some(([shapes, light, noise @ ..], _)) = &self.cloud_textures else { return };
+        let textures = [shapes, light, &noise[!dither as usize]];
         let gl = &self.gl;
         // SAFETY: the context is current; the objects are this renderer's.
         unsafe {
@@ -2600,7 +2606,7 @@ impl Renderer {
             }
         };
         self.set_views(std::iter::once(p), eyes, size, Vec4::ZERO);
-        self.bind_cloud_textures(p);
+        self.bind_cloud_textures(p, key.4);
         for (batch, &(first, count)) in batches.iter().enumerate() {
             if count == 0 {
                 continue;
